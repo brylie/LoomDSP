@@ -123,9 +123,12 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // No readouts: the knobs under it show every value (module-faces.md,
         // The level form).
         FaceDraw::Transfer(draw) => (kudelma_canvas::Archetype::Transfer { band: draw.band }, 0),
-        // One row for the voices' notes, on a face that writes them
-        // (module-faces.md, The Waveform face).
-        FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from(draw.notes.is_some())),
+        // One row for the voices' notes or the module's own words, on a
+        // face that writes them there (module-faces.md, The Waveform face).
+        FaceDraw::Waveform(draw) => (
+            kudelma_canvas::Archetype::Waveform,
+            u8::from(draw.notes.is_some() || draw.words_row),
+        ),
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
@@ -671,6 +674,7 @@ fn words_of(spec: &kudelma_core::ParamSpec, value: f32) -> String {
         return kudelma_core::percent_text(value);
     }
     match spec.unit {
+        "" if spec.options.integer => crate::param::format(spec, value),
         "Hz" => hz_words(value),
         "dB" | "s" => crate::param::format(spec, value),
         "" => format!("{value:.2}"),

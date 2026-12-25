@@ -38,14 +38,15 @@ Lowers the bit depth and the sample rate for digital grit, like a bit crusher.
 
 ## Panel
 
-21 by 3 grid units.
+12 by 11 grid units.
 
-- Knob: **Bits** (`bits`)
-- Toggle: **Dither** (`dither`)
+- Waveform face, with handles on **Rate** (`rate`), **Bits** (`bits`)
 - Knob: **Rate** (`rate`)
 - Knob: **Jitter** (`jitter`)
-- Toggle: **Smooth** (`smooth`)
+- Knob: **Bits** (`bits`)
 - Knob: **Mix** (`mix`)
+- Toggle: **Smooth** (`smooth`)
+- Toggle: **Dither** (`dither`)
 - Knob: **Output** (`output`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

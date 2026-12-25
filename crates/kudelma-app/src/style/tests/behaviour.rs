@@ -30,6 +30,11 @@ const fn behaviour(file: &'static str, name: &'static str, reason: &'static str)
 pub(super) const BEHAVIOUR: &[Behaviour] = &[
     // #942: the list as the literal rule found the code.
     behaviour(
+        "crates/kudelma-canvas/src/input/face_input.rs",
+        "SAME_CHOICE",
+        "how close two positions of a control are when they are one choice: a number tolerance",
+    ),
+    behaviour(
         "crates/kudelma-app/src/bench.rs",
         "MAX_SECONDS",
         "the longest benchmark run, a guard against a typo",

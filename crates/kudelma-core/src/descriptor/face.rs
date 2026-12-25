@@ -644,7 +644,8 @@ pub struct TransferDraw {
 #[derive(Debug, Clone, Copy)]
 pub struct WaveformDraw {
     /// One cycle of the output, by the module's parameters: its value at a
-    /// place from 0 to 1 across the cycle, in time.
+    /// place from 0 to 1 across the cycle, in time. NaN past a place ends
+    /// the line there; NaN everywhere draws no line.
     pub wave: fn(&[f32], f32) -> f32,
     /// Where handle `n` stands, by the module's parameters: its place
     /// across the cycle, from 0 to 1, and its height in the output's units.
@@ -669,6 +670,16 @@ pub struct WaveformDraw {
     /// table its Wavetable shape reads; `None` for none, and an empty
     /// string says nothing.
     pub words: Option<super::PanelText>,
+    /// Whether `words` stand in a row under the picture, at its left, as a
+    /// module's readout does. Without it they stand at the picture's corner.
+    pub words_row: bool,
+    /// A second wave, drawn thin and faint under the first on the same axis:
+    /// what goes in, as the input of the Subharmonic. `None` for none. As in
+    /// `wave`, NaN past a place ends the line there.
+    pub under: Option<fn(&[f32], f32) -> f32>,
+    /// A place across the face, from 0 to 1, marked by a short tick on its
+    /// floor, by the module's parameters; `None` for none.
+    pub tick: Option<fn(&[f32]) -> f32>,
     /// The parameters its spoken line says, in order, while each shows.
     pub said: &'static [&'static str],
     /// How the face takes the cycle from the engine when the parameters

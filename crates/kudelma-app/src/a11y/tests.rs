@@ -5180,8 +5180,8 @@ fn a_reverb_face_says_its_settings_and_the_side_it_shows() {
     assert!(said.contains("Left side shown."), "{said}");
 }
 
-/// The Bit Reducer's tile, whose face is not built yet, says its spoken
-/// line after its neighbours, with the Output at -3 dB left out as the
+/// The Bit Reducer's tile says its module's own spoken line, not its face's,
+/// after its neighbours, with the Output at -3 dB left out as the
 /// spec's line leaves it (shapers.md, rule 26).
 #[test]
 fn a_bit_reducer_tile_says_its_spoken_line_after_its_neighbours() {

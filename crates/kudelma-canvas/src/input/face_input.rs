@@ -38,6 +38,10 @@ pub(super) struct ChoiceDrag {
     handle: usize,
 }
 
+/// How close two positions of a control are when they are the same choice: far
+/// less than the step between two whole numbers.
+const SAME_CHOICE: f32 = 1e-4;
+
 /// The index of the place in `places` nearest `at`; a tie goes to the
 /// lower one.
 fn nearest(places: &[f32], at: f32) -> Option<usize> {
@@ -411,12 +415,19 @@ impl CanvasModel<'_> {
         );
     }
 
-    /// The choice nearest the pointer at `world` on the drag's face, from
-    /// the places the face gives now and its plot now.
-    fn nearest_choice(&self, module: u32, drag: ChoiceDrag, world: Point) -> Option<usize> {
+    /// The control position of the choice nearest the pointer at `world` on
+    /// the drag's face, from the places the face gives now and its plot now.
+    /// `twin` is a select, whose position is the choice's index, or a whole
+    /// number's control, whose position runs from 0 to 1 over its values.
+    fn nearest_choice(&self, module: u32, drag: ChoiceDrag, twin: usize, world: Point) -> Option<f32> {
         let (_, layout, value) = self.face_parts(module, drag.widget)?;
         let places = value.choices.get(drag.handle)?;
-        nearest(places, (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON))
+        let index = nearest(places, (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON))? as f32;
+        let twin = &self.scene.module(module)?.panel.widgets.get(twin)?.kind;
+        Some(match twin {
+            WidgetViewKind::Select { .. } => index,
+            _ => index / places.len().saturating_sub(1).max(1) as f32,
+        })
     }
 
     /// Moves the face handle held by the pointer, now at `screen`, by how
@@ -466,10 +477,10 @@ impl CanvasModel<'_> {
             if !self.handle_shown(module, drag.widget, drag.handle) {
                 return;
             }
-            if let Some(index) = self.nearest_choice(module, *drag, pointer)
-                && index as f32 != self.part_position(module, *twin, *part).round()
+            if let Some(nearest) = self.nearest_choice(module, *drag, *twin, pointer)
+                && (nearest - self.part_position(module, *twin, *part)).abs() > SAME_CHOICE
             {
-                *position = index as f32;
+                *position = nearest;
                 self.set_part(out, module, *twin, *part, *position);
             }
             return;

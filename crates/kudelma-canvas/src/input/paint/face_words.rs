@@ -23,6 +23,7 @@ impl CanvasModel<'_> {
             return;
         }
         let (row, align) = match layout.readouts {
+            Some(row) if picture.own_row => (row, Align::Left),
             Some(row) => (row, Align::Right),
             None => {
                 let plot = layout.plot;

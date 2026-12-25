@@ -365,12 +365,32 @@ const LANES: &[Case] = &[Case::of(
 )
 .driven()];
 
+/// The Subharmonic at the divisions that draw its longest wave and an odd
+/// one (module-faces.md, The Waveform face, The Subharmonic).
+const SUBHARMONIC: &[Case] = &[
+    Case::of("Division 3", &[("division", Number(3.0))]),
+    Case::of("Division 8, driven", &[("division", Number(8.0))]).driven(),
+];
+
+/// The Bit Reducer at the ends of what its picture draws, and with each
+/// switch that changes it (module-faces.md, The Waveform face, The Bit
+/// Reducer).
+const REDUCER: &[Case] = &[
+    Case::of("1 bit", &[("bits", Number(1.0))]),
+    Case::of("2 bits, 20 Hz", &[("bits", Number(2.0)), ("rate", Number(20.0))]),
+    Case::of("24 bits, 96 kHz", &[("bits", Number(24.0)), ("rate", Number(96_000.0))]),
+    Case::of("Jitter 100%", &[("jitter", Number(1.0))]),
+    Case::of("Smooth on", &[("smooth", Choice("On"))]),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 26] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
     (&distort::drive::DRIVE, DRIVE),
+    (&distort::reducer::REDUCER, REDUCER),
+    (&fx::subharmonic::SUBHARMONIC, SUBHARMONIC),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),

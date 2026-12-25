@@ -3,6 +3,8 @@
 use super::*;
 use crate::faces::tests::one;
 use kudelma_core::{Handle, ModuleDescriptor};
+use kudelma_modules::distort::reducer::REDUCER;
+use kudelma_modules::fx::subharmonic::SUBHARMONIC;
 use kudelma_modules::lfo::LFO;
 use kudelma_modules::osc::{PULSE, SINE};
 
@@ -270,4 +272,144 @@ fn an_unpatched_wavetable_names_its_table_and_follows_no_input() {
     let line = app.face_line(lfo.0, widget).expect("an S line");
     assert!(line.contains("Basic"), "the table's name: {line}");
     assert!(text.contains("Basic"), "the table's name: {text}");
+}
+
+/// The wave picture of `d` with `params` set, its value, and `words`.
+fn drawn(d: &'static ModuleDescriptor, params: &[(&str, f32)], words: &str) -> (FaceValue, WavePicture) {
+    let (_, face) = face(d);
+    let value = value(d, face, &node(d, params), words, None);
+    let FacePicture::Wave(picture) = &value.picture else {
+        panic!("not a wave picture");
+    };
+    let picture = picture.clone();
+    (value, picture)
+}
+
+/// The Subharmonic draws the sub tone and the input on one axis, and both
+/// stop at the handle, with the tick where the input's first cycle ends
+/// (module-faces.md, Waveform, The Subharmonic).
+#[test]
+fn the_subharmonic_draws_both_waves_to_its_handle() {
+    let (value, picture) = drawn(&SUBHARMONIC, &[("division", 3.0)], "Division 3");
+    let end = value.handles[0].x;
+    let last = value.curves[0].points.last().unwrap();
+    assert!((last[0] - end).abs() <= 1.0 / POINTS as f32, "{last:?} {end}");
+    assert_eq!(picture.under.len(), value.curves[0].points.len());
+    assert!((picture.tick.unwrap() - end / 3.0).abs() < 1e-6);
+    assert_eq!(picture.marks, [WaveMark::Sideways]);
+    assert!(picture.own_row && picture.notes == "Division 3");
+    assert!(
+        value.parts.iter().any(|part| part == "Division 3."),
+        "{:?}",
+        value.parts
+    );
+}
+
+/// A modulated Division draws its own dashed wave, though the two agree on
+/// neither length: a longer line is not the same line.
+#[test]
+fn a_modulated_division_is_a_different_wave() {
+    let (_, spec) = face(&SUBHARMONIC);
+    let FaceDraw::Waveform(draw) = spec.draws else {
+        panic!("not a waveform");
+    };
+    let (two, four) = (
+        node(&SUBHARMONIC, &[]).params,
+        node(&SUBHARMONIC, &[("division", 4.0)]).params,
+    );
+    assert!(live_points(draw, &two, &two).is_empty());
+    assert!(live_points(draw, &two, &four).len() > live_points(draw, &four, &two).len());
+}
+
+/// The Subharmonic's row says the sub tone the module found, from the
+/// display value the face read, and nothing before the first reading.
+#[test]
+fn the_subharmonic_names_the_tone_it_found() {
+    let (controller, id) = one(&SUBHARMONIC);
+    let node = controller.graph().node(id).unwrap();
+    let (widget, face) = face(&SUBHARMONIC);
+    let mut readings = FaceReadings::default();
+    assert_eq!(words(&controller, (id, node, widget, face), &readings), "Division 2");
+    readings.reads.insert((id.0, widget, 0), 55.02);
+    assert_eq!(
+        words(&controller, (id, node, widget, face), &readings),
+        "Division 2, sub 55 Hz"
+    );
+}
+
+/// The Bit Reducer draws its steps over the plain sine, with one round
+/// handle that moves both ways.
+#[test]
+fn the_bit_reducer_has_one_handle_both_ways() {
+    let (value, picture) = drawn(&REDUCER, &[], "");
+    assert_eq!(face(&REDUCER).1.handles, &[Handle::both("rate", "bits")]);
+    assert_eq!(picture.marks, [WaveMark::Both]);
+    assert_eq!(value.curves[0].points.len(), POINTS + 1);
+    assert_eq!(picture.under.len(), POINTS + 1);
+    assert_eq!(picture.tick, None);
+}
+
+/// A Sine into a Subharmonic on screen: the row's hertz come all the way
+/// from the engine's display value, not as a light's 0 to 1. The Sine plays
+/// C4, 261.6 Hz, so half of it reads 131 Hz.
+#[test]
+fn the_subharmonics_row_reads_hertz_from_the_engine() {
+    use crate::Message;
+    use kudelma_canvas::CanvasEvent;
+    use kudelma_core::{InputRef, OutputRef};
+    let mut app = crate::tests::app();
+    let controller = &mut app.session.controller;
+    let sine = controller.add_module(&SINE).unwrap();
+    let sub = controller.add_module(&SUBHARMONIC).unwrap();
+    controller
+        .connect(OutputRef { module: sine, port: 0 }, InputRef { module: sub, port: 0 })
+        .unwrap();
+    app.commit();
+    let (widget, _) = face(&SUBHARMONIC);
+    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![sub.0])));
+    // Longer than the three cycles the tracker needs to find a period.
+    for _ in 0..20 {
+        app.process(480);
+    }
+    let watch = app.watched_lights().expect("the face's read is on screen");
+    let _ = app.send(Message::Lights(watch.read()));
+    let value = app.session.values.get(sub.0, widget).and_then(|v| v.face.as_ref());
+    let Some(FacePicture::Wave(picture)) = value.map(|face| &face.picture) else {
+        panic!("not a wave picture");
+    };
+    assert_eq!(picture.notes, "Division 2, sub 131 Hz");
+}
+
+/// The words under each of these faces fit their row at every end of their
+/// settings, so no unit is cut off (module-faces.md, The Waveform face).
+#[test]
+fn a_faces_own_words_fit_their_row() {
+    let grid = kudelma_style::DARK.canvas.tile.grid;
+    for d in [&REDUCER, &SUBHARMONIC] {
+        let (index, spec) = face(d);
+        let FaceDraw::Waveform(WaveformDraw { words: Some(words), .. }) = spec.draws else {
+            panic!("{} has words", d.id);
+        };
+        let params: Vec<f32> = d.params.iter().map(|p| p.max).collect();
+        let (width, height) = d.widget_size(&d.panel.widgets[index]);
+        let rect = kudelma_ui_core::Rect::new(
+            kudelma_ui_core::Point::new(0.0, 0.0),
+            kudelma_ui_core::Size::new(f32::from(width) * grid, f32::from(height) * grid),
+        );
+        let view = crate::faces::view(d, spec, width, height, &params);
+        let row = kudelma_canvas::FaceLayout::new(rect, &view).readouts.expect("a row");
+        let text = words(&kudelma_core::PanelRead {
+            data: &[],
+            displays: &vec![2_000.0; d.displays.len()],
+            params: &params,
+            tempo: 120.0,
+            quarters_per_bar: 4.0,
+            inputs_cabled: 0,
+            link: None,
+        });
+        // The widest rate has a decimal: "43.6 kHz".
+        let text = text.replace("96 kHz", "43.6 kHz");
+        let wide = kudelma_canvas::text_width(&text, crate::faces::LABEL_SIZE);
+        assert!(wide <= row.width, "{text:?}: {wide} px in {} px", row.width);
+    }
 }

@@ -11,7 +11,7 @@ use kudelma_core::{
 };
 use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF};
 use kudelma_modules::{
-    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, osc, phase, rand, time,
+    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, osc, phase, rand, time,
     transport, ui,
 };
 
@@ -278,6 +278,8 @@ fn the_built_faces_match_their_archetype() {
         (osc::SAW.id, Waveform),
         (osc::TRIANGLE.id, Waveform),
         (osc::PULSE.id, Waveform),
+        (fx::subharmonic::SUBHARMONIC.id, Waveform),
+        (distort::reducer::REDUCER.id, Waveform),
         (logic::COMPARE.id, TimeTrace),
         (level::SLEW.id, TimeTrace),
         (rand::RANDOM.id, TimeTrace),

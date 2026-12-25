@@ -43,11 +43,11 @@ The Subharmonic (`MT-SHAPE-04`): a module that follows the pitch of its input an
 6. **The output:** `out = (1 - mix) × in + mix × sub`. `mix` fills the Effect role's `mix`.
 7. **Division** changes at the next counted crossing, and the count starts again from there. The old sub tone runs on from its phase and fades out over 10 ms with linear gains (`blend::linear`), while the new one starts its cycle at that crossing and fades in, as a choice change does ([filters, rule 7](filters.md#rules-for-all-seven)). A change during a fade waits for the fade to end. *Why linear:* both tones start together at the crossing, near the same phase, so they are correlated, and equal-power gains raised the level by 2.6 dB (0.68 against 0.5) in the middle of the fade. *Why a fade:* the lock sets the new phase from the input's own crossing, which lies a detection lag before the copy's, so a switch without a fade jumped: by 16% of the level from 2 to 3 at 440 Hz, and by 43% from 2 to 8.
 8. **Polyphony:** one tracker per voice and per stereo side. A chord into one copy gives an unsteady period; the help page says the module is for one note at a time.
-9. **Face:** none yet; it takes the Time trace, with the input faint and the sub tone bright. **Spoken line:** "Subharmonic, divide by 2. Mix 50%." With a period found: "Subharmonic, divide by 2, sub 55 Hz. Mix 50%."
+9. **Face:** a [waveform](module-faces.md#the-waveform-face): one cycle of the sub tone, with the input's cycles that fit in it, and Division as a handle on its end. **Spoken line:** "Subharmonic, divide by 2. Mix 50%." With a period found: "Subharmonic, divide by 2, sub 55 Hz. Mix 50%."
 
 ## Panel
 
-Two controls on one row: a Division number and a Mix knob, and the two outputs. *Why a number:* Division is a count, which the panel widgets give a number tile.
+The panel is **11 × 8**: the face across the top, 11 × 5, then a Division number at (2, 5) and a Mix knob at (6, 5), centred. The two outputs are ports. *Why a number:* Division is a count, which the panel widgets give a number tile.
 
 ## Decisions
 
@@ -69,6 +69,7 @@ The navigator's rulings, 2026-12-08: a sine only (a band-limited square could co
 - [x] A Division change from 2 to 3 and from 2 to 8, at 110 and 440 Hz: no step larger than the old tone's slope plus the fade's, with linear gains. (unit test)
 - [x] Silence in gives exact zeros out, from `new`, `reset`, and after the envelope falls. (unit test)
 - [x] A reference render identical at block sizes 1, 77, and 512, and the registry-wide checks pass. (test)
+- [x] The face draws as many input cycles as Division in one long wave, both end at the handle, a larger Division moves the handle right, and the row names the sub tone once it is found. (tests in kudelma-modules and kudelma-app)
 - [x] Help page, catalogue status, module sheet. (review)
 
 ## Sources

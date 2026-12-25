@@ -34,8 +34,9 @@ Follows the pitch of a single-note input and adds a sine at a half, a third, or 
 
 ## Panel
 
-7 by 3 grid units.
+11 by 8 grid units.
 
+- Waveform face, with handles on **Division** (`division`)
 - Number: **Division** (`division`)
 - Knob: **Mix** (`mix`)
 

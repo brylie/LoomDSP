@@ -2474,7 +2474,13 @@ impl ModuleDescriptor {
                     "handle on `{param}`: a choice needs a face that gives each choice a place"
                 ));
             }
-            if spec.options.integer && !choice {
+            // A waveform face places its handle for any value, so a handle on
+            // a whole number has a place to snap to for each (module-faces.md,
+            // A whole number as a handle's twin).
+            let places_wholes = matches!(face.draws, FaceDraw::Waveform(_))
+                && spec.options.mapping == ParamMapping::Linear
+                && face.handles.contains(&crate::Handle::along(param));
+            if spec.options.integer && !choice && !places_wholes {
                 return Err(format!(
                     "handle on `{param}`: a handle needs a mapped number, not a whole number"
                 ));

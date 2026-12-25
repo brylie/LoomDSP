@@ -1,5 +1,5 @@
 //! Registry checks for a bar face that counts steps (module-faces.md,
-//! Counting steps).
+//! Counting steps), and for a waveform face's row (The Waveform face).
 
 use crate::descriptor::fixtures::*;
 use crate::descriptor::*;
@@ -57,4 +57,72 @@ fn a_bar_of_steps_reads_its_step_and_counts_by_a_whole_number() {
     assert!(error.contains("so it must read it"), "{error}");
     let error = check(&FREE).unwrap_err();
     assert!(error.contains("a whole number from 1"), "{error}");
+}
+
+/// A waveform face with its row for its own words, and those `words`.
+const fn wave(words: Option<PanelText>, words_row: bool) -> FaceSpec {
+    FaceSpec {
+        kind: FaceKind::Waveform,
+        handles: &[],
+        reads: &[],
+        mode: None,
+        draws: FaceDraw::Waveform(WaveformDraw {
+            wave: |_, _| 0.0,
+            handle: |_, _| [0.0, 0.0],
+            start: |_| 0.0,
+            range: [-1.0, 1.0],
+            phase: None,
+            notes: None,
+            words,
+            words_row,
+            under: None,
+            tick: None,
+            said: &[],
+            capture: None,
+        }),
+    }
+}
+
+/// A row for a module's own words needs the words.
+#[test]
+fn a_waveforms_row_needs_its_words() {
+    static GOOD: FaceSpec = wave(Some(|_| String::new()), true);
+    static CORNER: FaceSpec = wave(Some(|_| String::new()), false);
+    static EMPTY: FaceSpec = wave(None, true);
+    assert_eq!(check(&GOOD), Ok(()));
+    assert_eq!(check(&CORNER), Ok(()));
+    let error = check(&EMPTY).unwrap_err();
+    assert!(error.contains("a waveform face's row"), "{error}");
+}
+
+/// A handle on a whole number is refused on every face but a waveform, which
+/// has a place for each value, and there it runs along x alone
+/// (module-faces.md, A whole number as a handle's twin).
+#[test]
+fn a_waveforms_handle_may_step_a_whole_number() {
+    static STEPS: FaceSpec = FaceSpec {
+        handles: &[Handle::along("steps")],
+        ..wave(None, false)
+    };
+    static BOTH: FaceSpec = FaceSpec {
+        handles: &[Handle::both("steps", "gain")],
+        ..wave(None, false)
+    };
+    let check = |face: &'static FaceSpec| {
+        let widgets: &'static [Widget] = Box::leak(Box::new([
+            Widget::face(0, 0, 12, 4, face),
+            Widget::knob(0, 4, "steps"),
+            Widget::knob(3, 4, "gain"),
+        ]));
+        ModuleDescriptor {
+            displays: &STEP,
+            params: &COUNTS,
+            panel: Panel::new(12, 7, widgets),
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&STEPS), Ok(()));
+    let error = check(&BOTH).unwrap_err();
+    assert!(error.contains("not a whole number"), "{error}");
 }

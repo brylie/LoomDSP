@@ -27,19 +27,21 @@ fn height(draw: &WaveformDraw, value: f32) -> f32 {
 /// the module cannot say its cycle, as the LFO's Wavetable shape before a
 /// cycle is captured: no line, rather than one that says 0.
 pub(crate) fn points(draw: &WaveformDraw, params: &[f32]) -> Vec<[f32; 2]> {
-    let points: Vec<[f32; 2]> = (0..=POINTS)
+    line(draw, draw.wave, params)
+}
+
+/// The heights of `wave` at `params`, left to right, up to the place where
+/// it stops: its first value that is not a number.
+fn line(draw: &WaveformDraw, wave: fn(&[f32], f32) -> f32, params: &[f32]) -> Vec<[f32; 2]> {
+    (0..=POINTS)
         .map(|i| {
             let x = i as f32 / POINTS as f32;
             // The last point is the cycle's end, read just before the wrap.
             let at = if i == POINTS { 1.0 - 1e-6 } else { x };
-            [x, height(draw, (draw.wave)(params, at))]
+            [x, height(draw, wave(params, at))]
         })
-        .collect();
-    if points.iter().all(|[_, y]| y.is_finite()) {
-        points
-    } else {
-        Vec::new()
-    }
+        .take_while(|[_, y]| y.is_finite())
+        .collect()
 }
 
 /// A captured cycle, which runs from phase 0, moved to the face's places,
@@ -62,7 +64,8 @@ pub(crate) fn in_view(captured: &[[f32; 2]], start: f32) -> Vec<[f32; 2]> {
 /// within a thousandth of the face (module-faces.md, Waveform).
 pub(crate) fn live_points(draw: WaveformDraw, set: &[f32], live: &[f32]) -> Vec<[f32; 2]> {
     let (a, b) = (points(&draw, set), points(&draw, live));
-    let same = a.iter().zip(&b).all(|(p, q)| (p[1] - q[1]).abs() < 1e-3);
+    // Two lines that stop at different places differ, however far they agree.
+    let same = a.len() == b.len() && a.iter().zip(&b).all(|(p, q)| (p[1] - q[1]).abs() < 1e-3);
     if same { Vec::new() } else { b }
 }
 
@@ -131,6 +134,8 @@ pub(crate) fn value(
             // The last level handle stands on the wave's top: a faint guide
             // runs across to it.
             top = shown.then_some(y);
+        } else if handle.across.is_some() {
+            marks.push(WaveMark::Both);
         } else {
             marks.push(WaveMark::Sideways);
         }
@@ -140,16 +145,20 @@ pub(crate) fn value(
         zero: height(&draw, 0.0),
         marks,
         top,
+        under: draw.under.map(|under| line(&draw, under, params)).unwrap_or_default(),
+        tick: draw.tick.map(|tick| tick(params)),
+        own_row: draw.words_row,
         notes: notes.to_string(),
         live: Vec::new(),
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
     notes.hash(&mut hasher);
-    for [x, y] in &points {
+    for [x, y] in points.iter().chain(&picture.under) {
         x.to_bits().hash(&mut hasher);
         y.to_bits().hash(&mut hasher);
     }
+    picture.tick.map(f32::to_bits).hash(&mut hasher);
     for place in &handles {
         place.x.to_bits().hash(&mut hasher);
         place.y.to_bits().hash(&mut hasher);
@@ -166,8 +175,31 @@ pub(crate) fn value(
             points,
         }],
         picture: FacePicture::Wave(picture),
+        choices: (0..face.handles.len())
+            .map(|n| whole_places(d, face, &draw, params, n))
+            .collect(),
         ..FaceValue::default()
     }
+}
+
+/// Where handle `n` stands for each value of its whole number, lowest first,
+/// so a drag snaps to the nearest; empty for a handle on any other number
+/// (module-faces.md, A whole number as a handle's twin).
+fn whole_places(d: &ModuleDescriptor, face: &FaceSpec, draw: &WaveformDraw, params: &[f32], n: usize) -> Vec<f32> {
+    let whole = d.param_index(face.handles[n].along);
+    let Some((index, spec)) = whole
+        .map(|index| (index, &d.params[index]))
+        .filter(|(_, spec)| spec.options.integer)
+    else {
+        return Vec::new();
+    };
+    let mut set = params.to_vec();
+    (spec.min as i32..=spec.max as i32)
+        .map(|value| {
+            set[index] = value as f32;
+            (draw.handle)(&set, n)[0]
+        })
+        .collect()
 }
 
 /// The signal colour of the output the face draws: the captured output, or
@@ -240,7 +272,17 @@ pub(crate) fn words(
     let notes = notes(id, index, face, node.descriptor, readings);
     match face.draws {
         FaceDraw::Waveform(WaveformDraw { words: Some(words), .. }) if notes.is_empty() => {
-            crate::scene::panel_text(controller, (id, node), words, None)
+            // The display values the face read, so the words change when a
+            // reading does, and are 0 before the first.
+            let mut stored = [0.0; kudelma_core::MAX_DISPLAYS];
+            for name in face.reads {
+                if let Some(display) = node.descriptor.display_index(name)
+                    && let Some(value) = read(id, index, face, name, readings)
+                {
+                    stored[display] = value;
+                }
+            }
+            crate::scene::panel_text(controller, (id, node), words, Some(&stored))
         }
         _ => notes,
     }
