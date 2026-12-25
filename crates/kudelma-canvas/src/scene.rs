@@ -695,6 +695,8 @@ pub struct LabelView {
     pub y: u8,
     /// Its room, in grid units.
     pub width: u8,
+    /// True when its text stands in the middle of its room, not at its left.
+    pub centred: bool,
     /// What it says.
     pub text: String,
     /// The widget it is read before, by index, or past the last widget.

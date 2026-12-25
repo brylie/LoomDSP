@@ -26,9 +26,6 @@ pub const MAX_POINTS: usize = 1024;
 const INSET: f32 = kudelma_style::DARK.canvas.trace.inset;
 /// How far a level history's column reaches over the next one, in world units.
 const SEAM: f32 = 0.6;
-/// Where a spectrum's faint grid lines sit: 100 Hz, 1 kHz, and 10 kHz, on its
-/// logarithmic axis from 20 Hz to 20 kHz (panel-widgets.md, Spectrum).
-const SPECTRUM_GRID: [f32; 3] = [0.232_99, 0.566_33, 0.899_66];
 
 /// The points of one scope trace.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -470,10 +467,11 @@ impl TraceGeometry {
                 {
                     crate::face::time_trace::geometry(area, trace, style, &mut segments, &mut fills);
                 } else if widget.kind == WidgetViewKind::Spectrum || matches!(widget.kind, WidgetViewKind::Face(_)) {
-                    // A face draws its own octave grid with its well.
+                    // A face draws its own grid with its well.
                     let grid = widget.kind == WidgetViewKind::Spectrum;
                     if full {
-                        for x in SPECTRUM_GRID.iter().copied().filter(|_| grid) {
+                        for (_, hz) in crate::face::SPECTRUM_MARKS.into_iter().filter(|_| grid) {
+                            let x = crate::face::axis_position(hz);
                             let (top, bottom) = (at([x, 1.0]), at([x, -1.0]));
                             segments.push(Segment::new(top, bottom, style.surfaces.tile_edge, area, style));
                         }

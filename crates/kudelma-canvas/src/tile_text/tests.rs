@@ -404,6 +404,7 @@ fn a_designed_panels_labels_and_titles_have_their_room() {
         x,
         y,
         width,
+        centred: false,
         text: text.into(),
         before: 0,
         frames_before: 0,
@@ -430,6 +431,16 @@ fn a_designed_panels_labels_and_titles_have_their_room() {
         text(TextKind::Label(1)).expect("the long label").content,
         "A long label here"
     );
+    // A centred label stands in the middle of its room.
+    let mut centred = module.clone();
+    centred.panel.labels[0].centred = true;
+    let found_centred = items(&centred);
+    let middle = found_centred
+        .iter()
+        .find(|item| item.kind == TextKind::Label(0))
+        .unwrap();
+    assert!((middle.bounds().center().x - room.center().x).abs() < 1e-3);
+    assert!(mix.bounds().center().x < room.center().x);
     let title = text(TextKind::FrameTitle(0)).expect("the title");
     assert_eq!(title.content, "Filter");
     let border = module.frame_bounds(0).unwrap();
@@ -459,6 +470,7 @@ fn grid_of(names: &[&str]) -> ModuleView {
         .map(|name| crate::GridLaneView {
             label: (*name).into(),
             form: crate::LaneForm::Gates,
+            kind: None,
         })
         .collect();
     let view = crate::GridView {

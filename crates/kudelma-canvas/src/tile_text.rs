@@ -50,6 +50,9 @@ pub enum TextKind {
     /// The letter of the lettered toggle at widget index `.0` (`.1` is 0),
     /// or the name of lane `.1` of the step grid there.
     Option(usize, usize),
+    /// The number of lane `.1` of the step grid at widget index `.0`, before
+    /// what the lane is for.
+    LaneNumber(usize, usize),
     /// The live text in the box of the widget at this index: a number, or a
     /// select list's choice. The content is only a stand-in for the bar drawn
     /// at the Reduced step, because the text lives in the panel values.
@@ -367,6 +370,32 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             if width > 0.0 {
                 for (block, lane) in (0..view.blocks()).flat_map(|b| (0..view.lanes.len()).map(move |l| (b, l))) {
                     let room = view.name_rect(rect.position(), lane, block);
+                    if view.says_kinds() {
+                        // The number, dim, then what the lane is for.
+                        let number = (lane + 1).to_string();
+                        let after = crate::scene::text_width("0", LABEL_SIZE) + GAP;
+                        let left = (width - after).max(0.0);
+                        let kind = view.lanes[lane].kind.as_deref().unwrap_or_default();
+                        for (kind, content, x, width) in [
+                            (TextKind::LaneNumber(index, lane), Cow::from(number), room.x, after),
+                            (
+                                TextKind::Option(index, lane),
+                                fit_label(kind, left, LABEL_SIZE),
+                                room.x + after,
+                                left,
+                            ),
+                        ] {
+                            f(TextItem {
+                                kind,
+                                content,
+                                anchor: Point::new(x, room.center_y()),
+                                align: Align::Left,
+                                size: LABEL_SIZE,
+                                width,
+                            });
+                        }
+                        continue;
+                    }
                     let (align, x) = match view.layout {
                         crate::GridLayout::Rows
                         | crate::GridLayout::Keys
@@ -678,7 +707,11 @@ fn panel_text(module: &ModuleView) -> impl Iterator<Item = TextItem<'_>> {
         let room = module.label_bounds(i)?;
         // Inset as a frame title is, so a label at the panel's edge never
         // touches the tile's border.
-        Some(line(TextKind::Label(i), label.text.as_str(), room, GAP))
+        let mut item = line(TextKind::Label(i), label.text.as_str(), room, GAP);
+        if label.centred {
+            (item.anchor.x, item.align) = (room.center_x(), Align::Center);
+        }
+        Some(item)
     });
     let titles = module.panel.frames.iter().enumerate().filter_map(move |(i, frame)| {
         let room = module.frame_bounds(i).filter(|_| !frame.title.is_empty())?;

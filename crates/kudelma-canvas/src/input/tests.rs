@@ -458,6 +458,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
     let lane = |label: &str| GridLaneView {
         label: label.into(),
         form: LaneForm::Gates,
+        kind: None,
     };
     let grid = GridView {
         layout: Default::default(),

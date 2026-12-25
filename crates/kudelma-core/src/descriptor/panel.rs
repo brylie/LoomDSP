@@ -1870,6 +1870,26 @@ impl ModuleDescriptor {
         })
     }
 
+    /// What a button with no caption of its own says: the choice its mode
+    /// parameter has in `values`, such as "Toggle" (panel-widgets.md,
+    /// Button). `None` for any other widget, and for a mode with no names.
+    pub fn mode_caption(&self, widget: &Widget, values: &[f32]) -> Option<&'static str> {
+        let WidgetKind::Button { mode, .. } = widget.kind else {
+            return None;
+        };
+        self.choice_name(mode, values)
+    }
+
+    /// The name of the choice the parameter `param` has in `values`, at its
+    /// default where they are short. `None` for one with no names.
+    pub fn choice_name(&self, param: &str, values: &[f32]) -> Option<&'static str> {
+        let index = self.param_index(param)?;
+        let spec = &self.params[index];
+        let value = values.get(index).copied().unwrap_or(spec.default);
+        let choice = (value - spec.min).round().max(0.0) as usize;
+        spec.options.choices.get(choice).copied()
+    }
+
     /// True when `widget` shows its name below it: when it shares its row
     /// with a knob or a vertical fader that shows for these parameter
     /// values, whose names are below them, so the names of a row make one

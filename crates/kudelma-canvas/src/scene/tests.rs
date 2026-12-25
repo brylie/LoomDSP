@@ -1200,6 +1200,7 @@ fn a_designed_panel_does_not_grow() {
             x: 2,
             y: 8,
             width: 3,
+            centred: false,
             text: "Mix".into(),
             before: 1,
             frames_before: 1,

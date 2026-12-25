@@ -406,6 +406,20 @@ impl CanvasModel<'_> {
                     clip,
                 ));
             }
+            // At the face's bottom, under a snapshot's age row.
+            if face.measured && layout.fits {
+                for (text, anchor) in crate::face::frequency_labels(&layout) {
+                    painter.text(&one_line(
+                        text,
+                        label_px,
+                        plot.width * zoom,
+                        Align::Center,
+                        to_screen(anchor),
+                        self.style.surfaces.text_dim,
+                        clip,
+                    ));
+                }
+            }
             if !layout.fits {
                 // The live words follow the name and the settings, and go
                 // first when room runs short (#947 fixes, item 16).

@@ -48,6 +48,7 @@ fn scene_laid(hidden: bool, layout: crate::GridLayout) -> Scene {
     let lane = |label: &str, form| GridLaneView {
         label: label.into(),
         form,
+        kind: None,
     };
     let grid = GridView {
         layout,

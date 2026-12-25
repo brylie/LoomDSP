@@ -25,7 +25,7 @@ How a player collapses part of a patch into one module with its own ports and pa
 | **Sub-patch** | A module (`core.struct.subpatch@1`, MT-STRUCT-01) whose inside is a patch. |
 | **Definition** | The inside of a sub-patch: its modules, cables, assignments, exposed items, panel, and declared roles. Stored once in the patch's `subpatches` table. |
 | **Instance** | A sub-patch tile in a patch. It refers to one definition and holds the values of that definition's exposed parameters. |
-| **Patch input, Patch output** | Modules inside a definition (`core.struct.input@1`, `core.struct.output@1`, MT-STRUCT-02). Each becomes one port on the instance's tile. |
+| **Patch input, Patch output** | Modules inside a definition (`core.struct.input@1`, `core.struct.output@1`, MT-STRUCT-02). Each becomes one port on the instance's tile. Its tile says which one, in the middle under the port: "Input 2 of 3", counted as the instance's tile shows them. At the top level it says "Not in a sub-patch". |
 | **Level** | The patch shown on the canvas: the top patch, or the inside of an opened sub-patch. |
 | **Exposed item** | An inner parameter, display, probe, or data slot that the sub-patch shows on its own surface (FR-ENCAP-03, [panels](panels.md#exposed-controls-in-a-sub-patch)). |
 | **Linked** | An instance that follows a library file (FR-ENCAP-06). |

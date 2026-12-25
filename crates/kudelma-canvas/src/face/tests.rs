@@ -948,3 +948,53 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
     }
     assert!(ticks(false).is_empty());
 }
+
+/// A measured face writes 100, 1k, and 10k under its plot, each at its own
+/// frequency and inside the face, and its plot is the same at every zoom
+/// step, since its trace is laid out once (module-faces.md, Spectrum's
+/// face).
+#[test]
+fn a_measured_face_names_its_frequencies_under_the_plot() {
+    let face = FaceView {
+        archetype: Archetype::ResponseCurve,
+        width: 11,
+        height: 6,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: true,
+        name: "Spectrum response curve".into(),
+    };
+    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(220.0, 120.0));
+    let layout = FaceLayout::new(rect, &face);
+    assert!(layout.fits);
+    assert_eq!(FaceLayout::reduced(rect, &face).plot, layout.plot);
+    let bottom = layout.plot.y + layout.plot.height;
+    let labels = frequency_labels(&layout);
+    assert_eq!(labels.map(|(text, _)| text), ["100", "1k", "10k"]);
+    for ((text, at), hz) in labels.into_iter().zip([100.0, 1_000.0, 10_000.0]) {
+        let half = crate::scene::text_width(text, crate::tile_text::LABEL_SIZE) * 0.5;
+        assert!(at.x - half >= rect.x && at.x + half <= rect.x + rect.width, "{text}");
+        assert!(at.y > bottom && at.y < rect.y + rect.height, "{text}");
+        let share = (at.x - layout.plot.x) / layout.plot.width;
+        assert!((axis_hz(share) / hz - 1.0).abs() < 1e-3, "{text}");
+    }
+    // Each number stands under its own line, and there is no other line.
+    let grid = |face: &FaceView| {
+        let (shapes, _, _) = picture(rect, face, &FaceValue::default(), &[], true, &DARK);
+        let of_grid = |shape: &&Shape| shape.fill() == kudelma_ui::paint::packed(DARK.faces.grid);
+        let lines = shapes.iter().filter(of_grid).map(|shape| shape.rect());
+        lines.map(|[x, _, width, _]| x + width * 0.5).collect::<Vec<f32>>()
+    };
+    let drawn = grid(&face);
+    assert_eq!(drawn.len(), labels.len());
+    for (line, (text, at)) in drawn.into_iter().zip(labels) {
+        assert!((line - at.x).abs() < 1e-3, "{text}");
+    }
+    let curve = FaceView {
+        measured: false,
+        ..face
+    };
+    assert_eq!(grid(&curve).len(), 9, "a curve keeps its octaves");
+}

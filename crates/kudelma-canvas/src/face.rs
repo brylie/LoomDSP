@@ -505,6 +505,7 @@ impl FaceLayout {
         let band = match face.archetype {
             Archetype::Taps { .. } => taps::LABEL_BAND,
             Archetype::Transfer { .. } => transfer::LABEL_BAND,
+            _ if face.measured => FREQUENCY_BAND,
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
@@ -556,8 +557,10 @@ impl FaceLayout {
     /// rows: a zoom step changes the detail, not the size, and the graph
     /// fills the box it keeps (module-faces.md, SVF's responses). Every
     /// other face keeps its Full layout.
+    /// So does a measured one, whose trace lays out one plot at every step.
     pub fn reduced(rect: Rect, face: &FaceView) -> Self {
         match face.archetype {
+            Archetype::ResponseCurve if face.measured => Self::new(rect, face),
             Archetype::ResponseCurve => Self::curve(rect, 0),
             Archetype::NumberLine
             | Archetype::Bar
@@ -850,11 +853,44 @@ pub fn axis_hz(position: f32) -> f32 {
     AXIS_LOW_HZ * (AXIS_HIGH_HZ / AXIS_LOW_HZ).powf(position.clamp(0.0, 1.0))
 }
 
+/// The height of the row under a measured face's plot that holds its
+/// frequencies: layout, so the plot keeps room for them.
+const FREQUENCY_BAND: f32 = crate::tile_text::LABEL_SIZE * LINE_HEIGHT;
+
+/// The frequencies a spectrum's grid marks, in Hz, each with the text a
+/// measured face writes under its line (module-faces.md, Spectrum's face).
+/// The Spectrum widget draws the same lines, with no text.
+pub(crate) const SPECTRUM_MARKS: [(&str, f32); 3] = [("100", 100.0), ("1k", 1_000.0), ("10k", 10_000.0)];
+
+/// The text of each of a measured face's frequencies, with the point its
+/// middle stands on, under its grid line. A curve's readouts say its
+/// frequencies already, so it has none.
+pub(crate) fn frequency_labels(layout: &FaceLayout) -> [(&'static str, Point); 3] {
+    SPECTRUM_MARKS.map(|(text, hz)| {
+        let x = layout.at(axis_position(hz), 0.0).x;
+        (
+            text,
+            Point::new(x, layout.plot.y + layout.plot.height + FREQUENCY_BAND * 0.5),
+        )
+    })
+}
+
 /// The places of the octave grid's lines on the axis: one at each doubling
 /// from 40 Hz up to the last below 20 kHz, nine in all (G12).
 pub fn octave_lines() -> impl Iterator<Item = f32> {
     let octaves = (AXIS_HIGH_HZ / AXIS_LOW_HZ).log2();
     (1..).map(move |k| k as f32 / octaves).take_while(|&x| x < 1.0)
+}
+
+/// The places of `face`'s grid lines on the axis: the marked frequencies
+/// under a measured one, so each number stands under its own line, else the
+/// octaves (module-faces.md, The frequency axis).
+pub(crate) fn grid_lines(face: &FaceView) -> Vec<f32> {
+    if face.measured {
+        SPECTRUM_MARKS.iter().map(|&(_, hz)| axis_position(hz)).collect()
+    } else {
+        octave_lines().collect()
+    }
 }
 
 /// Where a face's picture goes: the control buffer's lists, in the order
@@ -869,7 +905,7 @@ pub(crate) struct Picture<'a> {
 }
 
 /// The face's picture, for the control buffer, bottom to top (H3): the
-/// well, the octave grid, each band, each curve with the first output's on
+/// well, the frequency grid, each band, each curve with the first output's on
 /// top, each handle's cutoff line, and each shown handle; and the legend's
 /// line samples. The bands are live values, which already rebuild the
 /// control buffer as lights do, and a band must lie behind the curve it
@@ -969,7 +1005,7 @@ pub(crate) fn build(
         FacePicture::Response => {}
     }
     let plot = layout.plot;
-    for x in octave_lines().filter(|_| full) {
+    for x in grid_lines(face).into_iter().filter(|_| full) {
         let at = layout.at(x, 0.0);
         let width = style.faces.grid_width;
         shapes.push(Shape::new(

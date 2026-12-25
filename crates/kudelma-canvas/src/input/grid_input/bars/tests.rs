@@ -25,6 +25,7 @@ fn scene_of(steps: u8, larger: bool) -> Scene {
         lanes: vec![GridLaneView {
             label: "Partial".into(),
             form: LaneForm::Values,
+            kind: None,
         }],
         across: steps,
         steps,

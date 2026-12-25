@@ -73,7 +73,7 @@ fn c_major() -> Chord {
 #[test]
 fn a_grid_view_follows_its_slot() {
     let (_, widget, spec) = grid("pattern");
-    let view = grid_view(&SEQUENCE, widget, spec, 12);
+    let view = grid_view(&SEQUENCE, widget, spec, 12, &[]);
     let lanes: Vec<_> = view.lanes.iter().map(|l| (l.label.as_str(), l.form)).collect();
     assert_eq!(
         lanes,
@@ -88,7 +88,7 @@ fn a_grid_view_follows_its_slot() {
     for slot in ["pattern", "scale"] {
         let (_, widget, spec) = grid(slot);
         assert_eq!(
-            grid_view(&SEQUENCE, widget, spec, 12).size(),
+            grid_view(&SEQUENCE, widget, spec, 12, &[]).size(),
             SEQUENCE.widget_size(widget),
             "{slot}"
         );
@@ -352,7 +352,7 @@ fn every_grid(registry: &kudelma_core::Registry) -> Vec<(&'static str, GridView)
         .iter()
         .flat_map(|d| {
             d.panel.widgets.iter().filter_map(move |w| match w.kind {
-                kudelma_core::WidgetKind::Grid { spec } => Some((d.id, grid_view(d, w, spec, 12).enlarged())),
+                kudelma_core::WidgetKind::Grid { spec } => Some((d.id, grid_view(d, w, spec, 12, &[]).enlarged())),
                 _ => None,
             })
         })
@@ -368,7 +368,7 @@ fn cut_lane_names(registry: &kudelma_core::Registry) -> Vec<(&'static str, Strin
         .filter(|(_, view)| view.label_units() > 0)
         .flat_map(|(module, view)| {
             (0..view.lanes.len())
-                .filter(|&lane| view.lane_name(lane) != view.lanes[lane].label)
+                .filter(|&lane| view.lane_name(lane) != view.column_name(lane))
                 .map(|lane| (module, view.lanes[lane].label.clone()))
                 .collect::<Vec<_>>()
         })
@@ -442,4 +442,36 @@ fn a_grid_in_a_slot_is_kept_by_the_slots_tile() {
             .any(|w| matches!(w.kind, kudelma_canvas::WidgetViewKind::Grid(_))),
         "the slot's tile draws the grid"
     );
+}
+
+/// Multi-Lane Sequencer's tile has a column that says each row's number and
+/// type, its hover text and its nodes say the type as well, and the core and
+/// the canvas agree on the grid's size (panel-widgets.md, Step grid, What a
+/// lane is for).
+#[test]
+fn a_lane_says_what_it_is_for() {
+    let d = &kudelma_modules::seq::LANES;
+    let (widget, spec) = (d.panel.widgets.iter())
+        .find_map(|w| match w.kind {
+            kudelma_core::WidgetKind::Grid { spec } => Some((w, spec)),
+            _ => None,
+        })
+        .unwrap();
+    let mut values: Vec<f32> = d.params.iter().map(|param| param.default).collect();
+    let kinds = |values: &[f32]| -> Vec<(String, Option<String>)> {
+        let view = grid_view(d, widget, spec, 12, values);
+        assert!(view.says_kinds());
+        assert_eq!(view.size(), d.widget_size(widget));
+        let larger = view.enlarged();
+        assert!(
+            (0..4).all(|lane| larger.lane_name(lane) == view.column_name(lane)),
+            "its larger view has the same column"
+        );
+        view.lanes.into_iter().map(|lane| (lane.label, lane.kind)).collect()
+    };
+    let named = |row: usize, kind: &str| (format!("Row {row}, {kind}"), Some(kind.to_string()));
+    let expected = [named(1, "Gate"), named(2, "Pitch"), named(3, "Value"), named(4, "Gate")];
+    assert_eq!(kinds(&values), expected);
+    values[param_index!(kudelma_modules::seq::LANES, "type1")] = 2.0;
+    assert_eq!(kinds(&values)[0], named(1, "Value"));
 }

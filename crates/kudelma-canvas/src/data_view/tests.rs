@@ -18,6 +18,7 @@ fn lane(label: &str, form: LaneForm) -> GridLaneView {
     GridLaneView {
         label: label.into(),
         form,
+        kind: None,
     }
 }
 

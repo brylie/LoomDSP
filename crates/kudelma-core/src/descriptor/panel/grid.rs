@@ -217,6 +217,10 @@ pub struct LaneChoice {
     pub count: &'static str,
 }
 
+/// Grid units of a tile's column of lane names, where the lanes say what
+/// they are for: a number and a short word, "2 Pitch".
+pub const KIND_UNITS: u8 = 3;
+
 /// One lane of a step grid. Whether it holds gates, values, both, or
 /// chords comes from the slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -234,6 +238,10 @@ pub struct GridLane {
     /// is the root, counted from 0, if one does. The grid marks it at the
     /// parameter's base value.
     pub root: Option<&'static str>,
+    /// The parameter whose choices name what the lane is for, such as
+    /// "Pitch", if one does. The tile then has a column that says each
+    /// lane's number and its choice.
+    pub kind: Option<&'static str>,
 }
 
 impl GridLane {
@@ -245,6 +253,7 @@ impl GridLane {
             length: None,
             playing: None,
             root: None,
+            kind: None,
         }
     }
 
@@ -263,6 +272,12 @@ impl GridLane {
     /// This lane, with its root from the parameter `param`.
     pub const fn root(mut self, param: &'static str) -> Self {
         self.root = Some(param);
+        self
+    }
+
+    /// This lane, named on the tile by the choice the parameter `param` has.
+    pub const fn kind(mut self, param: &'static str) -> Self {
+        self.kind = Some(param);
         self
     }
 }
@@ -366,6 +381,17 @@ impl GridSpec {
         if reach > u8::MAX as u32 { u8::MAX } else { reach as u8 }
     }
 
+    /// Grid units of a tile's column of lane names: [`KIND_UNITS`] where the
+    /// lanes say what they are for, else none (panel-widgets.md, Step grid,
+    /// Lane names).
+    pub const fn kind_units(&self) -> u8 {
+        if self.lanes.len() > 1 && self.lanes[0].kind.is_some() {
+            KIND_UNITS
+        } else {
+            0
+        }
+    }
+
     /// Rows under the cells for the caption: one on a grid of one lane,
     /// whose lane's name is its caption, as a knob's sits under the knob.
     pub const fn caption_rows(&self) -> u8 {
@@ -403,6 +429,7 @@ impl GridSpec {
             // fourth (panel-widgets.md, Step grid, Cells).
             let across = self.across as u32;
             let units = (across * 36 + across.saturating_sub(1) / 4 * 8).div_ceil(UNIT);
+            let units = units + self.kind_units() as u32;
             if units > u8::MAX as u32 { u8::MAX } else { units as u8 }
         } else {
             CELL_UNITS.saturating_mul(self.across)
@@ -684,6 +711,15 @@ impl ModuleDescriptor {
             }
             if lane.label.trim().is_empty() {
                 return Err("each lane of a step grid needs a label");
+            }
+            if let Some(kind) = lane.kind {
+                let named = (self.param_index(kind)).is_some_and(|i| !self.params[i].options.choices.is_empty());
+                if !named || spec.layout != GridLayout::Rows || spec.lanes.len() < 2 {
+                    return Err("a lane's kind is a parameter with named choices, on rows of several lanes");
+                }
+            }
+            if lane.kind.is_some() != spec.lanes[0].kind.is_some() {
+                return Err("every lane of a step grid says its kind, or none does");
             }
             if let Some(length) = lane.length {
                 let fits = self
