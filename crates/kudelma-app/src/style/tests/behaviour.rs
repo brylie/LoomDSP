@@ -452,6 +452,22 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "BACK_IN",
         "how much farther in than the way out the zoom must go to leave icons view: a gesture",
     ),
+    // #1352: the pitch line.
+    behaviour(
+        "crates/kudelma-app/src/faces/pitch_line.rs",
+        "REACH",
+        "how many octaves a pitch line shows each side of its middle C: what the picture means",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/pitch_line.rs",
+        "FURTHEST",
+        "the furthest C an axis is centred on: past every note name",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/pitch_line.rs",
+        "SAME_PLACE",
+        "how close a tick is to a C to take its place: a rounding allowance",
+    ),
     // #1352: the note picture.
     behaviour(
         "crates/kudelma-app/src/faces/notes.rs",

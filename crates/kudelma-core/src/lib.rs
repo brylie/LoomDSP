@@ -245,6 +245,7 @@ pub use descriptor::{Magnitude, ResponsePeaks, ResponseTurns};
 pub use descriptor::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput};
 pub use descriptor::{OutputBands, PortSymbol};
 pub use descriptor::{PanelStatus, PanelText, StatusLine};
+pub use descriptor::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use descriptor::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
 pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};
 pub use descriptor::{WaveCapture, WaveformDraw};

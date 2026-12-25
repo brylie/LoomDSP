@@ -314,6 +314,8 @@ fn the_built_faces_match_their_archetype() {
         (math::CONVERT.id, NumberLine),
         (ui::MACRO.id, NumberLine),
         (phase::WRAP.id, NumberLine),
+        (kudelma_modules::pitch::MATH.id, NumberLine),
+        (kudelma_modules::pitch::QUANTISE.id, NumberLine),
         (phase::PHASE.id, PhaseRing),
         (phase::MIRROR.id, Waveform),
         (phase::SCALE.id, PhaseRing),

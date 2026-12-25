@@ -740,3 +740,89 @@ fn a_zones_labels_stand_still_while_the_dot_moves() {
         assert_eq!(shown_texts(&layout, &picture, &marks), ["-1", "0", "1"], "at {n}%");
     }
 }
+
+/// On a pitch line the input is a hollow dot over the line, with a line down
+/// to the output's dot.
+#[test]
+fn a_raised_dot_drops_to_the_line() {
+    let layout = layout();
+    let live = [
+        LineMark {
+            kind: MarkKind::Drop { from: 0.25 },
+            ..dot(0.5, false)
+        },
+        LineMark {
+            kind: MarkKind::Raised,
+            ..dot(0.25, false)
+        },
+        dot(0.5, true),
+    ];
+    let shapes = marks(&layout, &picture(), &live, true, &DARK);
+    let raised = shapes[1].rect();
+    let line = point(&layout, &picture(), 0, 0.25);
+    assert!((raised[0] + raised[2] * 0.5 - line.x).abs() < 1e-3);
+    assert!((raised[1] + raised[3] * 0.5 - (line.y - RAISED)).abs() < 1e-3);
+    assert!(raised[1] >= layout.area.y, "it stays inside the well");
+    assert_eq!(shapes.len(), 4, "the line, the hollow dot, and the ringed dot");
+}
+
+/// An input past an end is a hollow dot over that end, and its arrow stands
+/// clear of the dot, inside the well.
+#[test]
+fn a_raised_dots_end_arrow_keeps_clear_of_it() {
+    let layout = layout();
+    for (at, end) in [(0.0, End::Low), (1.0, End::High)] {
+        let live = [LineMark {
+            kind: MarkKind::Raised,
+            past: Some(end),
+            ..dot(at, false)
+        }];
+        let shapes = marks(&layout, &picture(), &live, true, &DARK);
+        assert_eq!(shapes.len(), 3, "the hollow dot and the arrow's two arms");
+        let raised = shapes[0].rect();
+        let line = point(&layout, &picture(), 0, at);
+        for arm in &shapes[1..] {
+            // An arm is a turned bar: its middle, and how far it reaches.
+            let [x, y, w, h] = arm.rect();
+            let (middle, reach) = (x + w * 0.5, (LINE.arrow_head + LINE.arrow_width) * 0.5);
+            let clear = (middle - line.x).abs() - reach - raised[2] * 0.5;
+            assert!(clear > 0.0, "{end:?}: {clear}");
+            assert!(middle - reach > layout.well().x && middle + reach < layout.well().x + layout.well().width);
+            assert!(y + h * 0.5 < line.y, "it stands over the line");
+        }
+    }
+}
+
+/// Low and High are plain dots: clearly wider than a tick, and smaller than
+/// the result's own dot, so the result still reads first.
+#[test]
+fn a_small_dot_is_between_a_tick_and_the_result() {
+    let live = [
+        LineMark {
+            kind: MarkKind::Small,
+            ..dot(0.25, false)
+        },
+        dot(0.5, true),
+    ];
+    let shapes = marks(&layout(), &picture(), &live, true, &DARK);
+    let width = |at: usize| shapes[at].rect()[2];
+    assert_eq!(shapes.len(), 3, "the small dot, the ring, and the result's dot");
+    assert!(width(0) >= LINE.tick_width * 4.0, "{}", width(0));
+    assert!(width(0) < width(2), "{} against {}", width(0), width(2));
+}
+
+/// A threshold is drawn clear of the ticks only, so it never reads as one.
+#[test]
+fn a_threshold_keeps_clear_of_the_ticks() {
+    let layout = layout();
+    let shown = |at: f32| {
+        let live = [LineMark {
+            kind: MarkKind::Threshold,
+            ..dot(at, false)
+        }];
+        marks(&layout, &picture(), &live, true, &DARK).len()
+    };
+    assert_eq!(shown(0.25), 1);
+    let near = DARK.faces.line.threshold_gap * 0.5 / layout.plot.width;
+    assert_eq!(shown(0.5 + near), 0);
+}

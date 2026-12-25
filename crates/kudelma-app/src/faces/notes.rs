@@ -59,18 +59,17 @@ impl Around {
             tempo: self.tempo,
             tuning: &self.tuning,
             patch_scale: self.scale,
-            own_scale: own_scale(draw, node),
+            own_scale: own_scale(draw.own_scale, node),
             sample_rate: self.sample_rate,
             held: None,
         }
     }
 }
 
-/// The module's own scale, with every note in until its slot is edited.
-fn own_scale(draw: &NotesDraw, node: &Node) -> Scale {
-    let slot = draw
-        .own_scale
-        .and_then(|name| node.descriptor.data.iter().position(|data| data.name == name));
+/// The module's own scale, in data slot `slot`, with every note in until the
+/// slot is edited.
+pub(super) fn own_scale(slot: Option<&str>, node: &Node) -> Scale {
+    let slot = slot.and_then(|name| node.descriptor.data.iter().position(|data| data.name == name));
     let bits = match slot.and_then(|slot| node.data(slot)) {
         Some(kudelma_core::SlotData::Pattern(pattern)) => crate::chord_lists::own_bits(pattern),
         _ => u64::MAX,

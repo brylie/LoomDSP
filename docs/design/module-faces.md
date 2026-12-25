@@ -507,6 +507,23 @@ A number line shows values now on an axis in the ports' units. Arithmetic faces 
 | Convert | "Convert, Pitch to Hz mode. In 0.100, out 523 Hz." |
 | Phase Wrap and Fold | "Phase Wrap and Fold, Fold mode. In 1.37, output phase 0.63." |
 
+### The pitch line
+
+**Status:** Agreed (Brylie, 2026-12-06 and 2026-12-24, [#1352](https://github.com/brylie/Kudelma/issues/1352)), for Pitch Quantiser and Pitch Math.
+
+A pitch line is a number line on the pitch axis, whose ticks are the notes the module can land on.
+
+- **The axis** is two octaves wide, with a C in its middle and at each end, and each C named, as "C4". It is centred on the C nearest to the input, and stays there while the input is on it. When the input passes an end, the axis moves to the C nearest to it. *Why it does not follow:* an axis that slides under a slow glide makes the notes look as if they move. *Why not the port's whole range:* over ten octaves a semitone is about a pixel.
+- **The ticks** are the notes of the scale the module follows, the patch's or its own, in the patch's tuning. An empty scale has none. A C keeps its tick and its name when the scale lacks it.
+- **Pitch Quantiser.** The input is a hollow dot over the line, and the output the ringed dot on it, joined by a short line. A small, dim tick over the line shows how far the input must go before the note moves. It is left out within 3 px of a tick. In On trigger mode the joining line and that tick go, because the output waits for a trigger. The axis follows the input, so there the held output can be past an end. An input more than an octave past the furthest axis, whose middle is ten octaves from C4, has its dot over that end, with an arrow pointing out on the dot's inner side (`a_raised_dots_end_arrow_keeps_clear_of_it`).
+- **Pitch Math.** The input is a hollow dot on the line, and an arrow walks to the result. With Spread above 0, Low and High are two small dots either side of the result. They are drawn under it, so its dot always reads as filled, and one past an end of the line is left out (`the_pair_is_under_the_result`, `a_pair_past_the_end_is_left_out`). A Spread under about 110 cents is hidden by the result's ring; the knob shows it.
+- **Its settings now** decide the pair and the mode, so an assignment moves them in the picture as it does in the sound.
+- **It has no handle.** Every setting of Pitch Math but Spread is a whole number, and Spread is at most half an octave each way.
+- **More than one voice**, a value past an end, and reduced motion are as on every number line.
+- **Its spoken lines:** "Pitch Quantiser, Continuous mode. In C4 plus 32 cents, out C4." and "Pitch Math. C4 to G4. Low minus 10 cents, high plus 10 cents."
+
+**Pitch Constant** has no face. Beside its semitones it reads the pitch as a note name, "E4" or "E4 +20¢".
+
 ### Divide near zero
 
 **Status:** Implemented with [#947](https://github.com/brylie/LoomDSP/issues/947); Agreed at the M2.5 plan sign-off, 2026-11-30.

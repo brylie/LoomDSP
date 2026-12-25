@@ -51,6 +51,9 @@ pub(super) struct Case {
     pub(super) hover: Option<&'static str>,
     /// An input held at a value by a Constant, so a readout shows it.
     pub(super) held: Option<(&'static str, f32)>,
+    /// An input an LFO is cabled into. The cell is played, so the input
+    /// moves away from where it began.
+    pub(super) swept: Option<&'static str>,
     /// The cell's zoom; `None` keeps the sheet's default for a case.
     pub(super) zoom: Option<f32>,
     /// Other modules in the patch, drawn in no cell.
@@ -81,6 +84,7 @@ impl Case {
             armed: None,
             hover: None,
             held: None,
+            swept: None,
             zoom: None,
             companions: &[],
             driven: false,
@@ -118,6 +122,12 @@ impl Case {
     /// The case with `input` held at `value`.
     const fn holding(mut self, input: &'static str, value: f32) -> Self {
         self.held = Some((input, value));
+        self
+    }
+
+    /// The case with an LFO cabled into `input`, played.
+    const fn swept(mut self, input: &'static str) -> Self {
+        self.swept = Some(input);
         self
     }
 
@@ -169,7 +179,7 @@ use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc, phase,
-    route, seq, time, transport,
+    pitch, route, seq, time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -501,8 +511,21 @@ const LANES: &[Case] = &[Case::of(
 )
 .driven()];
 
+/// Pitch Quantiser's cases: a pitch past each end of the line. In On
+/// trigger mode the held output is left behind by its input, and an input
+/// past the furthest axis is held at its end (module-faces.md, The pitch
+/// line).
+const PITCH_QUANTISER: &[Case] = &[
+    Case::of(
+        "On trigger, an LFO into In: the held note is past the end",
+        &[("mode", Choice("On trigger"))],
+    )
+    .swept("in"),
+    Case::of("In 12 octaves up: both past the end", &[]).holding("in", 1.2),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 40] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 41] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
@@ -536,6 +559,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 40] = [
     (&phase::SPLIT, PHASE_SPLIT),
     (&phase::MIRROR, PHASE_MIRROR),
     (&phase::COUPLED, COUPLED),
+    (&pitch::QUANTISE, PITCH_QUANTISER),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),

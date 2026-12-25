@@ -20,7 +20,7 @@ use kudelma_canvas::{
 use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output};
 use kudelma_modules::lfo::LFO;
 use kudelma_modules::transport;
-use kudelma_patch::{NoLibrary, Patch, PatchModulation, PatchModule};
+use kudelma_patch::{NoLibrary, Patch, PatchCable, PatchModulation, PatchModule};
 use kudelma_style::measure::Vision;
 use kudelma_ui_core::{Event, Point, PointerButton, PointerEvent, Rect, Size, TextMeasure, Vector};
 use std::collections::BTreeSet;
@@ -908,7 +908,7 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() || case.driven || case.in_major {
+            let patch = if case.assigned.is_some() || case.swept.is_some() || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -1222,6 +1222,18 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if let Some(input) = case.swept {
+        module
+            .inputs
+            .iter()
+            .find(|port| port.name == input)
+            .ok_or_else(|| unknown(&format!("no input {input}")))?;
+        with_lfo(&mut patch, []);
+        patch.cables.push(PatchCable {
+            from: (sources::FIRST, output!(LFO, "out").name().to_owned()),
+            to: (MODULE, input.to_owned()),
+        });
     }
     if case.in_major {
         let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");

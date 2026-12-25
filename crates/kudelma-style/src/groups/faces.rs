@@ -228,6 +228,14 @@ crate::group! {
         /// result reads apart from the inputs by form, not colour alone
         /// (WCAG 2.2, SC 1.4.1; #947 fixes, item 3).
         output_dot: Size,
+        /// The side of a small dot beside the result, as Pitch Math's pair:
+        /// smaller than the result's own dot, and wider than a tick.
+        small_dot: Size,
+        /// How far over its line a pitch line's input dot stands: layout.
+        raised: Size,
+        /// How close a pitch line's threshold may come to a tick before it
+        /// is left out: layout.
+        threshold_gap: Size,
         /// An arrow's width: A solid, B dashed (G24).
         arrow_width: Stroke,
         /// An arrow head's arm, and the arrow at an axis's end that says a

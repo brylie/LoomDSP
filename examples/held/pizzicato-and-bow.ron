@@ -48,7 +48,7 @@ Patch(
             ]),
         }, position: Some((520.0, 520.0))),
         PatchModule(id: 7, kind: "core.level.depth-offset@1", label: Some("Root as pitch"), params: {"depth": 0.2}, position: Some((1520.0, 280.0))),
-        PatchModule(id: 8, kind: "core.pitch.math@1", label: Some("Cello pitch"), params: {"octave": -2.0}, position: Some((2560.0, 920.0))),
+        PatchModule(id: 8, kind: "core.pitch.math@1", label: Some("Cello pitch"), params: {"octave": -2.0}, position: Some((2560.0, 960.0))),
         PatchModule(id: 9, kind: "core.seq.melody-chain@1", label: Some("Violin line"), params: {"style": "Song", "steps": 4.0, "lowest": 9.0, "span": 17.0, "seed": 4.0, "length": 0.95}, position: Some((1520.0, 1240.0))),
         PatchModule(id: 10, kind: "core.mod.lfo@1", label: Some("Vibrato"), params: {"rate": 5.6}, position: Some((520.0, 0.0))),
         PatchModule(id: 11, kind: "core.level.depth-offset@1", label: Some("Vibrato depth"), params: {"depth": 0.002}, ranges: {"depth": (-0.01, 0.01)}, position: Some((1520.0, 0.0))),
@@ -57,7 +57,7 @@ Patch(
             "pattern": Pattern(lanes: [
                 Steps(on: [0, 2, 5], values: [0.0, 0.0, 0.2917, 0.2917, 0.2917, 0.125]),
             ]),
-        }, position: Some((2560.0, 1260.0))),
+        }, position: Some((2560.0, 1340.0))),
         PatchModule(id: 14, kind: "core.acoustic.string-section@1", label: Some("Violas"), params: {"technique": "Legato", "players": "3", "mute": 0.2}, position: Some((2560.0, 0.0))),
         PatchModule(id: 15, kind: "core.acoustic.string-section@1", label: Some("Cellos"), params: {"instrument": "Cello", "technique": "Pizzicato", "players": "4"}, position: Some((3620.0, 1280.0))),
         PatchModule(id: 16, kind: "core.acoustic.bowed-string@1", label: Some("Violin"), params: {"instrument": "Violin"}, position: Some((3620.0, 240.0))),
