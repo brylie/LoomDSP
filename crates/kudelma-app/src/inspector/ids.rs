@@ -73,6 +73,15 @@ pub(crate) fn display(parent: &UiId, kind: &'static str, name: &str) -> UiId {
     part(parent, DISPLAYS).with(kind).with(name)
 }
 
+/// The UI ID of a whole crossing grid's row at the top of **Parameters**,
+/// inside `parent`, by the grid's key: `inspector/8/grids/crossings`.
+pub(crate) fn grid_row(parent: &UiId, key: &str) -> UiId {
+    part(parent, GRIDS).with(key)
+}
+
+/// The key of the group of whole grid rows.
+pub(crate) const GRIDS: &str = "grids";
+
 /// The key of the **Displays** group.
 pub(crate) const DISPLAYS: &str = "displays";
 

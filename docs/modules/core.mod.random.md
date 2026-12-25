@@ -69,7 +69,7 @@ Patch(
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 2, kind: "core.phase.ratio@1", params: {"multiply": 4}),
         PatchModule(id: 4, kind: "core.mod.random@1", params: {"mode": "Walk", "low": -0.2, "high": 0.2, "walk_size": 0.3, "glide": 0.05}),
-        PatchModule(id: 5, kind: "core.osc.sine@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "core.io.audio-out@1"),
     ],

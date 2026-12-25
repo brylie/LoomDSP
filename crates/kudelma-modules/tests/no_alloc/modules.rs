@@ -98,14 +98,24 @@ fn a_gate_shaper_burst_never_allocates() {
     let c = &mut parts.controller;
     let pitch = c.add_module(&phase::PHASE).unwrap();
     c.set(pitch, param!(phase::PHASE, "octave"), 5.5).unwrap();
-    let edges = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(pitch, output!(phase::PHASE, "phase"), edges, input!(osc::SINE, "phase"))
-        .unwrap();
+    let edges = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        pitch,
+        output!(phase::PHASE, "phase"),
+        edges,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     let lfo = c.add_module(&lfo::LFO).unwrap();
     c.set(lfo, param!(lfo::LFO, "shape"), 3.0).unwrap();
     let shaper = c.add_module(&gate::SHAPER).unwrap();
-    c.connect_ports(edges, output!(osc::SINE, "out"), shaper, input!(gate::SHAPER, "gate"))
-        .unwrap();
+    c.connect_ports(
+        edges,
+        output!(osc::OSCILLATOR, "out"),
+        shaper,
+        input!(gate::SHAPER, "gate"),
+    )
+    .unwrap();
     c.set(shaper, param!(gate::SHAPER, "length_mode"), 2.0).unwrap();
     c.set(shaper, param!(gate::SHAPER, "delay"), 2.0).unwrap();
     c.assign(
@@ -164,7 +174,7 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
         .map(|(id, _)| id)
         .expect("sine.ron has an audio-out");
     let lfo_phase = c.add_module(&phase::PHASE).unwrap();
-    let lfo = c.add_module(&osc::SINE).unwrap();
+    let lfo = c.add_module(&osc::OSCILLATOR).unwrap();
     let lfo_scale = c.add_module(&level::SCALE).unwrap();
     let delay = c.add_module(&time::DELAY).unwrap();
     let allpass = c.add_module(&time::ALLPASS).unwrap();
@@ -173,11 +183,16 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
         lfo_phase,
         output!(phase::PHASE, "phase"),
         lfo,
-        input!(osc::SINE, "phase"),
+        input!(osc::OSCILLATOR, "phase"),
     )
     .unwrap();
-    c.connect_ports(lfo, output!(osc::SINE, "out"), lfo_scale, input!(level::SCALE, "in"))
-        .unwrap();
+    c.connect_ports(
+        lfo,
+        output!(osc::OSCILLATOR, "out"),
+        lfo_scale,
+        input!(level::SCALE, "in"),
+    )
+    .unwrap();
     // Feed the sine voice through the delay line and all-pass in series, with
     // audio-rate time modulation on both.
     c.connect_ports(voice, output!(level::AMP, "out"), delay, input!(time::DELAY, "in"))
@@ -407,7 +422,8 @@ fn voice_assigner_never_allocates_at_eight_voices() {
     c.set(assign, param!(voice::ASSIGN, "voices"), 8.0).unwrap();
     c.set(assign, param!(voice::ASSIGN, "mode"), 0.0).unwrap();
     c.set(assign, param!(voice::ASSIGN, "unison"), 2.0).unwrap();
-    let saw = c.add_module(&osc::SAW).unwrap();
+    let saw = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.set(saw, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
     let merge = c.add_module(&voice::MERGE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     for (from, to) in [
@@ -419,9 +435,14 @@ fn voice_assigner_never_allocates_at_eight_voices() {
     ] {
         c.connect_ports(note, from, assign, to).unwrap();
     }
-    c.connect_ports(assign, output!(voice::ASSIGN, "pitch"), saw, input!(osc::SAW, "pitch"))
-        .unwrap();
-    c.connect_ports(saw, output!(osc::SAW, "out"), merge, input!(voice::MERGE, "in"))
+    c.connect_ports(
+        assign,
+        output!(voice::ASSIGN, "pitch"),
+        saw,
+        input!(osc::OSCILLATOR, "pitch"),
+    )
+    .unwrap();
+    c.connect_ports(saw, output!(osc::OSCILLATOR, "out"), merge, input!(voice::MERGE, "in"))
         .unwrap();
     c.connect_ports(
         assign,
@@ -1112,5 +1133,44 @@ fn note_sources_never_allocate_with_full_lists() {
         let frames = [1, 77, 128, 512][i % 4];
         // Audio thread: no allocation allowed.
         on_audio_thread(|| parts.engine.process(&mut left[..frames], &mut right[..frames]));
+    }
+}
+
+/// A change of an Oscillator's shape allocates nothing, on its own and
+/// under hard sync: each shape in turn, and one that turns back inside the
+/// fade.
+#[test]
+fn changing_an_oscillators_shape_does_not_allocate() {
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let c = &mut parts.controller;
+    let wave = c.add_module(&osc::OSCILLATOR).unwrap();
+    let synced = c.add_module(&osc::OSCILLATOR).unwrap();
+    let master = c.add_module(&phase::PHASE).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(
+        master,
+        output!(phase::PHASE, "phase"),
+        synced,
+        input!(osc::OSCILLATOR, "sync"),
+    )
+    .unwrap();
+    for from in [wave, synced] {
+        c.connect_ports(from, output!(osc::OSCILLATOR, "out"), out, input!(io::AUDIO_OUT, "in"))
+            .unwrap();
+    }
+    c.commit().unwrap();
+    let mut left = [0.0; 128];
+    let mut right = [0.0; 128];
+    for shape in [1.0, 2.0, 3.0, 0.0, 3.0, 0.0] {
+        for module in [wave, synced] {
+            parts
+                .controller
+                .set(module, param!(osc::OSCILLATOR, "shape"), shape)
+                .unwrap();
+        }
+        // 128 frames is about half a fade.
+        for _ in 0..if shape == 3.0 { 1 } else { 4 } {
+            on_audio_thread(|| parts.engine.process(&mut left, &mut right));
+        }
     }
 }

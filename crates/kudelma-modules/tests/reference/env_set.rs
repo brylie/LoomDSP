@@ -208,6 +208,9 @@ fn envelope_loop() {
     // in a looped cycle, and falls for good at 7_200.
     let edges = [(480, 560), (600, 1_380), (1_420, 4_000), (4_100, 7_200)];
     Harness::new(&env::ENVELOPE)
+        // Curve 0, the shape these references were made with; a new
+        // envelope starts at 0.5.
+        .param(param!(env::ENVELOPE, "curve"), 0.0)
         .seconds(0.25)
         .input(
             input!(env::ENVELOPE, "gate"),

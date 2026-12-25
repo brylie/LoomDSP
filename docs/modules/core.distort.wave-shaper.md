@@ -117,7 +117,7 @@ Patch(
     metadata: Metadata(name: "Warm Bass"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1", params: {"octave": -1.0}),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw", "octave": -1.0}),
         PatchModule(id: 3, kind: "core.distort.wave-shaper@2", params: {"drive": 0.5, "bias": 0.15}),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"release": 0.15}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.5}),

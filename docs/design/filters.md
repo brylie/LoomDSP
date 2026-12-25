@@ -59,7 +59,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 | `feedback` (input) | Feedback | modulation | 0 | Adds to Feedback as a share (ADR-0076): +0.1 adds 10 points. Peaks only. The [String model](sound-source-built-ins.md#string-model-mt-src-10) drives it and its makeup gain from one value. |
 | `out` (output) | Out | audio | | |
 | `form` | Form | Peaks, Notches | Peaks | Choice. |
-| `frequency` | Frequency | 20 Hz to 5 kHz | 220 Hz | Logarithmic. The fundamental of the harmonic series. |
+| `frequency` | Frequency | 20 Hz to 5 kHz | 261.63 Hz, middle C to within 0.03 cents | Logarithmic. The fundamental of the harmonic series. *Why middle C:* pitch 0 is middle C everywhere else, so a new comb is in tune with a new oscillator. |
 | `feedback` | Feedback | -1 to 1 | 0.9 | Shown in Peaks. Shown as a percent. The loop's own gain, held to ±0.99 inside the loop (rule 19). |
 | `depth` | Depth | 0 to 1 | 1 | Shown in Notches. Shown as a percent. How deep the notches are; at 1 they reach silence. |
 | `damping` | Damping | 0 to 1 | 0 | Shown as a percent. Darkens the delayed path, so high harmonics fade first. |
@@ -73,7 +73,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 17. **The delay reads between samples** with `DelayLine` and `Interpolation::Lagrange6`, so a fractional `M` tunes the comb exactly. The line holds `f_s / 20 Hz` samples plus the reader's margin, allocated in `new`. The reader needs at least three samples of delay, so the tuned frequency, after the jack, is held to at most `f_s / 3` (16 kHz at 48 kHz). Near `f_s / 3` the damping filter's compensation runs out of line delay, so Damping pulls the tuning flat there, about -130 cents at Damping 1. The knob stops at 5 kHz, where a comb's first few harmonics still sound as a pitch.
 18. **Damping is a one-pole low-pass** on the delayed path, `D(z) = (1 - p) / (1 - p z⁻¹)` with the pole `p = 0.9 × damping`. At 0 it is exactly the identity, so the comb is undamped; at 1 the top octaves fade within a few periods. Its gain at DC is 1. Its phase delay at the comb's lowest peak or notch (`f`, or `f / 2` where the series sits on the odd harmonics of `f / 2`) is subtracted from the line's delay, so the loop's whole delay there is exactly `f_s / f` and the comb stays in tune as it darkens. The higher harmonics drift a little sharp, as a real string's do with damping. From first principles. With Damping and Feedback near 1, it is the plucked-string model's loop.
 19. **Bound:** in Peaks the magnitude never passes 1 at any frequency, so the output is never louder than the input's peak level by more than the transient of a change. Feedback is saved -1 to 1, a share with a sign (naming rule 1), and held to ±0.99 inside the loop, so the loop always decays. Between 0.99 and 1 the knob changes nothing. What Peaks writes to its line passes the Delay's soft limit (`echo::bend`), exact up to 4 (+12 dBFS) and never past 8, so a huge input rings down from a normal level instead of holding the guard's limit (rule 5). The output itself is not limited, and a normal input never reaches the knee, so below it the comb is exactly linear.
-20. **Face:** none yet; it takes the Response curve, from `comb::magnitude_db`. **Spoken line:** "Comb Filter, peaks at 220 Hz. Feedback 90%."
+20. **Face:** none yet; it takes the Response curve, from `comb::magnitude_db`. **Spoken line:** "Comb Filter, peaks at 261.63 Hz. Feedback 90%."
 
 ## Low-Pass Gate (MT-FILTER-06)
 

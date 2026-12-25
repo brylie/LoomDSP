@@ -43,6 +43,7 @@ const _: () = {
     is_send::<hard_sync::Synced>();
     is_send::<oscillator::Pulse>();
     is_send::<oscillator::Saw>();
+    is_send::<oscillator::Shaped>();
     is_send::<oscillator::Triangle>();
     is_send::<phase::Phasor>();
     is_send::<pitch_shift::Intervals>();

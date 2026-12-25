@@ -81,5 +81,5 @@ Patch(
 
 ## See also
 
-- [Sine](core.osc.sine.md)
+- [Oscillator](core.osc.oscillator.md)
 - [Noise](core.osc.noise.md)

@@ -404,6 +404,13 @@ crate::group! {
         readout_strip: Size,
         /// The arrow's left edge, in from the box's right edge.
         arrow_inset: Spacing,
+        /// A two-way box's pips, in place of a list's arrow and centred where
+        /// it is: each pip's diameter (panel-widgets.md, Two-way box).
+        two_way_pip: Size,
+        /// The gap between a two-way box's two pips.
+        two_way_pip_gap: Spacing,
+        /// The ring of the pip that is not chosen.
+        two_way_pip_ring: Stroke,
         /// A light's radius.
         light: Size,
         /// A light's ring, all of it that shows while it is dark.

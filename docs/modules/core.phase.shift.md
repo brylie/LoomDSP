@@ -60,8 +60,8 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.phase.generator@1"),
         PatchModule(id: 2, kind: "core.phase.shift@1", params: {"offset": 0.25}),
-        PatchModule(id: 3, kind: "core.osc.sine@1"),
-        PatchModule(id: 4, kind: "core.osc.sine@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Sine")),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 5, kind: "core.mix.mixer@1"),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 7, kind: "core.io.audio-out@1"),

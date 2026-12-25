@@ -1,6 +1,8 @@
 use super::*;
 use kudelma_modules::{display, fx, osc, phase, time};
 
+mod words;
+
 fn modules() -> Vec<&'static ModuleDescriptor> {
     kudelma_modules::registry().iter().collect()
 }
@@ -40,12 +42,12 @@ fn family_and_category_names_both_match() {
             .iter()
             .any(|d| d.id == time::DELAY.id)
     );
-    assert!(search(&all, "oscillator").iter().any(|d| d.id == osc::SINE.id));
+    assert!(search(&all, "oscillator").iter().any(|d| d.id == osc::OSCILLATOR.id));
 }
 
 #[test]
 fn a_name_that_starts_with_the_query_comes_first() {
-    assert_eq!(search(&modules(), "saw")[0].id, osc::SAW.id);
+    assert_eq!(search(&modules(), "saw")[0].id, osc::OSCILLATOR.id);
     // "Phase Generator", "Phase Mirror", "Phase Ratio", and the others begin with
     // "phase" as a whole word, and sort after it by name. "Phaser" only
     // starts with it, so it comes after them all.
@@ -90,11 +92,23 @@ fn a_word_in_the_name_ranks_above_a_match_elsewhere() {
 #[test]
 fn every_query_word_must_match() {
     let found = search(&modules(), "osc saw");
-    assert_eq!(ids(&found), [osc::SAW.id]);
+    assert_eq!(ids(&found), [osc::OSCILLATOR.id]);
     // "pink" is in Noise's description only; the Chaotic source also says
     // "noise", so the second word must be one only Noise has.
     let found = search(&modules(), "oscillator pink");
     assert_eq!(ids(&found), [osc::NOISE.id]);
+}
+
+/// A player looking for ping-pong finds the Delay, whose Ping-pong knob
+/// bounces the repeats between the sides.
+#[test]
+fn ping_pong_finds_the_delay() {
+    for query in ["ping", "ping-pong", "Ping-pong"] {
+        assert!(
+            ids(&search(&modules(), query)).contains(&fx::delay::DELAY.id),
+            "{query}"
+        );
+    }
 }
 
 #[test]
@@ -121,7 +135,7 @@ fn enter_adds_the_highlighted_module_at_the_snapped_point() {
     let _ = browser.update(Message::Query("saw".into()));
     match browser.update(Message::Submit).0 {
         Outcome::Add(d, at) => {
-            assert_eq!(d.id, osc::SAW.id);
+            assert_eq!(d.id, osc::OSCILLATOR.id);
             // The nearest grid corner to the pointer.
             let g = kudelma_canvas::GRID;
             assert_eq!(at, Point::new(5.0 * g, 1.0 * g).into());

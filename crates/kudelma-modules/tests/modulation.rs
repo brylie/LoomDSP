@@ -933,12 +933,16 @@ fn depth_zero_added_during_a_glide_continues_the_glide() {
                 phase,
                 output!(phase::PHASE, "phase"),
                 rig.sink,
-                input!(osc::PULSE, "phase"),
+                input!(osc::OSCILLATOR, "phase"),
             )
             .unwrap();
+        rig.parts
+            .controller
+            .set(rig.sink, param!(osc::OSCILLATOR, "shape"), 3.0) // Pulse
+            .unwrap();
     };
-    let turn = Turn::new(param!(osc::PULSE, "width"), 0.2, 0.8);
-    let run = |assign| glide_with_depth_zero(&turn, output!(osc::PULSE, "out"), phase, assign);
+    let turn = Turn::new(param!(osc::OSCILLATOR, "width"), 0.2, 0.8);
+    let run = |assign| glide_with_depth_zero(&turn, output!(osc::OSCILLATOR, "out"), phase, assign);
     assert_close(&run(true), &run(false), 1e-4);
 }
 

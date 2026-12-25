@@ -172,6 +172,9 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
                 key: key as u8,
             }]
         }
+        (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::TwoWay { .. }) => {
+            set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
+        }
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::Button) => {
             vec![CanvasEvent::ButtonPressed { module, widget: index }]
         }

@@ -164,6 +164,8 @@ pub struct Envelope {
     /// The mode the current decay or sustain belongs to, so a mode change
     /// can move its end without a jump.
     held_mode: Mode,
+    /// Whether the last frame was the envelope's end ([`Self::ended`]).
+    ended: bool,
 }
 
 impl Envelope {
@@ -180,6 +182,7 @@ impl Envelope {
             carry: Carry::Nothing,
             gate_was_high: false,
             held_mode: Mode::Adsr,
+            ended: false,
         }
     }
 
@@ -194,12 +197,22 @@ impl Envelope {
         self.carry = Carry::Nothing;
         self.gate_was_high = false;
         self.held_mode = Mode::Adsr;
+        self.ended = false;
     }
 
     /// The output level.
     #[inline]
     pub fn level(&self) -> f32 {
         self.level
+    }
+
+    /// Whether the envelope ended on the last frame: the frame its level
+    /// reached 0 at the end of its release, or of its decay in AD. A looped
+    /// pass that falls to 0 ends too. A fall that a new gate caught in a
+    /// delay does not (docs/design/envelope.md, End).
+    #[inline]
+    pub fn ended(&self) -> bool {
+        self.ended
     }
 
     /// Where the envelope is: 0 at idle, else its stage's number plus how
@@ -357,6 +370,7 @@ impl Envelope {
             self.release();
         }
         self.gate_was_high = gate;
+        self.ended = false;
         self.change_mode(gate, mode);
 
         // A delay or hold that has run its frames hands over to the next
@@ -408,6 +422,9 @@ impl Envelope {
                     // A change of mode has already moved the decay to the
                     // new mode's end, so `held_mode` is `mode` here.
                     if self.decay_step(decay, sustain, k) {
+                        // In ADSR only a looped pass can end here: with no
+                        // loop, the release is still to come.
+                        self.ended = self.level == 0.0 && (mode == Mode::Ad || (gate && looping));
                         if gate && looping {
                             // Loop: the attack starts again from here. Hold
                             // repeats; the delay does not.
@@ -429,6 +446,7 @@ impl Envelope {
                 Stage::Release => {
                     if self.release_step(release, k) {
                         self.stage = Stage::Idle;
+                        self.ended = true;
                     }
                 }
             }
