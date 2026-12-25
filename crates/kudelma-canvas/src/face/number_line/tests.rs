@@ -211,6 +211,34 @@ fn a_number_gives_way_to_the_handle_over_it() {
     assert_eq!(shown(0.75), ["\u{2212}1", "0", "1"]);
 }
 
+/// The input's dot and its link stand on the ruler above the numbers, so they
+/// hide none of the output's: both end numbers stay with the input at either
+/// end.
+#[test]
+fn the_inputs_dot_hides_no_number_of_the_output() {
+    let layout = layout();
+    for from in [0.0, 0.05, 0.5, 0.95, 1.0] {
+        let link = LineMark {
+            kind: MarkKind::Link { from },
+            ruler: 1,
+            ..dot(0.5, false)
+        };
+        let input = LineMark {
+            ruler: 0,
+            ..dot(from, false)
+        };
+        let output = LineMark {
+            ruler: 1,
+            ..dot(0.5, true)
+        };
+        let (picture, marks) = (scale(0.5), [link, input, output]);
+        let shown: Vec<&str> = shown_tick_labels(&layout, &picture, None, &marks)
+            .map(|(text, _)| text)
+            .collect();
+        assert_eq!(shown, ["\u{2212}1", "1"], "the input at {from}");
+    }
+}
+
 /// The arrow of a value past an end keeps clear of a handle that hangs
 /// there, and stays inside the well.
 #[test]

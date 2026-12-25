@@ -618,6 +618,8 @@ const SCALE: &[Case] = &[
     )
     .holding("in", 0.5),
     Case::of("Offset 0.3, input 0.5", &[("offset", Number(0.3))]).holding("in", 0.5),
+    Case::of("Depth 0.1, input \u{2212}0.9", &[("depth", Number(0.1))]).holding("in", -0.9),
+    Case::of("Depth 0.1, input 0.9", &[("depth", Number(0.1))]).holding("in", 0.9),
 ];
 
 /// Mute's cases: a cable in the gate decides, against the button's own value
