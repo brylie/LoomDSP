@@ -131,13 +131,14 @@ fn a_slow_spacing_reads_as_tremolo() {
 }
 
 /// With a cable the side stems keep their spacing, dashed; the handle moves
-/// up and down only; and no word names Frequency.
+/// up and down only; the row under the axis says what sets the spacing now;
+/// and no word names Frequency.
 #[test]
 fn a_cable_takes_the_spacing_away() {
     let value = at(100.0, 1.0, true);
     assert!(picture(&value).unknown);
     assert_eq!(picture(&value).sides, picture(&at(100.0, 1.0, false)).sides);
-    assert_eq!(picture(&value).under, "");
+    assert_eq!(picture(&value).under, CABLE_SPACING);
     assert_eq!(value.still, [0]);
     assert!(value.line.contains(CABLED), "{}", value.line);
     assert!(!value.line.to_lowercase().contains("frequency"), "{}", value.line);

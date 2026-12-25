@@ -12,6 +12,10 @@ const TREMOLO_HZ: f32 = 20.0;
 /// The words under the axis while Frequency sets the spacing.
 const SPACING: &str = "\u{2190} Frequency sets the spacing \u{2192}";
 
+/// The words under the axis while a cable plays in the modulator's place, so
+/// a player sees why the handle no longer moves the stems apart.
+const CABLE_SPACING: &str = "\u{2190} Modulator sets the spacing \u{2192}";
+
 /// The sentence for a cable in the modulator's place.
 const CABLED: &str = "Modulator from a cable.";
 
@@ -88,7 +92,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: 
     parts.push(format!("{}.", settings.join(", ")));
     let under = if cabled {
         parts.push(CABLED.to_string());
-        String::new()
+        CABLE_SPACING.to_string()
     } else if tremolo {
         parts.push(format!("Tremolo {hz}."));
         format!("Tremolo {hz}")
