@@ -19,7 +19,6 @@
 
 use super::{View, canvas_id};
 use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, list_id, piece_id, pieces, tile_id};
-use crate::clip::Hold;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use kudelma_canvas::{
     CanvasList, CanvasTyped, CanvasView, ControlPart, FocusedCell, GridAttribute, GridView, LaneForm, WidgetViewKind,
@@ -777,47 +776,8 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => {
             Access::new(role, detail.name.clone())
         }
-        WidgetViewKind::Meter { .. } => {
-            // The number its text says, never the stored level: the tree
-            // does not work the mapping out a second time. Text with no
-            // single number in it is said as words only (rule 21).
-            if widget.clip {
-                description =
-                    Some(description.map_or_else(|| "clipped".to_string(), |level| format!("{level}, clipped")));
-            }
-            let mut access = Access::new(Role::Meter, detail.name.clone());
-            // With its light off and no peak there is nothing to reset.
-            if detail.resets_clip && (widget.clip || widget.hold != Hold::NO_PEAK) {
-                access = access.action(Action::Click);
-            }
-            match detail.reading.filter(|reading| reading.value.is_finite()) {
-                Some(reading) => access.value(Value::Number {
-                    value: f64::from(reading.value),
-                    min: f64::from(reading.min),
-                    max: f64::from(reading.max),
-                    step: None,
-                }),
-                None => access,
-            }
-        }
-        // The words of its hover text: what it measures, then its peak
-        // (module-faces.md, The meter in a port row). It has two bars and so
-        // no single number, and says its words as every stereo meter does. A
-        // meter always says something, so with no peak it says that.
-        WidgetViewKind::PortMeter { .. } => {
-            description = Some(if widget.text.is_empty() {
-                "No peak yet.".to_string()
-            } else {
-                widget.text.clone()
-            });
-            let access = Access::new(Role::Meter, detail.name.clone());
-            // With its light off and no peak there is nothing to reset.
-            if detail.resets_clip && (widget.clip || widget.hold != Hold::NO_PEAK) {
-                access.action(Action::Click)
-            } else {
-                access
-            }
-        }
+        WidgetViewKind::Meter { .. } => meter::panel(widget, detail, &mut description),
+        WidgetViewKind::PortMeter { .. } => meter::port_row(widget, detail, &mut description),
         // A readout's text is its value, and it has no label of its own: an
         // adapter gives a label node's label in place of its value
         // (`accesskit_macos` 0.27.2, `label_is_exposed_in_value`), so the
@@ -1782,6 +1742,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
 mod axis;
 mod crossings;
 mod level;
+mod meter;
 
 #[cfg(test)]
 mod tests;

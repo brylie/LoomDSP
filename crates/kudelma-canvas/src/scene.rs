@@ -969,37 +969,12 @@ impl ModuleView {
             .find(|&i| !self.panel.widgets[i].is_control() && self.widget_bounds(i).is_some_and(|b| b.contains(point)))
     }
 
-    /// The meter with a clip light under a world point, by widget index.
-    pub fn clip_meter_at(&self, point: Point) -> Option<usize> {
-        self.display_at(point).filter(|&i| {
-            matches!(
-                self.panel.widgets[i].kind,
-                WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::PortMeter { .. }
-            )
-        })
-    }
-
     /// The face under a world point, by widget index: a double-click there
     /// is the face's own where its archetype gives one, as Divide's reset
     /// of its counts is (module-faces.md, A face as a focus stop).
     pub fn face_at(&self, point: Point) -> Option<usize> {
         self.display_at(point)
             .filter(|&i| matches!(self.panel.widgets[i].kind, WidgetViewKind::Face(_)))
-    }
-
-    /// The meter whose clip light is under a world point, by widget index. The
-    /// light takes the top grid row, or in a port row the meter's end, so it
-    /// is an easy target.
-    pub fn clip_light_at(&self, point: Point) -> Option<usize> {
-        self.clip_meter_at(point).filter(|&i| {
-            self.widget_bounds(i).is_some_and(|rect| {
-                if matches!(self.panel.widgets[i].kind, WidgetViewKind::PortMeter { .. }) {
-                    point.x >= rect.x + rect.width - TARGET
-                } else {
-                    point.y < rect.y + crate::controls::CLIP_ROW
-                }
-            })
-        })
     }
 
     /// The world bounds of panel widget `index`.
@@ -1999,6 +1974,7 @@ pub fn snap(point: Point) -> Point {
 }
 
 mod driven;
+mod meters;
 mod modulations;
 mod placement;
 #[cfg(test)]

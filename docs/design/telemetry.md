@@ -6,7 +6,7 @@ How meter and scope data travels from the audio thread to the UI.
 - **Decision behind it:** [ADR-0001](../adr/0001-lock-free-control-audio-boundary.md) (lock-free boundary between control and audio threads).
 - **Requirements:** FR-VIS-04, NFR-RT-01, NFR-RT-07. It serves FR-VIS-01 (live values on ports) and FR-VIS-02 (scope on any cable).
 - **Issues:** [#6](https://github.com/brylie/LoomDSP/issues/6), [#619](https://github.com/brylie/LoomDSP/issues/619) (the monitor drains early when its watch list changes), [#637](https://github.com/brylie/LoomDSP/issues/637) (non-finite samples, clip news by meter), [#730](https://github.com/brylie/LoomDSP/issues/730) (the scope's wake rule and drawn size).
-- **Code:** `crates/kudelma-core/src/telemetry.rs`, `crates/kudelma-core/src/state_probe.rs`, `Engine::send_telemetry` and `Engine::send_states` in `engine.rs`, probes in `compile/build.rs`. App side: `crates/kudelma-app/src/live.rs` (probes and levels) and `monitor.rs` (the telemetry thread).
+- **Code:** `crates/kudelma-core/src/telemetry.rs`, `crates/kudelma-core/src/state_probe.rs`, `Engine::send_telemetry` and `Engine::send_states` in `engine/telemetry.rs`, probes in `compile/build.rs`. App side: `crates/kudelma-app/src/live.rs` (probes and levels) and `monitor.rs` (the telemetry thread).
 
 ## How it works
 
