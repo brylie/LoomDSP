@@ -41,10 +41,10 @@ Patch(
         // Kick: row 1.
         PatchModule(id: 3, kind: "core.mod.envelope@1", label: Some("Kick level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((1080.0, -300.0))),
         PatchModule(id: 4, kind: "core.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((1080.0, -680.0))),
-        PatchModule(id: 5, kind: "core.osc.sine@1", params: {"octave": -2.0}, position: Some((1600.0, -680.0))),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine"), params: {"octave": -2.0}, position: Some((1600.0, -680.0))),
         PatchModule(id: 6, kind: "core.level.amplifier@1", label: Some("Kick amp"), params: {"gain": 0.35}, position: Some((1920.0, -300.0))),
         // Bass: rows 2 and 3.
-        PatchModule(id: 7, kind: "core.osc.saw@1", params: {"octave": -2.0}, position: Some((1080.0, 80.0))),
+        PatchModule(id: 7, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw", "octave": -2.0}, position: Some((1080.0, 80.0))),
         PatchModule(id: 8, kind: "core.filter.multimode@2", label: Some("Bass tone"), params: {"cutoff": 300.0, "resonance": 0.3}, position: Some((1600.0, 80.0))),
         PatchModule(id: 9, kind: "core.mod.envelope@1", label: Some("Bass level"), params: {"mode": "AD", "attack": 0.002, "decay": 0.2, "curve": 0.6}, position: Some((2240.0, -300.0))),
         PatchModule(id: 10, kind: "core.level.amplifier@1", label: Some("Bass amp"), params: {"gain": 0.25}, position: Some((1920.0, 80.0))),

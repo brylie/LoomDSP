@@ -19,7 +19,9 @@
     reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
 )]
 
-use kudelma_canvas::{End, FaceValue, HandlePlace, LineMark, LinePicture, MarkKind, RulerView, Tick, number_line};
+use kudelma_canvas::{
+    End, FaceValue, HandlePlace, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, number_line,
+};
 use kudelma_core::{FaceSpec, LineForm, ModuleDescriptor, Node, ParamKey, PortSpec, Ruler, RulerUnit, param};
 use kudelma_modules::{level, math};
 use kudelma_style::SignalRole;
@@ -409,6 +411,9 @@ pub(crate) fn picture(
             let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
             HandlePlace {
                 shown,
+                // A constant's handle is the output's dot, so nothing can
+                // hide it, and it stays on the line.
+                lifted: (!picture.dot_is_handle).then_some(Lift::Below),
                 ..number_line::handle_place(at, ruler, count, picture.shared)
             }
         })

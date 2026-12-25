@@ -46,15 +46,15 @@ fn parses_kinds() {
     assert_eq!(
         // Kept as text (ADR-0080): parses kind text, on purpose.
         // ast-grep-ignore: module-id-literal
-        ModuleKind::parse("core.osc.sine@2").unwrap(),
+        ModuleKind::parse("core.osc.oscillator@2").unwrap(),
         ModuleKind {
             // ast-grep-ignore: module-id-literal
-            id: "core.osc.sine".into(),
+            id: "core.osc.oscillator".into(),
             version: 2
         }
     );
     // ast-grep-ignore: module-id-literal
-    assert_eq!(ModuleKind::parse("core.osc.sine").unwrap().version, 1);
+    assert_eq!(ModuleKind::parse("core.osc.oscillator").unwrap().version, 1);
     assert!(ModuleKind::parse("@1").is_err());
     assert!(ModuleKind::parse("x@y").is_err());
 }

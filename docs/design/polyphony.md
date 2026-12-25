@@ -228,6 +228,29 @@ The [rules for M2 modules](p2-modules.md#rules-for-all-modules-here) apply.
   pressure and CC74 update every held voice on that input/channel. Polyphonic
   key pressure updates its note. CC74 remains available for MIDI mappings too.
 
+### The sustain pedal (Agreed)
+
+MIDI Note follows the sustain pedal, controller 64, with no cable and no other module. *Why:* a player plugs in a keyboard and a pedal and expects the pedal to work, as it does on every keyboard instrument. Note Hold does the same for any notes, with a cable, for a pedal that reaches the patch in another way.
+
+- **The setting.** `sustain`, labelled **Sustain pedal**, on by default, shown in the inspector only. Off, MIDI Note ignores controller 64. Turned off while notes wait, the waiting notes end at once. *Why on by default:* a pedal that does nothing is a surprise; a player who uses controller 64 for something else turns it off.
+- **Down and up.** A value of 64 or more puts the pedal down; 63 or less puts it up. This is the controller's meaning in the MIDI 1.0 control change table (Table 3, "≤63 off, ≥64 on"), so a half-pedal value reads as one of the two.
+- **One pedal per channel.** Each MIDI input and channel has its own pedal, as each has its own bend. A pedal on channel 2 does not hold a note on channel 1. MIDI Note tracks the pedal on every channel, whatever its **Channel** setting: the setting decides only which notes start. *Why:* a note that started must always be able to end, as note offs also ignore the setting.
+- **MPE.** In an MPE zone, the manager channel's pedal holds the notes on the zone's member channels too, as the manager's bend adds to theirs. For the same reason, 120, 121 and 123 on the manager channel act on the member channels as well.
+- **A key let go while the pedal is down waits.** Its gate stays high, and its voice keeps its note. When the pedal comes up, the waiting notes end on that frame, in the order their keys were let go. This is Note Hold's rule ([note effects, Note hold](note-effects.md#note-hold-mt-note-06)), and both modules use the same code for it.
+- **A key played again while it waits** starts its voice again, as a repeated note on does now: no second voice, and the note no longer waits.
+- **More keys than MIDI Note remembers.** MIDI Note remembers 16 keys. A new key never waits for room: when the list is full, the note that has waited longest ends and gives its place. If all 16 keys are really down, a new key does what it does without the pedal. *Why:* a player who holds the pedal through a run passes 16 keys in two bars, and every key must sound.
+- **Voice stealing.** A waiting note keeps its voice and counts as held, so the mode steals it as it steals any other note. A stolen note no longer waits: when the pedal comes up later, it does not end the note that took its voice.
+- **One voice.** With one voice in Legato, the pedal joins the notes into one held gate, as overlapping keys do.
+- **What a waiting note follows.** Channel bend still moves it, as a bend after the key is up still bends the sound of a held key. Its pressure and timbre keep the values they had when the key was let go. *Why:* a lifted finger sends pressure 0, which would silence a held note. On an MPE member channel, a waiting note stops following that channel when a new note starts on it, since the channel's expression then belongs to the new note.
+- **All Sound Off (controller 120)** ends every note of that channel at once, the waiting ones too, whatever the pedal does. *Why:* a player sends it to stop all sound now.
+- **All Notes Off (controller 123)** is a note off for every key down on that channel. A pedal that is down keeps those notes, as it keeps the notes of any note off. *Why:* 123 lets go of the keys, not of the pedal; to stop the sound, 120 does that.
+- **Reset All Controllers (controller 121)** puts that channel's pedal up, so its waiting notes end. *Why:* after a reset, nothing should stay held.
+- **Controllers 124 to 127** (the mode messages, which the table marks "+ all notes off") are out of scope: MIDI Note ignores them, as it does today.
+- **A device that goes away** lifts its pedals. The engine sends a pedal up (controller 64 at 0) for each channel of that input whose pedal was down, after its note offs. So its waiting notes end with its keys, and a MIDI Controller on 64 drops to 0 too, as nobody holds that pedal now. The list holds at most one message per channel of an input, made with no allocation.
+- **Panic** lifts every pedal: `reset()` returns MIDI Note to a new module, with no pedal down and no note waiting ([panic](panic.md)).
+- **A pedal already down when the patch opens** counts as up until its first message, since MIDI sends no state and no module can ask a device. When it then comes up, nothing waits, so nothing happens.
+- **What the player sees.** Nothing new on the tile. A waiting note's gate is high, so the gate lamp stays lit while the pedal holds a note, and goes dark when it comes up. Key State shows the keys that are down, not the pedal, so it goes dark when the keys are let go.
+
 ### Voice merge (MT-VOICE-01)
 
 `core.voice.merge`: one signal from a bundle.
@@ -327,7 +350,7 @@ How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/
 |---|---|
 | Inputs | `in` (any type, `PerChannel`, default 0) |
 | Outputs | `out` |
-| Parameters | `amount`: -10 to 10, default 0. `mode`: Even (default), Series, Random. `seed` ([M2 modules](p2-modules.md), rule 1) |
+| Parameters | `amount`: -10 to 10, default 0.0003. `mode`: Even, Series, Random (default). `seed` ([M2 modules](p2-modules.md), rule 1) |
 | Panel | A knob for `amount`, a select list for `mode`. `seed` in the inspector only, and shown only in Random, the one mode that uses it. |
 
 - The module runs once per voice (rule 4) and reads its voice `i`, from 1 to `V`, and the count `V` (rule 17).
@@ -338,7 +361,7 @@ How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/
 How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/LoomDSP/issues/675)):
 
 - **Port types.** `in`: `SignalType::Modulation`, `Channels::PerChannel`, default 0. `out`: `SignalType::Modulation`, `Channels::PerChannel`. *Why Modulation:* the module adds an offset to any signal, as Scale does.
-- **`amount`** is smoothed over 5 ms (`.smooth(0.005)`, a `kudelma_rt::Smoothed`) and implements `param_glide`, as Scale's `offset` does. Its [control ranges](control-ranges.md) are -0.01 to 0.01, -0.1 to 0.1, -1 to 1, and -10 to 10, and a new Voice spread starts on -0.1 to 0.1. *Why the finer range:* a detune of 10 cents is about 0.00083, which is 0.4% of a -0.1 to 0.1 knob; on -0.01 to 0.01 a 1% arrow-key step is 2.4 cents, and the Shift fine steps go further: Shift with an arrow key moves 0.1% (0.24 cents), and Shift-drag is 10 times finer than a drag ([panels](panels.md)). *Why -0.1 to 0.1 first:* it is ±1 octave on a pitch cable, so a Spread just added to a pitch path stays safe. The smoother ticks every frame in every mode, so a glide takes the same time at any block size.
+- **`amount`** is smoothed over 5 ms (`.smooth(0.005)`, a `kudelma_rt::Smoothed`) and implements `param_glide`, as Scale's `offset` does. Its [control ranges](control-ranges.md) are -0.01 to 0.01, -0.1 to 0.1, -1 to 1, and -10 to 10, and a new Voice spread starts on -0.01 to 0.01, at 0.0003 in Random mode. *Why the finer range:* a detune of 10 cents is about 0.00083, which is 0.4% of a -0.1 to 0.1 knob; on -0.01 to 0.01 a 1% arrow-key step is 2.4 cents, and the Shift fine steps go further: Shift with an arrow key moves 0.1% (0.24 cents), and Shift-drag is 10 times finer than a drag ([panels](panels.md)). *Why it starts at 0.0003, Random, on -0.01 to 0.01:* at 0 the module does nothing, so adding it teaches nothing. 0.0003 is about ±3.6 cents on a pitch cable, the gentle detune of a polysynth's voices, and too small to hear on other cables. On -0.01 to 0.01 the knob shows it as "+0.0003", a little off the middle, and the range is ±120 cents, so a Spread just added to a pitch path stays safe. The smoother ticks every frame in every mode, so a glide takes the same time at any block size.
 - **`mode`** has three choices, Even (default), Series, and Random, shown as a select list. The module turns its value into a `Mode` with a `match` that has a fallback arm, and never uses it as an array index, so a value out of range cannot panic.
 - **Offsets,** for voice `i` of `V` (`ProcessContext::voice` and `voice_count`). When V is 1, every mode gives 0. Otherwise:
   - Even: `kudelma_dsp::blend::spread_offset(i - 1, V)`, the function the stack's spread uses, so the two agree bit for bit.
@@ -713,6 +736,22 @@ The large reference patch:
 Cost:
 
 - [ ] `patch-library/patches/polysynth.ron`, with 8 notes held, runs within the NFR-PERF-01 budget on the reference machine, and the result is recorded in `docs/benchmarks/` with the machine named (benchmark; manual, on the machine, Manual QA: M2 [#643](https://github.com/brylie/LoomDSP/issues/643)).
+- [x] Given MIDI Note with the pedal down, when a key is let go, its gate stays high until the pedal comes up, and falls on that frame (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_key_let_go_waits_until_the_pedal_comes_up`).
+- [x] Controller 64 at 63 is up, at 64 down (`crates/kudelma-modules/tests/sustain_pedal.rs`, `sixty_four_and_up_is_down`).
+- [x] A pedal on channel 2 does not hold a note on channel 1; with Channel set to 1, a pedal on channel 2 is still tracked for channel 2's notes (`crates/kudelma-modules/tests/sustain_pedal.rs`, `each_channel_has_its_own_pedal` and `each_input_has_its_own_pedal`).
+- [x] A manager-channel pedal holds a member channel's note (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_manager_channel_acts_on_its_members`).
+- [x] A key played again while it waits retriggers the same voice (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_key_played_again_while_it_waits_retriggers_its_voice`).
+- [x] 120 ends the waiting notes; 123 with the pedal down keeps them; 121 ends them (`crates/kudelma-modules/tests/sustain_pedal.rs`, `all_sound_off_ends_every_note_of_its_channel`, `all_notes_off_lets_go_of_the_keys` and `reset_all_controllers_lifts_the_pedal`).
+- [x] A device that goes away with the pedal down on every channel leaves no gate high, and sends 16 pedal ups (the list full) (`crates/kudelma-modules/tests/midi_inputs.rs`, `removing_an_input_lifts_its_pedal` and `removing_an_input_lifts_the_pedal_on_every_channel`; the full list on the audio thread in `crates/kudelma-modules/tests/no_alloc.rs`).
+- [x] Panic with the pedal down leaves no gate high (`crates/kudelma-modules/src/midi/tests.rs`, `a_reset_lifts_the_pedal`).
+- [x] Turning Sustain pedal off while notes wait ends them (`crates/kudelma-modules/tests/sustain_pedal.rs`, `turning_the_setting_off_ends_the_waiting_notes`; by an edit, `crates/kudelma-modules/tests/midi_inputs.rs`, `turning_the_pedal_off_by_an_edit_ends_the_waiting_note`).
+- [x] Pedal down, 40 short keys: each one starts, and no gate stays high after the pedal comes up, at 1 voice in Legato and Retrigger, at 4 in Oldest and Quietest, and at 16 (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_long_run_with_the_pedal_down_plays_every_key`).
+- [x] An edit while the pedal holds a note keeps the pedal and the note, and the pedal coming up ends it (`crates/kudelma-modules/tests/midi_inputs.rs`, `an_edit_keeps_the_pedal_and_its_waiting_notes`).
+- [x] A waiting note follows the channel's bend and keeps its pressure; on an MPE member channel it stops following when a new note starts there (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_waiting_note_follows_bend_and_keeps_its_pressure` and `a_waiting_member_note_stops_following_a_new_note_on_its_channel`).
+- [ ] Played with a real keyboard and sustain pedal: notes wait and end as on a piano (manual).
+- [x] A stolen waiting note: the pedal coming up does not end the note that took its voice (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_stolen_waiting_note_does_not_end_its_thief`).
+- [x] 120, 121 and 123 on an MPE manager channel act on its member channels (`crates/kudelma-modules/tests/sustain_pedal.rs`, `a_manager_channel_acts_on_its_members` and `notes_off_and_reset_on_a_manager_channel_reach_its_members`).
+- [x] Note Hold's reference renders do not change (`crates/kudelma-modules/tests/reference/note_hold.wav`, unchanged, and `crates/kudelma-modules/tests/note_hold.rs`).
 - [x] `patch-library/patches/polysynth-large.ron`, with 8 notes held, is measured on the reference machine and the result is recorded in `docs/benchmarks/` with the machine named, the module count, and the module runs per block, whether or not it is within the budget (benchmark; recorded in [`docs/benchmarks/2026-11-16-polysynth-large.md`](../benchmarks/2026-11-16-polysynth-large.md); a person's budget check stays on Manual QA: M2 [#643](https://github.com/brylie/LoomDSP/issues/643)).
 
 ## Out of scope

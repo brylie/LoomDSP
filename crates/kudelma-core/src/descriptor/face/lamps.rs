@@ -108,10 +108,20 @@ impl LampsDraw {
 }
 
 impl ModuleDescriptor {
+    /// Checks a widget that stands on port `port`'s row: a meter shares the
+    /// row, and anything else is a lamp beside the jack.
+    pub(crate) fn check_beside(&self, widget: &Widget, port: &str) -> Result<(), String> {
+        if widget.kind == WidgetKind::Meter {
+            self.check_port_meter(widget, port)
+        } else {
+            self.check_port_lamp(widget, port)
+        }
+    }
+
     /// Checks a light beside output `port`: it is a light, `port` is an
     /// output, no lamp column covers it, and no other lamp stands there
     /// (module-faces.md, The lamp column, A lamp beside one jack).
-    pub(crate) fn check_port_lamp(&self, widget: &Widget, port: &str) -> Result<(), String> {
+    fn check_port_lamp(&self, widget: &Widget, port: &str) -> Result<(), String> {
         if widget.kind != WidgetKind::Light {
             return Err(format!("only a light stands beside a jack, not beside `{port}`"));
         }
@@ -137,7 +147,7 @@ impl ModuleDescriptor {
     /// output, or an input of the audio output module, and it stands alone
     /// in the other half of the row (module-faces.md, The meter in a port
     /// row).
-    pub(crate) fn check_port_meter(&self, widget: &Widget, port: &str) -> Result<(), String> {
+    fn check_port_meter(&self, widget: &Widget, port: &str) -> Result<(), String> {
         if widget.bind() != port {
             return Err(format!("a meter in the row of `{port}` meters that port"));
         }

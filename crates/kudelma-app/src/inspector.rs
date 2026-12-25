@@ -15,12 +15,13 @@ use kudelma_core::{
     SlotData,
 };
 use kudelma_modules::sample;
-use kudelma_patch::{ItemKind, ItemRef};
+use kudelma_patch::ItemRef;
 use kudelma_ui_core::UiId;
 use serde::Serialize;
 
 pub(crate) mod access;
 pub(crate) mod chooser;
+mod displays;
 pub(crate) mod exposure;
 pub(crate) mod ids;
 pub(crate) mod panel;
@@ -439,6 +440,10 @@ pub struct ModuleRows {
     /// **Displays**: the module's displays, inside a sub-patch. Empty shows
     /// no **Displays** section.
     pub displays: Vec<DisplayRow>,
+    /// The whole crossing grids of its panel, each a row at the top of
+    /// **Parameters** with the grid's Expose pin. Empty outside a sub-patch.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub grids: Vec<DisplayRow>,
 }
 
 /// One audio slot of a module.
@@ -1287,41 +1292,6 @@ impl App {
         })
     }
 
-    /// The rows under **Displays** for a module on the tile `id`, inside
-    /// `parent`: one for each display value or output a widget on its panel
-    /// shows.
-    fn module_displays(&self, id: u32, parent: &UiId) -> Vec<DisplayRow> {
-        let Some(node) = self.session.controller.graph().node(ModuleId(id)) else {
-            return Vec::new();
-        };
-        let d = node.descriptor;
-        let mut shown: Vec<ItemRef> = Vec::new();
-        for item in d.panel.widgets.iter().filter_map(|w| kudelma_patch::shown_item(d, w)) {
-            if !shown.contains(&item) {
-                shown.push(item);
-            }
-        }
-        shown
-            .into_iter()
-            .filter_map(|item| {
-                let exposure = self.item_exposure(id, 0, &item)?;
-                let (label, description) = crate::surface::item_text(d, &item)?;
-                let kind = match item.kind {
-                    ItemKind::Output => "output",
-                    _ => "display",
-                };
-                Some(DisplayRow {
-                    label: label.to_string(),
-                    description: description.to_string(),
-                    own: None,
-                    exposure: Some(exposure),
-                    drag_tip: false,
-                    ui: ids::display(parent, kind, &item.name),
-                })
-            })
-            .collect()
-    }
-
     /// The rows of the shown sub-patch's surface that have an Unexpose button
     /// of their own, in the order shown.
     fn own_rows(&self) -> Vec<UiId> {
@@ -1779,6 +1749,7 @@ impl App {
             kind: format!("{} #{id}", d.kind()),
             description: d.description,
             displays: self.module_displays(id, &ids::panel(id)),
+            grids: self.module_grids(id, &ids::panel(id)),
             resets_clip: self.resets_clip(ModuleId(id)),
             resets_counts: d.panel.widgets.iter().any(|w| {
                 matches!(
@@ -2130,7 +2101,8 @@ fn spread_rows(hierarchy: &kudelma_patch::Hierarchy, instance: ModuleId) -> Vec<
     definition
         .exposed
         .iter()
-        .filter(|e| e.param().is_some() && !kudelma_patch::Hierarchy::is_member_entry(e))
+        // A part of a whole grid has no spread (sub-patches.md).
+        .filter(|e| e.param().is_some() && e.grid.is_none() && !kudelma_patch::Hierarchy::is_member_entry(e))
         .map(|e| SpreadRow {
             name: e.name.clone(),
             amount: modes.spread.get(&e.name).copied().unwrap_or(0.0),

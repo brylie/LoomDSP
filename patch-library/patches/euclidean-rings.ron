@@ -115,7 +115,7 @@ Patch(
         // Kick: ring 1.
         PatchModule(id: 3, kind: "core.mod.envelope@1", label: Some("Kick level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.3, "curve": 0.6}, position: Some((680.0, -300.0))),
         PatchModule(id: 4, kind: "core.mod.envelope@1", label: Some("Kick pitch"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.05, "curve": 0.6}, position: Some((680.0, -680.0))),
-        PatchModule(id: 5, kind: "core.osc.sine@1", params: {"octave": -2.0}, position: Some((1200.0, -680.0))),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine"), params: {"octave": -2.0}, position: Some((1200.0, -680.0))),
         PatchModule(id: 6, kind: "core.level.amplifier@1", label: Some("Kick amp"), params: {"gain": 0.35}, position: Some((1500.0, -300.0))),
         // Snare: ring 2.
         PatchModule(id: 7, kind: "core.mod.envelope@1", label: Some("Snare level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.14, "curve": 0.6}, position: Some((680.0, 80.0))),
@@ -129,7 +129,7 @@ Patch(
         PatchModule(id: 14, kind: "core.level.amplifier@1", label: Some("Hat amp"), params: {"gain": 0.15}, position: Some((1820.0, 580.0))),
         // Blip: ring 4.
         PatchModule(id: 15, kind: "core.mod.envelope@1", label: Some("Blip level"), params: {"mode": "AD", "attack": 0.0005, "decay": 0.08, "curve": 0.6}, position: Some((680.0, 1080.0))),
-        PatchModule(id: 16, kind: "core.osc.sine@1", params: {"octave": 1.0}, position: Some((1200.0, 1080.0))),
+        PatchModule(id: 16, kind: "core.osc.oscillator@1", label: Some("Sine"), params: {"octave": 1.0}, position: Some((1200.0, 1080.0))),
         PatchModule(id: 17, kind: "core.level.amplifier@1", label: Some("Blip amp"), params: {"gain": 0.15}, position: Some((1500.0, 1080.0))),
         // The mix.
         PatchModule(id: 18, kind: "core.mix.mixer@1", position: Some((2160.0, 80.0))),

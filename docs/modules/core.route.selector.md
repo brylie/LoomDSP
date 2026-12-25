@@ -76,7 +76,7 @@ Patch(
         PatchModule(id: 3, kind: "core.pitch.constant@1", params: {"semitones": 3}),
         PatchModule(id: 4, kind: "core.pitch.constant@1", params: {"semitones": 7}),
         PatchModule(id: 5, kind: "core.route.selector@1", params: {"count": 3, "fade": 0.0}),
-        PatchModule(id: 6, kind: "core.osc.saw@1"),
+        PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 8, kind: "core.io.audio-out@1"),
     ],

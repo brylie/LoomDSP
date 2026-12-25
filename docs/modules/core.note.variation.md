@@ -81,7 +81,7 @@ Patch(
         PatchModule(id: 3, kind: "core.mod.random@1", params: {"low": -0.05, "high": 0.1}),
         PatchModule(id: 4, kind: "core.pitch.quantise@1"),
         PatchModule(id: 5, kind: "core.note.variation@1", params: {"chance": 0.8, "delay": 0.03, "velocity": 0.5, "scale_steps": 1}),
-        PatchModule(id: 6, kind: "core.osc.saw@1"),
+        PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"release": 0.3}),
         PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 9, kind: "core.level.amplifier@1"),

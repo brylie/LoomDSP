@@ -98,7 +98,7 @@ Patch(
     metadata: Metadata(name: "Ducked Saw"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "decay": 0.3}),
         PatchModule(id: 4, kind: "core.fx.dynamics@2", params: {"mode": "Duck", "threshold": -30, "range": 18, "release": 0.2}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),

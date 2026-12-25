@@ -49,14 +49,19 @@ enum Cable {
 fn voices(parts: &mut EngineParts, voices: f32, value: f32) -> ModuleId {
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let source = c.add_module(&test_modules::VOICES).unwrap();
     let amp = c.add_module(&level::AMP).unwrap();
     c.set(source, param!(test_modules::VOICES, "voices"), voices).unwrap();
     c.set(source, param!(test_modules::VOICES, "value"), value).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), amp, input!(level::AMP, "in"))
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), amp, input!(level::AMP, "in"))
         .unwrap();
     c.connect_ports(
         source,
@@ -602,10 +607,15 @@ fn a_moving_assignment_reaches_level_in_the_same_frame() {
         c.connect_ports(steady, output!(math::CONSTANT, "out"), out, input!(io::AUDIO_OUT, "in"))
             .unwrap();
         let phase = c.add_module(&phase::PHASE).unwrap();
-        let sine = c.add_module(&osc::SINE).unwrap();
-        c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-            .unwrap();
-        let from = c.output(sine, output!(osc::SINE, "out")).unwrap();
+        let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+        c.connect_ports(
+            phase,
+            output!(phase::PHASE, "phase"),
+            sine,
+            input!(osc::OSCILLATOR, "phase"),
+        )
+        .unwrap();
+        let from = c.output(sine, output!(osc::OSCILLATOR, "out")).unwrap();
         c.add_assignment(from, out, LEVEL.index(), 0.25).unwrap();
         c.commit().unwrap();
         run(&mut parts, FRAMES, block).0

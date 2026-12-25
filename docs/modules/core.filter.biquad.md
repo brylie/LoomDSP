@@ -90,7 +90,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Cookbook Low-Pass"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.saw@1", params: {"octave": -2}),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw", "octave": -2}),
         PatchModule(id: 2, kind: "core.filter.biquad@1", params: {"forward0": 0.00392, "forward1": 0.00783, "forward2": 0.00392, "back1": -1.81534, "back2": 0.831}),
         PatchModule(id: 3, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

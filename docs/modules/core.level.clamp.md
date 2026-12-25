@@ -55,7 +55,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.mod.lfo@1", params: {"rate": 2}),
         PatchModule(id: 2, kind: "core.level.clamp@1", params: {"low": 0, "high": 0.8}),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
         PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.3}),
@@ -72,6 +72,6 @@ Patch(
 
 ## See also
 
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Output safety](../learn/output-safety.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

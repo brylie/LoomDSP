@@ -161,13 +161,23 @@ pub(super) fn gate<A: App, L: Layers<A>>(
     with_parts(runtime, |parts| layers.pointer_gate(parts, event, pointer))
 }
 
-/// The window the app asks for (`spec`), at `size` in logical pixels. It
-/// starts hidden, so it shows only once its first frame is drawn.
-pub(super) fn attributes(spec: &WindowSpec, size: Size) -> WindowAttributes {
+/// The window the app asks for (`spec`), at `size` in logical pixels, with
+/// the app's ID on a Linux desktop (`app_id`). It starts hidden, so it shows
+/// only once its first frame is drawn.
+pub(super) fn attributes(spec: &WindowSpec, size: Size, app_id: Option<&str>) -> WindowAttributes {
     let attributes = Window::default_attributes()
         .with_title(spec.title.clone())
         .with_inner_size(LogicalSize::new(size.width, size.height))
         .with_visible(false);
+    #[cfg(target_os = "linux")]
+    let attributes = match app_id {
+        // One setting inside winit serves both window systems, whichever of
+        // the two traits sets it.
+        Some(id) => winit::platform::wayland::WindowAttributesExtWayland::with_name(attributes, id, id),
+        None => attributes,
+    };
+    #[cfg(not(target_os = "linux"))]
+    let _ = app_id;
     match spec.min_size {
         Some(min) => attributes.with_min_inner_size(LogicalSize::new(min.width, min.height)),
         None => attributes,

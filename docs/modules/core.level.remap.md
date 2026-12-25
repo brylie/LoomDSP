@@ -65,7 +65,7 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.mod.lfo@1", params: {"rate": 4}),
         PatchModule(id: 2, kind: "core.level.remap@1", params: {"out_low": 0.3, "out_high": 1}),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],
@@ -80,6 +80,6 @@ Patch(
 
 ## See also
 
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Clamp](core.level.clamp.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

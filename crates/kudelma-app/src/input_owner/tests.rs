@@ -37,7 +37,7 @@ pub(crate) fn open_overlay(ui: &mut Ui, owner: InputOwner) {
     match owner {
         InputOwner::Question => {
             ui.app_mut().edit(|app| {
-                app.session.controller.add_module(&osc::SINE).unwrap();
+                app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
                 app.commit();
             });
             ui.send(Message::File(crate::FileAction::New));
@@ -157,7 +157,7 @@ fn a_key_press_counts_one_input_cause() {
 fn a_key_that_opens_a_question_does_not_answer_it() {
     let mut ui = Ui::open("subtractive.ron");
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     // Cmd+N asks about the unsaved changes; its release reaches no answer.

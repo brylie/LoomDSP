@@ -66,13 +66,13 @@ fn a_handle_at_the_end_of_its_axis_keeps_its_ring_inside() {
             x: 0.0,
             y: 0.0,
             shown: true,
-            lifted: false,
+            lifted: None,
         },
         HandlePlace {
             x: 1.0,
             y: 1.0,
             shown: true,
-            lifted: false,
+            lifted: None,
         },
     ] {
         let ring = layout.handle_rect(place).expand(ring_reach);
@@ -104,7 +104,7 @@ fn a_handles_target_is_24_px() {
         x: 0.5,
         y: 0.5,
         shown: true,
-        lifted: false,
+        lifted: None,
     };
     let target = layout.handle_target(place);
     assert!(target.width >= 24.0 && target.height >= 24.0);
@@ -146,7 +146,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
             x: 0.25,
             y: 0.75,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -643,7 +643,7 @@ fn the_grid_is_under_the_bands_and_the_handle_over_the_curves() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -709,7 +709,7 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -806,7 +806,7 @@ fn no_part_of_a_face_is_white() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -878,7 +878,7 @@ fn no_part_of_a_taps_face_is_white() {
             x,
             y,
             shown: true,
-            lifted: false,
+            lifted: None,
         };
         let value = FaceValue {
             handles: vec![place(0.3, 0.6), place(0.6, 0.5), place(1.0, 0.3)],
@@ -916,7 +916,7 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ticks: vec![0.25, 0.5, 0.75],
         ..FaceValue::default()

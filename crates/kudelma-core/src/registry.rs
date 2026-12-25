@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// A parsed `"id@version"` module kind.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModuleKind {
-    /// Module ID, for example `"core.osc.sine"`.
+    /// Module ID, for example `"core.osc.oscillator"`.
     pub id: String,
     /// Version number.
     pub version: u32,

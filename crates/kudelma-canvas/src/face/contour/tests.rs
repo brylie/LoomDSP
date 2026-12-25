@@ -141,7 +141,7 @@ fn a_full_level_handle_clears_the_band_controls() {
             x: 0.0,
             y: 1.0,
             shown: true,
-            lifted: false,
+            lifted: None,
         })
         .y;
     let controls_bottom = DARK.chrome.space.row + DARK.canvas.controls.button_height;

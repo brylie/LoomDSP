@@ -3,38 +3,46 @@
 use super::*;
 use kudelma_core::{input, param};
 
+/// An Oscillator playing the shape numbered `shape`.
+fn shaped(shape: f32) -> Harness {
+    Harness::new(&osc::OSCILLATOR).param(param!(osc::OSCILLATOR, "shape"), shape)
+}
+
+/// Reference render of the Oscillator's Sine on a phase cable.
 #[test]
 fn sine() {
-    Harness::new(&osc::SINE)
+    shaped(0.0)
         .seconds(0.05)
-        .input(input!(osc::SINE, "phase"), Signal::phase(440.0))
+        .input(input!(osc::OSCILLATOR, "phase"), Signal::phase(440.0))
         .check(reference!("sine"));
 }
 
+/// Reference render of the Oscillator's Saw on a phase cable.
 #[test]
 fn saw() {
-    Harness::new(&osc::SAW)
+    shaped(2.0)
         .seconds(0.05)
-        .input(input!(osc::SAW, "phase"), Signal::phase(220.0))
+        .input(input!(osc::OSCILLATOR, "phase"), Signal::phase(220.0))
         .check(reference!("saw"));
 }
 
-/// Reference render for `core.osc.pulse`.
+/// Reference render of the Oscillator's Pulse, a quarter wide, on a phase
+/// cable.
 #[test]
 fn pulse() {
-    Harness::new(&osc::PULSE)
+    shaped(3.0)
         .seconds(0.05)
-        .input(input!(osc::PULSE, "phase"), Signal::phase(220.0))
-        .param(param!(osc::PULSE, "width"), 0.25)
+        .input(input!(osc::OSCILLATOR, "phase"), Signal::phase(220.0))
+        .param(param!(osc::OSCILLATOR, "width"), 0.25)
         .check(reference!("pulse"));
 }
 
-/// Reference render for `core.osc.triangle`.
+/// Reference render of the Oscillator's Triangle on a phase cable.
 #[test]
 fn triangle() {
-    Harness::new(&osc::TRIANGLE)
+    shaped(1.0)
         .seconds(0.05)
-        .input(input!(osc::TRIANGLE, "phase"), Signal::phase(220.0))
+        .input(input!(osc::OSCILLATOR, "phase"), Signal::phase(220.0))
         .check(reference!("triangle"));
 }
 
@@ -54,56 +62,31 @@ fn wavetable() {
         .check(reference!("wavetable"));
 }
 
-/// Reference renders for the four oscillators with no phase cable: each
+/// Reference renders for the Oscillator's four shapes with no phase cable: each
 /// runs its own phase from a gliding pitch and its tune and octave knobs
 /// (`docs/design/oscillators.md`, rule 1).
 #[test]
 fn oscillators_at_pitch() {
-    use kudelma_core::{input, param};
-    for (descriptor, pitch, tune, octave, name) in [
-        (
-            &osc::SINE,
-            input!(osc::SINE, "pitch"),
-            param!(osc::SINE, "tune"),
-            param!(osc::SINE, "octave"),
-            reference!("sine_at_pitch"),
-        ),
-        (
-            &osc::SAW,
-            input!(osc::SAW, "pitch"),
-            param!(osc::SAW, "tune"),
-            param!(osc::SAW, "octave"),
-            reference!("saw_at_pitch"),
-        ),
-        (
-            &osc::PULSE,
-            input!(osc::PULSE, "pitch"),
-            param!(osc::PULSE, "tune"),
-            param!(osc::PULSE, "octave"),
-            reference!("pulse_at_pitch"),
-        ),
-        (
-            &osc::TRIANGLE,
-            input!(osc::TRIANGLE, "pitch"),
-            param!(osc::TRIANGLE, "tune"),
-            param!(osc::TRIANGLE, "octave"),
-            reference!("triangle_at_pitch"),
-        ),
+    for (shape, name) in [
+        (0.0, reference!("sine_at_pitch")),
+        (2.0, reference!("saw_at_pitch")),
+        (3.0, reference!("pulse_at_pitch")),
+        (1.0, reference!("triangle_at_pitch")),
     ] {
-        Harness::new(descriptor)
+        shaped(shape)
             .seconds(0.05)
             // A fifth below middle C, gliding up two octaves.
             .input(
-                pitch,
+                input!(osc::OSCILLATOR, "pitch"),
                 Signal::from_fn(|frame| -7.0 / 120.0 + frame as f32 / 2_400.0 * 0.2),
             )
-            .param(tune, 5.0)
-            .param(octave, -1.0)
+            .param(param!(osc::OSCILLATOR, "tune"), 5.0)
+            .param(param!(osc::OSCILLATOR, "octave"), -1.0)
             .check(name);
     }
 }
 
-/// Reference renders for the four oscillators with phase modulation: an
+/// Reference renders for the Oscillator's four shapes with phase modulation: an
 /// octave below middle C on the own phase, with `phase_mod` a sine of 0.5 cycle
 /// at the same pitch. Its peak speed is more than the pitch, so the read
 /// runs backward for part of each cycle (`docs/design/oscillators.md`,
@@ -111,38 +94,17 @@ fn oscillators_at_pitch() {
 #[test]
 fn oscillators_with_pm() {
     let hz = 261.625_57 / 2.0;
-    use kudelma_core::input;
-    for (descriptor, pitch, phase_mod, name) in [
-        (
-            &osc::SINE,
-            input!(osc::SINE, "pitch"),
-            input!(osc::SINE, "phase_mod"),
-            reference!("sine_with_pm"),
-        ),
-        (
-            &osc::SAW,
-            input!(osc::SAW, "pitch"),
-            input!(osc::SAW, "phase_mod"),
-            reference!("saw_with_pm"),
-        ),
-        (
-            &osc::PULSE,
-            input!(osc::PULSE, "pitch"),
-            input!(osc::PULSE, "phase_mod"),
-            reference!("pulse_with_pm"),
-        ),
-        (
-            &osc::TRIANGLE,
-            input!(osc::TRIANGLE, "pitch"),
-            input!(osc::TRIANGLE, "phase_mod"),
-            reference!("triangle_with_pm"),
-        ),
+    for (shape, name) in [
+        (0.0, reference!("sine_with_pm")),
+        (2.0, reference!("saw_with_pm")),
+        (3.0, reference!("pulse_with_pm")),
+        (1.0, reference!("triangle_with_pm")),
     ] {
-        Harness::new(descriptor)
+        shaped(shape)
             .seconds(0.05)
-            .input(pitch, Signal::constant(-0.1))
+            .input(input!(osc::OSCILLATOR, "pitch"), Signal::constant(-0.1))
             .input(
-                phase_mod,
+                input!(osc::OSCILLATOR, "phase_mod"),
                 Signal::from_fn(move |frame| 0.5 * (std::f32::consts::TAU * hz * frame as f32 / 48_000.0).sin()),
             )
             .check(name);
@@ -177,46 +139,26 @@ fn noise_brown() {
         .check(reference!("noise_brown"));
 }
 
-/// Reference renders for the four oscillators synced to a 220 Hz master
+/// Reference renders for the Oscillator's four shapes synced to a 220 Hz master
 /// while their own pitch glides up an octave from a sixth above it: the
 /// sound of a sync sweep (`docs/design/oscillators.md`, hard sync).
 #[test]
 fn oscillators_synced() {
-    for (descriptor, pitch, sync, name) in [
-        (
-            &osc::SINE,
-            input!(osc::SINE, "pitch"),
-            input!(osc::SINE, "sync"),
-            reference!("sine_synced"),
-        ),
-        (
-            &osc::SAW,
-            input!(osc::SAW, "pitch"),
-            input!(osc::SAW, "sync"),
-            reference!("saw_synced"),
-        ),
-        (
-            &osc::PULSE,
-            input!(osc::PULSE, "pitch"),
-            input!(osc::PULSE, "sync"),
-            reference!("pulse_synced"),
-        ),
-        (
-            &osc::TRIANGLE,
-            input!(osc::TRIANGLE, "pitch"),
-            input!(osc::TRIANGLE, "sync"),
-            reference!("triangle_synced"),
-        ),
+    for (shape, name) in [
+        (0.0, reference!("sine_synced")),
+        (2.0, reference!("saw_synced")),
+        (3.0, reference!("pulse_synced")),
+        (1.0, reference!("triangle_synced")),
     ] {
-        Harness::new(descriptor)
+        shaped(shape)
             .seconds(0.05)
             // 220 Hz is pitch -0.1, an octave below middle C; a sixth above
             // it, gliding up one octave over the render.
             .input(
-                pitch,
+                input!(osc::OSCILLATOR, "pitch"),
                 Signal::from_fn(|frame| -0.1 + 9.0 / 120.0 + 0.1 * frame as f32 / 2_400.0),
             )
-            .input(sync, Signal::phase(220.0))
+            .input(input!(osc::OSCILLATOR, "sync"), Signal::phase(220.0))
             .check(name);
     }
 }

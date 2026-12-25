@@ -488,9 +488,15 @@ pub const SPREAD_RANGES: &[ParamRange] = &[
     ParamRange::new(-10.0, 10.0),
 ];
 
-/// The range a new Voice spread starts with: ±1 octave on a pitch cable, so a
-/// Spread just added to a pitch path stays safe.
-pub const SPREAD_DEFAULT_RANGE: ParamRange = ParamRange::new(-0.1, 0.1);
+/// The range a new Voice spread starts with: the finest, ±120 cents on a pitch
+/// cable. A Spread just added to a pitch path stays safe, and its starting
+/// amount sits a little off the middle of the knob, where it can be seen.
+pub const SPREAD_DEFAULT_RANGE: ParamRange = ParamRange::new(-0.01, 0.01);
+
+/// The amount a new Voice spread starts with: about 3.6 cents on a pitch
+/// cable, a gentle detune that is heard at once. On other cables it is too
+/// small to hear.
+pub const SPREAD_DEFAULT_AMOUNT: f32 = 0.0003;
 
 /// `core.voice.spread` (MT-VOICE-03): a different offset for each voice from
 /// one control.
@@ -526,7 +532,7 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
             description: "How far apart the voices are. Each voice adds its offset times this amount.",
             min: -10.0,
             max: 10.0,
-            default: 0.0,
+            default: SPREAD_DEFAULT_AMOUNT,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
@@ -540,7 +546,8 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
                           amount, and Random gives each voice a fixed random offset, from minus to plus the amount.",
             min: 0.0,
             max: 2.0,
-            default: 0.0,
+            // Random: each voice gets its own seeded offset, as a detune.
+            default: 2.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }

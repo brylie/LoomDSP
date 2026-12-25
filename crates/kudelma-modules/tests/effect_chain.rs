@@ -35,8 +35,8 @@ fn chain(mixes: [f32; 3], edit: impl FnOnce(&mut Patch)) -> Patch {
 fn flat(effects: &[(&ModuleDescriptor, &str)]) -> Patch {
     let mut modules = String::from(
         r#"PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
-        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.0, "release": 0.1}),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", params: {"shape": "Saw"}),
+        PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.15, "sustain": 0.0, "release": 0.1, "curve": 0.0}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
         PatchModule(id: 7, kind: "core.clock.transport@1"),"#,

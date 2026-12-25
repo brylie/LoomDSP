@@ -148,7 +148,7 @@ fn the_transport_and_top_level_ports_stay_outside() {
             PatchModule(id: 2, kind: "core.math.multiply@1"),
             PatchModule(id: 3, kind: "core.io.audio-out@1"),
             PatchModule(id: 4, kind: "core.clock.transport@1"),
-            PatchModule(id: 5, kind: "core.osc.sine@1"),
+            PatchModule(id: 5, kind: "core.osc.oscillator@1"),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (2, "a")),
@@ -185,7 +185,7 @@ fn the_scale_module_stays_outside() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "core.pitch.scale@1"),
-            PatchModule(id: 2, kind: "core.osc.sine@1"),
+            PatchModule(id: 2, kind: "core.osc.oscillator@1"),
             PatchModule(id: 3, kind: "core.io.audio-out@1"),
         ],
         cables: [
@@ -220,7 +220,7 @@ fn a_scale_module_of_another_version_stays_outside() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "core.pitch.scale@2"),
-            PatchModule(id: 2, kind: "core.osc.sine@1"),
+            PatchModule(id: 2, kind: "core.osc.oscillator@1"),
             PatchModule(id: 3, kind: "core.io.audio-out@1"),
         ],
         cables: [

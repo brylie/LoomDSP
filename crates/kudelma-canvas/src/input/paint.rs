@@ -1279,7 +1279,7 @@ impl CanvasModel<'_> {
                     let chosen = values.position(module.id, widget).round().max(0.0) as usize;
                     options.get(chosen).map_or("", String::as_str)
                 }),
-            Some(WidgetViewKind::Select { options, .. }) => {
+            Some(WidgetViewKind::Select { options, .. } | WidgetViewKind::TwoWay { options, .. }) => {
                 let chosen = values.position(module.id, widget).round().max(0.0) as usize;
                 options.get(chosen).map_or("", String::as_str)
             }
