@@ -13,7 +13,7 @@ use kudelma_ui_core::Cursor;
 
 mod grid;
 
-/// The SVF tile on the canvas: its Cutoff and Resonance are exposed.
+/// The Multimode Filter tile on the canvas: its Cutoff and Resonance are exposed.
 const SVF: u32 = 2;
 /// The Transport tile on the canvas: nothing on it is exposed.
 const TRANSPORT: u32 = 4;
@@ -52,10 +52,14 @@ fn free_control(ui: &mut Ui) -> (Point, String) {
     (on_canvas(ui, world), full)
 }
 
-/// Where the exposed knob `label` of SVF's tile is in the window.
+/// Where the exposed knob `label` of Multimode Filter's tile is in the window.
 fn exposed_knob(ui: &mut Ui, label: &str) -> Point {
     let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot.tiles.iter().find(|tile| tile.id == SVF).expect("the SVF tile");
+    let tile = snapshot
+        .tiles
+        .iter()
+        .find(|tile| tile.id == SVF)
+        .expect("the Multimode Filter tile");
     let knob = (tile.widgets.iter())
         .find(|widget| widget.label == label && widget.exposed)
         .expect("the exposed knob");

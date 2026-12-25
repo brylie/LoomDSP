@@ -25,14 +25,14 @@ Moves between numbered states when an event rises, by a table of moves, with one
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **State 1** (`gate1`) | gate | unipolar | High while the machine is in state 1. |
-| **State 2** (`gate2`) | gate | unipolar | High while the machine is in state 2. |
-| **State 3** (`gate3`) | gate | unipolar | High while the machine is in state 3. Not in use while States is below 3. |
-| **State 4** (`gate4`) | gate | unipolar | High while the machine is in state 4. Not in use while States is below 4. |
-| **State 5** (`gate5`) | gate | unipolar | High while the machine is in state 5. Not in use while States is below 5. |
-| **State 6** (`gate6`) | gate | unipolar | High while the machine is in state 6. Not in use while States is below 6. |
-| **State 7** (`gate7`) | gate | unipolar | High while the machine is in state 7. Not in use while States is below 7. |
-| **State 8** (`gate8`) | gate | unipolar | High while the machine is in state 8. Not in use while States is below 8. |
+| **State 1** (`state1`) | gate | unipolar | High while the machine is in state 1. |
+| **State 2** (`state2`) | gate | unipolar | High while the machine is in state 2. |
+| **State 3** (`state3`) | gate | unipolar | High while the machine is in state 3. Not in use while States is below 3. |
+| **State 4** (`state4`) | gate | unipolar | High while the machine is in state 4. Not in use while States is below 4. |
+| **State 5** (`state5`) | gate | unipolar | High while the machine is in state 5. Not in use while States is below 5. |
+| **State 6** (`state6`) | gate | unipolar | High while the machine is in state 6. Not in use while States is below 6. |
+| **State 7** (`state7`) | gate | unipolar | High while the machine is in state 7. Not in use while States is below 7. |
+| **State 8** (`state8`) | gate | unipolar | High while the machine is in state 8. Not in use while States is below 8. |
 | **State** (`state`) | phase | unipolar | The state as a phase: state 1 is 0 and each state adds 1 / States, so Step Select with as many steps reads the same state. |
 | **Changed** (`changed`) | gate | unipolar | Fires when the machine moves to another state. |
 
@@ -102,7 +102,7 @@ Patch(
         PatchModule(id: 1, kind: "core.clock.transport@1"),
         PatchModule(id: 2, kind: "core.clock.clock@2", params: {"note": "1 bar"}),
         PatchModule(id: 3, kind: "core.logic.state-machine@1", params: {"states": 3}),
-        PatchModule(id: 4, kind: "core.level.factor-offset@1", params: {"factor": 0.1}),
+        PatchModule(id: 4, kind: "core.level.depth-offset@1", params: {"depth": 0.1}),
         PatchModule(id: 5, kind: "core.clock.clock@2", params: {"note": "1/8"}),
         PatchModule(id: 6, kind: "core.osc.saw@1"),
         PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.12}),

@@ -2,6 +2,20 @@
 
 use super::*;
 use crate::data_view::LaneForm;
+use crate::scene::PanelView;
+
+impl PanelView {
+    /// The hover title of handle `handle` of face `widget`: its parameter's
+    /// name, "Feedback", as its knob says it, so two handles that meet are
+    /// told apart; the word "handle" is in its spoken role (module-faces.md,
+    /// Handles that overlap). A box in a strip draws no label, so its handle
+    /// takes the parameter's own.
+    pub fn handle_title(&self, widget: usize, handle: usize) -> Option<&str> {
+        let axis = self.widgets.get(widget)?.face()?.handles.get(handle)?.axes.first()?;
+        let title = self.widgets.get(axis.twin)?.hover_title();
+        Some(if title.is_empty() { &axis.label } else { title })
+    }
+}
 
 impl CanvasModel<'_> {
     /// Updates hover text after an event (panels.md, Labels and hover
@@ -438,11 +452,7 @@ impl CanvasModel<'_> {
                 let handle_view = face.handles.get(handle)?;
                 let twin = handle_view.axes.first()?.twin;
                 let view = module.panel.widgets.get(twin)?;
-                // Titled by its parameter, "Feedback", as its knob is, so
-                // two handles that meet are told apart; the word "handle"
-                // is in its spoken role (module-faces.md, Handles that
-                // overlap).
-                let title = view.label.as_str();
+                let title = module.panel.handle_title(widget, handle)?;
                 let (_, layout, face_value) = self.face_parts(id, widget)?;
                 let place = *face_value.handles.get(handle)?;
                 // The face's readout for the handle where it has one, so a

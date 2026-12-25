@@ -1,7 +1,6 @@
-use super::super::{PhaseScale, PhaseTrigger};
+use super::super::PhaseScale;
+use super::super::test_support::wraps as fires;
 use super::*;
-use kudelma_core::BlockFlag;
-use kudelma_core::signal::WrapDetector;
 use kudelma_core::testing::run;
 use kudelma_dsp::phase::LAST;
 
@@ -19,20 +18,17 @@ fn follow(input: &[f32], block: usize) -> (Vec<f32>, Vec<f32>) {
         .zip(phase.chunks_mut(block))
         .zip(running.chunks_mut(block))
     {
-        run(&mut module, 48_000.0, &[input], &[true], &mut [phase, running], &[]);
+        let mut fired = vec![0.0; input.len()];
+        run(
+            &mut module,
+            48_000.0,
+            &[input],
+            &[true],
+            &mut [phase, running, &mut fired],
+            &[],
+        );
     }
     (phase, running)
-}
-
-/// The frames where a Phase Trigger on `phase` fires.
-fn fires(phase: &[f32]) -> Vec<usize> {
-    let mut module = PhaseTrigger {
-        wrap: WrapDetector::new(),
-        fired: BlockFlag::default(),
-    };
-    let mut out = vec![0.0; phase.len()];
-    run(&mut module, 48_000.0, &[phase], &[true], &mut [&mut out], &[]);
-    (0..out.len()).filter(|&i| out[i] == trigger(true)).collect()
 }
 
 /// The frames where `gate` goes from low to high and from high to low.
@@ -54,7 +50,7 @@ fn a_steady_clock_gives_a_phase() {
         assert!((phase - place).abs() < 1e-6, "frame {i}: {phase} {place}");
     }
     assert_eq!(edges(&running), [1_100], "running from the second trigger");
-    // Nothing wraps before there is a period, so Phase Trigger fires on the
+    // Nothing wraps before there is a period, so a wrap detector fires on the
     // first frame, as on any phase at 0, and then from the third trigger on.
     let expected: Vec<usize> = [0].into_iter().chain((2..10).map(|n| ticks[n])).collect();
     assert_eq!(fires(&phase), expected);
@@ -91,8 +87,8 @@ fn the_latest_period_counts() {
 }
 
 /// A clock that doubles its speed sends the phase back from just under a half,
-/// which is too small a jump to be a wrap. So Phase Trigger does not fire on
-/// that trigger, and Phase Scale with a Divide counts one cycle too few. Both
+/// which is too small a jump to be a wrap. So a wrap detector does not fire on
+/// that trigger, and Phase Ratio with a Divide counts one cycle too few. Both
 /// go on from the next trigger (clock.md, Clock to Phase).
 #[test]
 fn doubling_the_speed_is_not_a_wrap() {
@@ -101,13 +97,14 @@ fn doubling_the_speed_is_not_a_wrap() {
     assert_eq!(fires(&phase), [0, 2_000, 2_500]);
     let mut scale = PhaseScale::new();
     scale.set_param(PhaseScale::DIVIDE, 2.0);
-    let (reset, mut halved) = (vec![0.0; phase.len()], vec![0.0; phase.len()]);
+    let reset = vec![0.0; phase.len()];
+    let (mut halved, mut fired) = (reset.clone(), reset.clone());
     run(
         &mut scale,
         48_000.0,
         &[&phase, &reset],
         &[true, false],
-        &mut [&mut halved],
+        &mut [&mut halved, &mut fired],
         &[],
     );
     assert!(halved[1_500] < 1e-6, "the wrap at 1500 is not counted");

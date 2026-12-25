@@ -72,7 +72,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 
 ## Note filter (MT-NOTE-07)
 
-`core.note.filter`, named Note Filter: passes the notes inside a pitch and velocity range on one gate, and the rest on another. Per voice.
+`core.note.split`, named Note Split: passes the notes inside a pitch and velocity range on one gate, and the rest on another. Per voice.
 
 | | |
 |---|---|

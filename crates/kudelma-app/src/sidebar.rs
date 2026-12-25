@@ -110,7 +110,7 @@ impl App {
 mod tests;
 
 /// The sidebar's × that takes an item out, keyed `key` and named `name`
-/// in full, such as "Remove LFO: Out to SVF: Cutoff": a quiet icon button
+/// in full, such as "Remove LFO: Out to Multimode Filter: Cutoff": a quiet icon button
 /// at the row icon's size, padded to a target of 24 px or more, in the
 /// Plain role, as the header's Help is (visual-system.md, The sidebar;
 /// designer, 2026-12-19). Escape on it goes back to the canvas.

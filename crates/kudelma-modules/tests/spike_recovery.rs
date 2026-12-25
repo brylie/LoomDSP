@@ -1,4 +1,4 @@
-//! How long Dynamics and the All-Pass stay affected after a huge spike (#587).
+//! How long Dynamics and the Diffuser stay affected after a huge spike (#587).
 //!
 //! A steady sine plays, and a spike is held on one input, for 960 frames as
 //! `extreme.rs` holds one, or for a second as a runaway feedback loop may. The recovery time is how long after the spike ends
@@ -129,7 +129,7 @@ const LIMIT: Case = Case {
     seconds: 3.0,
 };
 
-/// The All-Pass at its defaults.
+/// The Diffuser at its defaults.
 const ALL_PASS: Case = Case {
     main: input!(ALLPASS, "in"),
     out: output!(ALLPASS, "out"),
@@ -249,9 +249,9 @@ fn print_recovery_table() {
                 ..COMPRESS
             },
         ),
-        ("All-Pass, defaults (10 ms, 50%)", ALL_PASS),
+        ("Diffuser, defaults (10 ms, 50%)", ALL_PASS),
         (
-            "All-Pass, 10 ms, 95%",
+            "Diffuser, 10 ms, 95%",
             Case {
                 params: &[(param!(ALLPASS, "feedback"), 0.95)],
                 seconds: 10.0,
@@ -259,7 +259,7 @@ fn print_recovery_table() {
             },
         ),
         (
-            "All-Pass, 200 ms, 50%",
+            "Diffuser, 200 ms, 50%",
             Case {
                 params: &[(param!(ALLPASS, "time"), 0.2)],
                 seconds: 10.0,
@@ -267,7 +267,7 @@ fn print_recovery_table() {
             },
         ),
         (
-            "All-Pass, 200 ms, 95%",
+            "Diffuser, 200 ms, 95%",
             Case {
                 params: &[(param!(ALLPASS, "time"), 0.2), (param!(ALLPASS, "feedback"), 0.95)],
                 seconds: 200.0,
@@ -275,7 +275,7 @@ fn print_recovery_table() {
             },
         ),
         (
-            "All-Pass, 200 ms, 95%, held 1 s",
+            "Diffuser, 200 ms, 95%, held 1 s",
             Case {
                 params: &[(param!(ALLPASS, "time"), 0.2), (param!(ALLPASS, "feedback"), 0.95)],
                 hold: LONG_HOLD,
@@ -321,7 +321,7 @@ fn limit_releases_from_the_key_ceiling_after_a_huge_spike() {
     assert!(seconds < 0.45, "{seconds} s");
 }
 
-/// The All-Pass holds its input at +60 dB, so at its defaults a spike rings
+/// The Diffuser holds its input at +60 dB, so at its defaults a spike rings
 /// down in well under the 0.25 s `extreme.rs` allows, and at 95% feedback in
 /// under 2 s, not 7 (delay rule 12).
 #[test]
@@ -336,7 +336,7 @@ fn all_pass_rings_down_from_the_input_hold() {
     assert!(seconds < 2.0, "95%: {seconds} s");
 }
 
-/// Below the hold, the All-Pass is the same linear filter: a signal 512 times
+/// Below the hold, the Diffuser is the same linear filter: a signal 512 times
 /// louder (+54 dB) gives 512 times the output, bit for bit. A power of two
 /// scales every sum exactly, so only a held input could differ.
 #[test]

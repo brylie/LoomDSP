@@ -105,7 +105,7 @@ fn low_chaos_settles() {
     );
 }
 
-/// Iterated Map with these parameters set and reset.
+/// Chaos Steps with these parameters set and reset.
 fn make_map(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = ITERATED_MAP.role else {
         unreachable!()
@@ -121,7 +121,7 @@ fn make_map(params: &[(ParamKey, f32)]) -> Box<dyn Module> {
     m
 }
 
-/// Renders Iterated Map for `frames` frames in blocks of `block`, with the
+/// Renders Chaos Steps for `frames` frames in blocks of `block`, with the
 /// phase unpatched or on `phase` when given, and no reset.
 fn render_map(m: &mut dyn Module, phase: Option<&[f32]>, frames: usize, block: usize) -> [Vec<f32>; 3] {
     let mut outs: [Vec<f32>; 3] = core::array::from_fn(|_| vec![0.0; frames]);

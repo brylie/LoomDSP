@@ -7,7 +7,7 @@
 // - Curve reads its drawn shape at that phase. The shape here is a fast
 //   rise to the top, a short hold, a drop half way, and a slow fall, a
 //   rhythm no built-in LFO shape makes. Draw another on its tile.
-// - Factor and Offset turns the curve's 0 to 1 into 0 to +4 octaves
+// - Depth and Offset turns the curve's 0 to 1 into 0 to +4 octaves
 //   (pitch units: 0.1 per octave), added to the filter's cutoff of 200 Hz.
 // - The saw plays all the time, so the patch sounds with no note held.
 //   Amplifier Gain 0.3, about -10.5 dB, leaves headroom.
@@ -29,7 +29,7 @@ Patch(
             "curve": Curve(points: [(0.0, 0.0, 0.0), (0.1, 1.0, 0.0), (0.3, 1.0, 0.0), (0.3, 0.5, 0.5), (1.0, 0.0, 0.0)]),
         }, position: Some((400.0, 440.0))),
         // 0 to 1 becomes 0 to +4 octaves.
-        PatchModule(id: 5, kind: "core.level.factor-offset@1", params: {"factor": 0.4}, position: Some((800.0, 440.0))),
+        PatchModule(id: 5, kind: "core.level.depth-offset@1", params: {"depth": 0.4}, position: Some((800.0, 440.0))),
         PatchModule(id: 6, kind: "core.filter.multimode@2", params: {"cutoff": 200.0, "resonance": 0.4}, position: Some((800.0, 0.0))),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((1120.0, 0.0))),
         PatchModule(id: 8, kind: "core.io.audio-out@1", position: Some((1420.0, 0.0))),

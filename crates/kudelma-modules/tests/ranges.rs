@@ -21,8 +21,8 @@ fn engine() -> EngineParts {
     create_engine(kudelma_modules::registry(), config)
 }
 
-/// Scale `factor` of `module`, and its selected range.
-fn factor(parts: &EngineParts, module: ModuleId) -> (f32, Option<ParamRange>) {
+/// Scale `depth` of `module`, and its selected range.
+fn depth(parts: &EngineParts, module: ModuleId) -> (f32, Option<ParamRange>) {
     let node = parts.controller.graph().node(module).unwrap();
     (node.params[0], node.range(0))
 }
@@ -46,20 +46,20 @@ fn a_smaller_range_clamps_and_a_wider_one_keeps_the_value() {
     );
     c.set_param(one, 0, 0.8).unwrap();
     c.set_param(two, 0, 0.8).unwrap();
-    assert_eq!(factor(&parts, one), (0.8, Some(DEFAULT)));
+    assert_eq!(depth(&parts, one), (0.8, Some(DEFAULT)));
 
     let c = &mut parts.controller;
     c.set_range(one, 0, FINE).unwrap();
-    assert_eq!(factor(&parts, one), (0.1, Some(FINE)), "smaller: clamped");
+    assert_eq!(depth(&parts, one), (0.1, Some(FINE)), "smaller: clamped");
     assert_eq!(
-        factor(&parts, two),
+        depth(&parts, two),
         (0.8, Some(DEFAULT)),
         "the other module keeps its own"
     );
 
     let c = &mut parts.controller;
     c.set_range(one, 0, WIDE).unwrap();
-    assert_eq!(factor(&parts, one), (0.1, Some(WIDE)), "wider: kept");
+    assert_eq!(depth(&parts, one), (0.1, Some(WIDE)), "wider: kept");
     // An edit is clamped to the selected range.
     let c = &mut parts.controller;
     c.set_range(one, 0, FINE).unwrap();
@@ -67,7 +67,7 @@ fn a_smaller_range_clamps_and_a_wider_one_keeps_the_value() {
 
     let refused = parts.controller.set_range(one, 0, ParamRange::new(-2.0, 2.0));
     assert!(matches!(refused, Err(KudelmaError::NoSuchRange { .. })), "{refused:?}");
-    assert_eq!(factor(&parts, one), (0.1, Some(FINE)), "a refusal changes nothing");
+    assert_eq!(depth(&parts, one), (0.1, Some(FINE)), "a refusal changes nothing");
 }
 
 /// Rules 4 and 5: modulation depth is a share of the selected range, and
@@ -123,8 +123,8 @@ fn a_control_change_spans_the_selected_range() {
         );
         render(&mut parts, 64);
         parts.controller.sync_midi();
-        let (factor, _) = factor(&parts, scale);
-        assert!((factor - expected).abs() < 1e-6, "CC {value}: {factor}");
+        let (depth, _) = depth(&parts, scale);
+        assert!((depth - expected).abs() < 1e-6, "CC {value}: {depth}");
     }
 }
 
@@ -151,7 +151,7 @@ fn set_range_refuses_what_is_not_offered() {
     let error = c.set_range(scale, 0, ParamRange::new(0.0, 2.0)).unwrap_err();
     assert_eq!(
         error.to_string(),
-        format!("parameter `factor` of module {scale} offers no range 0 to 2")
+        format!("parameter `depth` of module {scale} offers no range 0 to 2")
     );
 
     c.set_range(scale, 0, WIDE).unwrap();
@@ -160,7 +160,7 @@ fn set_range_refuses_what_is_not_offered() {
     // parameter is always accepted.
     let full = ParamRange::new(-10.0, 10.0);
     c.set_range(scale, 0, full).unwrap();
-    assert_eq!(factor(&parts, scale), (9.0, Some(full)));
+    assert_eq!(depth(&parts, scale), (9.0, Some(full)));
 }
 
 /// A range change that must clamp the value, while the command queue is
@@ -182,7 +182,7 @@ fn a_failed_clamp_keeps_the_old_range() {
     while c.set_param(scale, 0, 0.8).is_ok() {}
     let error = c.set_range(scale, 0, FINE).unwrap_err();
     assert!(matches!(error, KudelmaError::QueueFull), "{error:?}");
-    assert_eq!(factor(&parts, scale), (0.8, Some(DEFAULT)));
+    assert_eq!(depth(&parts, scale), (0.8, Some(DEFAULT)));
     // Editing a parameter that does not exist names it.
     let c = &mut parts.controller;
     assert!(matches!(

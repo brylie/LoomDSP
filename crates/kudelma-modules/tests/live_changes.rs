@@ -103,14 +103,14 @@ fn every_transport_change_lands_on_its_frame_with_busy_inputs() {
 }
 
 /// A smoothed parameter glides from the frame of the change, not before, and the
-/// glide is bit-identical at every block size. Scale smooths both its factor
+/// glide is bit-identical at every block size. Scale smooths both its depth
 /// and its offset, so its output shows each glide: with an input of 1, a
-/// factor of 2 or an offset of 1 moves the output from 1 to 2.
+/// depth of 2 or an offset of 1 moves the output from 1 to 2.
 #[test]
 fn a_smoothed_parameter_glides_from_its_frame() {
-    let factor = param!(level::SCALE, "factor");
-    for param in [factor, param!(level::SCALE, "offset")] {
-        let target = if param == factor { 2.0 } else { 1.0 };
+    let depth = param!(level::SCALE, "depth");
+    for param in [depth, param!(level::SCALE, "offset")] {
+        let target = if param == depth { 2.0 } else { 1.0 };
         let render = Harness::new(&level::SCALE)
             .frames(FRAMES)
             .input(input!(level::SCALE, "in"), Signal::constant(1.0))

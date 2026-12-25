@@ -876,7 +876,7 @@ fn mapped_controls_land_on_absolute_grid_frames() {
     assert!(reference[128..].iter().all(|&sample| sample == 1.0));
 }
 
-/// How a Delay Line's Quality changes in [`quality_render`].
+/// How a Simple Delay's Quality changes in [`quality_render`].
 #[derive(Clone, Copy, PartialEq)]
 enum QualityChange {
     /// It stays on Standard.
@@ -890,9 +890,9 @@ enum QualityChange {
 /// The block, of 64 frames, that [`quality_render`] changes Quality on.
 const QUALITY_BLOCK: usize = 10;
 
-/// Noise through a Delay Line at a fractional time, played for 20 blocks of
+/// Noise through a Simple Delay at a fractional time, played for 20 blocks of
 /// 64 frames, with its Quality changed to High at the start of
-/// [`QUALITY_BLOCK`] as `change` says. Returns the Delay Line's output.
+/// [`QUALITY_BLOCK`] as `change` says. Returns the Simple Delay's output.
 fn quality_render(change: QualityChange) -> Vec<f32> {
     let mut parts = engine();
     let c = &mut parts.controller;

@@ -5,8 +5,8 @@ use crate::motion::STEP;
 use kudelma_core::{EngineConfig, EngineParts, output, param};
 use kudelma_modules::{filter, math};
 
-/// An engine with a Constant on an SVF's resonance, run once, with the
-/// Constant, the SVF, and the parameter.
+/// An engine with a Constant on a Multimode Filter's resonance, run once, with the
+/// Constant, the Multimode Filter, and the parameter.
 fn modulated() -> (EngineParts, ModuleId, ModuleId, usize) {
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;

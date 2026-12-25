@@ -15,8 +15,8 @@ Moves one step on each trigger and starts again after the last, and after a rese
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Clock** (`clock`) | gate | 0 | Each rising edge moves one step. The first after the start or a reset plays step 1. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to step 1, and the next clock plays it. |
+| **Trigger** (`trigger`) | gate | 0 | Each rising edge moves one step. The first after the start or a reset plays step 1. |
+| **Reset** (`reset`) | gate | 0 | A rising edge goes back to step 1, and the next trigger plays it. |
 
 ## Outputs
 
@@ -59,9 +59,9 @@ When the triggers mark the end of something, such as the ends of loops, make the
 
 A reset goes back to the first step and does not fire **Wrap**. When a trigger comes on the same frame as a reset, the reset comes first, so that trigger is the first one after it.
 
-## Wrap, not Phase Trigger, for one or two steps
+## Wrap, not a phase's trigger, for one or two steps
 
-A [Phase Trigger](core.phase.trigger.md) on **Phase** fires on each wrap for three steps or more. With two steps the phase goes between 0 and 0.5, which is too small a jump to be a wrap. With one step it is always 0. Phase Scale counts wraps the same way, so it sees none either. Use **Wrap**, which always works.
+The **Trigger** of a [Phase Generator](core.phase.generator.md) that follows **Phase** fires on each wrap for three steps or more. With two steps the phase goes between 0 and 0.5, which is too small a jump to be a wrap. With one step it is always 0. Phase Ratio counts wraps the same way, so it sees none either. Use **Wrap**, which always works.
 
 ## Example patch
 
@@ -74,13 +74,13 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.clock.clock@2"),
         PatchModule(id: 2, kind: "core.clock.counter@1", params: {"steps": 4}),
-        PatchModule(id: 3, kind: "core.level.factor-offset@1", params: {"factor": 0.2}),
+        PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.2}),
         PatchModule(id: 4, kind: "core.osc.triangle@1"),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "trigger"), to: (2, "clock")),
+        PatchCable(from: (1, "trigger"), to: (2, "trigger")),
         PatchCable(from: (2, "phase"), to: (3, "in")),
         PatchCable(from: (3, "out"), to: (4, "pitch")),
         PatchCable(from: (4, "out"), to: (5, "in")),

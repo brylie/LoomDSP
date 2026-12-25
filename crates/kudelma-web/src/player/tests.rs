@@ -161,7 +161,7 @@ fn guide_examples_supply_their_own_input() {
 /// The panel and the live example show choice names and the same unit of time.
 #[test]
 fn all_pass_reads_choices_and_milliseconds() {
-    let patch = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.filter.all-pass@1")])"#;
+    let patch = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.fx.diffuser@1")])"#;
     let mut player = Player::open(patch, RATE).unwrap();
     let quality = player.control(1, "quality").unwrap();
     let time = player.control(1, "time").unwrap();

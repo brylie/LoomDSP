@@ -258,7 +258,7 @@ fn the_played_level_holds_where_buffers_are_shared() {
             for step in 0..40 {
                 let scale = c.add_module(&level::SCALE).unwrap();
                 let factor = if step == 39 { 0.0 } else { 0.9 };
-                c.set(scale, param!(level::SCALE, "factor"), factor).unwrap();
+                c.set(scale, param!(level::SCALE, "depth"), factor).unwrap();
                 let into = c.input(scale, input!(level::SCALE, "in")).unwrap();
                 c.connect(last, into).unwrap();
                 last = c.output(scale, output!(level::SCALE, "out")).unwrap();

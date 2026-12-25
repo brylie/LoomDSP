@@ -127,7 +127,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0072](0072-math-modules-are-single-purpose.md) | Math modules are single-purpose | Accepted |
 | [0073](0073-a-ui-kind-lives-in-one-module.md) | A UI kind lives in one module, and the order between kinds lives in one table | Accepted |
 | [0074](0074-quality-standard-is-todays-sound.md) | Quality has two levels, Standard is today's sound, and no level adds latency | Accepted |
-| [0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md) | One set of rules for module IDs, categories, and names (the ID prefix superseded by ADR-0100) | Accepted |
+| [0075](0075-one-set-of-rules-for-module-ids-categories-and-names.md) | One set of rules for module IDs, categories, and names (the ID prefix superseded by ADR-0100, the clock and trigger rule by ADR-0104) | Accepted |
 | [0076](0076-level-names-saved-values-and-parameter-jacks.md) | Level names, saved values, and parameter jacks | Accepted |
 | [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom | Accepted |
 | [0078](0078-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) | A parameter with no choices can say what an input plays unplugged | Accepted |
@@ -153,4 +153,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0099](0099-the-project-is-named-kudelma.md) | The project is named Kudelma | Accepted |
 | [0100](0100-built-in-ids-start-with-core.md) | Built-in IDs start with core | Accepted |
 | [0102](0102-windows-gets-an-experimental-download.md) | Windows gets an experimental download | Accepted |
+| [0104](0104-module-names-say-what-a-player-hears-or-does.md) | Module names say what a player hears or does | Accepted |
 <!-- adr-index end -->

@@ -289,9 +289,9 @@ fn the_all_modules_patch_has_every_module_without_overlap() {
     }
 }
 
-/// The Shaper's Curve row closes up and centres in every curve but
+/// The Wave Shaper's Curve row closes up and centres in every curve but
 /// Harmonic, where Harmonic sits between Curve and Match, and the tile keeps
-/// its size (shapers.md, Shaper panel).
+/// its size (shapers.md, Wave Shaper panel).
 #[test]
 fn the_shaper_closes_up_without_harmonic() {
     let d = &distort::shaper::SHAPER;

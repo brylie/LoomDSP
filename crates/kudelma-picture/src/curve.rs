@@ -329,6 +329,9 @@ impl Field<'_> {
                     * match behind {
                         true if at.y > tile.square => 12.0,
                         true => 1.0,
+                        // Points are up to 8 px apart, so a line can cut a corner
+                        // between two of them: near a square counts as a name does.
+                        false if at.y > tile.square => 1.0,
                         false => 0.3,
                     };
             }

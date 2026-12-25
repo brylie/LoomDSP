@@ -217,7 +217,7 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         // drifting against each other are checked in `tests/seq_lanes.rs`.
         Some("polymeter") => (96_000, &[]),
         // 2 s holds a bar at 120 BPM: three beats of the groove, then the
-        // last beat, where Buffer Repeat stutters a sixteenth.
+        // last beat, where Stutter stutters a sixteenth.
         Some("broken-beat") => (96_000, &[]),
         // 2 s holds the pendulum's first four strikes, from 0.5 s, and the
         // hall under them. The swing's timing is checked by its own module
@@ -255,7 +255,7 @@ fn performance(patch: &Path) -> (usize, &'static [Note]) {
         Some("kalimba-machine") => (57_600, &[]),
         // 2 s holds the first half of the beat at 112 BPM, with every drum.
         Some("six-drums-and-sleigh-bells") => (96_000, &[]),
-        // 1 s holds two beats: four of Markov's eighth notes on the string.
+        // 1 s holds two beats: four of Melody Chain's eighth notes on the string.
         Some("markov-strings") => (48_000, &[]),
         // 2 s holds the first chord's 1.5 s swell. The slow moves of the
         // attractor and the Matrix's turns are checked by their modules'
@@ -398,16 +398,16 @@ fn every_patch_reference_has_its_patch() {
 /// A control range as (min, max).
 type Span = (f32, f32);
 
-/// One row of [`SCALE_RANGES`]: file, module path, factor range, offset range.
+/// One row of [`SCALE_RANGES`]: file, module path, depth range, offset range.
 type ScaleRow = (&'static str, &'static [u32], Span, Span);
 
-/// Scale's factor ranges, as (min, max), for the table below.
+/// Depth and Offset's depth ranges, as (min, max), for the table below.
 const TENTH: Span = (-0.1, 0.1);
 /// -0.01 to 0.01, for a vibrato depth.
 const HUNDREDTH: Span = (-0.01, 0.01);
 /// -1 to 1, Scale's default range for both parameters.
 const ONE: Span = (-1.0, 1.0);
-/// -5 to 5, the first listed range that holds a factor of 3 or 4.
+/// -5 to 5, the first listed range that holds a depth of 3 or 4.
 const FIVE: Span = (-5.0, 5.0);
 /// -10 to 10, the widest, for a gain of 10.
 const TEN: Span = (-10.0, 10.0);
@@ -415,7 +415,7 @@ const TEN: Span = (-10.0, 10.0);
 const UNIT: Span = (0.0, 1.0);
 
 /// The range each Scale in the shipped and dev patches should load on:
-/// (file, module path, factor range, offset range). The path is the
+/// (file, module path, depth range, offset range). The path is the
 /// module's id, after the ids of the sub-patch instances that hold it.
 /// Written by hand from the migration (ADR-0072), so a saved range that
 /// goes missing, or a value that opens on a wider range, fails.
@@ -530,7 +530,7 @@ fn every_example_scale_loads_on_its_intended_range() {
     let library = root.join("crates/kudelma-app/library/Synth voice.ron");
     let mut files: Vec<PathBuf> = example_patches().into_iter().chain(dev).chain([library]).collect();
     files.sort();
-    let factor = param_index!(level::SCALE, "factor");
+    let depth = param_index!(level::SCALE, "depth");
     let offset = param_index!(level::SCALE, "offset");
     let mut found = Vec::new();
     for path in files {
@@ -565,9 +565,9 @@ fn every_example_scale_loads_on_its_intended_range() {
             let row = SCALE_RANGES
                 .iter()
                 .find(|(f, p, ..)| *f == file && *p == copy0.0.as_slice())
-                .unwrap_or_else(|| panic!("{at} is a Scale with no row in SCALE_RANGES"));
+                .unwrap_or_else(|| panic!("{at} is a Depth and Offset with no row in SCALE_RANGES"));
             let range = |(min, max)| Some(kudelma_core::ParamRange::new(min, max));
-            assert_eq!(node.range(factor), range(row.2), "{at}: factor");
+            assert_eq!(node.range(depth), range(row.2), "{at}: depth");
             assert_eq!(node.range(offset), range(row.3), "{at}: offset");
             found.push((row.0, row.1));
         }
@@ -583,7 +583,7 @@ fn every_example_scale_loads_on_its_intended_range() {
 /// The Note Readout example names the note a key plays: while middle C is
 /// held, its first Number reads "C4" and its second "261.6 Hz", and its
 /// third shows a level above silence. Each Number has a cable, so none
-/// reads "Not connected" (panel-widgets.md, Number module).
+/// reads "Not connected" (panel-widgets.md, Number Display module).
 #[test]
 fn the_note_readout_example_names_the_played_note() {
     use kudelma_core::PanelRead;

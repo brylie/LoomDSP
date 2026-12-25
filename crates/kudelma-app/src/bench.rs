@@ -45,7 +45,7 @@ pub struct Options {
     /// built and how long a build took to each line.
     #[arg(long, requires = "measuring")]
     pub measure_tree: bool,
-    /// With --generate: cable an LFO into every SVF's cutoff and put a
+    /// With --generate: cable an LFO into every Multimode Filter's cutoff and put a
     /// Spectrum on the output, so the faces move, to measure the moving
     /// faces' frame budget.
     #[arg(long, requires = "generate")]

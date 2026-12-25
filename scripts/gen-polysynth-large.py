@@ -39,9 +39,9 @@ HEADER = """\
 // - Row 1: MIDI Note (1) and Voice Assigner (2), both at 8 voices, and an
 //   Add that puts the shared vibrato on each voice's pitch.
 // - Rows 2 to 5: the four layers, saw, pulse, triangle, and sine. Each has
-//   its own detune (Voice Spread), phase, oscillator, a slow LFO on a Scale
-//   that sets its pitch, with a slew and a Scale for its depth, a filter
-//   with its own envelope and a Scale for that envelope's depth, and an
+//   its own detune (Voice Spread), phase, oscillator, a slow LFO on a Depth and Offset
+//   that sets its pitch, with a slew and a Depth and Offset for its depth, a filter
+//   with its own envelope and a Depth and Offset for that envelope's depth, and an
 //   amplitude envelope and Amplifier.
 // - Row 6: the voice's tail: a mixer of the four layers, the noise layer
 //   added in, a drive and clip stage, a final ladder filter, and an output
@@ -52,8 +52,8 @@ HEADER = """\
 //   a wet and dry mix, the master Amplifier, and Audio Out.
 // - Row 9: shared modulation: two slow LFOs that move the echo times, the
 //   Brightness and Drive macros, a vibrato LFO times its depth macro, then
-//   a Scale to vibrato's range, and the patch Transport. Each fixed depth
-//   or offset is a Scale (ADR-0072).
+//   a Depth and Offset to vibrato's range, and the patch Transport. Each fixed depth
+//   or offset is a Depth and Offset (ADR-0072).
 // Every module from the Voice Assigner to Voice Merge runs once per voice.
 // Hover over an output in a layer to see "8 voices".
 //
@@ -162,7 +162,7 @@ LAYERS = [
     },
     {
         "osc": "core.osc.triangle", "octave": 1.0, "detune": 0.0002, "seed": 3.0, "lfo": -0.92,
-        "filter": "core.filter.one-pole", "filter_out": "low_pass", "filter_params": {"cutoff": 2000.0},
+        "filter": "core.filter.gentle", "filter_out": "low_pass", "filter_params": {"cutoff": 2000.0},
         "filter_env": {"attack": 0.005, "decay": 0.8, "sustain": 0.3, "release": 0.8},
         "amp_env": {"attack": 0.3, "decay": 0.5, "sustain": 0.8, "release": 1.5},
     },
@@ -201,13 +201,13 @@ def build():
                        {"amount": (-0.01, 0.01)}, comment=f"Layer {index + 1}: {layer['osc'].split('.')[-1]}.")
         phase = p.add(row, 1, "core.phase.generator", {"octave": layer["octave"]})
         osc = p.add(row, 2, layer["osc"], layer.get("osc_params"))
-        lfo_pitch = p.add(row, 3, "core.level.factor-offset", {"offset": layer["lfo"]}, {"offset": (-1.0, 1.0)})
+        lfo_pitch = p.add(row, 3, "core.level.depth-offset", {"offset": layer["lfo"]}, {"offset": (-1.0, 1.0)})
         lfo_phase = p.add(row, 4, "core.phase.generator")
         lfo = p.add(row, 5, "core.mod.lfo")
         slew = p.add(row, 6, "core.level.slew", {"rise": 0.1, "fall": 0.1})
-        lfo_depth = p.add(row, 7, "core.level.factor-offset", {"factor": 0.03}, {"factor": (-0.1, 0.1)})
+        lfo_depth = p.add(row, 7, "core.level.depth-offset", {"depth": 0.03}, {"depth": (-0.1, 0.1)})
         filter_env = p.add(row, 8, "core.mod.envelope", layer["filter_env"])
-        env_depth = p.add(row, 9, "core.level.factor-offset", {"factor": 0.2})
+        env_depth = p.add(row, 9, "core.level.depth-offset", {"depth": 0.2})
         cutoff = p.add(row, 10, "core.math.add")
         filt = p.add(row, 11, layer["filter"], layer["filter_params"])
         amp_env = p.add(row, 12, "core.mod.envelope", layer["amp_env"])
@@ -259,12 +259,12 @@ def build():
 
     fx = 7
     merge = p.add(fx, 0, "core.voice.merge", comment="Voice Merge (Sum), then the stereo effects.")
-    echo_left = p.add(fx, 1, "core.fx.delay-line", {"time": 0.3})
+    echo_left = p.add(fx, 1, "core.fx.simple-delay", {"time": 0.3})
     mix_left = p.add(fx, 2, "core.mix.crossfade", {"mix": 0.25})
-    echo_right = p.add(fx, 3, "core.fx.delay-line", {"time": 0.45})
+    echo_right = p.add(fx, 3, "core.fx.simple-delay", {"time": 0.45})
     mix_right = p.add(fx, 4, "core.mix.crossfade", {"mix": 0.25})
-    join = p.add(fx, 5, "core.mix.join")
-    diffusion = [p.add(fx, 6 + i, "core.filter.all-pass", {"time": t, "feedback": 0.5})
+    join = p.add(fx, 5, "core.mix.stereo-join")
+    diffusion = [p.add(fx, 6 + i, "core.fx.diffuser", {"time": t, "feedback": 0.5})
                  for i, t in enumerate([0.0047, 0.0061, 0.0083, 0.0109, 0.0137, 0.0171])]
     eq = p.add(fx, 12, "core.filter.eq", {"low_cut": 60.0, "high_gain": -2.0})
     dynamics = p.add(fx, 13, "core.fx.dynamics", {"threshold": -12.0, "ratio": 3.0})
@@ -294,16 +294,16 @@ def build():
 
     mod = 8
     drift_left = p.add(mod, 0, "core.mod.lfo", {"rate": 0.13}, comment="Shared modulation.")
-    drift_left_depth = p.add(mod, 1, "core.level.factor-offset", {"factor": 0.002}, {"factor": (-0.01, 0.01)})
+    drift_left_depth = p.add(mod, 1, "core.level.depth-offset", {"depth": 0.002}, {"depth": (-0.01, 0.01)})
     drift_right = p.add(mod, 2, "core.mod.lfo", {"rate": 0.17})
-    drift_right_depth = p.add(mod, 3, "core.level.factor-offset", {"factor": 0.002}, {"factor": (-0.01, 0.01)})
+    drift_right_depth = p.add(mod, 3, "core.level.depth-offset", {"depth": 0.002}, {"depth": (-0.01, 0.01)})
     brightness = p.add(mod, 4, "core.control.macro", {"value": 0.5}, comment="Brightness.")
-    brightness_depth = p.add(mod, 5, "core.level.factor-offset", {"factor": 0.1})
+    brightness_depth = p.add(mod, 5, "core.level.depth-offset", {"depth": 0.1})
     drive_macro = p.add(mod, 6, "core.control.macro", {"value": 0.8}, comment="Drive.")
     vibrato = p.add(mod, 7, "core.mod.lfo", {"rate": 5.0}, comment="Vibrato: 5 Hz, its depth set by the macro.")
     vibrato_macro = p.add(mod, 8, "core.control.macro", {"value": 0.3})
     vibrato_amount = p.add(mod, 9, "core.math.multiply")
-    vibrato_depth = p.add(mod, 10, "core.level.factor-offset", {"factor": 0.002}, {"factor": (-0.01, 0.01)})
+    vibrato_depth = p.add(mod, 10, "core.level.depth-offset", {"depth": 0.002}, {"depth": (-0.01, 0.01)})
     p.add(mod, 11, "core.clock.transport", comment="The patch transport: 120 BPM, 4/4, running.")
     p.cable(vibrato, "out", vibrato_amount, "a")
     p.cable(vibrato_macro, "out", vibrato_amount, "b")

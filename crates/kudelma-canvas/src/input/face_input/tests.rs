@@ -148,6 +148,7 @@ const MIDDLE: HandlePlace = HandlePlace {
     x: 0.5,
     y: 0.5,
     shown: true,
+    lifted: false,
 };
 
 /// The face is one focus stop, before the controls, in Tab order
@@ -448,6 +449,7 @@ fn rings_inside(archetype: crate::face::Archetype) {
                     x: 0.0,
                     y: 0.0,
                     shown: true,
+                    lifted: false,
                 },
                 true,
             ),
@@ -456,6 +458,7 @@ fn rings_inside(archetype: crate::face::Archetype) {
                     x: 1.0,
                     y: 1.0,
                     shown: true,
+                    lifted: false,
                 },
                 true,
             ),
@@ -561,11 +564,13 @@ fn a_double_click_is_two_presses_on_one_handle() {
             x: 0.2,
             y: 0.5,
             shown: true,
+            lifted: false,
         },
         HandlePlace {
             x: 0.8,
             y: 0.5,
             shown: true,
+            lifted: false,
         },
     ];
     let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, Some(3))])], Vec::new());
@@ -799,6 +804,7 @@ fn a_readouts_number_keeps_its_place() {
         x: 0.5,
         y: 0.5,
         shown: true,
+        lifted: false,
     };
     let painted = |cutoff: &str| {
         let mut values = values(&[place]);
@@ -2105,6 +2111,7 @@ fn a_handles_hover_text_says_its_readout() {
     assert_eq!(said(&twice).as_deref(), Some("10 ms"), "the twin's text");
 }
 
+mod handle_look;
 mod level_handles;
 
 /// Of two handles in one place, the later takes a press, unless it gives

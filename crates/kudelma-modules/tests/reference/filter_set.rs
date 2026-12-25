@@ -22,7 +22,7 @@ fn svf() {
         .check(reference!("svf"));
 }
 
-/// Reference render for `core.filter.one-pole`: a square wave through a
+/// Reference render for `core.filter.gentle`: a square wave through a
 /// cutoff that sweeps up an octave.
 #[test]
 fn onepole() {

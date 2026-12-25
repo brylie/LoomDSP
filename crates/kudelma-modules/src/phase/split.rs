@@ -1,10 +1,11 @@
 //! Phase Split (MT-PHASE-06): divides one cycle into equal parts, with a
 //! phase for each part (`docs/design/clock.md`, Phase Split details).
 
+use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use super::ring_face;
 use kudelma_core::{
     Channels, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, RingForm, SignalType, Widget, output_index, param_index,
+    PortSpec, ProcessContext, RingForm, SignalType, Widget, input_index, output_index, param_index,
 };
 use kudelma_dsp::phase::{fraction, wrap};
 
@@ -92,6 +93,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
             "Phase 8",
             "From 0 to 1 across the eighth part of the cycle, and 0 outside it. In use while Parts is 8 or more; 0 otherwise.",
         ),
+        trigger_port("Fires at the start of each part."),
     ],
     params: &[ParamSpec {
         name: "parts",
@@ -104,17 +106,23 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
         options: ParamOptions::DEFAULT,
     }
     .integer()],
-    role: ModuleRole::Dsp(|_| Box::new(PhaseSplit { parts: 4 })),
+    role: ModuleRole::Dsp(|_| {
+        Box::new(PhaseSplit {
+            parts: 4,
+            start: CycleStart::default(),
+        })
+    }),
     panel: Panel::new(
         11,
         8,
         &[
             Widget::face(0, 0, 11, 5, &SPLIT_FACE),
             Widget::number(4, 5, "parts").wide(3),
+            fired_light(),
         ],
     )
     .beside_ports(),
-    displays: &[],
+    displays: &[FIRED],
     data: &[],
     roles: &[],
 };
@@ -144,14 +152,16 @@ fn parts(value: f32) -> usize {
     (value.round().max(2.0) as usize).min(PARTS_MAX)
 }
 
-/// State for `core.phase.split`: only its setting. The outputs come from
-/// the input frame by frame.
+/// State for `core.phase.split`: its setting, and what its trigger watches.
+/// The other outputs come from the input frame by frame.
 #[derive(Clone)]
 struct PhaseSplit {
     parts: usize,
+    start: CycleStart,
 }
 
 impl PhaseSplit {
+    const PHASE_IN: usize = input_index!(SPLIT, "phase");
     const PARTS: usize = param_index!(SPLIT, "parts");
     const PART_PHASE_OUT: usize = output_index!(SPLIT, "part_phase");
     const PART_NUMBER_OUT: usize = output_index!(SPLIT, "part_number");
@@ -170,10 +180,11 @@ impl Module for PhaseSplit {
         kudelma_core::copy_state(self, other)
     }
 
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        self.start.begin(ctx, io.uses_default(Self::PHASE_IN));
         let parts_mod = io.param(Self::PARTS);
-        let ([phase], outputs) = io.split::<1, 10>();
-        let [part_phase, part, mut rest @ ..] = outputs;
+        let ([phase], outputs) = io.split::<1, 11>();
+        let [part_phase, part, mut rest @ .., trigger_out] = outputs;
         for i in 0..phase.len() {
             let parts = parts_mod.map_or(i, self.parts, parts);
             let (k, within) = split(phase[i], parts);
@@ -182,7 +193,12 @@ impl Module for PhaseSplit {
             for (n, out) in rest.iter_mut().enumerate() {
                 out[i] = if n == k { within } else { 0.0 };
             }
+            trigger_out[i] = self.start.tick(phase[i], within, |before| split(before, parts).1);
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.start.shown();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -190,11 +206,17 @@ impl Module for PhaseSplit {
             self.parts = parts(value);
         }
     }
+
+    fn reset(&mut self) {
+        self.start.reset();
+    }
 }
 
-/// The two leading outputs come before the parts, as `process` splits them.
+/// The two leading outputs come before the parts and the trigger after them,
+/// as `process` splits them.
 const _: () = {
     assert!(PhaseSplit::PART_PHASE_OUT == 0 && PhaseSplit::PART_NUMBER_OUT == 1 && PhaseSplit::PHASE1_OUT == 2);
+    assert!(output_index!(SPLIT, "trigger") == PhaseSplit::PHASE1_OUT + PARTS_MAX);
 };
 
 #[cfg(test)]

@@ -63,7 +63,7 @@ fn clamp_limits_swaps_and_cleans_nan() {
     assert_eq!(process(&CLAMP, &[(0, 2.0), (1, 3.0)], &[f32::NAN]), [2.0]);
 }
 
-/// Scale inverts at factor -1 and maps bipolar to unipolar.
+/// Depth and Offset inverts at depth -1 and maps bipolar to unipolar.
 #[test]
 fn scale_inverts_and_offsets() {
     let input = [-1.0, 0.0, 0.5, 1.0];

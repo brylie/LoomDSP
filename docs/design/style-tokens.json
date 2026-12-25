@@ -7620,6 +7620,58 @@
           }
         }
       },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The gap round it in the well's colour, which keeps it clear of a line it stands on and of an orange bar.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "glow": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How far the glow reaches out past the gap, while the pointer is over the handle or drags it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "glow_alpha": {
+        "$type": "number",
+        "$value": 0.22,
+        "$description": "The opacity of the glow, in the value colour. An extra cue: the pointer's own shape changes too.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "lift": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "How far a lifted handle's centre stands from its point.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "tie": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the line that ties a lifted handle to its point.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "apart": {
         "$type": "dimension",
         "$value": { "value": 5.25, "unit": "px" },
@@ -8114,7 +8166,7 @@
       }
     },
     "ring": {
-      "$description": "A phase ring's rings, hands, step marks, fire mark, and lamp (G18 to G21).",
+      "$description": "A phase ring's rings, hands, and step marks (G18 to G21).",
       "input_width": {
         "$type": "dimension",
         "$value": { "value": 5.25, "unit": "px" },
@@ -8199,37 +8251,6 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
-          }
-        }
-      },
-      "fire_mark": {
-        "$type": "dimension",
-        "$value": { "value": 5.25, "unit": "px" },
-        "$description": "The width of Phase Trigger's fire mark at the wrap (G20).",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
-          }
-        }
-      },
-      "lamp": {
-        "$type": "dimension",
-        "$value": { "value": 21.25, "unit": "px" },
-        "$description": "Phase Trigger's lamp in the ring's middle, its largest radius (G20): layout.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
-          }
-        }
-      },
-      "lamp_share": {
-        "$type": "number",
-        "$value": 0.4,
-        "$description": "The lamp's radius as its largest share of the ring's inner edge, so at the smallest size it leaves the track, arc, and hand in view: layout.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "ratio"
           }
         }
       },

@@ -1,6 +1,6 @@
 // An 8-voice polysynth built from primitives (docs/design/polyphony.md,
 // "A keyboard into an 8-voice synth"). In the module browser the modules are
-// MIDI Note, Voice Spread, Phase, Saw, LFO, Scale, SVF, Envelope,
+// MIDI Note, Voice Spread, Phase Generator, Saw, LFO, Depth and Offset, Multimode Filter, Envelope,
 // Amplifier, Voice Merge, and Audio Out.
 //
 // MIDI Note gives each held key its own voice, up to 8, in Oldest mode: a
@@ -28,21 +28,21 @@
 //   +/-3.6 cents. Its knob is on the -0.01 to 0.01 range. The panel's Detune
 //   is on 0 to 0.003 and reads as a percent of that: 10%.
 // - The LFO sweeps the filter at 0.25 Hz, one slow wave every 4 seconds.
-//   Scale sets the depth: factor 0.05 turns the LFO's -1 to 1 into
-//   +/-0.5 octave on the SVF's cutoff input. The panel's LFO depth is on
+//   Depth and Offset sets the depth: 0.05 turns the LFO's -1 to 1 into
+//   +/-0.5 octave on the Multimode Filter's cutoff input. The panel's LFO depth is on
 //   0 to 0.1, so it reads 50%.
 // - Those two ranges also limit the knobs on the tiles, and MIDI: Voice
-//   Spread's Amount stays on 0 to 0.003, and Scale's Factor on 0 to 0.1.
+//   Spread's Amount stays on 0 to 0.003, and Depth and Offset's Depth on 0 to 0.1.
 //   Each knob's hover text says so.
-// - The SVF's cutoff is 1,200 Hz, so the sweep runs from about 850 to
+// - The Multimode Filter's cutoff is 1,200 Hz, so the sweep runs from about 850 to
 //   1,700 Hz. Resonance is 0.4.
 // - The Envelope is slow, for a pad: attack 0.25 s, decay 0.6 s, sustain
 //   0.8, release 1.2 s.
 //
 // Headroom for 8 notes. The Amplifier's gain is set so a full chord peaks
 // under -1 dBFS (0.891) and stays out of the output limiter:
-//   8 voices x saw peak 1 x envelope peak 1 x SVF peak gain x gain <= 0.891
-// The SVF's damping is k = 2 x 100^(-resonance) = 2 x 100^(-0.109482)
+//   8 voices x saw peak 1 x envelope peak 1 x Multimode Filter peak gain x gain <= 0.891
+// The Multimode Filter's damping is k = 2 x 100^(-resonance) = 2 x 100^(-0.109482)
 // = 1.208, so Q = 1/k = 0.83, and
 // a lowpass with Q above 0.707 peaks at Q / sqrt(1 - 1/(4 Q^2)) = 1.04.
 // So gain <= 0.891 / (8 x 1.04) = 0.107, and the patch uses 0.1. With 8
@@ -83,7 +83,7 @@ Patch(
         PatchModule(id: 4, kind: "core.osc.saw@1"),
         // The filter sweep: 0.25 Hz, +/-0.5 octave.
         PatchModule(id: 5, kind: "core.mod.lfo@1", params: {"rate": 0.25}),
-        PatchModule(id: 6, kind: "core.level.factor-offset@1", params: {"factor": 0.05}, ranges: {"factor": (-0.1, 0.1)}),
+        PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.05}, ranges: {"depth": (-0.1, 0.1)}),
         PatchModule(id: 7, kind: "core.filter.multimode@2", params: {"cutoff": 1200.0, "resonance": 0.109482}),
         PatchModule(
             id: 8,
@@ -117,7 +117,7 @@ Patch(
         Exposed(name: "Cutoff", module: 7, param: "cutoff"),
         Exposed(name: "Resonance", module: 7, param: "resonance"),
         Exposed(name: "LFO rate", module: 5, param: "rate"),
-        Exposed(name: "LFO depth", module: 6, param: "factor", range: Some((0.0, 0.1))),
+        Exposed(name: "LFO depth", module: 6, param: "depth", range: Some((0.0, 0.1))),
         Exposed(name: "Release", module: 8, param: "release"),
     ],
     panel: Some(Panel(

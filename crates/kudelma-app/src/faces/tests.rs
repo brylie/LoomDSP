@@ -57,12 +57,15 @@ fn a_faces_name_is_stable_and_names_its_mode() {
     );
     let (controller, svf) = one(&filter::SVF);
     let node = controller.graph().node(svf).unwrap();
-    assert_eq!(name(node.descriptor, face_of(node), &node.params), "SVF response curve");
+    assert_eq!(
+        name(node.descriptor, face_of(node), &node.params),
+        "Multimode Filter response curve"
+    );
 }
 
-/// SVF draws each patched output's response, and the low-pass when none is
+/// Multimode Filter draws each patched output's response, and the low-pass when none is
 /// patched; its spoken line names every response drawn, then the settings
-/// in the knobs' words (module-faces.md, SVF's responses; G8).
+/// in the knobs' words (module-faces.md, Multimode Filter's responses; G8).
 #[test]
 fn svf_draws_its_patched_responses_and_says_them() {
     let (controller, svf) = one(&filter::SVF);
@@ -77,7 +80,7 @@ fn svf_draws_its_patched_responses_and_says_them() {
     });
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Low-pass", "Band-pass"]);
-    assert_eq!(two.parts[0], "SVF response curve.");
+    assert_eq!(two.parts[0], "Multimode Filter response curve.");
     assert_eq!(two.parts[1], "Low-pass and band-pass.");
     assert!(two.parts[2].starts_with("Cutoff "), "{:?}", two.parts);
     assert!(two.parts[2].contains(", resonance "), "{:?}", two.parts);
@@ -85,7 +88,7 @@ fn svf_draws_its_patched_responses_and_says_them() {
 }
 
 /// A handle's x is its frequency on the 20 Hz to 20 kHz log axis, at the
-/// axis's end for One-Pole's 1 Hz; its y is the twin's mapping, or the
+/// axis's end for Gentle Filter's 1 Hz; its y is the twin's mapping, or the
 /// curve's height for a handle with no y (module-faces.md, Where the
 /// handle sits).
 #[test]
@@ -384,7 +387,7 @@ use crate::ui_test::{Ui, key_press};
 use kudelma_modules::{display, eq, filter, fx, lfo, math, time};
 use kudelma_ui_core::{Key, Modifiers};
 
-/// The SVF in `subtractive.ron`, whose first widget is its face.
+/// The Multimode Filter in `subtractive.ron`, whose first widget is its face.
 const SVF_TILE: u32 = 4;
 
 /// Every node under `node`, depth first.
@@ -410,7 +413,7 @@ fn a_face_is_a_stable_group_with_a_slider_for_each_handle_axis() {
     let tree = ui.a11y_tree();
     let face = tree.node_by_id(&face_id);
     assert_eq!(face.role(), accesskit::Role::Group);
-    assert_eq!(face.name(), Some("SVF response curve"));
+    assert_eq!(face.name(), Some("Multimode Filter response curve"));
     let before = face.description().expect("a description").to_string();
     assert!(before.ends_with(PRESS_S), "{before}");
     assert!(before.contains("Cutoff "), "{before}");
@@ -447,7 +450,7 @@ fn a_face_is_a_stable_group_with_a_slider_for_each_handle_axis() {
         }));
     let tree = ui.a11y_tree();
     let face = tree.node_by_id(&face_id);
-    assert_eq!(face.name(), Some("SVF response curve"));
+    assert_eq!(face.name(), Some("Multimode Filter response curve"));
     assert_ne!(face.description(), Some(before.as_str()), "its settings moved");
 }
 
@@ -477,7 +480,7 @@ fn s_reads_a_face_once_per_press_into_the_status_line() {
     assert_eq!(ui.app().alerts.severity(), crate::alerts::Severity::Reading);
     let first = status_nodes(&mut ui);
     assert_eq!(first.len(), 1, "{first:?}");
-    assert!(first[0].1.starts_with("SVF response curve."), "{first:?}");
+    assert!(first[0].1.starts_with("Multimode Filter response curve."), "{first:?}");
     ui.step(&[s(true)]);
     assert_eq!(status_nodes(&mut ui), first, "a held S posts nothing more");
     ui.step(&[s(false)]);
@@ -566,14 +569,14 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     }
     assert_eq!(
         faces[0], 7,
-        "SVF, One-Pole, Ladder, EQ, Crossover, Spectrum, and Formant"
+        "Multimode Filter, Gentle Filter, Ladder, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
         faces[1], 8,
         "the number lines of module-faces.md's table, Phase Wrap and Fold with them; Clamp has its range"
     );
-    assert_eq!(faces[3], 4, "the Delay, the Delay Line, the All-Pass, and the Reverb");
-    assert_eq!(faces[4], 1, "Markov");
+    assert_eq!(faces[3], 4, "the Delay, the Simple Delay, the Diffuser, and the Reverb");
+    assert_eq!(faces[4], 1, "Melody Chain");
     assert_eq!(
         faces[5], 6,
         "Bars and Bells, Bowed String, Drum, Plucked String, Shaker, and String Section"
@@ -588,10 +591,10 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[10], 1, "the Dynamics");
     assert_eq!(
         faces[11], 7,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Note Values"
+        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Notes to Gates"
     );
-    // Both faces are 5 rows, so the Delay Line's readouts fit under its
-    // plot, and the All-Pass, the one signed face, has half the plot in each
+    // Both faces are 5 rows, so the Simple Delay's readouts fit under its
+    // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,
     // rule 11).
     for (id, size) in [(time::DELAY.id, (11, 11)), (time::ALLPASS.id, (11, 11))] {
@@ -683,7 +686,7 @@ fn a_faces_words_are_a_live_value() {
     assert!(text.contains("to 1.9 kHz") || text.contains("1900"), "{text}");
 }
 
-/// End to end: with a cable into SVF's cutoff input, the engine's
+/// End to end: with a cable into Multimode Filter's cutoff input, the engine's
 /// reading reaches the band and the description; with an assignment on
 /// EQ's mid frequency, the modulated value does; and with neither, there
 /// is no band (module-faces.md, The band).
@@ -841,7 +844,7 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
 }
 
 /// Tab from a tile's last followed port lands on its face, and Tab again on
-/// its first control, on SVF and on EQ (module-faces.md, A face as a focus
+/// its first control, on Multimode Filter and on EQ (module-faces.md, A face as a focus
 /// stop).
 #[test]
 fn tab_from_the_last_port_lands_on_the_face_then_the_first_control() {
@@ -998,9 +1001,12 @@ fn each_face_says_its_line() {
     let line = |id: ModuleId| app.face_line(id.0, 0).expect("a face");
     assert_eq!(
         line(svf),
-        "SVF response curve. Low-pass. Cutoff 1.0 kHz, resonance 0.20."
+        "Multimode Filter response curve. Low-pass. Cutoff 1.0 kHz, resonance 0.20."
     );
-    assert_eq!(line(one_pole), "One-Pole response curve. Low-pass. Cutoff 1.0 kHz.");
+    assert_eq!(
+        line(one_pole),
+        "Gentle Filter response curve. Low-pass. Cutoff 1.0 kHz."
+    );
     assert_eq!(
         line(ladder),
         "Ladder response curve, 24 dB slope. Cutoff 1.0 kHz, resonance 0.20."
@@ -1284,7 +1290,7 @@ fn with_reduced_motion_a_new_engine_that_ran_first_shows_its_own_dot() {
     assert!(new > old, "its own value: {new} after {old}");
 }
 
-/// The index of the SVF widget bound to `name`.
+/// The index of the Multimode Filter widget bound to `name`.
 fn svf_widget(app: &crate::App, svf: ModuleId, name: &str) -> usize {
     let d = app.session.controller.graph().node(svf).unwrap().descriptor;
     d.panel.widgets.iter().position(|w| w.binds(name)).unwrap()
@@ -1459,11 +1465,11 @@ fn every_built_in_faces_legend_has_a_slot_for_each_output() {
         legends.push(d.id);
     }
     legends.sort_unstable();
-    assert_eq!(legends, [filter::CROSSOVER.id, filter::SVF.id, filter::ONEPOLE.id]);
+    assert_eq!(legends, [filter::CROSSOVER.id, filter::ONEPOLE.id, filter::SVF.id]);
 }
 
 /// A frequency reads the same on a knob and on its face, in one format:
-/// "600 Hz" below 1 kHz and "1.2 kHz" above, across SVF, Ladder, One-Pole,
+/// "600 Hz" below 1 kHz and "1.2 kHz" above, across Multimode Filter, Ladder, Gentle Filter,
 /// EQ, and Crossover (module-faces.md, rule 8; G8, G17).
 #[test]
 fn a_knob_and_its_face_say_a_frequency_alike() {

@@ -4,7 +4,7 @@ use crate::mix;
 use kudelma_core::{ParamKey, param};
 /// The mix set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
-    param!(mix::CROSSFADE, "law"),
+    param!(mix::CROSSFADE, "curve"),
     param!(mix::MIXER, "mute1"),
     param!(mix::MIXER, "mute2"),
     param!(mix::MIXER, "mute3"),

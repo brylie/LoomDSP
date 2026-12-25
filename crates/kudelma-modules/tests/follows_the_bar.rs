@@ -1,6 +1,6 @@
 //! Modules that follow the bar while their phase input has no cable: they
 //! hold still while the transport is stopped and start again from bar 1 on a
-//! transport reset, as Phase Trigger does (module audit A-13 and A-25,
+//! transport reset, as a phase module's trigger does (module audit A-13 and A-25,
 //! `docs/research/2026-12-06-module-audit.md`).
 
 use crate::common;
@@ -177,7 +177,7 @@ fn only_the_jump_frame_is_judged_as_a_jump() {
     assert_eq!(after, [22_500], "the first boundary after the jump fires");
 }
 
-/// An unpatched Phase Scale with Divide 4 starts its four-bar cycle again
+/// An unpatched Phase Ratio with Divide 4 starts its four-bar cycle again
 /// on a transport reset: right after the reset it reads 0, and one bar later
 /// a quarter.
 #[test]
@@ -214,7 +214,7 @@ fn an_unpatched_phase_scale_restarts_on_a_transport_reset() {
     );
 }
 
-/// An unpatched Phase Scale with Divide 4, added in the middle of bar 7,
+/// An unpatched Phase Ratio with Divide 4, added in the middle of bar 7,
 /// reads the same as a Clock of 4 bars: its count of bars starts from the
 /// song position, not from 0. The two are compared through a subtraction,
 /// so a difference of 1 at a wrap counts as none.
@@ -268,7 +268,7 @@ fn an_unpatched_phase_scale_added_mid_song_lines_up_with_the_clock() {
     }
 }
 
-/// An unpatched Phase Scale with Divide 4 whose `bar_phase` cable comes from a
+/// An unpatched Phase Ratio with Divide 4 whose `bar_phase` cable comes from a
 /// 2-bar Clock: pulling the cable at bar 6.5 hands it to the bar, and it
 /// counts from the song position, so it reads the same as a Clock of 4 bars
 /// from then on. The two are compared through a subtraction, so a

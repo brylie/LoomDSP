@@ -34,7 +34,7 @@ pub enum LampCells {
     Count(&'static str),
     /// Twelve keys, one for each note name from C to B, white for a
     /// natural and black for a sharp, each with its name inside. They are
-    /// always in use. Note Values (module-faces.md, The lamp column, Keys).
+    /// always in use. Notes to Gates (module-faces.md, The lamp column, Keys).
     Keys,
 }
 

@@ -217,9 +217,9 @@ struct Euclid {
     /// The gate's share of a step, 0.01 to 1.
     length: f32,
     /// How long the hit playing now holds its gate, and the clock
-    /// measurement (shared with Automaton).
+    /// measurement (shared with Growing Pattern).
     hit: HitLength,
-    /// The steps, from the phase or the clock (shared with Quantise to Clock).
+    /// The steps, from the phase or the clock (shared with Clock Quantise).
     follower: StepFollower,
     /// The gate's level, held for the whole step.
     gate: bool,

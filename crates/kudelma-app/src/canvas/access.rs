@@ -107,7 +107,7 @@ pub(crate) fn canvas_nodes(
             None => window(tile.bounds),
         };
         // The family word is in the name, since the header's icon is
-        // decorative: "SVF, Filters and effects" (visual-system.md, Family
+        // decorative: "Multimode Filter, Filters and effects" (visual-system.md, Family
         // icons).
         let name = match tile.family {
             Some(family) => format!("{}, {family}", tile.title),

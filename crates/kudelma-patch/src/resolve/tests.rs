@@ -123,7 +123,7 @@ fn a_module_from_a_graph_adds_back_with_its_values_ranges_and_label() {
         .iter()
         .copied()
         .find(|range| Some(*range) != node.descriptor.params[offset].default_range())
-        .expect("Scale's offset offers a second range");
+        .expect("Depth and Offset's offset offers a second range");
     from.controller.set_range(id, offset, wide).unwrap();
     from.controller.set_param(id, offset, wide.max).unwrap();
     from.controller.set_label(id, Some("Shift".into()));
@@ -173,7 +173,7 @@ fn file_and_clipboard_agree_on_every_example() {
 #[test]
 fn writing_a_resolved_module_gives_back_the_saved_module() {
     let text = r#"Patch(version: 1, modules: [
-        (id: 3, kind: "core.level.factor-offset@1", label: Some("Shift"), params: {"offset": 0.5}, position: Some((40.0, 80.0)), size: (6, 4)),
+        (id: 3, kind: "core.level.depth-offset@1", label: Some("Shift"), params: {"offset": 0.5}, position: Some((40.0, 80.0)), size: (6, 4)),
         (id: 9, kind: "future.effect@2", label: Some("Shimmer"), params: {"mix": 0.0}, ranges: {"mix": (0.0, 1.0)}),
     ])"#;
     let patch = patch(text);

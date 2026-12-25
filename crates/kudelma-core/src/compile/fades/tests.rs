@@ -72,7 +72,7 @@ const fn module(
     }
 }
 
-/// Makes a phase, like the Phase module.
+/// Makes a phase, like the Phase Generator.
 static SOURCE: ModuleDescriptor = module("test.source", &[], &[port("phase", SignalType::Phase)], &[]);
 /// Moves a phase, like Phase Shift.
 static SHIFTER: ModuleDescriptor = module(

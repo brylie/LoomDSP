@@ -1,4 +1,4 @@
-# Patch Output
+# Sub-patch Output
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
@@ -29,18 +29,18 @@ None.
 
 ## When to use it
 
-Put a Patch Output inside a sub-patch where a signal should leave. Its label is the name of the port on the sub-patch's tile. The cable into its `in` continues out of the port; when the patch plays, that cable runs straight to the outside destination, so the port costs nothing (`docs/design/sub-patches.md`, Flattening).
+Put a Sub-patch Output inside a sub-patch where a signal should leave. Its label is the name of the port on the sub-patch's tile. The cable into its `in` continues out of the port; when the patch plays, that cable runs straight to the outside destination, so the port costs nothing (`docs/design/sub-patches.md`, Flattening).
 
 At the top level of a patch, such as a library file opened on its own, it is an ordinary module that reads its input and does nothing. Making a sub-patch on the canvas arrives with the editor (#51, slice 2).
 
 ## Example patch
 
-A sine into a Patch Output at the top level: nothing is heard, as a library file sounds when opened on its own.
+A sine into a Sub-patch Output at the top level: nothing is heard, as a library file sounds when opened on its own.
 
 ```ron example
 Patch(
     version: 1,
-    metadata: Metadata(name: "Patch Output"),
+    metadata: Metadata(name: "Sub-patch Output"),
     modules: [
         PatchModule(id: 1, kind: "core.osc.sine@1"),
         PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),

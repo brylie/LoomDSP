@@ -29,13 +29,13 @@ Blends two signals. Equal power keeps the loudness of audio steady; linear is ex
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mix** (`mix`) | 0 to 1 | 0.5 | 0 is all A and 1 is all B. |
-| **Law** (`law`) | Equal power or Linear | Equal power | How the two signals share the mix: equal power, or linear. |
+| **Curve** (`curve`) | Equal power or Linear | Equal power | How the two signals share the mix: equal power, or linear. |
 
 ## Panel
 
 11 by 6 grid units.
 
-- Select: **Law** (`law`)
+- Select: **Curve** (`curve`)
 - Fader: **Mix** (`mix`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -58,7 +58,7 @@ Patch(
         PatchModule(id: 1, kind: "core.phase.generator@1"),
         PatchModule(id: 2, kind: "core.osc.saw@1"),
         PatchModule(id: 3, kind: "core.osc.pulse@1", params: {"width": 0.2}),
-        PatchModule(id: 4, kind: "core.mix.crossfade@1", params: {"mix": 0.5, "law": "Equal power"}),
+        PatchModule(id: 4, kind: "core.mix.crossfade@1", params: {"mix": 0.5, "curve": "Equal power"}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],
     cables: [

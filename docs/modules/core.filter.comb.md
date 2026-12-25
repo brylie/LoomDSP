@@ -87,5 +87,5 @@ Patch(
 ## See also
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
-- [Delay Line](core.fx.delay-line.md)
+- [Simple Delay](core.fx.simple-delay.md)
 - [Low-Pass Gate](core.filter.low-pass-gate.md)

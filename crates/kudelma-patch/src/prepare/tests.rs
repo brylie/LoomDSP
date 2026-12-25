@@ -10,7 +10,7 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
             modules: [
                 PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
                 PatchModule(id: 2, kind: "core.math.constant@1", params: {"value": 0.5}),
-                PatchModule(id: 3, kind: "core.mix.join@1"),
+                PatchModule(id: 3, kind: "core.mix.stereo-join@1"),
                 PatchModule(id: 4, kind: "core.level.amplifier@1"),
                 PatchModule(id: 5, kind: "core.io.audio-out@1"),
             ],

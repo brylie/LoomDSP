@@ -25,8 +25,8 @@ A built-in abstraction: a sub-patch shipped with the app, listed in the module b
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
 | Level | `core.mod.envelope-follower` | attack 5 ms, release 80 ms | Patch input `in` into `in`; out to Sensitivity |
-| Sensitivity | `core.level.factor-offset` | factor 0.25 | out to Opening `a` |
-| Sweep span | `core.level.factor-offset` | factor 0.4 | Patch input `sweep` into `in`; out to Opening `b` |
+| Sensitivity | `core.level.depth-offset` | factor 0.25 | out to Opening `a` |
+| Sweep span | `core.level.depth-offset` | factor 0.4 | Patch input `sweep` into `in`; out to Opening `b` |
 | Opening | `core.math.add` | | out to Wah `cutoff` |
 | Wah | `core.filter.multimode` | cutoff 300 Hz, resonance 0.5 | Patch input `in` into `in`; `band_pass` to Trim |
 | Trim | `core.level.amplifier` | gain 0.2 | out to Patch output `out` |
@@ -37,7 +37,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed in the module b
 Rules:
 
 1. The cutoff jack reads pitch, 0.1 per octave. So the filter sits `10 × (amount × level + 0.4 × sweep)` octaves above `cutoff`. At the most amount, 0.5, a full-scale level of 1 opens it five octaves. A sweep of 1 opens it four.
-2. The sound is the band-pass output. *Why:* a wah's voice is a resonant band-pass whose centre moves (Zölzer, DAFX, wah-wah filter). An auto-wah moves the same band by the input's level. The SVF has one output for each response and no choice parameter, so a response choice cannot be exposed. A low-pass auto-filter is a Filter slot or SVF patched by hand.
+2. The sound is the band-pass output. *Why:* a wah's voice is a resonant band-pass whose centre moves (Zölzer, DAFX, wah-wah filter). An auto-wah moves the same band by the input's level. The Multimode Filter has one output for each response and no choice parameter, so a response choice cannot be exposed. A low-pass auto-filter is a Filter slot or Multimode Filter patched by hand.
 3. The band-pass peak rises with the resonance: about 2 times at 0.3, 5 times at 0.5, and 10 times at 0.7. Trim at 0.2 brings a tone at the band's centre back to its own level at the default resonance. *Why a fixed trim:* without it the defaults raise the band by 14 dB, and a player who drops the built-in into a chain hears a jump. **The level still moves with `res`,** as on any resonant band-pass: at the centre it is about 20 dB down at 0, 8 dB down at 0.3, level at 0.5, and 6 dB up at 0.7. Away from the centre the band passes less. *Why the trim does not follow `res`:* `res` is a parameter, not a signal, so no cable can carry it to the trim. A player who turns `res` up sets the level after the built-in.
 4. `sweep` unpatched reads its normal of 0 (ADR-0043), so only the playing moves the filter. For a wah, set `amount` to 0 and cable an expression pedal (a MIDI Controller) into `sweep`. *Why the name:* the input does not replace the playing; it adds to it, and sweeping the filter is what it does.
 
@@ -71,7 +71,7 @@ Rules:
 |---|---|---|---|
 | Split | `core.filter.crossover` | Two bands, split 800 Hz | Patch input `in` into `in`; `low` to Low swing, `high` to High swing |
 | Swing | `core.mod.lfo` | rate 4 Hz, amount 0.5, offset 0.5 | out to Low swing `level` and Flip `in` |
-| Flip | `core.level.factor-offset` | factor -1, offset 1 | out to High swing `level` |
+| Flip | `core.level.depth-offset` | factor -1, offset 1 | out to High swing `level` |
 | Low swing, High swing | `core.level.amplifier` | gain 1 | out to Bands `in1` and `in2` |
 | Bands | `core.mix.mixer` | levels 0 dB | out to Depth `b` |
 | Depth | `core.mix.crossfade` | Linear, mix 0.7 | Patch input `in` into `a`; out to Patch output `out` |

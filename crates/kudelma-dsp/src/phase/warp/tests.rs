@@ -145,6 +145,48 @@ fn mirror_goes_up_and_back() {
     }
 }
 
+/// The three exact places of `turn`: the middle is `mirror`, 1 is the wrapped
+/// input, and 0 is the input run backward. A place outside is held at the end,
+/// and NaN is the middle.
+#[test]
+fn turn_is_exact_in_the_middle_and_at_the_ends() {
+    for i in -2_000..4_000 {
+        let p = i as f32 / 1_999.0;
+        for middle in [0.5, f32::NAN] {
+            assert_eq!(turn(p, middle).to_bits(), mirror(p).to_bits(), "{p}");
+        }
+        for end in [1.0, 7.0, f32::INFINITY] {
+            assert_eq!(turn(p, end).to_bits(), wrap(p).to_bits(), "{p}");
+        }
+        for start in [0.0, -7.0, f32::NEG_INFINITY] {
+            assert_eq!(turn(p, start).to_bits(), wrap(1.0 - wrap(p)).to_bits(), "{p}");
+        }
+    }
+}
+
+/// Between its ends, `turn` rises to its top at the place it is given, falls
+/// from there, and stays inside the cycle.
+#[test]
+fn turn_goes_up_to_its_place_and_back() {
+    for at in [f32::MIN_POSITIVE, 0.001, 0.25, 0.499, 0.501, 0.75, 0.999, LAST] {
+        assert_eq!(turn(0.0, at), 0.0, "{at}");
+        assert_eq!(turn(at, at), LAST, "{at}");
+        let mut last = 0.0;
+        for i in 0..4_096 {
+            let p = i as f32 / 4_096.0;
+            let out = turn(p, at);
+            assert!((0.0..1.0).contains(&out), "{p} {at}");
+            if p < at {
+                assert!(out >= last, "{p} {at}");
+            } else if i > 0 && (i - 1) as f32 / 4_096.0 >= at {
+                assert!(out <= last, "{p} {at}");
+            }
+            last = out;
+        }
+    }
+    assert_eq!(turn(f32::NAN, 0.3), 0.0);
+}
+
 /// No shape ever gives 1: the middle of Mirror, and the last places of Bend with
 /// a negative amount, are where it would.
 #[test]

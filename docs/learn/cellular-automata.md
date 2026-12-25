@@ -3,8 +3,8 @@
 How a row of on and off steps can grow the next row from a tiny rule, why one number from 0 to 255 names every such rule, and why some rules give order and others look random. For musicians and developers who are new to generative rhythm.
 
 - **Kind:** explainer.
-- **Used by:** [Generators specification](../design/generators.md#automaton-mt-seq-09).
-- **Code:** the module `core.seq.automaton` in [`crates/kudelma-modules/src/gate/automaton.rs`](../../crates/kudelma-modules/src/gate/automaton.rs), and the algorithm `kudelma_dsp::automaton` in [`crates/kudelma-dsp/src/automaton.rs`](../../crates/kudelma-dsp/src/automaton.rs).
+- **Used by:** [Generators specification](../design/generators.md#growing-pattern-mt-seq-09).
+- **Code:** the module `core.seq.growing-pattern` in [`crates/kudelma-modules/src/gate/automaton.rs`](../../crates/kudelma-modules/src/gate/automaton.rs), and the algorithm `kudelma_dsp::automaton` in [`crates/kudelma-dsp/src/automaton.rs`](../../crates/kudelma-dsp/src/automaton.rs).
 
 ## The idea
 
@@ -47,7 +47,7 @@ Rule 90 grows a nested triangle: each step is on when exactly one of its neighbo
 
 ## Why a row can die out
 
-Under any even rule, case 0 (all three off) gives off, so a row with no on step stays silent forever. Many rules reach that row within a few bars. A module that went silent until someone reset it would be a trap on stage, so the Automaton starts again from its first row when that happens. This is a musical choice, not part of the theory.
+Under any even rule, case 0 (all three off) gives off, so a row with no on step stays silent forever. Many rules reach that row within a few bars. A module that went silent until someone reset it would be a trap on stage, so Growing Pattern starts again from its first row when that happens. This is a musical choice, not part of the theory.
 
 ## Same every time
 
