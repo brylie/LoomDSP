@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Scale after it, and take its Trigger, to multiply the clock.
+Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Ratio after it, and take its Trigger, to multiply the clock.
 
 | | |
 |---|---|
@@ -43,7 +43,7 @@ None.
 
 Use it when a clock arrives as triggers, from a drum machine or from another module, and you want more than its triggers. As a phase it can be multiplied, shifted, bent, and read by anything with a phase input.
 
-To multiply a clock, patch **Phase** into [Phase Scale](core.phase.ratio.md), and take its **Trigger**. Multiply by 4, and it fires four times per clock trigger.
+To multiply a clock, patch **Phase** into [Phase Ratio](core.phase.ratio.md), and take its **Trigger**. Multiply by 4, and it fires four times per clock trigger.
 
 ## It needs a steady clock
 
@@ -51,7 +51,7 @@ It cannot know when the next trigger comes, so it takes the last gap as the next
 
 - **A clock that slows down:** the phase waits just below 1 until the trigger comes. So no early trigger is made.
 - **A clock that speeds up:** the trigger sends the phase back to 0 before it reaches the end. So the last steps of a multiplied clock are skipped.
-- **A clock that doubles its speed:** the phase goes back from below a half, which is too small a jump to be a wrap. So a Phase Scale after it does not see that one, and with **Divide** it is one cycle behind from then on. This module's own **Trigger** still fires.
+- **A clock that doubles its speed:** the phase goes back from below a half, which is too small a jump to be a wrap. So a Phase Ratio after it does not see that one, and with **Divide** it is one cycle behind from then on. This module's own **Trigger** still fires.
 - **A swung clock, or one with a trigger missing,** is slow and fast by turns, so it skips and waits by turns. Swing the phase after this module instead.
 - **Two triggers close together,** as from a switch that bounces, make a very short period. **Running** goes low, and the phase starts again from the next trigger.
 
@@ -61,7 +61,7 @@ It needs two triggers to know the speed. Until the second one, **Phase** is 0 an
 
 After two periods with no trigger, **Running** goes low and **Phase** holds where it is. The next trigger sets it to 0 and starts measuring again.
 
-**Trigger** fires at the start of each cycle: on every clock trigger from the second on. The first one after a start or a stop only begins the measurement, so it gives no hit. A Phase Scale after this module reads only the phase, which wraps from the third trigger on. It also fires once on its very first frame, because the phase is exactly 0 there.
+**Trigger** fires at the start of each cycle: on every clock trigger from the second on. The first one after a start or a stop only begins the measurement, so it gives no hit. A Phase Ratio after this module reads only the phase, which wraps from the third trigger on. It also fires once on its very first frame, because the phase is exactly 0 there.
 
 ## Example patch
 
@@ -94,5 +94,5 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
-- [Phase Scale](core.phase.ratio.md)
+- [Phase Ratio](core.phase.ratio.md)
 - [Clock](core.clock.clock.md), for the patch's own tempo

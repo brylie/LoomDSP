@@ -455,7 +455,7 @@ fn the_shaper_s_drive_reads_in_db_everywhere() {
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(shaper.0)));
     let crate::inspector::Inspector::Module(rows) = app.inspector_model() else {
-        panic!("the Shaper's rows");
+        panic!("the Wave Shaper's rows");
     };
     let row = rows.params.iter().find(|p| p.label == "Drive").unwrap();
     assert_eq!(row.value, "+9 dB");
@@ -5137,7 +5137,7 @@ fn canvas_ports_and_tiles_report_the_outline_connections() {
         ui.app()
             .outline_rows()
             .iter()
-            .any(|row| row.name == format!("SVF. {words}"))
+            .any(|row| row.name == format!("Multimode Filter. {words}"))
     );
     let port = node(&tree_update, lowpass);
     assert_eq!(port.controls(), [amplifier, scope]);
@@ -5910,7 +5910,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
         .expect("Tab selects a tile");
     assert_eq!(ring_on(&ui), Some(first), "a tile Tab reached shows the ring");
 
-    // A press on the SVF's header selects it by the pointer: no ring.
+    // A press on the Multimode Filter's header selects it by the pointer: no ring.
     let header = {
         let svf = ui.app().session.scene.module(4).unwrap();
         Point::new(
@@ -5926,7 +5926,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
     assert_eq!(ring_on(&ui), None, "a pointer selection shows no ring");
 
-    // A press on the SVF's first knob gives it the focus by the pointer:
+    // A press on the Multimode Filter's first knob gives it the focus by the pointer:
     // still no ring. Escape then comes back to the tile, a key: the ring.
     let knob = ui
         .app()
@@ -5950,7 +5950,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
     assert_eq!(ring_on(&ui), Some(4), "Escape back to the tile brings the ring");
 
-    // The outline's row re-selects the SVF with the pointer: the ring goes.
+    // The outline's row re-selects the Multimode Filter with the pointer: the ring goes.
     // The tab opens by a message, which is no input, so the ring holds.
     ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
     ui.redraw();
@@ -5958,9 +5958,9 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     let row = ui
         .painted_texts(kudelma_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("SVF"))
+        .find(|(text, _)| text.starts_with("Multimode Filter"))
         .map(|(_, rect)| rect)
-        .expect("the outline lists the SVF");
+        .expect("the outline lists the Multimode Filter");
     ui.move_to(row.center());
     ui.press();
     ui.release();
@@ -5973,7 +5973,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     assert_eq!(ring_on(&ui), None);
 }
 
-/// Selects the SVF with a pointer press on its header, then gives the focus
+/// Selects the Multimode Filter with a pointer press on its header, then gives the focus
 /// to its outline row with another press: the selection and the focus are
 /// both the pointer's, and the focus is outside the canvas.
 fn select_svf_then_press_its_outline_row(ui: &mut crate::ui_test::Ui) {
@@ -5993,9 +5993,9 @@ fn select_svf_then_press_its_outline_row(ui: &mut crate::ui_test::Ui) {
     let row = ui
         .painted_texts(kudelma_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("SVF"))
+        .find(|(text, _)| text.starts_with("Multimode Filter"))
         .map(|(_, rect)| rect)
-        .expect("the outline lists the SVF");
+        .expect("the outline lists the Multimode Filter");
     ui.move_to(row.center());
     ui.press();
     ui.release();
@@ -6129,9 +6129,9 @@ fn a_press_after_escape_from_the_outline_keeps_a_paste_ringless() {
     let row = ui
         .painted_texts(kudelma_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("SVF"))
+        .find(|(text, _)| text.starts_with("Multimode Filter"))
         .map(|(_, rect)| rect)
-        .expect("the outline lists the SVF");
+        .expect("the outline lists the Multimode Filter");
     ui.move_to(row.center());
     ui.press();
     ui.release();

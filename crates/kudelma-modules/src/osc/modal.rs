@@ -1,4 +1,4 @@
-//! `core.osc.modal`: the Modal Resonator (MT-SRC-06), a bank of modes that
+//! `core.acoustic.resonant-body`: the Resonant Body (MT-SRC-06), a bank of modes that
 //! rings like a string, a bar, a plate, a membrane, or a tube. Spec:
 //! `docs/design/sound-sources.md`, Modal resonator. The algorithm is
 //! [`kudelma_dsp::modal`]; this module adds ports, parameters, and guards.
@@ -20,14 +20,14 @@ const LONGEST: f32 = 30.0;
 /// The struck position nearest the edge: at 0 a string would be silent.
 const NEAREST_EDGE: f32 = 0.02;
 
-/// `core.osc.modal` (MT-SRC-06): a bank of modes that rings like a body.
+/// `core.acoustic.resonant-body` (MT-SRC-06): a bank of modes that rings like a body.
 pub static MODAL: ModuleDescriptor = ModuleDescriptor {
-    id: "core.osc.modal",
+    id: "core.acoustic.resonant-body",
     version: 1,
-    name: "Modal Resonator",
-    category: "Oscillator",
+    name: "Resonant Body",
+    category: "Acoustic",
     family: kudelma_core::Family::Sources,
-    description: "A bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is \
+    description: "A modal resonator: a bank of tuned modes that rings like a string, a bar, a plate, a drum skin, or a tube when it is \
                   struck or fed a sound.",
     inputs: &[
         PortSpec {
@@ -146,7 +146,7 @@ pub static MODAL: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `core.osc.modal`.
+/// State for `core.acoustic.resonant-body`.
 #[derive(Clone)]
 struct Modal {
     bank: Bank,

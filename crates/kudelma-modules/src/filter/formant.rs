@@ -52,7 +52,7 @@ pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
     name: "Formant",
     category: "Filter",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The center input adds pitch: each +0.1 raises every peak one octave.",
+    description: "A few resonant peaks spread evenly around a centre frequency, for the coloured, vowel-like body of a voice. The centre input adds pitch: each +0.1 raises every peak one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -64,8 +64,8 @@ pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
         PortSpec {
-            name: "center",
-            label: "Center",
+            name: "centre",
+            label: "Centre",
             signal: SignalType::Pitch,
             description: "Moves every peak as pitch: each +0.1 raises them one octave.",
             default: PortDefault::Value(0.0),
@@ -84,8 +84,8 @@ pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[
         ParamSpec {
-            name: "center",
-            label: "Center",
+            name: "centre",
+            label: "Centre",
             description: "The middle of the peaks.",
             min: 100.0,
             max: 5_000.0,
@@ -142,7 +142,7 @@ pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Formant::new(config))),
     // The design board's order (2026-12-14): the face, then Peaks, then
-    // the four knobs in one row, as SVF reads view, then knobs. The face is
+    // the four knobs in one row, as Multimode Filter reads view, then knobs. The face is
     // 12 units, the width that keeps three peaks an octave apart as three
     // peaks, centred over the knob row.
     panel: Panel::new(
@@ -151,16 +151,16 @@ pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::face(0, 0, 16, 6, &FACE),
             Widget::number(0, 6, "peaks").wide(3),
-            Widget::knob(3, 6, "center"),
+            Widget::knob(3, 6, "centre"),
             Widget::knob(6, 6, "spacing"),
             Widget::knob(9, 6, "depth"),
             Widget::knob(13, 6, "resonance"),
         ],
     ),
     displays: &[DisplaySpec {
-        name: "center",
-        label: "Center",
-        description: "The centre the peaks use now, after the center input and assignments.",
+        name: "centre",
+        label: "Centre",
+        description: "The centre the peaks use now, after the centre input and assignments.",
         kind: DisplayKind::Level,
         range: DisplayRange {
             min: 0.0,
@@ -175,11 +175,11 @@ pub static FORMANT: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// The face: the summed response of the peaks, trimmed, with one handle on
-/// the middle peak for Center and Resonance (module-faces.md, Formant).
+/// the middle peak for Centre and Resonance (module-faces.md, Formant).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
-    handles: &[Handle::both("center", "resonance")],
-    reads: &["center"],
+    handles: &[Handle::both("centre", "resonance")],
+    reads: &["centre"],
     mode: None,
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
@@ -195,7 +195,7 @@ static FACE: FaceSpec = FaceSpec {
 /// clamps the module uses.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct Settings {
-    /// The centre in hertz, after the center input.
+    /// The centre in hertz, after the centre input.
     pub center_hz: f32,
     /// Octaves between neighbouring peaks.
     pub spacing: f32,
@@ -235,7 +235,7 @@ impl Settings {
     }
 
     /// Peak `i`'s frequency in hertz before the module holds it in range:
-    /// `center × 2^((i − middle) × spacing)` (filters.md, rule 51).
+    /// `centre × 2^((i − middle) × spacing)` (filters.md, rule 51).
     #[inline]
     pub(crate) fn ideal_hz(&self, i: usize) -> f32 {
         self.center_hz * ((i as f32 - self.middle) * self.spacing).exp2()
@@ -262,7 +262,7 @@ pub(crate) fn peak_count(value: f32) -> usize {
 /// the default, and the rest is held [`REACH`] past the peaks' own
 /// limits. No peak is further than that from the centre, so every peak is
 /// already at its limit there and the hold moves none. *Why:* an extreme
-/// center input makes the centre 0 or infinite in hertz, and the trim needs
+/// centre input makes the centre 0 or infinite in hertz, and the trim needs
 /// each peak's distance from it.
 #[inline]
 fn held_center(center_hz: f32, sample_rate: f32) -> f32 {
@@ -563,12 +563,12 @@ struct Formant {
     /// peaks that stay slide to their new places (filters.md, rule 55).
     middle: Smoothed,
     count_knob: f32,
-    /// The centre the last sample used, in hertz: the `center` display.
+    /// The centre the last sample used, in hertz: the `centre` display.
     used_center: f32,
 }
 
 impl Formant {
-    const CENTER: usize = param_index!(FORMANT, "center");
+    const CENTER: usize = param_index!(FORMANT, "centre");
     const SPACING: usize = param_index!(FORMANT, "spacing");
     const PEAKS: usize = param_index!(FORMANT, "peaks");
     const DEPTH: usize = param_index!(FORMANT, "depth");
@@ -634,7 +634,7 @@ impl Module for Formant {
             io.param(Self::DEPTH),
             io.param(Self::RESONANCE),
         );
-        // `split` binds by position: `in`, `center`, then `out`.
+        // `split` binds by position: `in`, `centre`, then `out`.
         let ([input, center_in], [out]) = io.split::<2, 1>();
         let rate = self.sample_rate;
         let step = 1.0 / (GLIDE_SECONDS * rate);

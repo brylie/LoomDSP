@@ -88,7 +88,7 @@ fn the_latest_period_counts() {
 
 /// A clock that doubles its speed sends the phase back from just under a half,
 /// which is too small a jump to be a wrap. So a wrap detector does not fire on
-/// that trigger, and Phase Scale with a Divide counts one cycle too few. Both
+/// that trigger, and Phase Ratio with a Divide counts one cycle too few. Both
 /// go on from the next trigger (clock.md, Clock to Phase).
 #[test]
 fn doubling_the_speed_is_not_a_wrap() {

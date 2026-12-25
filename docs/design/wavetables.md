@@ -26,7 +26,7 @@ Loading a table of one's own waits until each audio file can state its rights. U
 
 `core.osc.wavetable` ("Wavetable") is one more module of the Oscillator type (ADR-0017), beside Sine, Saw, Pulse, and Triangle. It has their knobs and their rules ([oscillators](oscillators.md#rules)): an own phase with no cable, a phase cable that replaces it, a `phase_mod` input that moves where the table is read, and the Sound source role.
 
-- **No `sync` input.** It has the other oscillators' ports except hard sync's. A Phase module ahead of the `phase` input restarts the wave on a trigger instead. *Why:* hard sync smooths the jump at each restart by the shape of the wave ([hard sync](oscillators.md#hard-sync)), and a loaded table has no known shape. A restart from a phase is a phase's job, which the Phase module already does.
+- **No `sync` input.** It has the other oscillators' ports except hard sync's. A Phase Generator ahead of the `phase` input restarts the wave on a trigger instead. *Why:* hard sync smooths the jump at each restart by the shape of the wave ([hard sync](oscillators.md#hard-sync)), and a loaded table has no known shape. A restart from a phase is a phase's job, which the Phase Generator already does.
 - **Built-in tables only, for now.** It ships in the module list with its help page. Its `table` slot takes no audio file until each audio file can state its rights: it plays Basic, Harmonics, or Pulse width ([module data](module-data.md#built-in-tables-only)).
 
 | | Name | Signal | With no cable | What it does |

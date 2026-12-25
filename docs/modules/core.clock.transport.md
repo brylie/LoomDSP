@@ -55,7 +55,7 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 
 ## When to use it
 
-Every patch has one Transport, and you cannot add a second or delete it. It is where the patch's musical time is set: the tempo, the time signature, and whether time runs. Modules that follow the transport (an LFO in synced mode, Phase Scale, the Clock) read it without cables.
+Every patch has one Transport, and you cannot add a second or delete it. It is where the patch's musical time is set: the tempo, the time signature, and whether time runs. Modules that follow the transport (an LFO in synced mode, Phase Ratio, the Clock) read it without cables.
 
 - **Run** starts and stops time. Stopping holds the position, so synced modules hold their phase; running continues from there. Space does the same when no panel control has focus.
 - **Reset** returns to bar 1 and fires **Jump** and the **Reset** output once. A MIDI Start does the same, since it plays from the top.

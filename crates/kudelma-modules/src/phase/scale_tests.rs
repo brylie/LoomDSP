@@ -3,7 +3,7 @@ use kudelma_core::ModuleConfig;
 use kudelma_core::signal::WrapDetector;
 use kudelma_core::testing::run;
 
-/// Runs Phase Scale over a phase that wraps every 100 frames, for
+/// Runs Phase Ratio over a phase that wraps every 100 frames, for
 /// `cycles` input cycles, in blocks of `block` frames.
 fn scaled(multiply: f32, divide: f32, cycles: usize, block: usize, reset: &[f32]) -> Vec<f32> {
     let ModuleRole::Dsp(create) = SCALE.role else {

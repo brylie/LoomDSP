@@ -1,4 +1,4 @@
-# Patch Input
+# Sub-patch Input
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
@@ -29,18 +29,18 @@ None.
 
 ## When to use it
 
-Put a Patch Input inside a sub-patch where a signal from outside should arrive. Its label is the name of the port on the sub-patch's tile. Cables from its `out` reach the modules inside; when the patch plays, those cables run straight from the outside source, so the port costs nothing (`docs/design/sub-patches.md`, Flattening).
+Put a Sub-patch Input inside a sub-patch where a signal from outside should arrive. Its label is the name of the port on the sub-patch's tile. Cables from its `out` reach the modules inside; when the patch plays, those cables run straight from the outside source, so the port costs nothing (`docs/design/sub-patches.md`, Flattening).
 
 At the top level of a patch, such as a library file opened on its own, it is an ordinary module that outputs silence. Making a sub-patch on the canvas arrives with the editor (#51, slice 2).
 
 ## Example patch
 
-A Patch Input at the top level feeding the output: silence, as a library file sounds when opened on its own.
+A Sub-patch Input at the top level feeding the output: silence, as a library file sounds when opened on its own.
 
 ```ron example
 Patch(
     version: 1,
-    metadata: Metadata(name: "Patch Input"),
+    metadata: Metadata(name: "Sub-patch Input"),
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
         PatchModule(id: 2, kind: "core.io.audio-out@1"),

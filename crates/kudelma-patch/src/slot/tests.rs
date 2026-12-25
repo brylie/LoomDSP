@@ -4,7 +4,7 @@ use kudelma_core::roles;
 use kudelma_modules::filter;
 
 /// A patch with a Filter slot inside a Voice sub-patch: the spec's example
-/// (`docs/design/sub-patches.md`, Patch file), with a held SVF and a held
+/// (`docs/design/sub-patches.md`, Patch file), with a held Multimode Filter and a held
 /// sub-patch part.
 pub(crate) const SLOT_FILE: &str = r#"Patch(
     version: 1,
@@ -14,8 +14,8 @@ pub(crate) const SLOT_FILE: &str = r#"Patch(
             metadata: Metadata(name: "Comb"),
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
-                PatchModule(id: 2, kind: "core.fx.delay-line@1", params: {"time": 0.002}),
-                PatchModule(id: 3, kind: "core.filter.one-pole@1", params: {"cutoff": 500.0}),
+                PatchModule(id: 2, kind: "core.fx.simple-delay@1", params: {"time": 0.002}),
+                PatchModule(id: 3, kind: "core.filter.gentle@1", params: {"cutoff": 500.0}),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
             cables: [

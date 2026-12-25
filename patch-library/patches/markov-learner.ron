@@ -1,4 +1,4 @@
-// Markov (MT-SEQ-10) plays a line in the Folk style from the first step,
+// Melody Chain (MT-SEQ-10) plays a line in the Folk style from the first step,
 // and learns from the built-in Changing melody on top: each note the melody
 // plays adds one move, and Weight (16) says how many learned moves the style
 // counts as. Turn Learn off to keep what it has learned; press Clear to go
@@ -15,7 +15,7 @@
 // 2. Set Weight to 0 and Learn on: now a note it has learned plays only
 //    what it learned. Press Clear and listen to the style come back.
 // 3. In the Scale and Tuning module, turn E, A, and B off and E flat,
-//    A flat, and B flat on, for C minor. Markov follows at its next step,
+//    A flat, and B flat on, for C minor. Melody Chain follows at its next step,
 //    and its readout says "minor".
 // 4. Count the leaps (moves of a fourth or more) in eight bars of Folk, then
 //    of Wide. Where does each line turn back?
@@ -23,7 +23,7 @@ Patch(
     version: 1,
     metadata: Metadata(
         name: "Markov learner",
-        description: "Markov plays a Folk-style line on a sine pluck from the first step, and learns moves from the built-in Changing melody on top. What it learns is not saved yet.",
+        description: "Melody Chain plays a Folk-style line on a sine pluck from the first step, and learns moves from the built-in Changing melody on top. What it learns is not saved yet.",
         authors: ["Kudelma contributors"],
         tags: ["generative", "melody", "markov"],
         license: "CC0-1.0",
@@ -51,7 +51,7 @@ Patch(
                 PatchModule(id: 8, kind: "core.struct.output@1", label: Some("trigger"), position: Some((1940.0, 320.0))),
             ],
             cables: [
-                PatchCable(from: (2, "trigger"), to: (3, "clock")),
+                PatchCable(from: (2, "trigger"), to: (3, "trigger")),
                 PatchCable(from: (1, "out"), to: (3, "reset")),
                 PatchCable(from: (3, "out1"), to: (4, "a")),
                 PatchCable(from: (9, "out"), to: (4, "b")),
@@ -87,7 +87,7 @@ Patch(
     },
     modules: [
         PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("changing melody"), position: Some((0.0, 0.0))),
-        PatchModule(id: 7, kind: "core.seq.markov@1", params: {"learn": "On"}, position: Some((460.0, 0.0))),
+        PatchModule(id: 7, kind: "core.seq.melody-chain@1", params: {"learn": "On"}, position: Some((460.0, 0.0))),
         PatchModule(id: 2, kind: "core.osc.sine@1", position: Some((860.0, 0.0))),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2}, position: Some((860.0, 360.0))),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((1160.0, 0.0))),

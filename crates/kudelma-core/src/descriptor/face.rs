@@ -63,7 +63,7 @@ pub enum FaceKind {
 
 impl FaceKind {
     /// The words a screen reader hears for the kind, after the module's
-    /// name: "SVF response curve" (module-faces.md, rule 2).
+    /// name: "Multimode Filter response curve" (module-faces.md, rule 2).
     pub const fn words(self) -> &'static str {
         match self {
             Self::ResponseCurve => "response curve",
@@ -414,7 +414,7 @@ pub enum RingForm {
         running: Option<&'static str>,
     },
     /// Two rings: the phase input outside, the output phase inside (Phase
-    /// Mirror, Phase Scale, Phase Shift).
+    /// Mirror, Phase Ratio, Phase Shift).
     Two {
         /// The phase input.
         input: &'static str,
@@ -477,7 +477,7 @@ pub enum FaceDraw {
         range_db: [f32; 2],
         /// True to draw every response the mode has, as Crossover draws each
         /// band; false to draw each patched output's, and the first when
-        /// none is patched, as SVF does (module-faces.md, SVF's responses).
+        /// none is patched, as Multimode Filter does (module-faces.md, Multimode Filter's responses).
         every_response: bool,
         /// The places of its narrow peaks, for a curve with peaks narrower
         /// than its even points, as Formant's; `None` for the rest.
@@ -526,7 +526,7 @@ pub enum FaceDraw {
         /// needs a flag of its own, or its picture would not follow a ramp
         /// (module-faces.md, The taps face, Drawing).
         beats: bool,
-        /// True when its stems can hang below the axis, as the All-Pass's
+        /// True when its stems can hang below the axis, as the Diffuser's
         /// do: its axis sits at the plot's middle at every setting, so the
         /// picture does not jump when a level changes sign.
         signed: bool,
@@ -811,7 +811,7 @@ pub enum BodyShape {
     },
 }
 
-/// The most notes a chain face draws: as many as a Markov register holds.
+/// The most notes a chain face draws: as many as a Melody Chain register holds.
 pub const CHAIN_NOTES: usize = 32;
 
 /// What a chain face draws, decoded from a module's read-out: plain data,

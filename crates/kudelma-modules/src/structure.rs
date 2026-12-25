@@ -27,7 +27,7 @@ pub mod modes;
 pub static INPUT: ModuleDescriptor = ModuleDescriptor {
     id: "core.struct.input",
     version: 1,
-    name: "Patch Input",
+    name: "Sub-patch Input",
     category: "Structure",
     family: kudelma_core::Family::Interface,
     description: "An input port of a sub-patch. Inside a sub-patch, cables into the port continue from here; at the top level it outputs silence.",
@@ -53,7 +53,7 @@ pub static INPUT: ModuleDescriptor = ModuleDescriptor {
 pub static OUTPUT: ModuleDescriptor = ModuleDescriptor {
     id: "core.struct.output",
     version: 1,
-    name: "Patch Output",
+    name: "Sub-patch Output",
     category: "Structure",
     family: kudelma_core::Family::Interface,
     description: "An output port of a sub-patch. Inside a sub-patch, the cable into it continues out of the port; at the top level it does nothing.",

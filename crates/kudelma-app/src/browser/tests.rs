@@ -46,17 +46,18 @@ fn family_and_category_names_both_match() {
 #[test]
 fn a_name_that_starts_with_the_query_comes_first() {
     assert_eq!(search(&modules(), "saw")[0].id, osc::SAW.id);
-    // "Phase", "Phase Mirror", "Phase Scale", and the others begin with
+    // "Phase Generator", "Phase Mirror", "Phase Ratio", and the others begin with
     // "phase" as a whole word, and sort after it by name. "Phaser" only
     // starts with it, so it comes after them all.
     let found = ids(&search(&modules(), "phase"));
     assert_eq!(
-        found[..6],
+        found[..7],
         [
             phase::PHASE.id,
             phase::MIRROR.id,
             phase::SCALE.id,
             phase::SHIFT.id,
+            phase::SPAN.id,
             phase::SPLIT.id,
             phase::WARP.id
         ]
@@ -272,7 +273,7 @@ fn the_highlight_stays_on_its_row_when_the_library_arrives() {
     assert_eq!(before, list_id().with("role").with("core.role.source"));
     let _ = browser.update(Message::Library(vec![item_with_roles("Fuzz", &["core.role.shaper@1"])]));
     let after = browser.model().rows[browser.model().highlight.unwrap()].id.clone();
-    assert_eq!(after, before, "the Shaper row came in above it");
+    assert_eq!(after, before, "the Wave Shaper row came in above it");
     assert_eq!(browser.fresh_model(), *browser.model());
 }
 
@@ -312,7 +313,7 @@ fn descriptions_match_below_names() {
     let found = search(&all, "noise");
     assert_eq!(found[0].id, osc::NOISE.id);
     assert!(found[1..].iter().any(|d| d.description.contains("noise")));
-    assert!(search(&all, "all-pass REVERB").iter().any(|d| d.name == "All-Pass"));
+    assert!(search(&all, "all-pass REVERB").iter().any(|d| d.name == "Diffuser"));
 }
 
 /// Adding the same module twice through the toolbar gives each tile

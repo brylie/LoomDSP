@@ -512,7 +512,7 @@ pub struct PortRow {
     /// the port's line.
     pub details: String,
     /// Where it connects, in the canvas hover's words: "From Saw Out.",
-    /// "To SVF In and Scope In.", or for an unpatched input what it reads,
+    /// "To Multimode Filter In and Scope In.", or for an unpatched input what it reads,
     /// "Not connected, reads 0." (visual-system.md, The inspector).
     pub connects: String,
     /// Its jack, drawn first on its line as on the tile: its type's shape

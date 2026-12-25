@@ -152,7 +152,7 @@ fn matrix_surface_target_and_range_survive_rename_and_reopen() {
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].target, "Sweep 2: Brightness");
     assert_eq!(rows[1].target, "Sweep 3: Brightness");
-    assert_eq!(rows[0].target_detail.as_deref(), Some("SVF: Cutoff"));
+    assert_eq!(rows[0].target_detail.as_deref(), Some("Multimode Filter: Cutoff"));
     assert_eq!(rows[0].range.as_deref(), Some("178 Hz to 5.6 kHz"));
     assert_eq!(rows[1].range.as_deref(), Some("20 Hz to 20.0 kHz"));
     assert_eq!(

@@ -1,8 +1,8 @@
-# SVF
+# Multimode Filter
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A resonant multimode filter with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
+A resonant state-variable filter (SVF) with low-pass, band-pass, high-pass, and notch outputs, all four running at once. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.
 
 | | |
 |---|---|
@@ -47,7 +47,7 @@ A resonant multimode filter with low-pass, band-pass, high-pass, and notch outpu
 
 ## When to use it
 
-Use SVF when you want a resonant filter with several outputs. Low-pass, Band-pass, High-pass, and Notch all run at once and follow the same cutoff and resonance, so you can blend them or switch between them by moving one cable.
+Use Multimode Filter when you want a resonant filter with several outputs. Low-pass, Band-pass, High-pass, and Notch all run at once and follow the same cutoff and resonance, so you can blend them or switch between them by moving one cable.
 
 It cuts 12 dB per octave. Raise the resonance to boost the frequencies near the cutoff; high values ring. The cutoff input tracks pitch at 0.1 per octave, so an envelope or the note's pitch can move it.
 
@@ -76,4 +76,4 @@ Patch(
 ## See also
 
 - [Subtractive patch](../../patch-library/patches/subtractive.ron)
-- [One-Pole](core.filter.one-pole.md)
+- [Gentle Filter](core.filter.gentle.md)

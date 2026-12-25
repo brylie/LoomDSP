@@ -4,13 +4,15 @@
 
 use crate::common::{Note, load_raw, render};
 use kudelma_core::safety::DC_CUTOFF_HZ;
-use kudelma_core::{TimeSignature, TransportSettings, input, output, param};
+use kudelma_core::{input, output, param};
 use kudelma_dsp::echo::{KNEE, soft_limit};
 use kudelma_dsp::filter::dc_blocker::DcBlocker;
 use kudelma_dsp::filter::svf::{self, Response};
 use kudelma_modules::fx::delay::DELAY;
 use kudelma_modules::{fx, io, level};
 use kudelma_test::{Harness, Render, Signal};
+
+mod notes;
 
 const RATE: f32 = 48_000.0;
 
@@ -654,58 +656,6 @@ fn a_long_glide_never_runs_backward() {
     for pair in crossings.windows(2) {
         let pitch = RATE / (pair[1] - pair[0]) as f32 / hz;
         assert!((0.45..=1.55).contains(&pitch), "pitch {pitch} at frame {}", pair[0]);
-    }
-}
-
-/// In Notes, the time is the note at the tempo, and a time past 16 s is held:
-/// at 120 BPM a dotted eighth is 0.375 s.
-#[test]
-fn notes_follow_the_tempo() {
-    let at = |tempo: f64| TransportSettings {
-        tempo,
-        time_signature: TimeSignature::FOUR_FOUR,
-        running: false,
-    };
-    let render = both(plain(0.5), impulse(1.0), impulse(1.0))
-        .param(param!(DELAY, "time_mode"), 1.0)
-        .transport(at(120.0))
-        .render();
-    let left = side(&render, 0);
-    assert!(left[..18_000].iter().all(|&x| x == 0.0));
-    assert_eq!(left[18_000], blocked_impulse(1.0, 1)[0]);
-}
-
-/// Four bars at 60 BPM, and four dotted bars at 90, come back exactly 16 s
-/// later, to the sample and bit for bit, with nothing before them, and the
-/// render is the same at block sizes 1, 77, and 512 (rules 5 and 6).
-#[test]
-fn a_four_bar_echo_comes_back_after_16_seconds() {
-    // The index of a note name in the Notes list.
-    let note = |name: &str| {
-        DELAY.params[param!(DELAY, "note").index()]
-            .options
-            .choices
-            .iter()
-            .position(|&n| n == name)
-            .expect("a note name") as f32
-    };
-    for (name, tempo) in [("4 bars", 60.0), ("4 bars dotted", 90.0)] {
-        let harness = || {
-            both(plain(16.1), impulse(1.0), impulse(1.0))
-                .param(param!(DELAY, "time_mode"), 1.0)
-                .param(param!(DELAY, "note"), note(name))
-                .transport(TransportSettings {
-                    tempo,
-                    time_signature: TimeSignature::FOUR_FOUR,
-                    running: true,
-                })
-        };
-        let render = harness().render();
-        let left = side(&render, 0);
-        let frames = 16 * RATE as usize;
-        assert!(left[..frames].iter().all(|&x| x == 0.0), "{name}: early");
-        assert_eq!(left[frames], blocked_impulse(1.0, 1)[0], "{name}");
-        harness().check_block_sizes();
     }
 }
 
