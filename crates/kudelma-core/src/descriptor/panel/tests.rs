@@ -675,13 +675,7 @@ fn widget_builders_set_kind_place_and_names() {
     let captioned = Widget::knob(1, 2, "p").captioned("1");
     assert_eq!(captioned.caption, Some("1"));
     let shown = Widget::scope(1, 2, "out").shown_when("view", &[1]);
-    assert_eq!(
-        shown.shown_when,
-        Some(ShownWhen {
-            param: "view",
-            choices: &[1]
-        })
-    );
+    assert_eq!(shown.shown_when, Some(ShownWhen::new("view", &[1])));
 }
 
 /// A response curve for the face tests: one handle, cutoff along and gain

@@ -888,7 +888,7 @@ fn gate_shapers_hidden_times_are_not_reached() {
     let stops = |ui: &mut crate::ui_test::Ui| -> Vec<String> {
         let tree = ui.a11y_tree();
         let tile = tree.node_by_id(&tile_id(shaper.0));
-        let names = ["Length", "Delay", "Note length", "Note delay"];
+        let names = ["Length", "Delay", "Note length", "Note delay", "Length percent"];
         let inside: Vec<_> = tile.children();
         inside
             .iter()
@@ -912,6 +912,7 @@ fn gate_shapers_hidden_times_are_not_reached() {
     const SECONDS: f32 = 0.0;
     const NOTES: f32 = 1.0;
     const FROM_INPUT: f32 = 2.0;
+    const PERCENT: f32 = 3.0;
     let focus = |ui: &mut crate::ui_test::Ui, bind: &str| {
         let node = widget_node(ui, shaper.0, index(bind));
         let _ = reader(ui, request(Action::Focus, node, None));
@@ -941,6 +942,9 @@ fn gate_shapers_hidden_times_are_not_reached() {
         Some("Note delay"),
         "the closest to Note length"
     );
+
+    pick(&mut ui, "length_mode", PERCENT);
+    assert_eq!(stops(&mut ui), ["Length percent", "Note delay"]);
 
     pick(&mut ui, "length_mode", SECONDS);
     pick(&mut ui, "delay_mode", SECONDS);

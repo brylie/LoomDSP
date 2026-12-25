@@ -828,9 +828,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             if p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty()) {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
-            if let Some(when) = p.options.shown_when
-                && let Some(mode) = d.param_index(when.param)
-            {
+            for (mode, _) in p.options.shown_when.into_iter().flat_map(|when| when.conditions()) {
+                let Some(mode) = d.param_index(mode) else {
+                    continue;
+                };
                 let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
                 key.push((id.0, mode, value.round() as i64));
             }

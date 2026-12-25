@@ -121,15 +121,15 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 
 **Status:** Implemented. Code: `core.gate.repeater` in `kudelma-modules/src/gate/repeater.rs`.
 
-Repeats a gate while it is high, or fires a burst of triggers from one edge.
+Repeats a gate while it is high, or splits one gate into a quick run, a ratchet.
 
 | | |
 |---|---|
 | Inputs | `gate` (gate, default 0), `reset` (trigger, default 0) |
 | Outputs | `trigger`, `gate`, `end` |
-| Parameters | `mode` ("Mode"): While high (default) or Burst. `time_mode` ("Time mode"): Seconds (default) or Notes. `time` ("Time"): the spacing, 0.001 to 2 s, default 0.125 s, on a logarithmic mapping. `note` ("Note length"): the spacing as one of the Clock's 24 rates ([clock](clock.md)), default 1/16. `count` ("Count"): whole number 1 to 64, default 4. `width` ("Width"): a share of the spacing, saved 0 to 1 and shown as a percent, default 0.5. |
+| Parameters | `mode` ("Mode"): While high (default) or Burst. `time_mode` ("Time mode"): Seconds (default), Notes, or Fit. `time` ("Time"): the spacing, 0.001 to 2 s, default 0.125 s, on a logarithmic mapping. `note` ("Note length"): the spacing as one of the Clock's 24 rates ([clock](clock.md)), default 1/16. `count` ("Count"): whole number 1 to 64, default 4. `width` ("Width"): a share of the spacing, saved 0 to 1 and shown as a percent, default 0.5. |
 | Displays | `fired`: a trigger light. |
-| Panel | Select lists for `mode` and `time_mode`; a knob for `time` and one for `note`, of which one shows by `time_mode`, both captioned "Time" (ADR-0030); a number for `count`, shown in Burst mode; a knob for `width`; and the `fired` lamp beside the Trigger jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
+| Panel | Select lists for `mode` and `time_mode`; a knob for `time` and one for `note`, of which one shows by `time_mode`, both captioned "Time" (ADR-0030); a number for `count`, shown in Burst mode and in Fit, where the row closes up and it takes the place of the time; a knob for `width`; and the `fired` lamp beside the Trigger jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). No face yet: it takes the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)). |
 
 - **The first repeat fires on the input's rising edge,** with no latency.
 - **Repeat times are kept in `f64` samples.** Each repeat is due at the last repeat's exact time plus the gap after it, and fires on the first frame at or after it, within a tolerance. *Why:* rounding errors never add up, and the frames are the same at every block size.
@@ -137,6 +137,12 @@ Repeats a gate while it is high, or fires a burst of triggers from one edge.
 - **The gap after a repeat is the spacing on the frame it fires,** and the gate length, `width` of that spacing rounded to whole frames, is fixed with it. A turned knob changes the next gap, not the one that runs.
 - **The spacing is at least two frames,** one high and one low. A NaN time takes that floor, a NaN count reads as 1, and a NaN width gives a one-frame gate.
 - **`mode` is read at the rising edge** and holds until the next edge, as Gate Shaper's gates keep their settings ([p2 modules](p2-modules.md#gate-shaper-mt-gate-01)).
+- **Fit** spaces the repeats by the [time between gates](#the-time-between-gates) divided by `count`. So a `count` of 4 on a steady gate plays four even repeats, and the next gate comes where a fifth would.
+  - The time between gates is taken at the rising edge and holds for that run.
+  - The first gate, with nothing measured yet, uses `time`.
+  - In Burst the run has `count` repeats. In While high it stops when the gate falls, so a short gate plays only the repeats that fall inside it.
+  - When the gates speed up, the new gate cuts the run short, with no `end`. When they slow down, a gap is left.
+  - The floor of two frames holds here too, so with very fast gates fewer than `count` repeats play. *Why:* the gate has to fall between repeats, or nothing after it sees them.
 - **`count` is read at each due repeat.** Lowered to or below the repeats already fired, the burst ends at its next due time with `end` and no repeat.
 - **While high:** repeats go on while the input is high, and stop at its fall. `end` fires once per run, on the frame of the fall, and only if a repeat fired since the rise. A run that `reset` stopped has no repeat left to end, so its fall fires nothing.
 - **Burst:** `count` repeats from the edge, whatever the input does after it. `end` fires with the last repeat.
@@ -145,7 +151,16 @@ Repeats a gate while it is high, or fires a burst of triggers from one edge.
 - **A new rising edge** restarts the repeats from that edge, in both modes. A `gate` that is still high then stays high with no gap, as Gate Shaper's Restart does ([p2 modules](p2-modules.md#gate-shaper-mt-gate-01)): `trigger` marks the new start.
 - **Notes** take the tempo and the time signature at each repeat. Like Gate Shaper's notes, they use the tempo and not the moving position, so they work while the transport is stopped.
 - **`reset`** stops the repeats and lowers `gate`. `end` does not fire.
-- **Unused controls hide:** `count` shows only in Burst mode, and one of `time` and `note` shows by `time_mode` (ADR-0030).
+- **Unused controls hide:** `count` shows in Burst mode or in Fit ([either of two conditions](panels.md#either-of-two-conditions)), `time` in Seconds, and `note` in Notes (ADR-0030).
+
+### The time between gates
+
+Repeater's Fit and [Gate Shaper's Percent](p2-modules.md#gate-shaper-mt-gate-01) share one measure: the frames from one rising edge of the gate to the next. Code: `gate/interval.rs`.
+
+- **Every rising edge is measured, in every mode,** so a switch of mode finds a measure ready. A trigger on `reset` keeps the measure.
+- **It is the last time, not the next one.** A module cannot know when the next gate comes, so after a change of tempo the first gate uses the old time.
+- **Before two gates have come,** the module uses its setting in seconds.
+- **A pause is not a rhythm.** A time more than four times the last measure is left out once. If the next one is long too, it counts. *Why:* the first gate after a pause of a minute is otherwise stretched over a minute.
 
 ## Euclidean rings (MT-GATE-04)
 
@@ -184,6 +199,9 @@ Four Euclidean rhythms read from one phase, each with its own steps, hits, rotat
 - [x] Repeater at 48 kHz with a time of 12.5 ms fires 100 repeats each on its exact frame, at block sizes 1, 77, and 512 (`a_hundred_repeats_land_on_their_exact_frames`).
 - [x] Repeater in While high mode, at block sizes 1, 77, and 512: a fall during a gate ends it at once and fires `end`; a fall between gates fires `end`; a run stopped by `reset` fires no `end` at its fall; and `end` fires once per run (`while_high_ends_once_per_run`).
 - [x] Repeater in Notes mode spaces repeats by the note length at the tempo, while stopped too.
+- [x] Repeater in Fit, with a gate every 12,000 frames and a Count from 1 to 64, spreads the repeats evenly, each on the first frame at or after its share, and none falls on the next gate; the first gate uses `time` (`fit_spreads_the_count_over_the_time_between_gates`).
+- [x] Repeater in Fit stops at the fall in While high, keeps two frames a repeat, and finds its measure ready after a switch of mode and a reset (`fit_while_high_stops_at_the_fall`, `a_fitted_run_keeps_two_frames_a_repeat`, `the_measure_is_ready_before_fit`; reference `repeater_fit`).
+- [x] A pause of one minute between steady gates changes no spacing after it (`a_pause_does_not_stretch_a_fitted_run`, `one_long_gap_is_a_pause`).
 - [x] State Machine at its defaults walks State 1 to `states` and back to State 1 on event 1.
 - [x] State Machine moves by its table; two events on one frame move once, by the first.
 - [x] State Machine resets to State 1 without `changed`; a target above `states` goes to State 1.

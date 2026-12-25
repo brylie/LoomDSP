@@ -384,7 +384,7 @@ impl Widget {
     /// The registry refuses it on a control, which follows its parameter's
     /// `shown_when`.
     pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
-        self.shown_when = Some(ShownWhen { param, choices });
+        self.shown_when = Some(ShownWhen::new(param, choices));
         self
     }
 
@@ -1895,15 +1895,7 @@ impl ModuleDescriptor {
         if widget.is_control() {
             return self.param_index(widget.bind).is_none_or(|i| self.is_shown(i, values));
         }
-        let Some(when) = widget.shown_when else {
-            return true;
-        };
-        let Some(mode) = self.param_index(when.param) else {
-            return true;
-        };
-        let value = self.effective_value(mode, values);
-        let choice = (value - self.params[mode].min).round();
-        when.choices.iter().any(|&c| c as f32 == choice)
+        self.holds(widget.shown_when, values)
     }
 
     /// The condition under which `widget` shows: its parameter's
@@ -1920,10 +1912,16 @@ impl ModuleDescriptor {
 
     /// True when `a` and `b` never show together, so they may share a place
     /// on the panel (panels.md, A shared place): both show only under
-    /// choices of one parameter, and no choice shows both.
+    /// choices of one parameter, and no choice shows both. A widget with a
+    /// second condition ([`ParamSpec::or_when`]) shares no place.
     pub fn never_shown_together(&self, a: &Widget, b: &Widget) -> bool {
         match (self.widget_condition(a), self.widget_condition(b)) {
-            (Some(a), Some(b)) => a.param == b.param && !a.choices.iter().any(|c| b.choices.contains(c)),
+            (Some(a), Some(b)) => {
+                a.or.is_none()
+                    && b.or.is_none()
+                    && a.param == b.param
+                    && !a.choices.iter().any(|c| b.choices.contains(c))
+            }
             _ => false,
         }
     }
@@ -2064,14 +2062,9 @@ impl ModuleDescriptor {
                 }
             }
             param.check_ranges()?;
-            if let Some(when) = param.options.shown_when {
-                let problem = |text: &str| {
-                    Err(format!(
-                        "parameter `{}`: shown when `{}`: {text}",
-                        param.name, when.param
-                    ))
-                };
-                let Some(mode) = self.param_index(when.param).map(|i| &self.params[i]) else {
+            for (when, choices) in param.options.shown_when.into_iter().flat_map(ShownWhen::conditions) {
+                let problem = |text: &str| Err(format!("parameter `{}`: shown when `{when}`: {text}", param.name));
+                let Some(mode) = self.param_index(when).map(|i| &self.params[i]) else {
                     return problem("no such parameter");
                 };
                 // Choice names, or an on and off switch (0 or 1).
@@ -2087,7 +2080,7 @@ impl ModuleDescriptor {
                 if count == 0 {
                     return problem("needs a parameter with choice names, or a whole number from 0 to 1");
                 }
-                if when.choices.is_empty() || when.choices.iter().any(|&c| c as usize >= count) {
+                if choices.is_empty() || choices.iter().any(|&c| c as usize >= count) {
                     return problem("names a choice the parameter does not have");
                 }
             }

@@ -468,7 +468,8 @@ impl ModuleDescriptor {
 
     /// True when parameter `index` shows its widget for these values
     /// (ADR-0030): always, unless it is `shown_when` a choice that is not
-    /// the current one.
+    /// the current one. With a second condition ([`ParamSpec::or_when`]),
+    /// either one shows it.
     pub fn is_shown(&self, index: usize, values: &[f32]) -> bool {
         self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
     }
@@ -480,17 +481,19 @@ impl ModuleDescriptor {
         self.holds(self.data.get(index).and_then(|slot| slot.shown_when), values)
     }
 
-    /// True when `when` holds for these values, or there is no `when`.
+    /// True when one of the conditions of `when` holds for these values, or
+    /// there is no `when`.
     fn holds(&self, when: Option<ShownWhen>, values: &[f32]) -> bool {
-        let Some(when) = when else {
-            return true;
-        };
-        let Some(mode) = self.param_index(when.param) else {
-            return true;
-        };
-        let value = self.effective_value(mode, values);
-        let choice = (value - self.params[mode].min).round();
-        when.choices.iter().any(|&c| c as f32 == choice)
+        when.is_none_or(|when| {
+            when.conditions().any(|(param, choices)| {
+                let Some(mode) = self.param_index(param) else {
+                    return true;
+                };
+                let value = self.effective_value(mode, values);
+                let choice = (value - self.params[mode].min).round();
+                choices.iter().any(|&c| c as f32 == choice)
+            })
+        })
     }
 
     /// What unconnected input `input` plays now, in words that follow

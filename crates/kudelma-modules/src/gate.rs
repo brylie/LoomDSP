@@ -36,6 +36,7 @@ pub(crate) const fn gate_output(name: &'static str, label: &'static str, descrip
 
 pub(crate) mod automaton;
 mod hit_length;
+mod interval;
 pub(crate) mod markov;
 mod repeater;
 mod shaper;
