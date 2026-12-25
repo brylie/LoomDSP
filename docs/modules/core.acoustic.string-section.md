@@ -48,7 +48,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 
 ## Panel
 
-22 by 15 grid units.
+22 by 16 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
@@ -83,7 +83,7 @@ A section leaves room for twelve players who move as one, so it is softer than y
 
 **Difference** is how much the players are apart: in tuning, in when they start, in how they bow, and in their instruments. At 0%, with **Vibrato** and **Wander** at 0 too, they are alike, as one player would be. **Vibrato** is how far each hand rocks, each at a speed of its own.
 
-The face shows one bow for each player. They all move as the first player's does, though in the sound each has a bow of its own.
+The face shows all six instruments' strings, one above another, with their names at the left: the higher the instrument, the higher its row. The one in use is drawn whole in a taller row, with one bow for each player. The bows all move as the first player's does, though in the sound each has a bow of its own.
 
 ## Weight, speed, and place
 

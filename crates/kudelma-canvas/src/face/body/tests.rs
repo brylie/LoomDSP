@@ -301,5 +301,6 @@ fn a_string_opens_from_its_bridge() {
 
 mod plates;
 mod plucked;
+mod section;
 mod shell;
 mod skin;

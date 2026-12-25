@@ -67,6 +67,19 @@ fn shape(shape: kudelma_core::BodyShape) -> kudelma_canvas::BodyShape {
             kudelma_canvas::BodyShape::Bowed { bows, weight, turns }
         }
         kudelma_core::BodyShape::Plates { gap } => kudelma_canvas::BodyShape::Plates { gap },
+        kudelma_core::BodyShape::Section {
+            rows,
+            chosen,
+            bows,
+            weight,
+            turns,
+        } => kudelma_canvas::BodyShape::Section {
+            rows,
+            chosen,
+            bows,
+            weight,
+            turns,
+        },
     }
 }
 
@@ -143,16 +156,9 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
         let replaced = fed(handle.along);
         let shown = d.is_shown(index, params) && !replaced;
         handles.push(kudelma_canvas::body_handle_place(shape, place(params), shown));
-        // A skin's dot, a shell's edge, and a hi-hat's top plate, up and
-        // down, stay under the pointer (module-faces.md, The body form).
         let plates = matches!(shape, kudelma_canvas::BodyShape::Plates { .. });
-        if plates
-            || matches!(
-                shape,
-                kudelma_canvas::BodyShape::Skin { .. } | kudelma_canvas::BodyShape::Shell { .. }
-            )
-        {
-            tracks.push(place_track(spec, (index, params), (of, place), plates));
+        if let Some(upright) = track_way(shape) {
+            tracks.push(place_track(spec, (index, params), (of, place), upright));
         }
         let mut words = super::value_words(spec, params[index]);
         // Up is open, so the top plate rises as Pedal falls.
@@ -195,6 +201,19 @@ pub(crate) fn value_fed(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, fed:
         falls,
         picture: FacePicture::Body(picture),
         ..FaceValue::default()
+    }
+}
+
+/// Whether a handle on `shape` stays under the pointer, and if so whether its
+/// track runs up the plot. A skin's dot, a shell's edge, and a section's
+/// Position run across; a hi-hat's top plate runs up and down
+/// (module-faces.md, The body form).
+fn track_way(shape: kudelma_canvas::BodyShape) -> Option<bool> {
+    use kudelma_canvas::BodyShape;
+    match shape {
+        BodyShape::Plates { .. } => Some(true),
+        BodyShape::Skin { .. } | BodyShape::Shell { .. } | BodyShape::Section { .. } => Some(false),
+        _ => None,
     }
 }
 

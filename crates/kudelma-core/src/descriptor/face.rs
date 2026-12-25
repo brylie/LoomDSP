@@ -848,6 +848,20 @@ pub enum BodyShape {
         /// Whether a bow has ends, and turns there.
         turns: bool,
     },
+    /// A string section's six strings, one above another, the chosen one
+    /// drawn whole with the bows that cross it (bowed-string.md, Face).
+    Section {
+        /// The instruments' names, one a row, from the top.
+        rows: &'static [&'static str],
+        /// The row of the instrument in use.
+        chosen: u8,
+        /// How many bows cross it. None is a string that the hand plucks.
+        bows: u8,
+        /// How hard a bow presses, in percent of what the string bears.
+        weight: u8,
+        /// Whether a bow has ends, and turns there.
+        turns: bool,
+    },
     /// Two plates on a rod, seen from the side, which a foot opens and closes.
     Plates {
         /// The gap between them, in percent of the widest: 0 is closed.

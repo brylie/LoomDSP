@@ -489,9 +489,12 @@ const BOWED_STRING: &[Case] = &[
     Case::of("Pizzicato", &[("technique", Choice("Pizzicato"))]).driven(),
 ];
 
-/// The fewest players, and the most at both ends of the bow's place.
+/// The fewest players, the instruments of the top and bottom rows, and the
+/// most players at both ends of the bow's place.
 const STRING_SECTION: &[Case] = &[
     Case::of("Two players", &[("players", Choice("2"))]).driven(),
+    Case::of("Erhu, the top row", &[("instrument", Choice("Erhu"))]).driven(),
+    Case::of("Double bass, the bottom row", &[("instrument", Choice("Double bass"))]).driven(),
     Case::of(
         "Twelve players, at the bridge",
         &[("players", Choice("12")), ("position", Number(0.04))],

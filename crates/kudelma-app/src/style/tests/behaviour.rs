@@ -521,6 +521,21 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far a hi-hat plate's swing reaches, as a share of the plot's height: how the picture moves, not a size in px",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/face/body/section.rs",
+        "NAMES",
+        "a string section's names' column, as a share of the plot's width: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/section.rs",
+        "SHORTEST",
+        "a string section's shortest string, as a share of its longest: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/section.rs",
+        "REACH",
+        "how far a string section's chosen string swings, as a share of its row's height: how the picture moves, not a size in px",
+    ),
+    behaviour(
         "crates/kudelma-app/src/scene/face_fill.rs",
         "HELD_BEND",
         "how deep a plucked string's bend holds with motion reduced, as a share of its deepest: how the picture moves, not a size in px",

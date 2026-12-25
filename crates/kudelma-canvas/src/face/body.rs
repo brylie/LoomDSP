@@ -58,6 +58,20 @@ pub enum BodyShape {
         /// Whether a bow has ends, and turns there.
         turns: bool,
     },
+    /// A string section's six strings, one above another, the chosen one
+    /// drawn whole with the bows that cross it (bowed-string.md, Face).
+    Section {
+        /// The instruments' names, one a row, from the top.
+        rows: &'static [&'static str],
+        /// The row of the instrument in use.
+        chosen: u8,
+        /// How many bows cross it. None is a string that the hand plucks.
+        bows: u8,
+        /// How hard a bow presses, in percent of what the string bears.
+        weight: u8,
+        /// Whether a bow has ends, and turns there.
+        turns: bool,
+    },
     /// Two plates on a rod, seen from the side, which a foot opens and
     /// closes.
     Plates {
@@ -227,8 +241,8 @@ fn stations(plot: Rect, shape: BodyShape, place: f32) -> Vec<Station> {
                 // Placed by its own file, as a circle.
                 BodyShape::Skin { .. } => skin::station(plot, t),
                 // It does not swing, and is one round box, drawn by itself;
-                // the plates are drawn by their own file.
-                BodyShape::Shell { .. } | BodyShape::Plates { .. } => Station {
+                // the plates and a section are drawn by their own files.
+                BodyShape::Shell { .. } | BodyShape::Plates { .. } | BodyShape::Section { .. } => Station {
                     at: Point::new(plot.x + t * plot.width, plot.y + plot.height * 0.5),
                     out: Vector::new(0.0, 0.0),
                     share: 0.0,
@@ -269,6 +283,8 @@ fn widest(plot: Rect, shape: BodyShape) -> f32 {
         // The beads' own drawing scales them.
         BodyShape::Shell { .. } => 0.0,
         BodyShape::Plates { .. } => plot.height * plates::REACH,
+        // A section's own drawing scales its swing to its row.
+        BodyShape::Section { .. } => 0.0,
     }
 }
 
@@ -299,6 +315,10 @@ fn behind(plot: Rect, picture: &BodyPicture, style: &Style) -> Shape {
 pub(crate) fn build(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     if let Some(bells) = &picture.bells {
         super::bells::build(layout, bells, full, style, shapes);
+        return;
+    }
+    if let BodyShape::Section { .. } = picture.shape {
+        section::build(layout, picture, full, style, shapes);
         return;
     }
     if picture.shape == BodyShape::String {
@@ -391,8 +411,8 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
                 shapes.extend(skin::wire_lines(plot, body.edge, style.surfaces.text_dim));
             }
         }
-        // Drawn above, or by their own file.
-        BodyShape::Shell { .. } | BodyShape::Plates { .. } => {}
+        // Drawn above, or by their own files.
+        BodyShape::Shell { .. } | BodyShape::Plates { .. } | BodyShape::Section { .. } => {}
     }
     // Over the holds and the wires.
     shapes.extend(mallet(layout, picture, style));
@@ -452,12 +472,17 @@ fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> 
 /// `sounds`. One bow is as wide as it presses, and grows teeth past what the string
 /// bears. A section's are thin, side by side round the place.
 fn bow_marks(plot: Rect, picture: &BodyPicture, used: f32, sounds: bool, style: &Style) -> Vec<Shape> {
-    let BodyShape::Bowed { bows, weight, turns } = picture.shape else {
-        return Vec::new();
+    // A section's chosen string is drawn whole, in its own row.
+    let (bows, weight, turns, shown) = match picture.shape {
+        BodyShape::Bowed { bows, weight, turns } => (bows, weight, turns, BOWING[0]),
+        BodyShape::Section {
+            bows, weight, turns, ..
+        } => (bows, weight, turns, 1.0),
+        _ => return Vec::new(),
     };
     let body = &style.faces.body;
     let text = style.surfaces.text;
-    let [shown, long] = BOWING;
+    let long = BOWING[1];
     let x = picture.place / shown;
     let y = plot.y + plot.height * 0.5;
     // The string touches the bow at its start when none of it is used, so it slides
@@ -533,6 +558,9 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
             shapes.extend(super::handle_marks(layout, value, style));
         }
         return shapes;
+    }
+    if let BodyShape::Section { .. } = picture.shape {
+        return section::marks(layout, value, picture, live, full, style);
     }
     let reach = widest(layout.plot, picture.shape) * live.swing.clamp(0.0, 1.0);
     // A swing thinner than the body's line is hidden by it.
@@ -686,6 +714,7 @@ pub fn handle_place(shape: BodyShape, share: f32, shown: bool) -> HandlePlace {
         BodyShape::Shell { .. } => (0.5 + SHELL[0] * share, 1.0 - SHELL[2]),
         // The top plate's right rim: `share` is the foot, 0 up and open.
         BodyShape::Plates { .. } => (plates::RIM, plates::rim_height(share)),
+        BodyShape::Section { chosen, .. } => section::handle_place(chosen, share),
         BodyShape::Bowed { .. } => ((share / BOWING[0]).min(1.0), 0.5),
         // Across its width from the left rim: the layout places it on the
         // circle.
@@ -705,6 +734,7 @@ pub fn corner(layout: &FaceLayout) -> Point {
 }
 
 mod plates;
+pub(crate) mod section;
 mod skin;
 
 pub(crate) use skin::{handle_centre, handle_span};
