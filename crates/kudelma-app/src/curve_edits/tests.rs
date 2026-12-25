@@ -9,6 +9,7 @@ use kudelma_core::{Curve, CurvePoint, CurveSpec};
 const PLAIN: CurveSpec = CurveSpec {
     wrap: false,
     odd: false,
+    pins: None,
     markers: &[],
 };
 
@@ -404,4 +405,32 @@ fn a_smooth_point_keeps_the_bends_beside_it() {
     )
     .unwrap();
     assert_eq!(back, bent);
+}
+
+/// A slot that pins its ends at 0.
+const PINS: CurveSpec = CurveSpec {
+    pins: Some([0.0, 0.0]),
+    ..PLAIN
+};
+
+/// A pinned end does not move, and the points between do. Unpinned, the ends
+/// move, and stay unpinned when they are back where the slot pins them. A pin
+/// puts both back in one edit.
+#[test]
+fn pinned_ends_move_only_once_unpinned() {
+    let start = curve(&[[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]]);
+    let to = |curve: &Curve, point, y| edited(curve, &PINS, &CurveEdit::Move { point, to: [0.5, y] });
+    assert_eq!([to(&start, 0, 0.4), to(&start, 2, 0.4)], [None, None]);
+    let lower = to(&start, 1, 0.8).unwrap();
+    assert!(lower.is_pinned(&PINS));
+    let free = edited(&start, &PINS, &CurveEdit::Pin { pinned: false }).unwrap();
+    assert_eq!(places(&free), places(&start), "the shape stays");
+    let raised = to(&to(&free, 0, 0.2).unwrap(), 2, 0.6).unwrap();
+    assert_eq!(places(&raised), [[0.0, 0.2], [0.5, 1.0], [1.0, 0.6]]);
+    let back = to(&to(&raised, 0, 0.0).unwrap(), 2, 0.0).unwrap();
+    assert!(!back.is_pinned(&PINS), "only the player pins");
+    let pinned = edited(&raised, &PINS, &CurveEdit::Pin { pinned: true }).unwrap();
+    assert_eq!(pinned, start);
+    assert_eq!(edited(&pinned, &PINS, &CurveEdit::Pin { pinned: true }), None);
+    assert_eq!(edited(&start, &PLAIN, &CurveEdit::Pin { pinned: false }), None);
 }

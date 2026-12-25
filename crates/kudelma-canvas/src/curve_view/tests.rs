@@ -481,3 +481,24 @@ fn a_corner_is_square_and_a_smooth_point_round() {
     }
     assert_eq!([0, 1, 2].map(|segment| data.bends_at(segment)), [true, false, false]);
 }
+
+/// A pinned end is a dim square with no gap, since it is no handle, and it
+/// says where it is held. The points between stay handles.
+#[test]
+fn a_pinned_end_is_dim_and_says_so() {
+    use kudelma_ui::paint::packed;
+    let data = CurveData {
+        points: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        bends: vec![0.0; 3],
+        line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        pinned: true,
+        ..CurveData::default()
+    };
+    let picture = curve_picture(&data, &bare(Some(SignalRole::Modulation)), &flag_layout(), &DARK);
+    let fills: Vec<_> = picture.over.iter().map(Shape::fill).collect();
+    let [dim, well, value] = [DARK.surfaces.text_dim, DARK.surfaces.well, DARK.roles.value].map(packed);
+    assert_eq!(fills, [dim, well, value, dim]);
+    let words = [0, 1, 2].map(|point| data.pinned_words(point));
+    let pinned = || Some("Pinned at 0. Unpin from the menu.".to_owned());
+    assert_eq!(words, [pinned(), None, pinned()]);
+}

@@ -144,7 +144,7 @@ impl CanvasModel<'_> {
             return Vec::new();
         }
         let ends = data.points.iter().enumerate().skip(section).take(2);
-        ends.flat_map(|(point, &at)| view.point_mark(layout.to_world(at), data.is_smooth(point), self.style))
+        ends.flat_map(|(point, &at)| view.point_mark(data, point, layout.to_world(at), self.style))
             .collect()
     }
 
@@ -153,6 +153,25 @@ impl CanvasModel<'_> {
     fn bend_outline(&self, centre: Point) -> Outline {
         let radius = self.style.canvas.controls.handle_radius;
         Outline::centred(centre, self.style.faces.handle.bar, radius)
+    }
+
+    /// The hover text's value line over an end that is pinned: "Pinned at 0.
+    /// Unpin from the menu."
+    pub(super) fn pinned_words(&self, state: &CanvasInput, module: u32, widget: usize) -> Option<String> {
+        let Some(Hit::Curve {
+            module: on,
+            widget: at,
+            part: CurvePart::Point(point),
+            ..
+        }) = state.hover
+        else {
+            return None;
+        };
+        let data = self
+            .curve_parts(module, widget)
+            .filter(|_| (on, at) == (module, widget))?
+            .2;
+        data.pinned_words(point)
     }
 
     /// The hover text's value line over a marker's flag: "Loop end marker.

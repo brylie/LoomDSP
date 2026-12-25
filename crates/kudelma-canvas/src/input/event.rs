@@ -717,6 +717,12 @@ pub enum CurveEdit {
         /// True for a smooth point, false for a corner.
         smooth: bool,
     },
+    /// Both ends are pinned where the slot pins them, or unpinned where they
+    /// are (panel-widgets.md, Curve, Pinned ends).
+    Pin {
+        /// True to pin them.
+        pinned: bool,
+    },
     /// The slot's marker `marker`, counted in the order the slot declares
     /// its markers, moves to point `point` (panel-widgets.md, Curve,
     /// Pointer).

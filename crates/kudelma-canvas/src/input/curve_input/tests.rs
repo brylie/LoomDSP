@@ -585,3 +585,47 @@ fn the_hover_text_over_a_flag_names_its_marker() {
     pointer(&canvas, &mut state, PointerEvent::Moved, off, Instant::now());
     assert_eq!(canvas.marker_words(&state, TILE, CURVE), None);
 }
+
+/// The curve with both its ends pinned.
+fn pinned_views() -> DataViews {
+    let mut views = DataViews::default();
+    let data = CurveData {
+        points: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        bends: vec![0.0; 3],
+        line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        pinned: true,
+        ..CurveData::default()
+    };
+    views.set_curve(TILE, CURVE, data);
+    views
+}
+
+/// A press on a pinned end selects it, and a drag from there edits nothing.
+/// The hover text says how to unpin it. The point between still moves.
+#[test]
+fn a_drag_on_a_pinned_end_moves_nothing() {
+    let (scene, views, selected) = (scene(), pinned_views(), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let dragged = |from: [f32; 2]| {
+        let mut state = state();
+        let at = place(&canvas, from);
+        press(&canvas, &mut state, at, now);
+        let part = state.focus.curve_part().map(|focus| focus.part);
+        let mut events = drag(&canvas, &mut state, at + Vector::new(0.0, 30.0), now);
+        events.extend(release(&canvas, &mut state, at, now));
+        (part, curve_events(events).is_empty())
+    };
+    assert_eq!(dragged([0.0, 0.0]), (Some(CurvePart::Point(0)), true));
+    assert_eq!(dragged([1.0, 0.0]), (Some(CurvePart::Point(2)), true));
+    assert_eq!(dragged([0.5, 1.0]), (Some(CurvePart::Point(1)), false));
+
+    let mut state = state();
+    let end = place(&canvas, [0.0, 0.0]);
+    pointer(&canvas, &mut state, PointerEvent::Moved, end, now);
+    let expected = "Pinned at 0. Unpin from the menu.";
+    assert_eq!(canvas.pinned_words(&state, TILE, CURVE).as_deref(), Some(expected));
+    let middle = place(&canvas, [0.5, 1.0]);
+    pointer(&canvas, &mut state, PointerEvent::Moved, middle, now);
+    assert_eq!(canvas.pinned_words(&state, TILE, CURVE), None);
+}

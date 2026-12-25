@@ -59,7 +59,8 @@ fn curve_text(curve: &Curve) -> String {
         "" => String::new(),
         markers => format!(", markers: {{{markers}}}"),
     };
-    format!("Curve(points: [{points}]{smooth}{markers})")
+    let pinned = if curve.is_unpinned() { ", pinned: false" } else { "" };
+    format!("Curve(points: [{points}]{smooth}{pinned}{markers})")
 }
 
 /// A pattern.

@@ -75,6 +75,8 @@ pub struct CurveData {
     pub bends: Vec<f32>,
     /// Each point's kind. A point with none here is a corner.
     pub kinds: Vec<PointKind>,
+    /// True while both ends are pinned, so no press moves them.
+    pub pinned: bool,
     /// The line through them, each segment sampled along its bend, as
     /// `[x, y]`. Two points at one `x` give an upright piece: a jump.
     pub line: Vec<[f32; 2]>,
@@ -277,11 +279,16 @@ impl CurveView {
         self.signal.map_or(style.surfaces.text, |role| style.signal(role))
     }
 
-    /// The mark of a point at `centre`: a circle when it is `smooth`, and a
-    /// square for a corner. A point the module plays is a handle, in the
-    /// value colour, with a handle's gap. Any other is in the line's colour.
-    pub(crate) fn point_mark(&self, centre: Point, smooth: bool, style: &Style) -> Vec<Shape> {
-        let outline = point_outline(centre, smooth, style);
+    /// The mark of point `point` of `data` at `centre`: a circle when it is
+    /// smooth, and a square for a corner. A point the module plays is a
+    /// handle, in the value colour, with a handle's gap. Any other is in the
+    /// line's colour. A pinned end is no handle, so it is dim and has no gap.
+    pub(crate) fn point_mark(&self, data: &CurveData, point: usize, centre: Point, style: &Style) -> Vec<Shape> {
+        let outline = point_outline(centre, data.is_smooth(point), style);
+        if data.is_pinned(point) {
+            let dim = style.surfaces.text_dim;
+            return vec![Shape::new(outline.rect, outline.radius, dim, dim, 0.0)];
+        }
         if self.signal.is_some() {
             return outline.mark(style.surfaces.well, style).to_vec();
         }
@@ -291,6 +298,21 @@ impl CurveView {
 }
 
 impl CurveData {
+    /// True for an end that is pinned.
+    pub fn is_pinned(&self, point: usize) -> bool {
+        self.pinned && (point == 0 || point + 1 == self.points.len())
+    }
+
+    /// "Pinned at 0. Unpin from the menu.": what the hover text and a screen
+    /// reader say of an end that is pinned, so nobody needs its colour to
+    /// know it (panel-widgets.md, Curve, Pinned ends). `None` for any
+    /// other point.
+    pub fn pinned_words(&self, point: usize) -> Option<String> {
+        let [_, y] = self.points.get(point).filter(|_| self.is_pinned(point))?;
+        // A file may hold -0.0, which would read as "-0".
+        Some(format!("Pinned at {}. Unpin from the menu.", y + 0.0))
+    }
+
     /// True for a smooth point.
     pub fn is_smooth(&self, point: usize) -> bool {
         self.kinds.get(point) == Some(&PointKind::Smooth)
@@ -531,7 +553,7 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
         .iter()
         .enumerate()
         .filter(|_| roomy)
-        .flat_map(|(point, &at)| view.point_mark(layout.to_world(at), data.is_smooth(point), style))
+        .flat_map(|(point, &at)| view.point_mark(data, point, layout.to_world(at), style))
         .collect();
     // Each marker's flag on its stem, in the dim text colour, over the line.
     let dim = style.surfaces.text_dim;

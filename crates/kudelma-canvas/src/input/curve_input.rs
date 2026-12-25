@@ -55,7 +55,8 @@ pub(super) enum CurveDrag {
         /// The point the marker is on.
         point: usize,
     },
-    /// Does nothing more: a double-click's second press.
+    /// Does nothing more: a double-click's second press, or one on a pinned
+    /// end.
     Done,
 }
 
@@ -293,6 +294,8 @@ impl CanvasModel<'_> {
                 pressed = true;
                 CurveDrag::Done
             }
+            // A pinned end is selected and does not move.
+            CurvePart::Point(point) if data.is_pinned(point) => CurveDrag::Done,
             CurvePart::Point(point) => match data.points.get(point) {
                 Some(&at) => CurveDrag::Point { point, at },
                 None => return,

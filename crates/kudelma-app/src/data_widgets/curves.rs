@@ -102,6 +102,7 @@ pub(super) fn shown(node: &Node, widget: &Widget, source: &CurveSource) -> Curve
         });
     CurveData {
         flags: spec.map_or_else(Vec::new, |spec| flags_of(curve, spec)),
+        pinned: spec.is_some_and(|spec| curve.is_pinned(spec)),
         kinds: spec.map_or_else(Vec::new, |spec| {
             (0..curve.points().len())
                 .map(|point| point_kind(curve, spec, point))
@@ -184,6 +185,7 @@ pub(crate) fn curve_data(curve: &Curve, x_word: &str, y_word: &str) -> CurveData
     CurveData {
         bends,
         kinds,
+        pinned: false,
         words: curve_words(x_word, y_word, &points),
         points,
         line,

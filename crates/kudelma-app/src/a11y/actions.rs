@@ -422,7 +422,8 @@ fn cell_events(
 /// each sent at once (panel-widgets.md, Curve, Screen reader). Increment
 /// and Decrement step a point's value 1% and a bend 0.05, and SetValue sets
 /// it; the curve keeps a point between its neighbours. An end point's place
-/// across takes none, and a step at a value's end sends nothing.
+/// across takes none, nor does a pinned end, and a step at a value's end
+/// sends nothing.
 fn curve_events(
     module: u32,
     widget: usize,
@@ -448,7 +449,7 @@ fn curve_events(
                 return Vec::new();
             };
             let end = point == 0 || point + 1 == data.points.len();
-            if end && !level {
+            if end && (!level || data.pinned) {
                 return Vec::new();
             }
             let now = if level { y } else { x };

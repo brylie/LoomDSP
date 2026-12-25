@@ -316,3 +316,35 @@ fn c_turns_the_selected_point() {
         assert_eq!(sent, Some(CurveEdit::Smooth { point: 1, smooth }));
     }
 }
+
+/// On a pinned end, Enter grabs nothing: it sends the move that the app
+/// answers with why, and the arrows go on along the curve.
+#[test]
+fn enter_on_a_pinned_end_grabs_nothing() {
+    let (scene, mut views) = (scene(), views());
+    let selection = BTreeSet::from([TILE]);
+    let data = crate::CurveData {
+        points: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        bends: vec![0.0; 3],
+        line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        pinned: true,
+        ..crate::CurveData::default()
+    };
+    views.set_curve(TILE, CURVE, data);
+    let canvas = CanvasModel::new(&scene, &selection).data(&views);
+    let mut state = focused();
+    key(&canvas, &mut state, Key::Enter);
+    assert_eq!(canvas.focused_curve_hint(&state), Some(POINT_PINNED_HINT));
+    let sent = edit_of(&key(&canvas, &mut state, Key::Enter));
+    assert_eq!(
+        sent,
+        Some(CurveEdit::Move {
+            point: 0,
+            to: [0.0, 0.0]
+        })
+    );
+    assert!(state.focus.curve_part().is_some_and(|focus| !focus.grab));
+    assert!(edit_of(&key(&canvas, &mut state, Key::Right)).is_none());
+    let part = state.focus.curve_part().map(|focus| focus.part);
+    assert_eq!(part, Some(CurvePart::Segment(0)));
+}

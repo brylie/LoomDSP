@@ -111,10 +111,10 @@ pub use input::{
     CurveEdit, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem, EditKind,
     FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, HINT_DELAY, KEYS_LEARN_HINT,
     LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, POINT_GRAB_HINT, POINT_KEYS_HINT,
-    PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT,
-    SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT, Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT,
-    VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text, cell_field_value, cell_value, cell_value_text, detail, grab_hint,
-    grid_value_step, outline_dashes, panel_grip, panel_room,
+    POINT_PINNED_HINT, PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT,
+    SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT, Steps, Still, StillDrag, TypedEdit, TypedRequest,
+    VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text, cell_field_value, cell_value, cell_value_text, detail,
+    grab_hint, grid_value_step, outline_dashes, panel_grip, panel_room,
 };
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use reaction::Reaction;

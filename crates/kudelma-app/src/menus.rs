@@ -376,6 +376,20 @@ impl App {
                     message: turn.ok(),
                 });
             }
+            // Then the pins of an end (Pinned ends).
+            if let Some((point, widget)) = self.overlays.tile_menu_point().zip(widget)
+                && let Some((label, message)) = self.pin_item(module, widget, point)
+            {
+                items.push(MenuItem {
+                    id: id.clone().with("pin"),
+                    label,
+                    description: None,
+                    key: None,
+                    checked: None,
+                    parted: false,
+                    message: Some(message),
+                });
+            }
             // On a curve or a step grid outside the larger view, the item
             // that opens it (panel-widgets.md, Larger view).
             if let Some(widget) = widget.filter(|&widget| self.opens_larger(module, widget)) {

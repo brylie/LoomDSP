@@ -24,6 +24,10 @@ pub(super) enum Written {
         /// The numbers of the smooth points, from 0.
         #[serde(default)]
         smooth: First<Whole, { Curve::MAX_POINTS }>,
+        /// Whether its slot may pin its ends: false when the player unpinned
+        /// them.
+        #[serde(default = "pinned")]
+        pinned: bool,
         #[serde(default)]
         markers: Markers,
     },
@@ -64,6 +68,11 @@ pub(super) struct WrittenNote {
 /// The chance of a note that gives none.
 fn always() -> f32 {
     Note::DEFAULT_CHANCE
+}
+
+/// Ends are pinned where their slot pins them unless the file says otherwise.
+fn pinned() -> bool {
+    true
 }
 
 /// A lane of a pattern. A new kind of lane is a new variant.
@@ -128,6 +137,7 @@ impl Written {
             Self::Curve {
                 mut points,
                 smooth,
+                pinned,
                 markers,
             } => {
                 let unknown = points.set_smooth(&smooth.list);
@@ -139,7 +149,7 @@ impl Written {
                 cut.points += points.count.saturating_sub(Curve::MAX_POINTS);
                 cut.markers += markers.past;
                 cut.limited += unknown + smooth.past;
-                (SlotData::Curve(Arc::new(curve)), cut)
+                (SlotData::Curve(Arc::new(curve.unpinned(!pinned))), cut)
             }
             Self::Pattern { lanes } => {
                 let mut cut = Cut::default();

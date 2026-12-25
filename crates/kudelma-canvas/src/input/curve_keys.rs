@@ -31,6 +31,10 @@ pub const SEGMENT_FLAT_HINT: &str = "Only a sloping line bends. Enter or Escape 
 /// What the status line says while a segment with a smooth end is grabbed.
 pub const SEGMENT_SMOOTH_HINT: &str = "A smooth point shapes this line. Enter or Escape lets go.";
 
+/// What the status line says on a selected end that is pinned.
+pub const POINT_PINNED_HINT: &str =
+    "The end is pinned. Left and Right move along the curve. Alt+Enter opens the menu that unpins it.";
+
 /// What an arrow moves a grabbed point: 1% of the curve.
 pub const CURVE_POINT_STEP: f32 = 0.01;
 /// What Page Up and Page Down move a grabbed point: 10%.
@@ -67,7 +71,8 @@ pub(crate) fn next_part(part: CurvePart, points: usize, right: bool) -> Option<C
 /// The edit `key`, an arrow or a Page key, makes to the grabbed `part` of
 /// the curve `data`, in steps times `fine`. A point moves every way. A
 /// segment bends with Up and Down; Left, Right, and the Page keys do nothing
-/// to it, nor does any to a segment whose bend would not show.
+/// to it, nor does any to a segment whose bend would not show or to a pinned
+/// end.
 fn grabbed_edit(data: &CurveData, part: CurvePart, key: &Key, fine: f32) -> Option<CurveEdit> {
     let sign = if matches!(key, Key::Up | Key::Right | Key::PageUp) {
         1.0
@@ -77,7 +82,7 @@ fn grabbed_edit(data: &CurveData, part: CurvePart, key: &Key, fine: f32) -> Opti
     let page = matches!(key, Key::PageUp | Key::PageDown);
     let across = matches!(key, Key::Left | Key::Right);
     match part {
-        CurvePart::Point(point) => data.points.get(point).map(|&[x, y]| {
+        CurvePart::Point(point) if !data.is_pinned(point) => data.points.get(point).map(|&[x, y]| {
             let by = sign * if page { POINT_PAGE } else { CURVE_POINT_STEP * fine };
             let to = if across {
                 [x + by, y]
@@ -235,6 +240,17 @@ impl CanvasModel<'_> {
                 }
                 true
             }
+            // A pinned end has nothing to grab. The move it would start is
+            // sent, and the app says why nothing changes.
+            Key::Space | Key::Enter if matches!(focus.part, CurvePart::Point(point) if data.is_pinned(point)) => {
+                if let (false, CurvePart::Point(point)) = (repeat, focus.part)
+                    && let Some(&to) = data.points.get(point)
+                {
+                    self.end_edit_group(out, true);
+                    edit(out, CurveEdit::Move { point, to });
+                }
+                true
+            }
             Key::Space | Key::Enter => {
                 // Once per press: the repeats are taken and do nothing.
                 if !repeat {
@@ -343,6 +359,7 @@ impl CanvasModel<'_> {
             (CurvePart::Segment(segment), true) if data.is_some_and(|data| !data.bends_at(segment)) => {
                 SEGMENT_FLAT_HINT
             }
+            (CurvePart::Point(point), _) if data.is_some_and(|data| data.is_pinned(point)) => POINT_PINNED_HINT,
             (CurvePart::Point(_), false) => POINT_KEYS_HINT,
             (CurvePart::Point(_), true) => POINT_GRAB_HINT,
             (CurvePart::Segment(_), false) => SEGMENT_KEYS_HINT,

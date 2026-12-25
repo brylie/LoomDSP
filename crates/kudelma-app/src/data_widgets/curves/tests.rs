@@ -76,6 +76,7 @@ fn the_bend_handle_lies_on_the_line_the_module_reads() {
 fn an_odd_curve_s_handles_lie_on_its_line() {
     let spec = CurveSpec {
         odd: true,
+        pins: None,
         wrap: false,
         markers: &[],
     };
@@ -242,6 +243,7 @@ fn a_point_says_why_it_is_always_a_corner() {
     let plain = CurveSpec {
         wrap: false,
         odd: false,
+        pins: None,
         markers: &[],
     };
     let curve = curve(&[

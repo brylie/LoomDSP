@@ -80,11 +80,12 @@ impl CanvasModel<'_> {
     }
 
     /// The glow of the curve point under the pointer, for a curve whose
-    /// points are drawn as handles.
+    /// points are drawn as handles. A pinned end is none.
     pub(super) fn curve_point_glow(&self, state: &CanvasInput) -> Option<Shape> {
         let (module, widget, point) = point(state)?;
         let (view, layout, data) = self.curve_parts(module, widget)?;
-        let shown = view.signal.is_some() && layout.shows_points(data, self.style);
+        let held = data.is_pinned(point);
+        let shown = view.signal.is_some() && !held && layout.shows_points(data, self.style);
         let &at = data.points.get(point).filter(|_| shown)?;
         let outline = crate::curve_view::point_outline(layout.to_world(at), data.is_smooth(point), self.style);
         Some(outline.glow(self.style))

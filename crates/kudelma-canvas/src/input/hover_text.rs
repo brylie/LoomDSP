@@ -278,7 +278,13 @@ impl CanvasModel<'_> {
             Some(Hit::Curve {
                 module, widget, part, ..
             }) => match part {
-                crate::input::CurvePart::Point(_) => Cursor::Crosshair,
+                // A click selects a pinned end, and a drag does nothing.
+                crate::input::CurvePart::Point(point) => {
+                    let pinned = self
+                        .curve_parts(module, widget)
+                        .is_some_and(|(_, _, data)| data.is_pinned(point));
+                    [Cursor::Crosshair, Cursor::Pointer][usize::from(pinned)]
+                }
                 crate::input::CurvePart::Flag(_) => Cursor::ResizeHorizontal,
                 // A click selects a jump or a flat section, and a drag does
                 // nothing.
@@ -443,11 +449,12 @@ impl CanvasModel<'_> {
                 if matches!(view.kind, WidgetViewKind::Curve(_)) {
                     let words = self.data.and_then(|data| data.curve(id, widget));
                     // On a section's line or handle it says what a drag does,
-                    // and on a flag which marker it is, since its word may not
-                    // show.
+                    // on a flag which marker it is, since its word may not
+                    // show, and on a pinned end how to unpin it.
                     let words = self
                         .bend_words(state, id, widget)
                         .or_else(|| self.marker_words(state, id, widget))
+                        .or_else(|| self.pinned_words(state, id, widget))
                         .map(Cow::from)
                         .or(words.map(|data| Cow::from(data.words.as_str())));
                     return Some((view.hover_title(), &view.hover, words, module.widget_bounds(widget)?));

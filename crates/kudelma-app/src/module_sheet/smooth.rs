@@ -32,6 +32,21 @@ impl Sheet {
         }) else {
             return Ok(());
         };
+        // A pinned end with the keys on it: its selection mark round a dim
+        // square (panel-widgets.md, Pinned ends).
+        let pinned = matches!(module.data[slot].kind, DataKind::Curve(spec) if spec.pins.is_some());
+        if let Some(plain) = pinned
+            .then(|| self.cells.iter().find(|cell| cell.label == "100%"))
+            .flatten()
+        {
+            let cell = Cell::new("Curve pinned end focused", plain.patch).posed(Pose {
+                selected: true,
+                widget: Some(widget),
+                curve: Some(kudelma_canvas::CurvePart::Point(0)),
+                ..Pose::default()
+            });
+            self.cells.push(cell);
+        }
         let points = SAMPLE.map(|(x, y, smooth)| CurvePoint {
             smooth,
             ..CurvePoint::new(x, y)

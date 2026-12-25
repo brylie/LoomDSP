@@ -54,6 +54,9 @@ pub struct Curve {
     points: Vec<CurvePoint>,
     /// Marker names with their points' numbers, in the names' order.
     markers: Vec<(String, usize)>,
+    /// The player unpinned its ends, or they stand elsewhere than its slot pins
+    /// them. Never set in a slot that pins none.
+    loose: bool,
     /// The slot repeats it, and its two ends, one point of the repeat, are
     /// smooth.
     joined: bool,
@@ -74,6 +77,7 @@ impl Curve {
         Self {
             points: Vec::new(),
             markers: Vec::new(),
+            loose: false,
             joined: false,
             slopes: Vec::new(),
             short: false,
@@ -128,22 +132,47 @@ impl Curve {
         }
         kept.sort();
         kept.dedup_by(|a, b| a.0 == b.0);
-        (Self::of(points, kept, false), cut)
+        (Self::of(points, kept, [false; 2]), cut)
     }
 
-    /// The curve of `points` that are known to fit. `joined` when a slot
-    /// repeats it and both its ends are smooth.
-    fn of(points: Vec<CurvePoint>, markers: Vec<(String, usize)>, joined: bool) -> Self {
+    /// The curve of `points` that are known to fit. `loose` when its ends are
+    /// not pinned, and `joined` when a slot repeats it and both its ends are
+    /// smooth.
+    fn of(points: Vec<CurvePoint>, markers: Vec<(String, usize)>, [loose, joined]: [bool; 2]) -> Self {
         let points = if points == STRAIGHT { Vec::new() } else { points };
         let mut curve = Self {
             points,
             markers,
+            loose,
             joined,
             slopes: Vec::new(),
             short: false,
         };
         curve.slopes = curve.worked_out_slopes();
         curve
+    }
+
+    /// This curve with its ends unpinned, or pinned where its slot pins them
+    /// (panel-widgets.md, Curve, Pinned ends). [`Curve::fit`] then keeps the
+    /// choice where it has an effect.
+    #[must_use]
+    pub fn unpinned(self, unpinned: bool) -> Self {
+        Self {
+            loose: unpinned,
+            ..self
+        }
+    }
+
+    /// Whether the player unpinned the ends of this curve: what a patch file
+    /// keeps.
+    pub fn is_unpinned(&self) -> bool {
+        self.loose
+    }
+
+    /// Whether both ends are held where a slot with `spec` pins them.
+    pub fn is_pinned(&self, spec: &CurveSpec) -> bool {
+        let points = self.points();
+        !self.loose && spec.pins == Some([points[0].y, points[points.len() - 1].y])
     }
 
     /// Whether point `point` plays as a smooth one. A point set to smooth
@@ -346,8 +375,15 @@ impl Curve {
         }
         // Smooth ends have an effect only where the slot repeats the curve, so
         // one that comes from another slot is made again. Nothing is cut.
-        let joined = spec.wrap && points[0].smooth && points[points.len() - 1].smooth;
-        (!cut.is_nothing() || joined != self.joined).then(|| (Self::of(points, markers, joined), cut))
+        let last = points.len() - 1;
+        let joined = spec.wrap && points[0].smooth && points[last].smooth;
+        // Ends that stand elsewhere than the slot pins them are unpinned, so no
+        // shape changes. Where a slot pins none, there is nothing to unpin.
+        let loose = spec
+            .pins
+            .is_some_and(|pins| self.loose || pins != [points[0].y, points[last].y]);
+        let changed = !cut.is_nothing() || joined != self.joined || loose != self.loose;
+        changed.then(|| (Self::of(points, markers, [loose, joined]), cut))
     }
 }
 

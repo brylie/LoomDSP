@@ -5,6 +5,7 @@ use crate::CurveMarker;
 const PLAIN: CurveSpec = CurveSpec {
     wrap: false,
     odd: false,
+    pins: None,
     markers: &[CurveMarker::new("hold", "Hold")],
 };
 
@@ -189,6 +190,7 @@ fn an_odd_curve_is_the_same_turned_around() {
 const ODD: CurveSpec = CurveSpec {
     wrap: false,
     odd: true,
+    pins: None,
     markers: &[CurveMarker::new("hold", "Hold"), CurveMarker::new("start", "Start")],
 };
 
@@ -566,4 +568,28 @@ fn an_odd_curve_turns_its_kinds() {
         let x = n as f32 / 40.0;
         assert!((curve.value_at(x) + curve.value_at(1.0 - x) - 1.0).abs() < 1e-6);
     }
+}
+
+/// A slot that pins its ends at 0.
+const PINS: CurveSpec = CurveSpec {
+    pins: Some([0.0, 0.0]),
+    ..PLAIN
+};
+
+/// Ends that stand where the slot pins them are pinned. Ends that stand
+/// elsewhere are unpinned and keep their heights, so no shape changes, and
+/// nothing is told. A slot that pins none has nothing to unpin.
+#[test]
+fn a_slot_pins_only_ends_that_are_already_there() {
+    let at = |last: f32| Curve::of_points(vec![CurvePoint::new(0.0, 0.0), CurvePoint::new(1.0, last)], Vec::new());
+    let (low, high) = (at(0.0).fit(&PINS), at(0.4).fit(&PINS));
+    assert!(low.is_pinned(&PINS) && !low.is_unpinned());
+    assert!(!high.is_pinned(&PINS) && high.is_unpinned());
+    assert_eq!(high.points(), at(0.4).points());
+    assert!(at(0.4).fitted(&PINS).unwrap().1.is_nothing());
+    let free = at(0.0).unpinned(true).fit(&PINS);
+    assert!(!free.is_pinned(&PINS), "the player's choice is kept");
+    assert!(free.fitted(&PINS).is_none(), "and is not made again");
+    assert!(!free.fit(&PLAIN).is_unpinned());
+    assert!(!low.is_pinned(&PLAIN));
 }

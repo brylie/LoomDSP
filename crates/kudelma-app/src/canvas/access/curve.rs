@@ -12,10 +12,10 @@ use kudelma_ui_core::{Point, Rect, Size, UiId};
 /// Adds a curve's sliders inside its group: for each point one of its
 /// place across and one of its height, read in the curve's axis words
 /// ("Point 2 time", "Point 2 level"), and for each segment one of its
-/// bend. An end point's place across cannot change, so its slider is
-/// read-only. Each slider sits on its point, or on its segment's middle,
-/// at the size of the point's target. The grabbed part says so in its
-/// description.
+/// bend. An end point's place across cannot change, nor a pinned end's
+/// height, so those sliders are read-only. Each slider sits on its point,
+/// or on its segment's middle, at the size of the point's target. The
+/// grabbed part says so in its description.
 pub(super) fn curve_nodes(
     (id, kind, view, mark): (&UiId, &WidgetViewKind, &kudelma_canvas::CurveView, &str),
     data: &CurveData,
@@ -73,11 +73,18 @@ pub(super) fn curve_nodes(
                 .action(Action::Decrement)
                 .action(Action::SetValue)
         };
-        let level = Access::new(Role::Slider, format!("Point {} {}", point + 1, view.y_word))
-            .value(number(y, 0.0))
-            .action(Action::Increment)
-            .action(Action::Decrement)
-            .action(Action::SetValue);
+        let level = Access::new(Role::Slider, format!("Point {} {}", point + 1, view.y_word)).value(number(y, 0.0));
+        let level = if data.is_pinned(point) {
+            level.states(kudelma_ui::access::States {
+                read_only: true,
+                ..kudelma_ui::access::States::default()
+            })
+        } else {
+            level
+                .action(Action::Increment)
+                .action(Action::Decrement)
+                .action(Action::SetValue)
+        };
         // Each opens the point's menu, which moves a marker to it.
         for (level, access) in [(false, time), (true, level)] {
             let access = access.action(Action::ShowContextMenu);
@@ -168,20 +175,21 @@ fn marker_words(data: &CurveData, point: usize) -> String {
 pub(crate) const SHAPED_SAID: &str = "Shaped by a smooth point.";
 
 /// What a screen reader says of point `point` of `data` besides its place:
-/// its markers, then that it is smooth, or why it is always a corner. A
-/// corner that can be smooth says nothing of its kind.
+/// its markers, then that it is pinned, then that it is smooth, or why it is
+/// always a corner. A corner that can be smooth says nothing of its kind.
 fn point_said(data: &CurveData, point: usize) -> String {
     let kind = data.kinds.get(point).copied().unwrap_or_default();
     let kind = match kind {
         kudelma_canvas::PointKind::Smooth => Some(crate::curve_edits::SMOOTH_SAID),
         kind => kind.always_corner(),
     };
-    let markers = marker_words(data, point);
-    match kind {
-        Some(kind) if markers.is_empty() => kind.to_owned(),
-        Some(kind) => format!("{markers} {kind}"),
-        None => markers,
-    }
+    let said = [
+        Some(marker_words(data, point)),
+        data.pinned_words(point),
+        kind.map(str::to_owned),
+    ];
+    let said: Vec<String> = said.into_iter().flatten().filter(|words| !words.is_empty()).collect();
+    said.join(" ")
 }
 
 /// "Hold marker here.": what a screen reader and the status line say of a

@@ -831,3 +831,21 @@ fn smooth_points_survive_the_file() {
     let lost = inline("Curve(points: [(0.0, 0.0, 0.0), (1.0, 0.5, 0.0)], smooth: [-1, 2])");
     assert_eq!(lost.value_and_cut().1.limited, 2);
 }
+
+/// The file says so when a player unpinned the ends, and a file without the
+/// word holds ends that a slot may pin.
+#[test]
+fn unpinned_ends_survive_the_file() {
+    let text = "Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, 0.0), (1.0, 0.0, 0.0)], pinned: false)";
+    let SlotData::Curve(curve) = inline(text).value() else {
+        panic!("a curve")
+    };
+    assert!(curve.is_unpinned());
+    assert_eq!(write::text_of(&SlotData::Curve(curve.clone())), text);
+    for plain in [text.replace(", pinned: false", ""), text.replace("false", "true")] {
+        let SlotData::Curve(curve) = inline(&plain).value() else {
+            panic!("a curve")
+        };
+        assert!(!curve.is_unpinned(), "{plain}");
+    }
+}
