@@ -51,42 +51,22 @@ Six kinds of drive, from gentle saturation to fuzz: pick a Mode, then set how ha
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
-## What it does
+## When to use it
 
-Drive is a finished drive in one module: a low cut, a filter before the curve, the curve, filters after it, and level match, all set by one Mode list. It uses the [Wave Shaper](core.distort.wave-shaper.md)'s curves and anti-aliasing. The [design](../design/shapers.md#drive-mt-fx-14) has every rule, and [Distortion and aliasing](../learn/distortion-and-aliasing.md) explains the ideas.
+Use Drive to push a sound until it is warm, crunchy, or wild. Each **Mode** is a finished sound, with its own curve and filters. From gentle to harsh:
 
-## Modes
+- **Warm,** up to +12 dB. A gentle thickening.
+- **Tape,** up to +24 dB. Loud highs soften first, and quiet sounds pass almost unchanged.
+- **Tube,** up to +30 dB. Smooth and full, with a soft top.
+- **Overdrive,** up to +30 dB. A warm edge with no fizz.
+- **Distortion,** up to +40 dB. Buzzy and thick.
+- **Fuzz,** up to +48 dB. The hardest, with the darkest top.
 
-Gentle to harsh. Each mode is a curve, a tilt off its centre, how hard it can be driven, and fixed filters. These voicings are starting values from the curves' theory, to be tuned by listening, so they may change before the first release.
-
-- **Warm,** up to +12 dB. A gentle, rounded thickening. A small tilt adds even harmonics.
-- **Tape,** up to +24 dB. Treble is raised before the curve and lowered by the same amount after it, so loud highs soften first and quiet sounds pass flat.
-- **Tube,** up to +30 dB. A smooth curve tilted to one side, for even harmonics, with a soft top.
-- **Overdrive,** up to +30 dB. A soft clip with a lift in the middle before it and a low-pass after it: warm edge, no fizz.
-- **Distortion,** up to +40 dB. A hard clip with a stronger lift in the middle, darker after. Buzzy and thick.
-- **Fuzz,** up to +48 dB. A hard clip tilted to one side, driven hardest, with the darkest top.
-
-## Controls
-
-- **Mode.** The voicing. A change of mode fades over 10 ms, so it does not click.
-- **Drive.** How hard the signal is pushed into the curve, from 0 dB up to the mode's most drive. Its value reads in dB for the mode chosen: 0.4, the default, is +12 dB in Overdrive and +5 dB in Warm. The table above, under Parameters, gives the range in Overdrive, the default mode; the Modes list gives each mode's most. While Mode is modulated, the dB text follows the Mode set on the panel.
-- **Low cut.** Removes bass before the curve, so it does not muddy the harmonics. 30 Hz keeps a bass guitar's lowest note; raise it to tighten a lead or a guitar.
-- **Tone.** Turn left to darken the driven signal, right to thin it. At the middle it changes nothing.
-- **Match.** Keeps a -6 dBFS tone at about the same level as you turn Drive or change Mode, so you hear the sound change and not the loudness. Match is set at 1 kHz. In Overdrive and Distortion the lift before the curve makes a low tone quieter at low drive, by up to 3 dB and 6 dB at 100 Hz. A high tone is quieter in the dark modes, because the filters after the curve are not counted.
-- **Mix.** 0 is the input alone, and 1 the driven signal alone.
-- **Output.** The level after everything else.
-
-## Aliasing
-
-A high tone at high drive folds back as tones that are not harmonics of the note, most in Tape, Warm, and Tube, whose smooth curves are driven far. Drive uses the Wave Shaper's anti-aliasing, which lessens it; Mix below 100% lessens it more.
-
-## At low sample rates
-
-Every filter is held at 0.45 of the sample rate or below, so the voicings stay filters at a low rate. At 8 kHz, Tape's 12 kHz low-pass sits at 3.6 kHz.
+**Try this:** play a bass with a lot of drive, and turn Low cut up to 200 Hz. The mud goes. Then turn Mix down to about 40%, and the clean bass comes back under the dirt.
 
 ## Example patch
 
-A saw lead through Overdrive at +17 dB, with Low cut at 120 Hz. Play notes above middle C, then try Tube or Fuzz. The example patch [Overdriven Lead](../../patch-library/patches/overdriven-lead.ron) adds an envelope.
+A saw lead through Overdrive at +17 dB, with Low cut at 120 Hz. Play notes above middle C, then try Tube or Fuzz. [Overdriven Lead](../../patch-library/patches/overdriven-lead.ron) adds an envelope.
 
 ```ron example
 Patch(
@@ -109,7 +89,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **Low cut comes before the drive.** Bass is loud, and it would push the curve and blur everything above it. Tone comes after, and shapes the result.
+- **The same knob gives another drive in each mode.** The knob goes from 0 dB to the mode's most. So its default is +12 dB in Overdrive and +5 dB in Warm.
+- **More Drive is not much louder.** Match holds a medium tone at about the same level. Low notes in Overdrive and Distortion, and high notes in the darker modes, come out quieter. Use Output for the rest.
+- **High notes can turn harsh.** Harmonics too high to play fold back as tones that are out of tune, most in Warm, Tape, and Tube. Less Drive helps, and so does a lower Mix.
+
+[Distortion and aliasing](../learn/distortion-and-aliasing.md) explains the ideas, and the [design](../design/shapers.md#drive-mt-fx-14) has every rule and figure.
+
 ## See also
 
 - [Wave Shaper](core.distort.wave-shaper.md), for one curve with every setting open
-- [Distortion and aliasing](../learn/distortion-and-aliasing.md)
+- [Bit Reducer](core.distort.reducer.md), for another kind of dirt
+- [Dynamics](core.fx.dynamics.md)

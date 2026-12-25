@@ -366,7 +366,7 @@ The answers to the [checklist for a new module](visual-system.md#checklist-for-a
 ## Help pages and explainers
 
 - **Help pages:** one for each module in `docs/modules/`, from `mise run help-pages`, with notes below the marker:
-  - **Wave Shaper:** what each curve sounds like; the full-scale rule for Harmonic, and that the bell example sets Drive to 0; why Match is on by default, where Dynamics' is off; the table of [rule 12](#wave-shaper-rules) at other levels, and that an oscillator straight in comes out 5 to 6 dB quieter, about 4 dB at the default drive with Saturate; that a high tone through a bright curve at high drive comes out quieter; the treble loss of [rule 7](#aliasing), and that Mix below 1 lessens it; that Fold, Rectify, and the even Harmonics alias heavily above +24 dB on a bright input; and that control signals are shaped with Remap or Math.
+  - **Wave Shaper:** what each curve sounds like; that Match is right for one level, so an oscillator straight in comes out 5 to 6 dB quieter; that Harmonic needs a full-scale sine with Drive at 0 dB; that Fold, Rectify, and the even Harmonics alias most; and that control signals are shaped with Remap. The figures stand in rules [7](#aliasing) and [12](#wave-shaper-rules).
   - **Bit Reducer:** that aliasing is its sound, what Dither and Smooth do, and the 1-bit rule.
   - **Ring Modulator:** the AM point at the middle of Mix, and that a cable in Modulator replaces the own sine.
   - **Drive:** what each mode sounds like, and that its voicings are starting values from theory, to be tuned by listening.
