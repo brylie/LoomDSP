@@ -45,7 +45,7 @@ pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine]) -> Vec<Stri
     let (lane, plot): (Vec<&TraceLine>, Vec<&TraceLine>) = lines.iter().partition(|line| line.look == TraceLook::Lane);
     let mut words = Vec::new();
     if !plot.is_empty() {
-        let names = join(plot.iter().map(|line| label(line.from)).collect());
+        let names = join(plot.iter().map(|line| line_label(line, label(line.from))).collect());
         words.push(format!("{names} over the last {TRACE_SECONDS} seconds."));
     }
     if !lane.is_empty() {
@@ -95,7 +95,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, lines: &[TraceLine], now: &[LineN
                 values.push(format!("{} peak {}", port.label, said(peak, 2)));
             }
         } else if let Some(value) = now.value {
-            values.push(format!("{} {}", port.label, said(value, 2)));
+            values.push(format!("{} {}", line_label(line, port.label), said(value, 2)));
         }
     }
     let mut words = Vec::new();
@@ -104,6 +104,13 @@ pub(crate) fn live_words(d: &ModuleDescriptor, lines: &[TraceLine], now: &[LineN
     }
     words.extend(lanes);
     words
+}
+
+/// The name a line goes by: its port's label, or "Level" for a line that
+/// adds a parameter to its port, as Compare's B plus Threshold, since it
+/// shows the level the module uses, not the port.
+fn line_label<'a>(line: &TraceLine, port: &'a str) -> &'a str {
+    if line.plus.is_some() { "Level" } else { port }
 }
 
 #[cfg(test)]

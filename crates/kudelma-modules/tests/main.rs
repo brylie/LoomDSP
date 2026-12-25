@@ -17,6 +17,7 @@ mod buffer_reader;
 mod cable_fade;
 mod chord;
 mod clock_logic;
+mod compare_threshold;
 mod control_modules;
 mod copy_state;
 mod cross_modulated_pair;

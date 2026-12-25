@@ -10,11 +10,11 @@ fn draw(d: &ModuleDescriptor) -> kudelma_core::TraceDraw {
         .expect("the module has a time trace")
 }
 
-/// Compare's words name A and B on the plot and its gate under them.
+/// Compare's words name A and the level, B plus Threshold, on the plot, and its gate under them.
 #[test]
 fn compare_names_its_inputs_and_its_gate() {
     let words = lines_words(&logic::COMPARE, draw(&logic::COMPARE).lines);
-    assert_eq!(words, ["A and B over the last 2 seconds.", "Gate under them."]);
+    assert_eq!(words, ["A and Level over the last 2 seconds.", "Gate under them."]);
 }
 
 /// Slew has no lane, so its words are one sentence.
@@ -57,7 +57,7 @@ fn compare_says_its_values_and_its_gate() {
     assert_eq!(
         words,
         [
-            "A 0.50, B minus 0.25.",
+            "A 0.50, Level minus 0.25.",
             "Gate high, rose 3 times in the last 2 seconds."
         ]
     );
