@@ -73,8 +73,8 @@ pub enum Archetype {
     ResponseCurve,
     /// An axis in the ports' units, or two rulers.
     NumberLine,
-    /// A track ring, an arc, and a hand; two rings when it is true.
-    PhaseRing(bool),
+    /// A track ring, an arc, and a hand, and what it keeps room for.
+    PhaseRing(phase_ring::RingRoom),
     /// Stems on a logarithmic time axis (module-faces.md, The taps face).
     Taps {
         /// True to put its axis at the plot's middle, for stems that hang
@@ -155,8 +155,8 @@ impl Archetype {
         match self {
             Self::ResponseCurve => MIN_SIZE,
             Self::NumberLine => DARK.faces.min.number_line,
-            Self::PhaseRing(false) => [DARK.faces.min.phase_ring_one; 2],
-            Self::PhaseRing(true) => [DARK.faces.min.phase_ring_two; 2],
+            Self::PhaseRing(phase_ring::RingRoom::Two) => [DARK.faces.min.phase_ring_two; 2],
+            Self::PhaseRing(_) => [DARK.faces.min.phase_ring_one; 2],
             Self::Taps { .. } => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::Body => DARK.faces.min.body,
@@ -326,6 +326,12 @@ pub struct FaceValue {
     /// even where several sit at an end; empty for every other handle
     /// (module-faces.md, A choice as a handle's twin).
     pub choices: Vec<Vec<f32>>,
+    /// Each handle's stops, in handle order: for a whole number the face
+    /// draws a place for, each value's place and its position on the twin,
+    /// so a drag snaps to the one nearest the pointer; empty for a handle
+    /// that moves by its twin's throw, and for most faces (module-faces.md,
+    /// A whole number's handle).
+    pub stops: Vec<Vec<HandleStop>>,
     /// What each handle's place means, in handle order, for the words
     /// after its value in its accessibility description: on a taps face,
     /// the level handle's "the height of the second repeat", or the hollow
@@ -452,6 +458,16 @@ pub enum Lift {
     Above,
     /// Straight under it, always.
     Below,
+}
+
+/// One value a handle can stop at: where the handle stands for it, and the
+/// position it gives the handle's twin, from 0 to 1.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct HandleStop {
+    /// Where the handle stands at this value.
+    pub place: HandlePlace,
+    /// The twin's position at this value.
+    pub position: f32,
 }
 
 /// Where a face's parts lie inside its widget's rectangle.
@@ -1227,6 +1243,15 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     shapes
 }
 
+/// Each shown handle alone, for a face whose live marks would cover its
+/// handles: the overlay draws them over the marks.
+pub(crate) fn handle_discs(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
+    let shown = value.handles.iter().enumerate().filter(|(_, place)| place.shown);
+    shown
+        .flat_map(|(index, _)| handle::marks(layout, value, index, style))
+        .collect()
+}
+
 /// Handle `handle`'s mark alone, as the face's picture draws it: the overlay
 /// draws the hovered or focused handle again, so it is on top of the
 /// others where they meet (module-faces.md, Handles that overlap). Nothing
@@ -1241,12 +1266,13 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Response
         | FacePicture::Body(_)
         | FacePicture::Notes(_)
-        | FacePicture::Transfer(_) => handle::marks(layout, value, handle, style),
+        | FacePicture::Transfer(_)
+        | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
+        FacePicture::PhaseRing(picture) if picture.discs() => handle::marks(layout, value, handle, style),
         FacePicture::NumberLine(_)
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)
-        | FacePicture::Bar(_)
         | FacePicture::Lamps(_)
         | FacePicture::TimeTrace
         | FacePicture::StateSpace(_) => Vec::new(),

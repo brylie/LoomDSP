@@ -270,15 +270,6 @@ pub struct BoundsPerChoice {
     pub spans: &'static [(f32, f32)],
 }
 
-/// A condition on one choice parameter of the same module (ADR-0030).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ShownWhen {
-    /// The choice parameter's name.
-    pub param: &'static str,
-    /// The choices, by index from 0, under which the widget shows.
-    pub choices: &'static [u32],
-}
-
 /// What a cable in an input does when a mode picks the input's unplugged
 /// source (ADR-0066).
 const MODE_CABLED: &str = "drives the module in every mode";
@@ -1176,7 +1167,24 @@ impl ParamSpec {
     /// still lists it. The registry refuses a `param` that is missing or
     /// has no choice names, and a choice it does not have.
     pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
-        self.options.shown_when = Some(ShownWhen { param, choices });
+        self.options.shown_when = Some(ShownWhen::new(param, choices));
+        self
+    }
+
+    /// Shows the parameter's widget under a second condition too: while the
+    /// choice parameter `param` holds one of `choices`, whatever the
+    /// condition of [`ParamSpec::shown_when`] says. It comes after that
+    /// call, and the registry checks it the same way.
+    ///
+    /// # Panics
+    ///
+    /// At compile time, with no [`ParamSpec::shown_when`] before it: a
+    /// widget with no condition always shows.
+    pub const fn or_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
+        let Some(when) = &mut self.options.shown_when else {
+            panic!("`or_when` comes after `shown_when`");
+        };
+        when.or = Some((param, choices));
         self
     }
 
@@ -1583,5 +1591,9 @@ impl ParamMapper {
 }
 
 mod check;
+mod shown_when;
+
+pub use shown_when::ShownWhen;
+
 #[cfg(test)]
 mod tests;

@@ -107,7 +107,7 @@ A module with several rows of data and several outputs for each row, such as the
 - [x] Every built-in on and off parameter is named Off and On, and every toggle and button holds one (`on_and_off_parameters_are_named`, `every_named_choice_is_a_list_or_a_toggle`).
 
 - [x] Every built-in panel puts its result view first, then its choices, then its continuous controls (test over the registry, by widget kind and row).
-- [x] Every named choice a built-in tile shows is a select list or a toggle, except Clock's Note length and Gate Shaper's Note length and Note delay (test over the registry). A choice kept in the inspector, such as Selector's Repeats, is not on the tile.
+- [x] Every named choice a built-in tile shows is a select list or a toggle, except the note lengths on Clock, Repeater, Gate Shaper, and the note modules, which are knobs (test over the registry). A choice kept in the inspector, such as Selector's Repeats, is not on the tile.
 - [x] Every built-in list shows each of its names whole, and its text stays inside its box (tests).
 - [x] The focus ring of a list, a number, and a knob covers no letter of its own words, and none of a list or a number near it, on every built-in panel, at 100% and 200% (test). It covers no letter of another knob's caption either (test).
 - [x] A parameter can declare `shown_when`; its widget is hidden while the condition is false, the tile keeps its width, a row with a hidden widget is centred again, and the tile gets shorter only when whole rows empty (tests). Envelope Sustain and Release in AD mode, LFO Rate and Cycles by sync mode, MIDI Controller's controller number, and Scope's Level with Auto on use it.
@@ -768,6 +768,16 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 
 - **The registry refuses a panel that does not fit its module:** a binding to a parameter or display value the module does not have, a toggle or button on a parameter that does not match it, a button whose mode is missing, out of range, or the same parameter, a widget outside the panel, or two widgets that overlap, unless they [share a place](#a-shared-place). *Why:* a third-party module gets the same checks as a built-in one, at registration, not as a broken tile later.
 - **Built-in panels:** a knob for every parameter except the noise seed, MIDI Note's channel and bend range, and Button's `mode`, which stay in the inspector. Button's `on` is the button, not a knob. MIDI Note and Voice Assigner each have a light for their gate. Envelope has none: its face's dot shows the level ([envelope](envelope.md#panel)). Clock Divide has a [trigger light](#lights-for-one-sample-triggers) on its output, and each phase module has one beside its Trigger jack.
+
+#### Either of two conditions
+
+**Status:** Implemented. Code: `ParamSpec::or_when` in `kudelma-core/src/descriptor/param.rs`, and `ShownWhen::conditions` in `param/shown_when.rs` beside it.
+
+- A control may have a second condition, on another choice parameter (`or_when`). It shows while either condition holds. Repeater's Count shows in Burst, whatever the time mode, and in Fit, whatever the mode.
+- The registry checks the second condition as it checks the first.
+- While neither holds, the inspector names the choice of the first condition: "Not used in While high".
+- Such a control shares no place with another.
+- *Why:* two modes of one module can use the same setting. Without it, the control shows where it does nothing, or hides where it plays.
 
 #### A shared place
 

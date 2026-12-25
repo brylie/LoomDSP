@@ -2,11 +2,10 @@
 //! (docs/design/p2-modules.md, Phase warp and Phase mirror).
 
 use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
-use super::ring_face;
 use kudelma_core::{
-    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleConfig, ModuleDescriptor,
-    ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType,
-    Widget, input_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, SignalType, WaveformDraw, Widget, input_index, param_index,
 };
 use kudelma_dsp::phase::{warp, wrap};
 use kudelma_rt::Smoothed;
@@ -263,25 +262,64 @@ pub static MIRROR: ModuleDescriptor = ModuleDescriptor {
     .smooth(0.005)],
     role: ModuleRole::Dsp(|config| Box::new(PhaseMirror::new(config))),
     panel: Panel::new(11, 8, &[Widget::face(0, 0, 11, 5, &MIRROR_FACE), Widget::knob(4, 5, "turn"), fired_light()]),
-    displays: &[FIRED],
+    displays: &[
+        DisplaySpec {
+            name: "phase_now",
+            label: "Phase now",
+            description: "Where the phase that comes in is in its cycle now, from 0 to 1: the dot on the face.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "output_now",
+            label: "Output now",
+            description: "The phase that goes out now, from 0 to 1.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        FIRED,
+    ],
     data: &[],
     roles: &[],
 };
 
-/// Phase Mirror's face: the phase input outside, the output inside.
-static MIRROR_FACE: FaceSpec = ring_face(
-    &[],
-    RingForm::Two {
-        input: "phase",
-        output: "phase",
-    },
-);
+/// Phase Mirror's face: the phase that goes out over the one that comes in,
+/// Turn's handle on its peak, and a dot at the phase now (module-faces.md,
+/// The Waveform face).
+static MIRROR_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Waveform,
+    handles: &[Handle::along("turn")],
+    reads: &["phase_now", "output_now"],
+    mode: None,
+    draws: FaceDraw::Waveform(WaveformDraw {
+        wave: |params, x| warp::turn(x, turn_at(params)),
+        handle: |params, _| [turn_at(params), 1.0],
+        start: |_| 0.0,
+        range: [0.0, 1.0],
+        phase: Some("phase_now"),
+        out: Some("output_now"),
+        notes: None,
+        words: None,
+        said: &["turn"],
+        capture: None,
+    }),
+};
+
+/// Turn at `params`, or its default.
+fn turn_at(params: &[f32]) -> f32 {
+    let index = PhaseMirror::TURN;
+    params.get(index).copied().unwrap_or(MIRROR.params[index].default)
+}
 
 /// State for `core.phase.mirror`: the knob's glide, and the trigger.
 #[derive(Clone)]
 struct PhaseMirror {
     turn: Smoothed,
     start: CycleStart,
+    /// The last finite input and its output, for the face.
+    now: [f32; 2],
 }
 
 impl PhaseMirror {
@@ -294,6 +332,7 @@ impl PhaseMirror {
         Self {
             turn: Smoothed::new(turn.default, config.sample_rate, turn.options.smooth_seconds),
             start: CycleStart::default(),
+            now: [0.0; 2],
         }
     }
 }
@@ -317,10 +356,14 @@ impl Module for PhaseMirror {
             // The input's wrap is where the way out starts, at any Turn.
             *trigger_out = self.start.tick(phase[i], wrap(phase[i]), wrap);
         }
+        if let Some(&now) = phase.last().filter(|now| now.is_finite()) {
+            self.now = [wrap(now), out.last().copied().unwrap_or(0.0)];
+        }
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.start.shown();
+        values[..2].copy_from_slice(&self.now);
+        values[2] = self.start.shown();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -336,6 +379,7 @@ impl Module for PhaseMirror {
     fn reset(&mut self) {
         self.turn.reset(self.turn.target());
         self.start.reset();
+        self.now = [0.0; 2];
     }
 }
 

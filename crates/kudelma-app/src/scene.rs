@@ -920,9 +920,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             if p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty()) {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
-            if let Some(when) = p.options.shown_when
-                && let Some(mode) = d.param_index(when.param)
-            {
+            for (mode, _) in p.options.shown_when.into_iter().flat_map(|when| when.conditions()) {
+                let Some(mode) = d.param_index(mode) else {
+                    continue;
+                };
                 let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
                 key.push((id.0, mode, value.round() as i64));
             }
@@ -1332,14 +1333,14 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         let d = node.descriptor;
         for w in d.panel.widgets {
             let (own, inputs) = match w.face_spec().map(|face| face.draws) {
-                Some(kudelma_core::FaceDraw::NumberLine { form }) => ([Some(form.output()), None], form.inputs()),
+                Some(kudelma_core::FaceDraw::NumberLine { form }) => (vec![form.output()], form.inputs()),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input
                     // unless a cable drives it (ADR-0066).
                     let cabled = crate::faces::phase_ring::phase_cabled(graph, id, &form);
                     let reads = !crate::faces::phase_ring::clocked(&form, node, cabled);
                     let inputs = form.input().filter(|_| reads).into_iter().collect();
-                    ([form.output(), form.running()], inputs)
+                    (form.outputs(), inputs)
                 }
                 Some(
                     kudelma_core::FaceDraw::ResponseCurve { .. }
@@ -1360,7 +1361,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     continue;
                 }
             };
-            for name in own.into_iter().flatten() {
+            for name in own {
                 if let Some(port) = d.outputs.iter().position(|p| p.name == name) {
                     outputs.push(OutputRef { module: id, port });
                 }

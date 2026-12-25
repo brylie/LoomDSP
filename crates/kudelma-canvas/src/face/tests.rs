@@ -181,7 +181,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
     let rects =
         |shapes: &[kudelma_ui::paint::Shape]| shapes.iter().map(kudelma_ui::paint::Shape::rect).collect::<Vec<_>>();
     let ring_face = FaceView {
-        archetype: crate::face::Archetype::PhaseRing(false),
+        archetype: crate::face::Archetype::PhaseRing(crate::RingRoom::One),
         width: 6,
         height: 6,
         handles: Vec::new(),

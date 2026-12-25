@@ -168,8 +168,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, mix, note, osc, route, seq,
-    time, transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc, phase,
+    route, seq, time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -291,6 +291,50 @@ const FORMANT: &[Case] = &[Case::of(
     "Peaks 3, Depth 0 dB",
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
+
+/// Phase Ratio's cases: a ratio with one turn, with two, and one whose
+/// factors are shared.
+const PHASE_SCALE: &[Case] = &[
+    Case::of("Times 1", &[("multiply", Number(1.0)), ("divide", Number(1.0))]).driven(),
+    Case::of("3 over 2", &[("multiply", Number(3.0)), ("divide", Number(2.0))]).driven(),
+    Case::of("3 over 1", &[("multiply", Number(3.0)), ("divide", Number(1.0))]).driven(),
+    Case::of("4 over 2", &[("multiply", Number(4.0)), ("divide", Number(2.0))]).driven(),
+    Case::of("16 over 15", &[("multiply", Number(16.0)), ("divide", Number(15.0))]).driven(),
+    Case::of("15 over 16", &[("multiply", Number(15.0)), ("divide", Number(16.0))]).driven(),
+];
+
+/// Phase Generator's cases: its own ring alone, and inside the ring of the
+/// phase a cable brings.
+const PHASE: &[Case] = &[Case::of("No cable", &[]), Case::of("A cable in Phase", &[]).driven()];
+
+/// Phase Split's cases: few parts and the most.
+const PHASE_SPLIT: &[Case] = &[
+    Case::of("4 parts", &[("parts", Number(4.0))]).driven(),
+    Case::of("8 parts", &[("parts", Number(8.0))]).driven(),
+];
+
+/// Phase Mirror's cases: a Turn at each end and between.
+const PHASE_MIRROR: &[Case] = &[
+    Case::of("Turn 0%: a falling line", &[("turn", Number(0.0))]).driven(),
+    Case::of("Turn 70%", &[("turn", Number(0.7))]).driven(),
+    Case::of("Turn 100%: a rising line", &[("turn", Number(1.0))]).driven(),
+];
+
+/// Coupled Phases' cases: phases with no pull, and four pulled into step.
+/// Reset is held low, so nothing puts them back at their starts.
+const COUPLED: &[Case] = &[
+    Case::of(
+        "Four dots on one spot",
+        &[("rate", Number(20.0)), ("pull", Number(0.5)), ("spread", Number(0.0))],
+    )
+    .holding("reset", 0.0),
+    Case::of("No pull: apart", &[("pull", Number(0.0)), ("spread", Number(1.0))]).holding("reset", 0.0),
+    Case::of(
+        "Pull 50%, 20 Hz: fire together",
+        &[("rate", Number(20.0)), ("pull", Number(0.5)), ("spread", Number(0.02))],
+    )
+    .holding("reset", 0.0),
+];
 
 /// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
 /// place, and Amount and Offset at their main use, upside down, flat, and
@@ -438,7 +482,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 32] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 39] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
@@ -457,6 +501,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 32] = [
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
+    (&logic::COUNTER, COUNTER),
+    (&logic::DIVIDE, DIVIDE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&time::DELAY, DELAY_LINE),
@@ -465,6 +511,11 @@ const OWN: [(&ModuleDescriptor, &[Case]); 32] = [
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
     (&osc::OSCILLATOR, OSCILLATOR),
+    (&phase::PHASE, PHASE),
+    (&phase::SCALE, PHASE_SCALE),
+    (&phase::SPLIT, PHASE_SPLIT),
+    (&phase::MIRROR, PHASE_MIRROR),
+    (&phase::COUPLED, COUPLED),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
@@ -584,6 +635,13 @@ const PLUCKED_STRING: &[Case] = &[
     Case::of("Plucked: no body", &[("body", Number(0.0))]).driven(),
     Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
 ];
+
+/// Counter with one cell in its second row, so the handle at the row's end
+/// is lifted off the cells above it (module-faces.md, Counting steps).
+const COUNTER: &[Case] = &[Case::of("17 steps: a second row", &[("steps", Number(17.0))]).driven()];
+
+/// Clock Divide at its most cells, with the lifted handle at the last one.
+const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).driven()];
 
 /// Melody Chain as a player meets it: in a seven-note scale, not the module
 /// view's twelve notes, so its face shows the register a melody uses.

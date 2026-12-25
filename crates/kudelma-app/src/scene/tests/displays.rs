@@ -92,11 +92,11 @@ fn lights_and_meters_say_their_value() {
     assert_eq!(display_text(shaper, gate, 0.0, None), "Gate: off");
     let divide = &logic::DIVIDE;
     assert_eq!(
-        display_text(divide, &divide.panel.widgets[2], 0.4, None),
+        display_text(divide, &divide.panel.widgets[3], 0.4, None),
         "Trigger: fired"
     );
     assert_eq!(
-        display_text(divide, &divide.panel.widgets[2], 0.0, None),
+        display_text(divide, &divide.panel.widgets[3], 0.0, None),
         "Trigger: off"
     );
     let meter = &display::METER;
@@ -377,7 +377,7 @@ fn a_meters_number_is_the_one_its_text_says() {
 
     // Nothing else has one.
     let divide = &logic::DIVIDE;
-    assert_eq!(meter_reading(divide, &divide.panel.widgets[2], 0.4, None), None);
+    assert_eq!(meter_reading(divide, &divide.panel.widgets[3], 0.4, None), None);
 }
 
 /// No meter, scope, or face of a built-in module has hover text with an empty

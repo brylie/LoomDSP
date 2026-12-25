@@ -194,6 +194,24 @@ fn read(id: ModuleId, widget: usize, face: &FaceSpec, name: &str, readings: &Fac
     value.is_finite().then_some(value)
 }
 
+/// What comes in and what goes out now, for a face that draws one over the
+/// other: "Input 0.37, output 0.74." `None` for a cycle, or before a
+/// reading. The whole line says it on request, for a player who does not see
+/// the dot.
+pub(crate) fn now_words(id: ModuleId, widget: usize, face: &FaceSpec, readings: &FaceReadings) -> Option<String> {
+    let FaceDraw::Waveform(WaveformDraw {
+        phase: Some(phase),
+        out: Some(out),
+        ..
+    }) = face.draws
+    else {
+        return None;
+    };
+    let [phase, out] = [phase, out].map(|name| read(id, widget, face, name, readings));
+    let said = super::number_line::said_phase;
+    Some(format!("Input {}, output {}.", said(phase?), said(out?)))
+}
+
 /// Where the dot is now: on the drawn cycle at the phase the module reads,
 /// or at `captured`'s place when the face captures its cycle. No dot for a
 /// face without a phase, or before its first reading. With motion reduced

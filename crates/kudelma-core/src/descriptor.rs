@@ -34,10 +34,10 @@ pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
     ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LampCells, LampLit, LampWords, LampsDraw,
     LevelForm, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace,
-    NoteRun, NoteWords, NotesDraw, NotesInput, ResponsePeaks, RingForm, Ruler, RulerUnit, STATE_PATH_POINTS,
-    STATE_PATH_STEP, SignalForm, StateDraw, StatePlace, StateShape, StateView, Stem, StepPattern, TRACE_SECONDS, Tail,
-    TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    TraceRange, TransferDraw, TransferForm, WaveCapture, WaveformDraw, no_marks,
+    NoteRun, NoteWords, NotesDraw, NotesInput, PartOf, RUNNERS, ResponsePeaks, RingForm, Ruler, RulerUnit,
+    STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, StateDraw, StatePlace, StateShape, StateView, Stem, StepPattern,
+    TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook,
+    TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, WaveCapture, WaveformDraw, no_marks,
 };
 pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
@@ -470,7 +470,8 @@ impl ModuleDescriptor {
 
     /// True when parameter `index` shows its widget for these values
     /// (ADR-0030): always, unless it is `shown_when` a choice that is not
-    /// the current one.
+    /// the current one. With a second condition ([`ParamSpec::or_when`]),
+    /// either one shows it.
     pub fn is_shown(&self, index: usize, values: &[f32]) -> bool {
         self.holds(self.params.get(index).and_then(|p| p.options.shown_when), values)
     }
@@ -482,17 +483,19 @@ impl ModuleDescriptor {
         self.holds(self.data.get(index).and_then(|slot| slot.shown_when), values)
     }
 
-    /// True when `when` holds for these values, or there is no `when`.
+    /// True when one of the conditions of `when` holds for these values, or
+    /// there is no `when`.
     fn holds(&self, when: Option<ShownWhen>, values: &[f32]) -> bool {
-        let Some(when) = when else {
-            return true;
-        };
-        let Some(mode) = self.param_index(when.param) else {
-            return true;
-        };
-        let value = self.effective_value(mode, values);
-        let choice = (value - self.params[mode].min).round();
-        when.choices.iter().any(|&c| c as f32 == choice)
+        when.is_none_or(|when| {
+            when.conditions().any(|(param, choices)| {
+                let Some(mode) = self.param_index(param) else {
+                    return true;
+                };
+                let value = self.effective_value(mode, values);
+                let choice = (value - self.params[mode].min).round();
+                choices.iter().any(|&c| c as f32 == choice)
+            })
+        })
     }
 
     /// What unconnected input `input` plays now, in words that follow

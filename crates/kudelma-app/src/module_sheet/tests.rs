@@ -300,6 +300,11 @@ fn each_cell_holds_what_its_label_says() {
                 Normal,
                 &[0.0, 16.0, 4.0, 0.0, 0.996_132_8],
             ),
+            ("Face handle focused", 1.0, Normal, plain),
+            ("Pointer on face handle", 1.0, Normal, plain),
+            // The pointer goes 40 px right and 20 px up from the top of the
+            // ring, so the nearest step is the second.
+            ("Face handle dragged", 1.0, Normal, &[0.0, 16.0, 4.0, 1.0, 1.0]),
             ("Phase port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
             ("Every control at minimum", 1.0, Normal, &[0.0, 1.0, 0.0, 0.0, 0.01]),
