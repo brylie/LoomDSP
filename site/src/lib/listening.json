@@ -9,7 +9,7 @@
   "core.clock.clock": "Count the evenly spaced bursts, then move [Swing] from 50% toward 67%. Every second hit comes a little late.",
   "core.clock.counter": "Follow the pitches as they climb and drop back to the start. Lower [Steps] to make that climb repeat sooner.",
   "core.clock.divide": "Count the space between the noise hits. Change [Division] from 4 to 2 to hear twice as many.",
-  "core.clock.quantise": "Set [Note length] to 1 bar and listen for a hit on each bar line. Set it back to 1/4 to hear hits land on individual beats.",
+  "core.clock.quantise": "Listen for a steady beat under the short puffs of noise. Some beats stay empty, but every puff lands on one, even though the triggers that ask for it come between the beats.",
   "core.clock.start-reset": "Listen for the clock to restart its count half a second in. [Delay] sets that first reset when the patch opens, so moving it later leaves the beat alone.",
   "core.clock.transport": "Tap along with the bursts at 96 BPM. Raise [Tempo] and see how the whole pattern speeds up together.",
   "core.control.button": "Listen for the clear gaps between the rounded notes. The button holds the sound path open while an envelope shapes each note.",
