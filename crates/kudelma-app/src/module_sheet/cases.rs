@@ -230,16 +230,16 @@ const NOTE_REPEAT: &[Case] = &[
     ),
 ];
 
-/// Note Variation's cases: a box with a note in it, and the same with an LFO
-/// on Delay.
+/// Note Variation's cases: every control in use, and an LFO on Delay.
 const NOTE_VARIATION: &[Case] = &[
     Case::of(
-        "80%, 100 ms, 30% softer, 2 steps",
+        "60%, 100 ms, 80% softer, 3 steps, Seed 3",
         &[
-            ("chance", Number(0.8)),
+            ("chance", Number(0.6)),
             ("delay", Number(0.1)),
-            ("velocity", Number(0.3)),
-            ("scale_steps", Number(2.0)),
+            ("velocity", Number(0.8)),
+            ("scale_steps", Number(3.0)),
+            ("seed", Number(3.0)),
         ],
     )
     .in_major(),
@@ -248,6 +248,22 @@ const NOTE_VARIATION: &[Case] = &[
         &[("delay", Number(0.1)), ("scale_steps", Number(4.0))],
     )
     .assigned("delay"),
+];
+
+/// The Arpeggiator's cases: each way its page can be crowded, a page that
+/// plays, and an LFO on Gate length.
+const ARPEGGIATOR: &[Case] = &[
+    Case::of(
+        "Up and down, 4 octaves",
+        &[("pattern", Choice("Up and down")), ("octaves", Number(4.0))],
+    ),
+    Case::of(
+        "Random, 2 octaves, playing",
+        &[("pattern", Choice("Random")), ("octaves", Number(2.0))],
+    )
+    .driven(),
+    Case::of("Gate length 100%", &[("gate_length", Number(1.0))]),
+    Case::of("Down, an LFO on Gate length", &[("pattern", Choice("Down"))]).assigned("gate_length"),
 ];
 
 /// The Delay Line's cases: the ends of its time and the middle.
@@ -410,12 +426,13 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 29] = [
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
     (&note::REPEAT, NOTE_REPEAT),
     (&note::VARIATION, NOTE_VARIATION),
+    (&note::ARPEGGIATOR, ARPEGGIATOR),
     (&distort::drive::DRIVE, DRIVE),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),

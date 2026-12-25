@@ -42,7 +42,8 @@ pub fn strum_picture(input: &NotesInput<'_>) -> NotePicture {
             .enumerate()
             .map(|(place, &note)| bar(note, start_delay(time, place, input.sample_rate)))
             .collect(),
-        landing: None,
+        run: None,
+        steps: None,
         span,
         goes_on: false,
     }
@@ -79,5 +80,6 @@ pub(super) static STRUM_FACE: FaceSpec = FaceSpec {
         choice_place: None,
         own_scale: None,
         rows: false,
+        readout: 0,
     }),
 };

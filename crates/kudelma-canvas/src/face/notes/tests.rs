@@ -234,6 +234,65 @@ fn copies_end_to_end_keep_room_between_them() {
     assert!(close(steps[0][2], whole), "{steps:?}");
 }
 
+/// A run has a column under each note that goes in, as high as its level. A
+/// silent note's stays empty, and one stroke goes through the note. Its bars
+/// keep their full height, however close they are.
+#[test]
+fn a_run_draws_its_levels_and_strikes_out_silent_notes() {
+    let layout = layout(120.0);
+    let notes = &DARK.faces.notes;
+    let run = |levels: Vec<Option<f32>>| NotesPicture {
+        notes_in: vec![note(0.0, 0.1, 0.7), note(0.5, 0.6, 0.7)],
+        notes_out: vec![note(0.02, 0.12, 0.72)],
+        levels,
+        seconds: 1.0,
+        ..NotesPicture::default()
+    };
+    let height = |shape: &Shape| shape.rect()[3];
+    let half = drawn(&layout, &run(vec![Some(0.5), None]), None, true);
+    // Two notes in, one out, an empty column and its filling, and one more
+    // empty column.
+    let [_, _, out, first, filling, second] = &half.shapes[..] else {
+        panic!("{} shapes", half.shapes.len());
+    };
+    assert_eq!(height(out), notes.bar);
+    assert!((height(filling) - height(first) * 0.5).abs() < 1e-3);
+    assert_eq!(filling.fill(), packed(DARK.roles.pitch));
+    assert_eq!(second.fill(), packed(Color::TRANSPARENT));
+    for (column, from) in [(first, 0.0), (second, 0.5)] {
+        assert!((column.rect()[0] - layout.at(from, 0.0).x).abs() < 1e-3);
+    }
+    assert!(
+        first.rect()[1] > layout.at(0.0, LEVELS).y,
+        "the columns stay under the pitches"
+    );
+    // The floor, and the stroke through the silent note.
+    let played = drawn(&layout, &run(vec![Some(0.5), Some(1.0)]), None, true);
+    assert_eq!((played.lines.len(), half.lines.len()), (1, 2));
+}
+
+/// On a run a line leads from the start to the handle, at the Full step.
+/// With the handle at the start, and on any other picture, there is none.
+#[test]
+fn a_line_leads_to_a_runs_handle() {
+    let layout = layout(120.0);
+    let lines = |x: f32, levels: Vec<Option<f32>>, full: bool| {
+        let picture = NotesPicture {
+            notes_in: vec![note(0.0, 0.1, 0.7)],
+            levels,
+            seconds: 1.0,
+            ..NotesPicture::default()
+        };
+        let place = HandlePlace { x, y: 0.7, shown: true };
+        drawn(&layout, &picture, Some(place), full).lines.len()
+    };
+    let level = || vec![Some(1.0)];
+    assert_eq!(lines(0.05, level(), true), 2);
+    assert_eq!(lines(0.05, level(), false), 1);
+    assert_eq!(lines(0.0, level(), true), 1);
+    assert_eq!(lines(0.05, Vec::new(), true), 0);
+}
+
 /// The live line is dashed and has a triangle at its top, in the assignment
 /// colour, and with nothing modulated there is none.
 #[test]
@@ -278,4 +337,64 @@ fn in_names_the_key_only_where_it_has_a_row() {
     assert_eq!(words(&picture), ["As played", "500 ms"]);
     picture.rows = true;
     assert_eq!(words(&picture), ["in", "As played", "500 ms"]);
+}
+
+/// On an axis of steps a line parts the keys from the steps. The step that
+/// plays is white, and the two before it fade back to the notes' colour. With
+/// reduced motion nothing fades, and at rest nothing is white.
+#[test]
+fn the_step_that_plays_is_white_and_the_ones_before_fade() {
+    let layout = layout(84.0);
+    let white = |steps: StepMarks| -> Vec<(f32, f32)> {
+        let picture = NotesPicture {
+            notes_out: (0_u8..5)
+                .map(|step| {
+                    let from = 0.2 + 0.1 * f32::from(step);
+                    note(from, from + 0.05, 0.5)
+                })
+                .collect(),
+            steps: Some(steps),
+            ..NotesPicture::default()
+        };
+        let drawn = drawn(&layout, &picture, None, true);
+        assert_eq!(drawn.lines.len(), 1, "the dividing line");
+        let whites = [1.0, DARK.faces.notes.faded[0], DARK.faces.notes.faded[1]];
+        drawn
+            .shapes
+            .iter()
+            .filter_map(|shape| {
+                let share = whites
+                    .into_iter()
+                    .find(|&share| shape.fill() == packed(DARK.faces.now.faded(share)))?;
+                Some((shape.rect()[0], share))
+            })
+            .collect()
+    };
+    let marks = |now, fades| StepMarks {
+        divide: 0.15,
+        now,
+        fades,
+    };
+    let playing = white(marks(Some(3), true));
+    let shares: Vec<f32> = playing.iter().map(|mark| mark.1).collect();
+    assert_eq!(shares, [DARK.faces.notes.faded[1], DARK.faces.notes.faded[0], 1.0]);
+    assert!(playing.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    assert_eq!(white(marks(Some(3), false)).len(), 1, "reduced motion");
+    assert_eq!(white(marks(Some(0), true)).len(), 1, "the first step of a page");
+    assert!(white(marks(None, true)).is_empty(), "at rest");
+}
+
+/// An axis of steps writes no length in time.
+#[test]
+fn an_axis_of_steps_has_no_length() {
+    let picture = NotesPicture {
+        steps: Some(StepMarks::default()),
+        readout: "8 steps shown".to_string(),
+        ..NotesPicture::default()
+    };
+    let words: Vec<&str> = labels(&layout(84.0), &picture, &DARK)
+        .into_iter()
+        .map(|word| word.0)
+        .collect();
+    assert_eq!(words, ["8 steps shown"]);
 }

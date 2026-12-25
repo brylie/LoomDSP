@@ -591,7 +591,10 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[11], 7,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Note Values"
     );
-    assert_eq!(faces[12], 4, "Strum, Note Hold, Note Repeat, and Note Variation");
+    assert_eq!(
+        faces[12], 5,
+        "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
+    );
     // Both faces are 5 rows, so the Delay Line's readouts fit under its
     // plot, and the All-Pass, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,

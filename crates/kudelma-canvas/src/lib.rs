@@ -81,7 +81,7 @@ pub use face::body::{BodyLive, BodyPicture, BodyShape, handle_place as body_hand
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
-pub use face::notes::{LandingMark, NoteMark, NotesPicture};
+pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick};
 pub use face::phase_ring::{RingLive, RingPicture};
 pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};

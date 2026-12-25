@@ -165,6 +165,13 @@ impl ModuleDescriptor {
                 handle.along
             ));
         }
+        if draw.readout > crate::MAX_READOUT {
+            return Err(format!(
+                "a note picture reads at most {} words, not {}",
+                crate::MAX_READOUT,
+                draw.readout
+            ));
+        }
         if let Some(slot) = draw.own_scale
             && !self
                 .data

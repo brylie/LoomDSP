@@ -439,7 +439,8 @@ pub(super) fn fill_ring(
 }
 
 /// Sets a note picture's bars and its description at `tempo`, in the scale
-/// the patch plays now, under the time axis a drag `held`. `ramped` sets it
+/// the patch plays now, under the time axis a drag `held`, with what the
+/// module reports of itself in `playing`. `ramped` sets it
 /// as a live value, since a tempo ramp alone moved it (module-faces.md, The
 /// note picture).
 pub(super) fn fill_notes(
@@ -448,9 +449,12 @@ pub(super) fn fill_notes(
     hierarchy: &Hierarchy,
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     tempo: kudelma_core::Tempo,
-    (held, ramped): (Option<f32>, bool),
+    (held, ramped, playing): (Option<f32>, bool, crate::faces::notes::Playing),
 ) {
-    let around = crate::faces::notes::Around::now(controller, tempo);
+    // While the module holds notes the picture follows what it plays, so it
+    // is a live value.
+    let as_live = ramped || playing.holds();
+    let around = crate::faces::notes::Around::now(controller, tempo).with(playing);
     let mut face_value = crate::faces::notes::value(node.descriptor, face, node, &around, held);
     // The live line is a live value, set apart: keep the one shown, so a
     // refresh moves no steady value for it.
@@ -470,7 +474,7 @@ pub(super) fn fill_notes(
     };
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
-        if ramped {
+        if as_live {
             values.set_live(tile, index, value.clone());
         } else {
             values.set(tile, index, value.clone());
@@ -647,13 +651,18 @@ pub(super) fn fill_any_face(
             let held = readings.held_axes.get(&(id.0, index)).copied();
             let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
             let ramped = readings.ramped_from.is_some();
+            let playing = readings
+                .held_notes
+                .get(&(id.0, index))
+                .cloned()
+                .unwrap_or_else(|| crate::faces::notes::Playing::now(controller, id, face, !readings.reduced));
             fill_notes(
                 values,
                 controller,
                 hierarchy,
                 (id, node, index, face),
                 tempo,
-                (held, ramped),
+                (held, ramped, playing),
             );
             let points = |live: &[f32]| modulated(face, node, controller, live).unwrap_or_default();
             let modulation = (controller, reaches, &mut *source);

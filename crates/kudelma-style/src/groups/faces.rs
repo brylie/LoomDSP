@@ -382,9 +382,14 @@ crate::group! {
         radius: Radius,
         /// The edge of a note that comes in, which is hollow.
         hollow: Stroke,
-        /// The edge of the box where a note may land. Solid, since a dashed
-        /// line is a live value.
-        landing: Stroke,
+        /// The stroke through a note that stays silent: how far it reaches
+        /// across and up.
+        silent: [Size; 2],
+        /// The width of the column that says a note's velocity.
+        level: Size,
+        /// How white the two steps before the one that plays are, the newest
+        /// first. The one that plays is `faces.now`.
+        faded: [Ratio; 2],
         /// The ring round the handle, in the value colour.
         ring: Stroke,
         /// The mark that a note goes on past the picture: how far it stands

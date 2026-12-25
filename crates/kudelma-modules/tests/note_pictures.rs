@@ -6,10 +6,13 @@ use crate::common::{NoteOutputs, note_outputs, played};
 use kudelma_core::scale::{Scale, ScaleSet, Tuning};
 use kudelma_core::{
     InputKey, ModuleDescriptor, NOTE_SPANS, NoteBar, NotePicture, NotesInput, ParamKey, ScaleTables, Tempo,
-    TransportSettings, input, param,
+    TransportSettings, input, output, param,
 };
-use kudelma_modules::note::picture::{EXAMPLE_CHORD, hold_picture, repeat_picture, strum_picture, variation_picture};
-use kudelma_modules::note::{HOLD, REPEAT, STRUM, VARIATION};
+use kudelma_modules::midi::NOTE_IN;
+use kudelma_modules::note::picture::{
+    EXAMPLE_CHORD, arpeggiator_picture, hold_picture, repeat_picture, strum_picture, variation_picture,
+};
+use kudelma_modules::note::{ARPEGGIATOR, HOLD, REPEAT, STRUM, VARIATION};
 use kudelma_test::{Harness, Signal};
 
 /// The harness's sample rate.
@@ -61,11 +64,23 @@ macro_rules! set {
 impl Subject {
     /// The picture with `set` over the defaults.
     fn picture(&self, set: &[(ParamKey, f32)]) -> NotePicture {
+        self.picture_of(set, &[])
+    }
+
+    /// The picture with `set` over the defaults, of a module that reports
+    /// `readout`.
+    fn picture_of(&self, set: &[(ParamKey, f32)], readout: &[u32]) -> NotePicture {
+        self.with_input(set, readout, self.draw)
+    }
+
+    /// What `read` makes of the picture's input, with `set` over the
+    /// defaults, of a module that reports `readout`.
+    fn with_input<T>(&self, set: &[(ParamKey, f32)], readout: &[u32], read: impl Fn(&NotesInput<'_>) -> T) -> T {
         let mut params: Vec<f32> = self.module.params.iter().map(|spec| spec.default).collect();
         for (key, value) in set {
             params[key.index()] = *value;
         }
-        (self.draw)(&NotesInput {
+        read(&NotesInput {
             params: &params,
             tempo: Tempo {
                 bpm: BPM,
@@ -76,6 +91,8 @@ impl Subject {
             // What an own scale is until it is edited: every class.
             own_scale: Scale::from_classes(0, &std::array::from_fn::<usize, 12, _>(|class| class)),
             sample_rate: RATE,
+            held: None,
+            readout,
         })
     }
 
@@ -98,12 +115,28 @@ impl Subject {
         for (key, value) in set {
             harness = harness.param(*key, *value);
         }
+        let down = |key: &NoteBar| RISE + key.start as usize..RISE + key.end.unwrap() as usize;
         let gate = |key: &NoteBar| {
-            let off = RISE + key.end.unwrap() as usize;
-            Signal::from_fn(move |f| if (RISE..off).contains(&f) { 1.0 } else { 0.0 })
+            let down = down(key);
+            Signal::from_fn(move |f| if down.contains(&f) { 1.0 } else { 0.0 })
         };
+        let run: Vec<_> = picture.notes_in.iter().map(down).collect();
         let harness = match picture.notes_in.as_slice() {
-            // One key goes in on a plain cable: Note Variation reads one voice.
+            // One key after another on a plain cable: Note Variation reads
+            // one voice, and its keys share a pitch and a velocity.
+            [key, ..] if self.voices == 1 => harness
+                .input(
+                    self.gate,
+                    Signal::from_fn(move |f| {
+                        if run.iter().any(|down| down.contains(&f)) {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    }),
+                )
+                .input(self.pitch, Signal::constant(key.pitch))
+                .input(self.velocity, Signal::constant(key.velocity)),
             [key] => harness
                 .input(self.gate, gate(key))
                 .input(self.pitch, Signal::constant(key.pitch))
@@ -147,6 +180,9 @@ const HOLD_PICTURE: Subject = subject!(HOLD, hold_picture, 8);
 const REPEAT_PICTURE: Subject = subject!(REPEAT, repeat_picture, 8);
 /// Note Variation, one voice of it.
 const VARIATION_PICTURE: Subject = subject!(VARIATION, variation_picture, 1);
+
+/// The Arpeggiator, one voice of it.
+const ARPEGGIATOR_PICTURE: Subject = subject!(ARPEGGIATOR, arpeggiator_picture, 1);
 
 /// `seconds` in frames.
 fn frames(seconds: f64) -> u64 {
@@ -224,48 +260,73 @@ fn repeats_picture_is_what_it_plays() {
     );
 }
 
-/// Note Variation's picture is the first note it plays after a reset, for
-/// several seeds, and with its own scale.
+/// Note Variation's picture is the first eight notes it plays after a reset,
+/// for several seeds, with its own scale, and at both ends of Chance and
+/// Delay.
 #[test]
 fn variations_picture_is_what_it_plays() {
+    VARIATION_PICTURE.check(set!(VARIATION));
+    VARIATION_PICTURE.check(set!(VARIATION, "delay" = 0.25));
+    let silent = VARIATION_PICTURE.check(set!(VARIATION, "chance" = 0.0));
+    assert!(silent.notes_out.is_empty());
     for seed in [1.0, 2.0, 3.0, 4.0] {
         for scale in [0.0, 1.0] {
             let picture = VARIATION_PICTURE.check(set!(
                 VARIATION,
-                "chance" = 1.0,
-                "delay" = 0.2,
-                "velocity" = 0.6,
-                "scale_steps" = 5.0,
+                "chance" = 0.6,
+                "delay" = 0.1,
+                "velocity" = 0.8,
+                "scale_steps" = 3.0,
                 "scale" = scale,
                 "seed" = seed
             ));
-            let landing = picture.landing.unwrap();
-            let note = picture.notes_out[0];
-            assert!(note.start <= landing.latest);
-            assert!((landing.lowest..=landing.highest).contains(&note.pitch));
+            let run = picture.run.unwrap();
+            assert_eq!(picture.notes_in.len(), 8);
+            let levels: Vec<f32> = run.levels.iter().flatten().copied().collect();
+            let velocities: Vec<f32> = picture.notes_out.iter().map(|note| note.velocity).collect();
+            assert_eq!(levels, velocities);
+            for note in &picture.notes_out {
+                assert!((run.lowest..=run.highest).contains(&note.pitch));
+            }
         }
     }
 }
 
-/// Note Variation's box is as wide as Delay and as high as Scale steps both
-/// ways, in the scale it follows: 7 steps of C major are an octave.
+/// The run is the shortest whose slots are at least twice Delay, and its
+/// pitch axis holds three scale steps each way, or as many as Scale steps
+/// has: 7 steps of C major are an octave.
 #[test]
-fn variations_box_is_delay_wide_and_scale_steps_high() {
-    let landing = VARIATION_PICTURE
-        .picture(set!(VARIATION, "delay" = 0.2, "scale_steps" = 7.0))
-        .landing
-        .unwrap();
-    assert_eq!(landing.latest, frames(0.2));
-    assert!((landing.lowest + 0.1).abs() < 1e-6, "{}", landing.lowest);
-    assert!((landing.highest - 0.1).abs() < 1e-6, "{}", landing.highest);
+fn variations_run_has_room_for_every_change() {
+    for (delay, seconds) in [(0.0, 0.25), (0.01, 0.25), (0.1, 2.0), (0.25, 5.0)] {
+        let picture = VARIATION_PICTURE.picture(set!(VARIATION, "delay" = delay));
+        assert_eq!(picture.span, frames(seconds), "delay {delay}");
+        assert_eq!(picture.handle.unwrap().at, frames(f64::from(delay)));
+    }
+    for (steps, reach) in [(0.0, 5.0 / 120.0), (2.0, 5.0 / 120.0), (7.0, 0.1)] {
+        let run = VARIATION_PICTURE
+            .picture(set!(VARIATION, "scale_steps" = steps))
+            .run
+            .unwrap();
+        assert!((run.lowest + reach).abs() < 1e-6, "{steps} steps: {}", run.lowest);
+        assert!((run.highest - reach).abs() < 1e-6, "{steps} steps: {}", run.highest);
+    }
 }
 
-/// Chance changes nothing in Note Variation's picture: it has no mark, and
-/// the note is drawn even where Chance would drop it.
+/// Every control of Note Variation changes its picture, and with nothing
+/// varied another Seed changes nothing, as in the sound.
 #[test]
-fn chance_leaves_variations_picture_alone() {
-    let picture = |chance: f32| VARIATION_PICTURE.picture(set!(VARIATION, "chance" = chance));
-    assert_eq!(picture(0.0), picture(1.0));
+fn every_control_shows_in_variations_picture() {
+    let picture = |set: &[(ParamKey, f32)]| VARIATION_PICTURE.picture(set);
+    let rest = picture(set!(VARIATION));
+    assert_eq!(rest, picture(set!(VARIATION, "seed" = 2.0)));
+    assert_ne!(rest, picture(set!(VARIATION, "chance" = 0.5)));
+    assert_ne!(rest, picture(set!(VARIATION, "delay" = 0.01)));
+    assert_ne!(rest, picture(set!(VARIATION, "velocity" = 0.5)));
+    assert_ne!(rest, picture(set!(VARIATION, "scale_steps" = 1.0)));
+    assert_ne!(
+        picture(set!(VARIATION, "chance" = 0.5)),
+        picture(set!(VARIATION, "chance" = 0.5, "seed" = 2.0))
+    );
 }
 
 /// Every setting that a picture draws changes it.
@@ -277,4 +338,237 @@ fn a_setting_that_is_drawn_changes_the_picture() {
     let repeat = |set: &[(ParamKey, f32)]| REPEAT_PICTURE.picture(set);
     assert_ne!(repeat(set!(REPEAT)), repeat(set!(REPEAT, "velocity" = 0.71)));
     assert_ne!(repeat(set!(REPEAT)), repeat(set!(REPEAT, "gate_length" = 0.51)));
+}
+
+/// The example's three keys as the harness holds them: C4, E4 and G4.
+const EXAMPLE_KEYS: usize = 3;
+
+/// The Arpeggiator's picture is the first eight steps it plays after a
+/// reset, in each pattern, over one and four octaves, for two seeds, and at
+/// the ends of Gate length. Its axis counts steps, so a step of the engine is
+/// measured in steps too.
+#[test]
+fn arpeggiators_picture_is_what_it_plays() {
+    // At 90 beats a minute a sixteenth is 8,000 frames.
+    let step = 8_000;
+    for pattern in [0.0, 1.0, 2.0, 3.0, 4.0] {
+        for (octaves, seed, gate) in [(1.0, 1.0, 0.5), (4.0, 1.0, 0.05), (4.0, 2.0, 1.0)] {
+            let set = set!(
+                ARPEGGIATOR,
+                "pattern" = pattern,
+                "octaves" = octaves,
+                "seed" = seed,
+                "gate_length" = gate,
+                // Retrigger, so notes that last to the next step stay apart.
+                "mode" = 3.0
+            );
+            let picture = ARPEGGIATOR_PICTURE.picture(set);
+            assert_eq!(picture.notes_in.len(), EXAMPLE_KEYS);
+            assert_eq!(picture.notes_out.len(), 8);
+            let mut harness = Harness::new(&ARPEGGIATOR)
+                .frames(8 * step)
+                .transport(TransportSettings {
+                    tempo: BPM,
+                    ..TransportSettings::default()
+                })
+                .bundle_input(
+                    ARPEGGIATOR_PICTURE.pitch,
+                    EXAMPLE_CHORD[..EXAMPLE_KEYS]
+                        .iter()
+                        .map(|&pitch| Signal::constant(pitch))
+                        .collect(),
+                )
+                .bundle_input(
+                    ARPEGGIATOR_PICTURE.gate,
+                    (0..EXAMPLE_KEYS).map(|_| Signal::constant(1.0)).collect(),
+                )
+                .bundle_input(
+                    ARPEGGIATOR_PICTURE.velocity,
+                    (0..EXAMPLE_KEYS).map(|_| Signal::constant(1.0)).collect(),
+                );
+            for &(key, value) in set {
+                harness = harness.param(key, value);
+            }
+            let notes = played(&harness.check_block_sizes(), 1, ARPEGGIATOR_PICTURE.outputs);
+            assert_eq!(notes.len(), 8, "pattern {pattern}: {notes:?}");
+            let first = picture.notes_out[0].start;
+            let length = picture.notes_out[1].start - first;
+            for (place, (bar, note)) in picture.notes_out.iter().zip(&notes).enumerate() {
+                assert_eq!(bar.start, first + place as u64 * length);
+                // Retrigger leaves one low frame before a note that follows
+                // a full step.
+                assert!(note.start.abs_diff(place * step) <= 1, "{notes:?}");
+                assert_eq!((bar.pitch, bar.velocity), (note.pitch, note.velocity), "step {place}");
+                let sounds = (note.end - place * step) as f64 / step as f64;
+                let drawn = (bar.end.unwrap() - bar.start) as f64 / length as f64;
+                assert!((sounds - drawn).abs() < 1e-3, "{sounds} is not {drawn}");
+            }
+        }
+    }
+}
+
+/// An Arpeggiator in a running engine, played from the keyboard.
+struct Played {
+    parts: kudelma_core::EngineParts,
+    arpeggiator: kudelma_core::ModuleId,
+    set: &'static [(ParamKey, f32)],
+}
+
+impl Played {
+    /// The Arpeggiator with `set` over its defaults, and no key down.
+    fn new(set: &'static [(ParamKey, f32)]) -> Self {
+        let mut parts = kudelma_core::create_engine(
+            kudelma_modules::registry(),
+            kudelma_core::EngineConfig::with_sample_rate(RATE),
+        );
+        let c = &mut parts.controller;
+        let keys = c.add_module(&NOTE_IN).unwrap();
+        c.set(keys, param!(NOTE_IN, "voices"), 4.0).unwrap();
+        let arpeggiator = c.add_module(&ARPEGGIATOR).unwrap();
+        for &(key, value) in set {
+            c.set(arpeggiator, key, value).unwrap();
+        }
+        for (from, to) in [
+            (output!(NOTE_IN, "pitch"), ARPEGGIATOR_PICTURE.pitch),
+            (output!(NOTE_IN, "gate"), ARPEGGIATOR_PICTURE.gate),
+            (output!(NOTE_IN, "velocity"), ARPEGGIATOR_PICTURE.velocity),
+        ] {
+            c.connect_ports(keys, from, arpeggiator, to).unwrap();
+        }
+        // Heard, so the engine runs it.
+        let gate = c.output(arpeggiator, output!(ARPEGGIATOR, "gate")).unwrap();
+        c.add_probe(gate, kudelma_core::ProbeKind::MeterAndScope).unwrap();
+        c.set_running(true).unwrap();
+        c.commit().unwrap();
+        Self {
+            parts,
+            arpeggiator,
+            set,
+        }
+    }
+
+    /// Presses each of `keys`, or lets it go.
+    fn press(&mut self, keys: &[u8], down: bool) {
+        for &key in keys {
+            let event = if down {
+                kudelma_core::MidiEvent::note_on(0, 0, key, 127)
+            } else {
+                kudelma_core::MidiEvent::note_off(0, 0, key)
+            };
+            self.parts.midi.send(event);
+        }
+    }
+
+    /// Plays half a step: a sixteenth is 6,000 frames at the default 120
+    /// beats a minute.
+    fn half_step(&mut self) {
+        let (mut left, mut right) = ([0.0; 3_000], [0.0; 3_000]);
+        self.parts.engine.process(&mut left, &mut right);
+    }
+
+    /// What the module reports now.
+    fn report(&self) -> Vec<u32> {
+        let mut words = vec![0; ARPEGGIATOR.readout_words()];
+        self.parts.controller.readout(self.arpeggiator, &mut words);
+        words
+    }
+
+    /// The picture of that report.
+    fn picture(&self) -> NotePicture {
+        ARPEGGIATOR_PICTURE.picture_of(self.set, &self.report())
+    }
+}
+
+/// While keys are down the Arpeggiator reports them and the page of steps
+/// they play. The steps that played are the notes that sounded, the page
+/// turns after eight, and a new chord starts a page of its own. In Legato at
+/// a full gate length, where the gate never falls, every step still counts
+/// as a change.
+#[test]
+fn the_arpeggiator_reports_what_it_plays() {
+    let mut played = Played::new(set!(ARPEGGIATOR, "gate_length" = 1.0));
+    let changes = kudelma_core::display_index!(ARPEGGIATOR, "changes");
+    let semitones =
+        |bars: &[NoteBar]| -> Vec<i32> { bars.iter().map(|bar| (bar.pitch * 120.0).round() as i32).collect() };
+
+    played.half_step();
+    let example = played.picture();
+    assert_eq!(
+        semitones(&example.notes_in),
+        [0, 4, 7],
+        "with no key down it is the example"
+    );
+    assert_eq!(example.steps.unwrap().now, None);
+
+    played.press(&[60, 65, 69], true);
+    let mut steps: Vec<usize> = Vec::new();
+    let mut counts = Vec::new();
+    for _ in 0..24 {
+        played.half_step();
+        let picture = played.picture();
+        assert_eq!(semitones(&picture.notes_in), [0, 5, 9]);
+        let Some(step) = picture.steps.unwrap().now else {
+            continue;
+        };
+        if steps.last() != Some(&step) {
+            steps.push(step);
+            counts.push(played.parts.controller.display(played.arpeggiator, changes).unwrap());
+        }
+        // Up, so the pattern is the chord over and over.
+        let notes = semitones(&picture.notes_out);
+        assert_eq!(notes[step], [0, 5, 9][(steps.len() - 1) % 3], "{notes:?} at {step}");
+    }
+    assert!(
+        steps.starts_with(&[0, 1, 2, 3, 4, 5, 6, 7, 0]),
+        "the page turns: {steps:?}"
+    );
+    assert!(counts.windows(2).all(|pair| pair[0] != pair[1]), "{counts:?}");
+
+    played.press(&[60, 65, 69], false);
+    played.half_step();
+    assert_eq!(played.picture().steps.unwrap().now, None, "the keys are up");
+    played.press(&[62], true);
+    played.half_step();
+    played.half_step();
+    let next = played.picture();
+    assert_eq!(semitones(&next.notes_in), [2]);
+    assert_eq!(semitones(&next.notes_out), [2; 8], "no note of the old chord is left");
+    assert_eq!(next.steps.unwrap().now, Some(0), "a new chord starts a page");
+}
+
+/// A pattern of more than eight steps says which page it shows, and its last
+/// page ends with it: C4, E4 and G4 up and down over two octaves are ten
+/// steps, so eight and then two.
+#[test]
+fn a_long_pattern_is_shown_in_pages() {
+    let kudelma_core::FaceDraw::Notes(draw) = ARPEGGIATOR.face().unwrap().1.draws else {
+        panic!("it draws notes");
+    };
+    let mut played = Played::new(set!(ARPEGGIATOR, "pattern" = 2.0, "octaves" = 2.0));
+    played.press(&[60, 64, 67], true);
+    let mut pages: Vec<(String, usize)> = Vec::new();
+    for _ in 0..24 {
+        played.half_step();
+        let page = ARPEGGIATOR_PICTURE.with_input(played.set, &played.report(), |input| {
+            let picture = (draw.picture)(input);
+            ((draw.words)(input, &picture).readout, picture.notes_out.len())
+        });
+        if pages.last() != Some(&page) {
+            pages.push(page);
+        }
+    }
+    let expected = [("Page 1 of 2", 8), ("Page 2 of 2", 2), ("Page 1 of 2", 8)];
+    assert_eq!(pages, expected.map(|(words, steps)| (words.to_string(), steps)));
+}
+
+/// In the example, the page comes after "Example:" and has no capital: C4, E4
+/// and G4 up and down over four octaves are 22 steps, so three pages.
+#[test]
+fn the_example_names_its_page_without_a_capital() {
+    let kudelma_core::FaceDraw::Notes(draw) = ARPEGGIATOR.face().unwrap().1.draws else {
+        panic!("it draws notes");
+    };
+    let set = set!(ARPEGGIATOR, "pattern" = 2.0, "octaves" = 4.0);
+    let readout = ARPEGGIATOR_PICTURE.with_input(set, &[], |input| (draw.words)(input, &(draw.picture)(input)).readout);
+    assert_eq!(readout, "Example: page 1 of 3");
 }

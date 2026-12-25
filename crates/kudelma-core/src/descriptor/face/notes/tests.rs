@@ -14,6 +14,8 @@ fn input(params: &[f32]) -> NotesInput<'_> {
         patch_scale: Scale::new(0, u64::MAX),
         own_scale: Scale::new(0, 0b101),
         sample_rate: 48_000.0,
+        held: None,
+        readout: &[],
     }
 }
 

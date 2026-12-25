@@ -1408,6 +1408,8 @@ pub fn update_tempo_faces(
             continue;
         };
         if let kudelma_core::FaceDraw::Notes(_) = face.draws {
+            // A picture whose time follows the tempo reads no read-out.
+            let playing = crate::faces::notes::Playing::default();
             let face = (id, node, index, face);
             face_fill::fill_notes(
                 values,
@@ -1415,7 +1417,7 @@ pub fn update_tempo_faces(
                 hierarchy,
                 face,
                 tempo,
-                (None, ramped_from.is_some()),
+                (None, ramped_from.is_some(), playing),
             );
             continue;
         }

@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::faces::tests::one;
-use kudelma_modules::note::{HOLD, REPEAT, STRUM, VARIATION};
+use kudelma_modules::note::{ARPEGGIATOR, HOLD, REPEAT, STRUM, VARIATION};
 
 /// A node of `module` with its defaults, and then `params` set.
 fn node(module: &'static ModuleDescriptor, params: &[(&str, f32)]) -> Node {
@@ -105,6 +105,48 @@ fn a_choice_stands_where_its_handle_would() {
         let place = value.choices[1][note];
         assert!((place - value.handles[1].x).abs() < 1e-3, "{}", module.id);
     }
+}
+
+/// Note Variation's played pitch is in the middle of the room over its
+/// columns, whatever Scale steps is, and its bars leave velocity to them.
+#[test]
+fn a_run_stands_over_its_columns() {
+    let middle = f32::midpoint(LEVELS, 1.0);
+    for steps in [0.0, 3.0, 7.0] {
+        let (value, picture) = shown(
+            &VARIATION,
+            &[("scale_steps", steps), ("velocity", 1.0), ("chance", 0.5)],
+        );
+        assert_eq!(picture.levels.len(), picture.notes_in.len());
+        assert!(picture.levels.contains(&None), "Chance drops one of them");
+        assert!(picture.notes_in.iter().all(|note| (note.y - middle).abs() < 1e-5));
+        assert!((value.handles[0].y - middle).abs() < 1e-5);
+        for note in &picture.notes_out {
+            assert!(
+                (LEVELS - 1e-5..=1.0 + 1e-5).contains(&note.y),
+                "{steps} steps: {}",
+                note.y
+            );
+            assert_eq!(note.velocity, 1.0);
+        }
+    }
+}
+
+/// While a drag holds the axis, Note Variation's eight keys keep their
+/// places, and only the notes that come out move.
+#[test]
+fn a_held_run_keeps_its_places() {
+    let keys = |delay: f32| {
+        let node = node(&VARIATION, &[("delay", delay)]);
+        match value(&VARIATION, face(&VARIATION), &node, &around(), Some(0.5)).picture {
+            FacePicture::Notes(picture) => (picture.notes_in, picture.notes_out),
+            _ => panic!("a note picture"),
+        }
+    };
+    let (still, early) = keys(0.03);
+    let (held, late) = keys(0.2);
+    assert_eq!(still, held);
+    assert!(late[0].from > early[0].from);
 }
 
 /// A drag holds the time axis: the same bars on the held span, so the handle
@@ -249,20 +291,21 @@ fn each_module_says_what_it_does() {
         (
             &VARIATION,
             &[("chance", 0.8), ("delay", 0.1), ("scale_steps", 2.0)],
-            "Note Variation. Plays 80% of notes, up to 100 ms late, up to 2 scale steps away.",
-            "Example: lands in the box",
+            "Note Variation. Plays 80% of notes, up to 100 ms late, up to 2 scale steps away. \
+             7 of 8 example notes play.",
+            "Example: 7 of 8 notes play",
         ),
         (
             &VARIATION,
             &[("velocity", 0.5)],
             "Note Variation. Plays every note, up to 50% softer.",
-            "Example: up to 50% softer",
+            "Example: 8 of 8 notes play",
         ),
         (
             &VARIATION,
             &[],
             "Note Variation. Plays every note.",
-            "Example: lands as played",
+            "Example: 8 of 8 notes play",
         ),
     ];
     for (module, params, spoken, readout) in cases {
@@ -432,4 +475,36 @@ fn a_drag_keeps_the_axis_until_it_ends() {
     let _ = ui.redraw();
     assert!(strum_picture(&ui).seconds > span, "a longer axis after the drag");
     assert_eq!(ui.app().session.positions[&STRUM_TILE], place, "the tile stays");
+}
+
+/// The Arpeggiator says its pattern, how many steps it takes before it
+/// starts again, and its gate length. Its handle ends the first step.
+#[test]
+fn the_arpeggiator_says_its_pattern() {
+    let line = |params: &[(&str, f32)]| shown(&ARPEGGIATOR, params).0.line;
+    assert_eq!(
+        line(&[("octaves", 2.0)]),
+        "Arpeggiator, Up. 2 octaves, 6 steps. Gate length 50%."
+    );
+    assert_eq!(
+        line(&[("pattern", 2.0)]),
+        "Arpeggiator, Up and down. 1 octave, 4 steps. Gate length 50%."
+    );
+    assert_eq!(
+        line(&[("pattern", 4.0), ("gate_length", 1.0)]),
+        "Arpeggiator, Random. 1 octave, 3 steps. Gate length 100%. Random, seeded."
+    );
+    let (value, picture) = shown(&ARPEGGIATOR, &[("gate_length", 0.25)]);
+    assert_eq!(picture.readout, "Example: 8 steps shown");
+    assert_eq!(picture.span, "", "its axis is not time");
+    let steps = picture.steps.expect("it counts steps");
+    assert_eq!(steps.now, None);
+    let keys_end = picture.notes_in[0].to.unwrap();
+    assert!(keys_end < steps.divide && steps.divide < picture.notes_out[0].from);
+    let handle = value.handles[0];
+    assert!(handle.shown);
+    assert_eq!(
+        (Some(handle.x), handle.y),
+        (picture.notes_out[0].to, picture.notes_out[0].y)
+    );
 }

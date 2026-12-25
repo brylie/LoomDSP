@@ -5,8 +5,9 @@
 use super::Preview;
 use crate::scene::{LiveScope, update_tempo_faces};
 use kudelma_canvas::{FacePicture, NotesPicture};
-use kudelma_core::{Tempo, param};
-use kudelma_modules::note::{HOLD, STRUM};
+use kudelma_core::{MidiEvent, Tempo, input, output, param};
+use kudelma_modules::midi::NOTE_IN;
+use kudelma_modules::note::{ARPEGGIATOR, HOLD, STRUM};
 use kudelma_patch::Hierarchy;
 
 /// The note picture that the panel values hold.
@@ -100,4 +101,44 @@ fn playing_changes_nothing() {
         p.refresh();
     }
     assert_eq!(p.values.generation(), before);
+}
+
+/// While keys are down the Arpeggiator draws and names them, with the step
+/// that plays, and it goes back to its example when they come up. A second
+/// refresh with nothing new keeps what is drawn, and all of it is a live
+/// value.
+#[test]
+fn the_arpeggiator_follows_the_keys() {
+    let mut p = Preview::of(&ARPEGGIATOR);
+    let c = &mut p.parts.controller;
+    let keys = c.add_module(&NOTE_IN).unwrap();
+    // Room for both keys: it starts with one voice.
+    c.set(keys, param!(NOTE_IN, "voices"), 4.0).unwrap();
+    c.connect_ports(keys, output!(NOTE_IN, "pitch"), p.id, input!(ARPEGGIATOR, "pitch"))
+        .unwrap();
+    c.connect_ports(keys, output!(NOTE_IN, "gate"), p.id, input!(ARPEGGIATOR, "gate"))
+        .unwrap();
+    c.set_running(true).unwrap();
+    p.play();
+    let rest = picture(&p);
+    assert_eq!(rest.readout, "Example: 8 steps shown");
+    assert_eq!(rest.notes_in.len(), 3);
+    for key in [62, 65] {
+        p.parts.midi.send(MidiEvent::note_on(0, 0, key, 100));
+    }
+    p.play();
+    let playing = picture(&p);
+    assert_eq!(playing.readout, "8 steps shown");
+    assert_eq!(playing.notes_in.len(), 2);
+    assert!(playing.steps.expect("steps").now.is_some());
+    assert!(words(&p).contains("Held: D4, F4. Plays "), "{}", words(&p));
+    let drawn = p.values.generation();
+    p.refresh();
+    assert_eq!(picture(&p), playing, "nothing new, so nothing moves");
+    assert_eq!(p.values.generation(), drawn);
+    for key in [62, 65] {
+        p.parts.midi.send(MidiEvent::note_off(0, 0, key));
+    }
+    p.play();
+    assert_eq!(picture(&p), rest);
 }
