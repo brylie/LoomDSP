@@ -482,7 +482,7 @@ pub(crate) fn value(
                 x,
                 y,
                 shown,
-                lifted: false,
+                lifted: None,
             }
         })
         .collect();
@@ -929,6 +929,30 @@ impl crate::App {
             if let Some(FaceDraw::Contour(draw)) = w.face_spec().map(|face| face.draws) {
                 let seconds = (draw.contour)(&node.params).seconds();
                 self.session.gestures.hold_axis((module.0, widget), seconds);
+            }
+        }
+    }
+
+    /// Holds each upright handle on the faces of `tile` on the side it stands
+    /// on now, for the rest of the drag (module-faces.md, The look of a
+    /// handle). The first edit of the drag holds it, before it moves anything.
+    pub(crate) fn hold_handle_sides(&mut self, tile: u32) {
+        let Some(module) = self.session.scene.module(tile) else {
+            return;
+        };
+        for (widget, view) in module.panel.widgets.iter().enumerate() {
+            let shown = self.session.values.get(tile, widget).and_then(|v| v.face.as_ref());
+            let (Some(face), Some(value), Some(bounds)) = (view.face(), shown, module.widget_bounds(widget)) else {
+                continue;
+            };
+            if value
+                .handles
+                .iter()
+                .any(|place| place.lifted == Some(kudelma_canvas::Lift::Upright))
+            {
+                let layout = kudelma_canvas::FaceLayout::new(bounds, face);
+                let sides = value.handles.iter().map(|place| layout.handle_side(*place)).collect();
+                self.session.values.hold_sides(tile, widget, sides);
             }
         }
     }

@@ -81,3 +81,47 @@ fn a_drag_on_svfs_face_away_from_the_handle_moves_the_tile() {
     let after = &ui.app().session.controller.graph().node(svf).unwrap().params;
     assert_eq!(&before, after, "no parameter moved");
 }
+
+/// An upright handle keeps the side it had when the drag first moved it, also
+/// when its point rises to the top of the plot, and takes the side with room
+/// once the drag ends (module-faces.md, The look of a handle).
+#[test]
+fn an_upright_handle_keeps_its_side_for_the_drag() {
+    use crate::Message;
+    use kudelma_canvas::{CanvasEvent, ControlPart, FaceLayout, Lift};
+    let mut ui = Ui::open("subtractive.ron");
+    let eq = with_eq(&mut ui);
+    // No face here stands upright by itself, so the test sets its place.
+    let place = |ui: &mut Ui, y: f32| {
+        let mut value = ui.app().session.values.get(eq, 0).unwrap().clone();
+        let handle = &mut value.face.as_mut().unwrap().handles[2];
+        (handle.y, handle.lifted) = (y, Some(Lift::Upright));
+        ui.app_mut().session.values.set(eq, 0, value);
+    };
+    let side = |ui: &Ui| {
+        let session = &ui.app().session;
+        let tile = session.scene.module(eq).unwrap();
+        let layout = FaceLayout::new(tile.widget_bounds(0).unwrap(), tile.panel.widgets[0].face().unwrap());
+        layout.handle_side(session.values.get(eq, 0).unwrap().face.as_ref().unwrap().handles[2])
+    };
+    place(&mut ui, 0.2);
+    assert_eq!(side(&ui), Some(Lift::Above));
+    let knob = eq::EQ
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.is_control() && w.binds("mid_freq"))
+        .expect("a knob for the mid frequency");
+    let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::GestureStart));
+    let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::SetControl {
+        module: eq,
+        widget: knob,
+        part: ControlPart::Main,
+        position: 0.4,
+    }));
+    place(&mut ui, 1.0);
+    assert_eq!(side(&ui), Some(Lift::Above), "held");
+    let _ = ui.app_mut().send(Message::Canvas(CanvasEvent::GestureEnd));
+    place(&mut ui, 1.0);
+    assert_eq!(side(&ui), Some(Lift::Below), "let go");
+}

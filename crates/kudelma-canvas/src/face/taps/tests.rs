@@ -107,14 +107,14 @@ fn a_handle_stays_one_radius_inside_the_plot() {
         x: 0.5,
         y: 1.0,
         shown: true,
-        lifted: false,
+        lifted: None,
     });
     assert_eq!(top.y, layout.plot.y + radius);
     let bottom = layout.handle_centre(HandlePlace {
         x: 0.5,
         y: 0.0,
         shown: true,
-        lifted: false,
+        lifted: None,
     });
     assert_eq!(bottom.y, axis_y(&layout) - radius);
     assert_eq!(top.x, layout.at(0.5, 0.0).x, "x is its place on the axis");
@@ -170,7 +170,7 @@ fn the_stem_stands_on_the_axis_at_its_level() {
         x: picture.stems[0].at,
         y: 1.0,
         shown: true,
-        lifted: false,
+        lifted: None,
     };
     let style = &DARK;
     let (shapes, lines, over) = drawn(&layout, &picture, &[place], &[], true);
@@ -263,7 +263,7 @@ fn a_reduced_all_pass_keeps_its_stem_at_0_and_its_first_echo() {
         x: picture.stems[1].at,
         y: 0.75,
         shown: true,
-        lifted: false,
+        lifted: None,
     };
     let (shapes, lines, over) = drawn(&layout, &picture, &[place], &[], false);
     let audio = kudelma_ui::paint::packed(DARK.signal(SignalRole::Audio));
@@ -319,7 +319,7 @@ fn a_signed_faces_negative_stem_hangs_below_its_axis_hollow() {
         x: picture.stems[1].at,
         y: 0.75,
         shown: true,
-        lifted: false,
+        lifted: None,
     });
     assert!(handle.y + crate::face::HANDLE_SIZE * 0.5 <= middle + 0.01);
 }
@@ -430,13 +430,13 @@ fn the_hollow_mark_is_a_ring_over_a_guide_and_a_mark_past_the_end_points_out() {
         x: picture.stems[0].at,
         y: 1.0,
         shown: true,
-        lifted: false,
+        lifted: None,
     };
     let feedback = HandlePlace {
         x: 1.0,
         y: 0.5,
         shown: true,
-        lifted: false,
+        lifted: None,
     };
     let (_, lines, over) = drawn(&layout, &picture, &[time, feedback], &[], true);
     let value = kudelma_ui::paint::packed(DARK.roles.value);

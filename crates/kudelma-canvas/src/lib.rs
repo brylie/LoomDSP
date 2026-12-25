@@ -92,7 +92,7 @@ pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::wave::{WaveMark, WavePicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
-    HandlePlace, HandleView, LEGEND_COLUMNS, LegendSlot, axis_hz, axis_position, log_position, number_line,
+    HandlePlace, HandleView, LEGEND_COLUMNS, LegendSlot, Lift, axis_hz, axis_position, log_position, number_line,
     octave_lines, phase_ring, rows_for, taps,
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};

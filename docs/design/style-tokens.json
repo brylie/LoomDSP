@@ -8145,7 +8145,7 @@
         "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
         "0": {
           "$type": "number",
-          "$value": 0.9,
+          "$value": 1,
           "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
           "$extensions": {
             "org.kudelma": {
@@ -8155,7 +8155,7 @@
         },
         "1": {
           "$type": "number",
-          "$value": 0.45,
+          "$value": 0.6,
           "$description": "The heights of two rulers on one scale, labelled once under the lower (Scale, G26): layout. Higher than `levels_two`, since the upper ruler keeps no label row, so a three-row face holds both and its labels inside the focus ring.",
           "$extensions": {
             "org.kudelma": {

@@ -182,7 +182,7 @@ pub(crate) fn value(
                 x: log_position(seconds, axis),
                 y: level,
                 shown: shown(d, handle.along, params),
-                lifted: false,
+                lifted: None,
             }
         })
         .collect();

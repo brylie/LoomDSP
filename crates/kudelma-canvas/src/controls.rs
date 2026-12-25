@@ -360,6 +360,9 @@ type Band = (String, [f32; 2]);
 #[derive(Debug, Clone, Default)]
 pub struct PanelValues {
     values: HashMap<(u32, usize), WidgetValue>,
+    /// The side each upright handle of a face stands on while a drag holds it
+    /// ([`PanelValues::hold_sides`]).
+    held_sides: HashMap<(u32, usize), Vec<Option<crate::Lift>>>,
     /// Each face's bands, keyed by (module, widget, read): the read is the
     /// frequency a handle sets, by its parameter's name. A band runs from
     /// the knob's value to the value the module uses, as places on the
@@ -445,6 +448,7 @@ impl PanelValues {
         let generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
         Self {
             values: HashMap::new(),
+            held_sides: HashMap::new(),
             bands: HashMap::new(),
             face_texts: HashMap::new(),
             spoken: HashMap::new(),
@@ -470,11 +474,39 @@ impl PanelValues {
     /// Sets a widget's value. The generation changes only if the value did,
     /// so setting the same value does not redraw. The steady generation
     /// moves with it.
-    pub fn set(&mut self, module: u32, widget: usize, value: WidgetValue) {
+    pub fn set(&mut self, module: u32, widget: usize, mut value: WidgetValue) {
+        self.keep_sides((module, widget), &mut value);
         if self.values.get(&(module, widget)) != Some(&value) {
             self.values.insert((module, widget), value);
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.steady = self.generation;
+        }
+    }
+
+    /// Holds the handles of a face on `sides`, in the face's order, until
+    /// [`PanelValues::release_sides`]: an upright one then keeps its side when
+    /// its point moves up or down, so it cannot jump while a drag holds it
+    /// (module-faces.md, The look of a handle). A face held already stays as
+    /// it was at first.
+    pub fn hold_sides(&mut self, module: u32, widget: usize, sides: Vec<Option<crate::Lift>>) {
+        self.held_sides.entry((module, widget)).or_insert(sides);
+    }
+
+    /// Lets every held side go, from the next time a face is set. True if any
+    /// was held.
+    pub fn release_sides(&mut self) -> bool {
+        !std::mem::take(&mut self.held_sides).is_empty()
+    }
+
+    /// Puts each upright handle of a face on the side it is held on.
+    fn keep_sides(&self, key: (u32, usize), value: &mut WidgetValue) {
+        let (Some(sides), Some(face)) = (self.held_sides.get(&key), value.face.as_mut()) else {
+            return;
+        };
+        for (place, side) in face.handles.iter_mut().zip(sides) {
+            if place.lifted == Some(crate::Lift::Upright) {
+                place.lifted = side.or(place.lifted);
+            }
         }
     }
 
