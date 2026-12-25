@@ -303,6 +303,7 @@ fn flat(output: usize, height: f32) -> FaceCurve {
         name: format!("Output {output}"),
         output,
         points: FaceCurve::even(&[height; 97]),
+        columns: Vec::new(),
     }
 }
 
@@ -704,6 +705,7 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
+            columns: Vec::new(),
         }],
         handles: vec![HandlePlace {
             x: 0.5,
@@ -801,6 +803,7 @@ fn no_part_of_a_face_is_white() {
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
+            columns: Vec::new(),
         }],
         handles: vec![HandlePlace {
             x: 0.5,
@@ -947,6 +950,28 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
         assert!(y + height <= foot + 1e-3, "{y} + {height} past {foot}");
     }
     assert!(ticks(false).is_empty());
+}
+
+/// A column is filled from its lowest to its highest level, cut to the plot,
+/// in the dim audio colour, and one the line covers by itself has no fill
+/// (module-faces.md, A curve with many teeth).
+#[test]
+fn a_crowded_column_is_filled_between_its_levels() {
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(260.0, 120.0)), 1);
+    let curve = FaceCurve {
+        columns: vec![[0.0, 0.1, 0.25, 0.75], [0.1, 0.2, 0.5, 0.5], [0.2, 0.3, -0.5, 1.5]],
+        ..flat(0, 0.75)
+    };
+    let shapes = column_shapes(&layout, &curve, &DARK);
+    assert_eq!(shapes.len(), 2, "the flat column has none");
+    let plot = layout.plot;
+    for (shape, [x, top, tall]) in shapes.iter().zip([[0.0, 0.25, 0.5], [0.2, 0.0, 1.0]]) {
+        let [left, up, _, height] = shape.rect();
+        assert!((left - (plot.x + x * plot.width)).abs() < 1e-3, "{shape:?}");
+        assert!((up - (plot.y + top * plot.height)).abs() < 1e-3, "{shape:?}");
+        assert!((height - tall * plot.height).abs() < 1e-3, "{shape:?}");
+        assert_eq!(shape.fill(), kudelma_ui::paint::packed(DARK.face_teeth()));
+    }
 }
 
 /// A measured face writes 100, 1k, and 10k under its plot, each at its own

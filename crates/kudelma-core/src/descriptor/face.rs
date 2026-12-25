@@ -124,6 +124,10 @@ pub struct Handle {
     /// The parameter on the second axis: resonance or gain on the response
     /// curve. `None` for a handle that moves along one axis only.
     pub across: Option<&'static str>,
+    /// The parameter on the second axis in the modes that hide `across`, as
+    /// the Comb Filter's Depth takes Feedback's place in Notches. The
+    /// registry refuses it without `across`, and where both could show.
+    pub instead: Option<&'static str>,
     /// True when its one axis is up and down, as the Delay's Feedback mark
     /// is: a drag moves `along` by the pointer's upward movement, and a
     /// sideways drag changes nothing (module-faces.md, The taps face). The
@@ -137,6 +141,7 @@ impl Handle {
         Self {
             along,
             across: None,
+            instead: None,
             level: false,
         }
     }
@@ -146,6 +151,18 @@ impl Handle {
         Self {
             along,
             across: Some(across),
+            instead: None,
+            level: false,
+        }
+    }
+
+    /// A handle on two axes, whose second is `across`, or `instead` in the
+    /// modes that hide `across`.
+    pub const fn either(along: &'static str, across: &'static str, instead: &'static str) -> Self {
+        Self {
+            along,
+            across: Some(across),
+            instead: Some(instead),
             level: false,
         }
     }
@@ -155,13 +172,14 @@ impl Handle {
         Self {
             along,
             across: None,
+            instead: None,
             level: true,
         }
     }
 
     /// Its parameter names: `along`, then `across` if it has one.
     pub fn params(&self) -> impl Iterator<Item = &'static str> + use<> {
-        std::iter::once(self.along).chain(self.across)
+        std::iter::once(self.along).chain(self.across).chain(self.instead)
     }
 }
 
@@ -179,6 +197,14 @@ pub type Magnitude = fn(&[f32], usize, f32, f32) -> f32;
 /// (module-faces.md, The curve's points). It runs on the control thread,
 /// with the magnitude.
 pub type ResponsePeaks = fn(&[f32], f32) -> Vec<f32>;
+
+/// Where a response curve turns, in Hz, low to high: every peak and every
+/// floor, by turns, of a curve that may have more of them than it has points,
+/// as the Comb Filter's teeth. The module's parameter values and the sample
+/// rate. The face draws each tooth that has room, and the line of the peaks
+/// over a fill where they crowd (module-faces.md, A curve with many teeth).
+/// It runs on the control thread, with the magnitude.
+pub type ResponseTurns = fn(&[f32], f32) -> Vec<f32>;
 
 /// What a ruler of a number line reads in, for its tick labels and its
 /// spacing.
@@ -560,6 +586,9 @@ pub enum FaceDraw {
         /// The places of its narrow peaks, for a curve with peaks narrower
         /// than its even points, as Formant's; `None` for the rest.
         peaks: Option<ResponsePeaks>,
+        /// Every place the curve turns, for a curve with many teeth; `None`
+        /// for the rest.
+        turns: Option<ResponseTurns>,
         /// Its own words after its name, through the panel's spoken path,
         /// as Formant lists its peaks; `None` speaks the handle settings
         /// (module-faces.md, A face on a tile).

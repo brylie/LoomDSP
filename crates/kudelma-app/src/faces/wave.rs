@@ -169,6 +169,7 @@ pub(crate) fn value(
             name: String::new(),
             output: 0,
             points,
+            columns: Vec::new(),
         }],
         picture: FacePicture::Wave(picture),
         ..FaceValue::default()

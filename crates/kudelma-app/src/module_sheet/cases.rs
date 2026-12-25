@@ -292,6 +292,26 @@ const FORMANT: &[Case] = &[Case::of(
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
 
+/// The Comb Filter's cases: teeth so close that the face fills them, the
+/// same with damping, and the peaks an octave down that a negative Feedback
+/// gives (module-faces.md, A curve with many teeth; filters.md, rule 20).
+const COMB: &[Case] = &[
+    Case::of("Crowded: 20 Hz", &[("frequency", Number(20.0))]),
+    Case::of(
+        "Crowded and damped: 60 Hz, Damping 50%",
+        &[("frequency", Number(60.0)), ("damping", Number(0.5))],
+    ),
+    Case::of("Feedback -90%", &[("feedback", Number(-0.9))]),
+    Case::of(
+        "Notches, 1 kHz, Depth 50%",
+        &[
+            ("form", Choice("Notches")),
+            ("frequency", Number(1_000.0)),
+            ("depth", Number(0.5)),
+        ],
+    ),
+];
+
 /// Phase Ratio's cases: a ratio with one turn, with two, and one whose
 /// factors are shared.
 const PHASE_SCALE: &[Case] = &[
@@ -482,7 +502,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 39] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 40] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
@@ -522,6 +542,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 39] = [
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
+    (&filter::comb::COMB, COMB),
 ];
 
 /// The Transport's bar in the meters a player meets most, each part way

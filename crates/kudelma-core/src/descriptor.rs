@@ -34,10 +34,10 @@ pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
     ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LampCells, LampLit, LampWords, LampsDraw,
     LevelForm, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace,
-    NoteRun, NoteWords, NotesDraw, NotesInput, PartOf, RUNNERS, ResponsePeaks, RingForm, Ruler, RulerUnit,
-    STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, StateDraw, StatePlace, StateShape, StateView, Stem, StepPattern,
-    TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook,
-    TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, WaveCapture, WaveformDraw, no_marks,
+    NoteRun, NoteWords, NotesDraw, NotesInput, PartOf, RUNNERS, ResponsePeaks, ResponseTurns, RingForm, Ruler,
+    RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, StateDraw, StatePlace, StateShape, StateView, Stem,
+    StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine,
+    TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, WaveCapture, WaveformDraw, no_marks,
 };
 pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};

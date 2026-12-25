@@ -9,7 +9,7 @@ use kudelma_core::{
     DisplayKey, EngineConfig, EngineParts, FaceDraw, InputKey, ModuleDescriptor, ModuleId, ParamKey, input, output,
     param,
 };
-use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF};
+use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF, comb::COMB, slope::SLOPE};
 use kudelma_modules::{
     acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, rand, time,
     transport, ui,
@@ -28,11 +28,14 @@ struct Filter {
 /// The [`Filter`] keys of filter `$d`.
 macro_rules! filter {
     ($d:path) => {
+        filter!($d, "cutoff")
+    };
+    ($d:path, $cutoff:literal) => {
         Filter {
-            cutoff: kudelma_core::param!($d, "cutoff"),
-            cutoff_in: kudelma_core::input!($d, "cutoff"),
+            cutoff: kudelma_core::param!($d, $cutoff),
+            cutoff_in: kudelma_core::input!($d, $cutoff),
             input: kudelma_core::input!($d, "in"),
-            display: kudelma_core::display!($d, "cutoff"),
+            display: kudelma_core::display!($d, $cutoff),
         }
     };
 }
@@ -67,13 +70,19 @@ fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
     (parts, module)
 }
 
-/// Multimode Filter, Ladder, and Gentle Filter publish `cutoff`: the cutoff the last sample
-/// used, after the cutoff input. With the cutoff moving under a ramp, the
+/// Multimode Filter, Ladder, Gentle Filter, and Slope Filter publish `cutoff`, and Comb Filter
+/// its `frequency`: the cutoff the last sample used, after the cutoff input. With the cutoff moving under a ramp, the
 /// value is the same bits at block sizes 1, 77, and 512, and lies within the
 /// octave around the knob (module-faces.md, The band; hard rule 2).
 #[test]
 fn a_filter_publishes_the_cutoff_it_uses() {
-    for filter in [filter!(SVF), filter!(LADDER), filter!(ONEPOLE)] {
+    for filter in [
+        filter!(SVF),
+        filter!(LADDER),
+        filter!(ONEPOLE),
+        filter!(SLOPE),
+        filter!(COMB, "frequency"),
+    ] {
         let id = filter.cutoff.descriptor().id;
         let mut seen = Vec::new();
         for block in [1, 77, 512] {
@@ -99,7 +108,7 @@ type FaceCase = (&'static ModuleDescriptor, InputKey, &'static [(ParamKey, f32)]
 #[test]
 fn each_face_draws_what_its_module_does() {
     use kudelma_core::{input, param};
-    let cases: [FaceCase; 4] = [
+    let cases: [FaceCase; 9] = [
         (
             &SVF,
             input!(SVF, "in"),
@@ -121,6 +130,54 @@ fn each_face_draws_what_its_module_does() {
             &[
                 (param!(CROSSOVER, "low_split"), 250.0),
                 (param!(CROSSOVER, "high_split"), 3_000.0),
+            ],
+        ),
+        (
+            &SLOPE,
+            input!(SLOPE, "in"),
+            &[
+                (param!(SLOPE, "response"), 0.0),
+                (param!(SLOPE, "slope"), 3.0),
+                (param!(SLOPE, "cutoff"), 1_000.0),
+            ],
+        ),
+        (
+            &SLOPE,
+            input!(SLOPE, "in"),
+            &[
+                (param!(SLOPE, "response"), 1.0),
+                (param!(SLOPE, "slope"), 0.0),
+                (param!(SLOPE, "cutoff"), 500.0),
+            ],
+        ),
+        (
+            &COMB,
+            input!(COMB, "in"),
+            &[
+                (param!(COMB, "form"), 0.0),
+                (param!(COMB, "frequency"), 200.0),
+                (param!(COMB, "feedback"), 0.8),
+                (param!(COMB, "damping"), 0.3),
+            ],
+        ),
+        (
+            &COMB,
+            input!(COMB, "in"),
+            &[
+                (param!(COMB, "form"), 0.0),
+                (param!(COMB, "frequency"), 300.0),
+                (param!(COMB, "feedback"), -0.6),
+                (param!(COMB, "damping"), 0.0),
+            ],
+        ),
+        (
+            &COMB,
+            input!(COMB, "in"),
+            &[
+                (param!(COMB, "form"), 1.0),
+                (param!(COMB, "frequency"), 700.0),
+                (param!(COMB, "depth"), 0.7),
+                (param!(COMB, "damping"), 0.2),
             ],
         ),
     ];
@@ -177,7 +234,7 @@ fn each_face_draws_what_its_module_does() {
             }
         }
     }
-    assert!(compared >= 25, "only {compared} comparisons ran");
+    assert!(compared >= 42, "only {compared} comparisons ran");
 }
 
 /// Every face's magnitude gives a number or NaN, never a panic, for a
@@ -208,7 +265,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 
 /// The built modules for each face match the archetype each descriptor
 /// names, as the spec's table of built modules lists them: the response
-/// curve on Multimode Filter, Gentle Filter, Ladder, EQ, Crossover, and Spectrum, and the
+/// curve on Multimode Filter, Gentle Filter, Ladder, Slope Filter, Comb Filter, EQ, Crossover,
+/// Formant, and Spectrum, and the
 /// number line on Add, Subtract, Divide, Depth and Offset, Remap, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
 /// Phase Generator, Phase Mirror, Reset, Reverse, Ratio, Shift, and Trigger, Clock,
@@ -245,6 +303,8 @@ fn the_built_faces_match_their_archetype() {
         (filter::formant::FORMANT.id, ResponseCurve),
         (eq::EQ.id, ResponseCurve),
         (filter::CROSSOVER.id, ResponseCurve),
+        (SLOPE.id, ResponseCurve),
+        (COMB.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),
         (math::ADD.id, NumberLine),
         (math::SUB.id, NumberLine),

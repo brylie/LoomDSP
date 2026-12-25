@@ -2616,6 +2616,23 @@ impl ModuleDescriptor {
                 handle.along
             ));
         }
+        // Two parameters share a handle's second axis only where no choice
+        // shows both, so the axis never means two things.
+        for handle in face.handles {
+            let Some(instead) = handle.instead else { continue };
+            let apart = handle.across.is_some_and(|across| {
+                let twin = |param| widgets.iter().find(|w| w.is_twin_of(param));
+                twin(across)
+                    .zip(twin(instead))
+                    .is_some_and(|(a, b)| self.never_shown_together(a, b))
+            });
+            if !apart {
+                return Err(format!(
+                    "handle on `{}`: `{instead}` takes its second axis only in modes that hide the first",
+                    handle.along
+                ));
+            }
+        }
         // A choice snaps along the axis to its place, so it is never a
         // level handle, which moves up and down only.
         if let Some(handle) = face.handles.iter().find(|h| {

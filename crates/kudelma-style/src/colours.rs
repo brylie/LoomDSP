@@ -200,6 +200,13 @@ impl Style {
         with_alpha(self.roles.modulation_text, self.faces.trace.span_alpha)
     }
 
+    /// The fill under the line of a crowded response curve's peaks: the Audio
+    /// colour at `faces.curve.fill_alpha` (module-faces.md, A curve with many
+    /// teeth).
+    pub const fn face_teeth(&self) -> Color {
+        with_alpha(self.roles.audio, self.faces.curve.fill_alpha)
+    }
+
     /// A face's band: the modulation assignment colour at
     /// `faces.band_alpha` (module-faces.md, The band; G11).
     pub const fn face_band(&self) -> Color {

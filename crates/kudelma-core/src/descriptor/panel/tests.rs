@@ -696,6 +696,7 @@ static FACE: FaceSpec = FaceSpec {
         range_db: [-48.0, 24.0],
         every_response: false,
         peaks: None,
+        turns: None,
         line: None,
     },
 };
@@ -833,6 +834,7 @@ fn the_registry_refuses_each_bad_face() {
             range_db: [-48.0, 24.0],
             every_response: false,
             peaks: None,
+            turns: None,
             line: None,
         },
         ..FACE
@@ -851,6 +853,7 @@ fn the_registry_refuses_each_bad_face() {
             range_db: [-48.0, 24.0],
             every_response: false,
             peaks: None,
+            turns: None,
             line: None,
         },
         ..FACE
@@ -940,65 +943,6 @@ fn a_faces_handle_on_a_whole_number_needs_its_twin() {
         error.contains("steps") && error.contains("needs a knob twin"),
         "{error}"
     );
-}
-
-/// The registry refuses a number line that draws an input or an output the
-/// module does not have, or has a handle with two axes (module-faces.md,
-/// The registry checks it).
-#[test]
-fn the_registry_refuses_each_bad_number_line() {
-    let refused = |widgets: &'static [Widget], expected: &str| {
-        let module = ModuleDescriptor {
-            params: &[GAIN, CUTOFF],
-            panel: Panel::new(15, 7, widgets),
-            displays: &[],
-            ..NAMED
-        };
-        let error = module.check_panel().unwrap_err();
-        assert!(error.contains("panel widget `face` (number line)"), "{error}");
-        assert!(error.contains(expected), "expected {expected:?} in {error}");
-    };
-    static NO_INPUT: FaceSpec = FaceSpec {
-        kind: FaceKind::NumberLine,
-        handles: &[],
-        reads: &[],
-        mode: None,
-        draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Remap {
-                input: "nothing",
-                output: "low",
-            },
-        },
-    };
-    static NO_INPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_INPUT)];
-    refused(&NO_INPUT_PANEL, "input `nothing`: no such input");
-    static NO_OUTPUT: FaceSpec = FaceSpec {
-        draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Remap {
-                input: "in",
-                output: "nothing",
-            },
-        },
-        ..NO_INPUT
-    };
-    static NO_OUTPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_OUTPUT)];
-    refused(&NO_OUTPUT_PANEL, "output `nothing`: no such output");
-    static ACROSS: FaceSpec = FaceSpec {
-        handles: &[Handle::both("gain", "cutoff")],
-        draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Remap {
-                input: "in",
-                output: "low",
-            },
-        },
-        ..NO_INPUT
-    };
-    static ACROSS_PANEL: [Widget; 3] = [
-        Widget::face(0, 0, 8, 4, &ACROSS),
-        Widget::knob(0, 4, "cutoff"),
-        Widget::knob(3, 4, "gain"),
-    ];
-    refused(&ACROSS_PANEL, "a number line's handles have one axis");
 }
 
 /// The registry refuses a phase ring that names an output or a running gate
@@ -1577,4 +1521,6 @@ fn a_joined_box_needs_its_partner_beside_it() {
     }
 }
 
+mod line_faces;
+mod shared_axis;
 mod taps_faces;

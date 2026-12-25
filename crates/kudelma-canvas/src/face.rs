@@ -260,7 +260,8 @@ pub struct LegendSlot {
 /// A handle on a face: one axis, or two.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct HandleView {
-    /// Along the main axis first, then across, if it has one.
+    /// Along the main axis first, then across, if it has one, then the one
+    /// that takes its place in the modes that hide it (`Handle::instead`).
     pub axes: Vec<AxisView>,
     /// True for a level handle: its one axis follows the pointer's upward
     /// movement, and a sideways drag changes nothing (module-faces.md, The
@@ -306,7 +307,8 @@ pub struct FaceValue {
     pub line: String,
     /// Each handle axis's readout, its label and its value, ("Cutoff",
     /// "1.2 kHz"), in the order of the face's axes, in the face's one
-    /// format per unit (rule 8).
+    /// format per unit (rule 8). A response curve's axis that a mode hides
+    /// has two empty texts, and is not drawn.
     pub readouts: Vec<(String, String)>,
     /// What the app built this from, as a hash of the parameters, the
     /// patched outputs, and the sample rate: the app samples the curves
@@ -412,6 +414,11 @@ pub struct FaceCurve {
     /// to 1, and its height, from 0 at the bottom to 1 at the top, and past
     /// them where the response is.
     pub points: Vec<[f32; 2]>,
+    /// Where a curve's teeth crowd, the fill under the line of its peaks:
+    /// columns from left to right, each its left and right places across the
+    /// axis, the height of its floors, and the line's. Empty for the rest
+    /// (module-faces.md, A curve with many teeth).
+    pub columns: Vec<[f32; 4]>,
 }
 
 #[cfg(test)]
@@ -872,7 +879,8 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows:
         .into_iter()
         .filter(|&h| value.handles.get(h).is_some_and(|place| place.shown))
         .flat_map(|h| starts[h]..starts[h] + face.handles[h].axes.len())
-        .filter(|&a| a < value.readouts.len())
+        // An axis a mode hides has no label, so it takes no place.
+        .filter(|&a| value.readouts.get(a).is_some_and(|(label, _)| !label.is_empty()))
         .collect();
     if rows > 1 {
         axes.into_iter().map(|a| vec![a]).collect()
@@ -1110,6 +1118,9 @@ pub(crate) fn build(
                 .map(|(from, to)| Segment::with_width(from, to, audio, layout.area, width, min_px)),
         );
     };
+    for curve in &value.curves {
+        shapes.extend(column_shapes(layout, curve, style));
+    }
     // The last output's first, so the first output's curve is on top (H3).
     for curve in value.curves.iter().rev() {
         draw(curve_pieces(layout, curve, width, style));
@@ -1125,6 +1136,33 @@ pub(crate) fn build(
     if full {
         over.extend(handle_marks(layout, value, style));
     }
+}
+
+/// The fill where a curve's teeth crowd, a box per column, cut to the plot. A
+/// column the line covers by itself has none (module-faces.md, A curve with
+/// many teeth).
+fn column_shapes(layout: &FaceLayout, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
+    let line = style.faces.curve.width;
+    curve
+        .columns
+        .iter()
+        .filter_map(|&[from, to, low, high]| {
+            let (foot, top) = (
+                layout.at(from, low.clamp(0.0, 1.0)),
+                layout.at(to, high.clamp(0.0, 1.0)),
+            );
+            let (width, height) = (top.x - foot.x, foot.y - top.y);
+            (height > line).then(|| {
+                Shape::new(
+                    Rect::new(Point::new(foot.x, top.y), Size::new(width, height)),
+                    0.0,
+                    style.face_teeth(),
+                    Color::TRANSPARENT,
+                    0.0,
+                )
+            })
+        })
+        .collect()
 }
 
 /// The sunk well behind a face. The face is as wide as the tile, and its

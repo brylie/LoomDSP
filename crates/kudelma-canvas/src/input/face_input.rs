@@ -88,6 +88,17 @@ impl CanvasModel<'_> {
             .is_some_and(|widget| !widget.hidden)
     }
 
+    /// The axis a handle moves up and down: its second, or the one that
+    /// takes its place where a mode hides it; else its only one.
+    fn across<'v>(&self, module: u32, view: &'v crate::face::HandleView) -> Option<&'v crate::face::AxisView> {
+        let mut second = view.axes.iter().skip(1);
+        second
+            .clone()
+            .find(|axis| self.twin_shown(module, axis.twin))
+            .or_else(|| second.next())
+            .or(view.axes.first())
+    }
+
     /// The face handle whose target holds `world` on tile `module`: the
     /// widget and the handle. Where targets overlap, the handle whose
     /// centre is nearest wins, and a tie goes to the later one in the
@@ -148,7 +159,7 @@ impl CanvasModel<'_> {
             .get(handle)?;
         let pick = match axis {
             Axis::Along => view.axes.first(),
-            Axis::Across => view.axes.get(1).or(view.axes.first()),
+            Axis::Across => self.across(module, view),
         }?;
         Some((
             twin,
@@ -167,7 +178,7 @@ impl CanvasModel<'_> {
         let view = tile.panel.widgets.get(widget)?.face()?.handles.get(handle)?;
         let pick = match axis {
             Axis::Along => view.axes.first(),
-            Axis::Across => view.axes.get(1).or(view.axes.first()),
+            Axis::Across => self.across(module, view),
         }?;
         self.twin_shown(module, pick.twin).then_some(pick.twin)
     }

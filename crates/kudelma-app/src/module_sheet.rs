@@ -664,7 +664,7 @@ impl Sheet {
     fn handle_of(&self, name: &str) -> Option<(usize, usize)> {
         self.module.panel.widgets.iter().enumerate().find_map(|(widget, spec)| {
             let handles = spec.face_spec()?.handles;
-            let handle = handles.iter().position(|h| h.along == name || h.across == Some(name))?;
+            let handle = handles.iter().position(|h| h.params().any(|param| param == name))?;
             Some((widget, handle))
         })
     }

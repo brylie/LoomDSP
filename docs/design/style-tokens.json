@@ -7850,6 +7850,16 @@
           }
         }
       },
+      "fill_alpha": {
+        "$type": "number",
+        "$value": 0.43,
+        "$description": "How strongly the fill under the line of a crowded curve's peaks is drawn: it alone shows how deep the teeth are, so it is 3:1 on the well, and no more, so the line stands 3:1 on it too (module-faces.md, A curve with many teeth).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
       "fade": {
         "$type": "dimension",
         "$value": { "value": 24, "unit": "px" },

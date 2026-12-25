@@ -666,6 +666,7 @@ fn the_legend_names_each_drawn_response_in_its_slot() {
         name: String::new(),
         output,
         points: crate::face::FaceCurve::even(&[0.5; 9]),
+        columns: Vec::new(),
     };
     values.set(
         1,
@@ -2074,6 +2075,7 @@ fn a_handles_hover_text_says_its_readout() {
 
 mod handle_look;
 mod level_handles;
+mod shared_axis;
 mod thicker_curve;
 
 /// Of two handles in one place, the later takes a press, unless it gives
