@@ -85,7 +85,7 @@ fn the_chain_measures_three_db_down_at_the_cutoff() {
 #[test]
 fn an_impulse_rings_down_to_exact_zeros() {
     for order in 1..=MAX_ORDER {
-        for response in [Response::Low, Response::High, Response::All] {
+        for response in [Response::Low, Response::High] {
             for cutoff in [100.0, 1_000.0] {
                 let coefficients = Coefficients::new(response, order, cutoff, RATE);
                 let mut filter = Butterworth::new();
@@ -127,33 +127,6 @@ fn the_slope_is_six_db_per_octave_per_order() {
             (fall - wanted).abs() < 0.2,
             "order {order}: {fall} dB per octave against {wanted}"
         );
-    }
-}
-
-/// The all-pass chain is flat within 0.01 dB, and its phase at the cutoff is
-/// `-N × 90°` within 0.5 degree; a sine measures the formula's phase.
-#[test]
-fn the_all_pass_is_flat_with_n_quarter_turns_at_the_cutoff() {
-    use core::f64::consts::{PI, TAU};
-    for order in 1..=MAX_ORDER {
-        let at_cutoff = f64::from(all_pass_phase(order, 1_000.0, 1_000.0, RATE));
-        let wanted = -f64::from(order) * PI / 2.0;
-        assert!(
-            (at_cutoff - wanted).abs() < 0.5_f64.to_radians(),
-            "order {order}: {at_cutoff}"
-        );
-        let coefficients = Coefficients::new(Response::All, order, 1_000.0, RATE);
-        for hz in [60.0, 700.0, 1_000.0, 2_500.0, 9_000.0] {
-            let mut filter = Butterworth::new();
-            let (gain, phase) = tone_response(f64::from(hz), crate::testing::RATE, |x| filter.tick(x, coefficients));
-            assert!((20.0 * gain.log10()).abs() < 0.01, "order {order} at {hz}: {gain}");
-            let theory = f64::from(all_pass_phase(order, 1_000.0, hz, RATE));
-            let difference = (phase - theory + PI).rem_euclid(TAU) - PI;
-            assert!(
-                difference.abs() < 0.5_f64.to_radians(),
-                "order {order} at {hz}: {phase} against {theory}"
-            );
-        }
     }
 }
 

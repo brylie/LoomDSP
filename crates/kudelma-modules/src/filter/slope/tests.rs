@@ -1,5 +1,5 @@
 use super::*;
-use crate::filter::test_support::{CONFIG, RATE, amplitude_at, params_with, process, rms, sine, spoken, with_params};
+use crate::filter::test_support::{CONFIG, RATE, amplitude_at, params_with, process, sine, spoken, with_params};
 use kudelma_dsp::filter::butterworth::magnitude_db;
 
 /// A Slope Filter with `params` set over the defaults.
@@ -81,7 +81,7 @@ fn a_change_of_slope_crossfades() {
 /// Silence in gives exact zeros, for every response and slope.
 #[test]
 fn silence_gives_exact_zeros() {
-    for response in 0..3 {
+    for response in 0..2 {
         for slope_choice in 0..ORDERS.len() {
             let mut module = slope(&[(Slope::RESPONSE, response as f32), (Slope::SLOPE, slope_choice as f32)]);
             let zeros = vec![0.0; 1_000];
@@ -89,16 +89,6 @@ fn silence_gives_exact_zeros() {
             assert!(out[0].iter().all(|&y| y == 0.0));
         }
     }
-}
-
-/// The all-pass passes a sine at its own level.
-#[test]
-fn the_all_pass_keeps_the_level() {
-    let mut module = slope(&[(Slope::RESPONSE, 2.0), (Slope::SLOPE, 5.0)]);
-    let input = sine(700.0, 0.5, 0.3);
-    let out = process(&mut module, &[&input, &vec![0.0; input.len()]], 1, 512);
-    let ratio = rms(&out[0][4_800..]) / rms(&input[4_800..]);
-    assert!((ratio - 1.0).abs() < 1e-3, "{ratio}");
 }
 
 /// The spoken line is the spec's sentence (rule 14).
@@ -111,8 +101,8 @@ fn the_spoken_line_matches_the_spec() {
     assert_eq!(
         spoken(
             spoken_line,
-            &params_with(SLOPE.params, &[(Slope::RESPONSE, 2.0), (Slope::SLOPE, 0.0)])
+            &params_with(SLOPE.params, &[(Slope::RESPONSE, 1.0), (Slope::SLOPE, 0.0)])
         ),
-        "Slope Filter, all-pass, 6 dB per octave. Cutoff 1000 Hz."
+        "Slope Filter, high-pass, 6 dB per octave. Cutoff 1000 Hz."
     );
 }

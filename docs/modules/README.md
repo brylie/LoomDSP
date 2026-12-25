@@ -48,7 +48,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Reverb](core.fx.reverb.md) | `core.fx.reverb` | Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a hall whose tail climbs in pitch. |
 | [Ring Modulator](core.fx.ring.md) | `core.fx.ring` | Multiplies the input by a second signal, from tremolo to metallic ring tones. |
 | [Simple Delay](core.fx.simple-delay.md) | `core.fx.simple-delay` | A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob. |
-| [Slope Filter](core.filter.slope.md) | `core.filter.slope` | A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
+| [Slope Filter](core.filter.slope.md) | `core.filter.slope` | A low-pass or high-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Stutter](core.fx.stutter.md) | `core.fx.stutter` | A buffer repeat: it loops a slice of the sound while its Repeat gate is high, forwards or backwards, and slows the sound to a halt while its Stop gate is high. |
 | [Subharmonic](core.fx.subharmonic.md) | `core.fx.subharmonic` | Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it. |
 | [Tape](core.fx.tape.md) | `core.fx.tape` | The colour of analogue tape: soft saturation, the wow and flutter of an unsteady motor, hiss, and dropouts. |
