@@ -1,5 +1,6 @@
 use super::*;
 
+mod fixed_voices;
 mod pattern_slots;
 
 /// A port for test descriptors.

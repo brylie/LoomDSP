@@ -86,6 +86,7 @@ A source's `voices` parameter determines its output capacity. A scheduled change
 in that count ends the current block at the change's frame. The next call gets
 the new capacity, as a new schedule does in the engine. Render storage uses the
 largest count in the script; removed voices are silent after the change.
+A `Channels::FixedVoices(n)` output always renders `n` voices.
 `Render::voice_output(output!(D, "name"), voice, side)` reads one zero-based voice and side.
 `Render::output` still reads voice 1's left side. The reset, state-copy, and
 block-size checks include the extra channels too.
