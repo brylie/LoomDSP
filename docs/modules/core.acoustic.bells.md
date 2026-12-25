@@ -33,14 +33,14 @@ A tubular bell and a singing bowl, calculated as you play. Their modes come in p
 | **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | The mallet of the next strike, from soft to hard. 50% is the instrument's usual one. |
 | **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings: 1 is as the real instrument does, and 2 is twice as long. |
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
-| **Beats** (`beats`) | 0 to 4 Hz | 1 Hz | How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster. |
+| **Beats** (`beats`) | 0 to 4 Hz | 1 Hz | How fast the pairs beat: the singing bowl's lowest pair beats this many times a second, and the tubular bell's, which sits higher, about 1.4 times as fast, with higher pairs faster still. |
 | **Let ring** (`let_ring`) | Off or On | On | On: a note rings out. Off: it stops when the gate ends. |
 
 ## Panel
 
 17 by 12 grid units.
 
-- Body face
+- Body face, with handles on **Beats** (`beats`)
 - Select: **Instrument** (`instrument`)
 - Toggle: **Let ring** (`let_ring`)
 - Knob: **Hardness** (`hardness`)

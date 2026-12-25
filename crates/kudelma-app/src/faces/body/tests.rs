@@ -57,14 +57,64 @@ fn a_kalimba_has_no_place() {
     assert!(!value.line.contains("Position"), "{}", value.line);
 }
 
-/// A bell is struck in one place, so its face never has a handle.
+/// A bell's line names it, then its Beats with the rate one hears where the
+/// two differ, and the tube says its note stands where no tone is
+/// (module-faces.md, The bells form, The words).
 #[test]
-fn a_bell_has_no_handle() {
-    for index in [0.0, 1.0] {
-        let value = shown_bell(index);
-        assert!(value.handles.iter().all(|handle| !handle.shown), "{index}");
-        assert!(!value.line.contains("Position"), "{}", value.line);
-        assert!(value.line.starts_with("Bells body, "), "{}", value.line);
+fn a_bell_says_how_fast_it_beats() {
+    let tube = shown_bell(0.0);
+    assert_eq!(
+        tube.line,
+        "Bells body, Tubular bells instrument. Beats 1.00 Hz. The slowest pair beats 1.4 times a second. \
+         The note stands where no tone is.",
+    );
+    assert_eq!(
+        tube.readouts,
+        [(
+            "Beats".to_string(),
+            "1.00 Hz. The slowest pair beats 1.4 times a second".to_string()
+        )]
+    );
+    let bowl = shown_bell(1.0);
+    assert_eq!(bowl.line, "Bells body, Singing bowl instrument. Beats 1.00 Hz.");
+    assert!(!value_of_bars().line.contains("Beats"));
+}
+
+/// The Bars face, which has no tones.
+fn value_of_bars() -> FaceValue {
+    shown(0.0, BodyNow::default(), 1)
+}
+
+/// On both bells, the value a drag's track gives at any place across the beat
+/// line puts the dot back at that place, so it stays under the pointer; a place
+/// whose rate is past the knob's range holds the knob at its end
+/// (module-faces.md, The bells form, The handle).
+#[test]
+fn the_beats_dot_stays_under_the_pointer() {
+    let beats = param!(BELLS, "beats");
+    let spec = &BELLS.params[BELLS.param_index("beats").unwrap()];
+    for instrument in [0.0, 1.0] {
+        let track = shown_bell(instrument).tracks.remove(0);
+        let mut followed = 0;
+        for (step, &position) in track.iter().enumerate() {
+            let x = step as f32 / (track.len() - 1) as f32;
+            if !position.is_finite() {
+                assert!(x > 0.99 || x < 0.38, "{instrument}: no value at {x}");
+                continue;
+            }
+            let value = spec.denormalize(position);
+            if value <= spec.min + 1e-4 || value >= spec.max - 1e-4 {
+                continue;
+            }
+            let (mut controller, id) = one(&BELLS);
+            controller.set(id, param!(BELLS, "instrument"), instrument).unwrap();
+            controller.set(id, beats, value).unwrap();
+            let face = BELLS.face().unwrap().1;
+            let place = super::value(&BELLS, face, controller.graph().node(id).unwrap()).handles[0];
+            assert!((place.x - x).abs() < 1e-3, "{instrument}: {x} came back at {}", place.x);
+            followed += 1;
+        }
+        assert!(followed > 120, "{instrument}: only {followed} places follow");
     }
 }
 
@@ -91,7 +141,13 @@ const SHOWN: (u32, usize) = (crate::module_view::MODULE, 0);
 
 /// `patch` in the app, with motion, and only the module's tile on screen.
 fn opened(patch: kudelma_patch::Patch) -> crate::App {
-    let mut app = crate::module_sheet::open(patch, crate::preferences::ReducedMotion::Off).unwrap();
+    opened_with(patch, crate::preferences::ReducedMotion::Off)
+}
+
+/// `patch` in the app with motion as `motion` says, and only the module's
+/// tile on screen.
+fn opened_with(patch: kudelma_patch::Patch, motion: crate::preferences::ReducedMotion) -> crate::App {
+    let mut app = crate::module_sheet::open(patch, motion).unwrap();
     app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
     let _ = app.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(
         vec![SHOWN.0],
@@ -177,6 +233,7 @@ fn only_a_handle_has_a_readout_row() {
     assert_eq!(rows(&BARS, 0.0), 1, "a marimba");
     assert_eq!(rows(&BARS, 5.0), 0, "a kalimba");
     assert_eq!(rows(&BELLS, 0.0), 0, "tubular bells");
+    assert_eq!(rows(&BELLS, 1.0), 0, "a singing bowl");
 }
 
 /// A shaker tells how long its beads take to settle.
@@ -211,4 +268,30 @@ fn a_bowed_string_says_what_matters() {
     assert!(hard.line.ends_with("Growls."), "{}", hard.line);
     let many = shown_on(&STRING_SECTION, param!(STRING_SECTION, "players"), 5.0, now, 1);
     assert!(many.line.ends_with("12 players."), "{}", many.line);
+}
+
+/// With motion reduced, a bell's stems step: the swing they grow by changes at
+/// most once in each 250 ms, and still changes while it rings (module-faces.md, The
+/// bells form, Reduced motion).
+#[test]
+fn a_bells_stems_step_with_reduced_motion() {
+    let mut app = opened_with(
+        crate::module_view::driven(&BELLS),
+        crate::preferences::ReducedMotion::On,
+    );
+    let mut tracker = crate::lights::Tracker::default();
+    let mut changes = Vec::new();
+    let mut last = None;
+    for n in 0..90_u64 {
+        let swing = frame(&mut app, &mut tracker).swing;
+        if last != Some(swing) {
+            changes.push(n * 33);
+            last = Some(swing);
+        }
+    }
+    assert!(changes.len() > 2, "{changes:?}");
+    // The steps fall on a grid of 250 ms, so each slot of the grid has one
+    // change at most, at the first frame in it.
+    let slots: Vec<u64> = changes.iter().map(|ms| ms / 250).collect();
+    assert!(slots.windows(2).all(|pair| pair[0] < pair[1]), "{changes:?}");
 }

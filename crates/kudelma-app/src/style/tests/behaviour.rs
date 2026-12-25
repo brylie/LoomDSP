@@ -485,6 +485,41 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "WAY",
         "where the hand's way lies under a shell, as a share of the plot: the picture's own shape, not a size in px",
     ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "BODY",
+        "the share of a bell's plot its body takes: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "SECONDS",
+        "how many seconds the beat line shows: time, which sets where the Beats dot stands",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "GAP_PER_HZ",
+        "how far apart a pair's stems stand per hertz of its beat, as a share of the plot: the picture's own scale, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "GAP_MOST",
+        "the most of the room to the next tone a pair's gap takes: a share, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "REST",
+        "how tall a stem is at rest, as a share of its height when struck: how the picture moves, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "UPPER",
+        "the level of a pair's upper mode against its lower: the module's mix, physics",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "SLOWEST",
+        "the slowest beat whose first beat fits on the line, in hertz: time",
+    ),
     // #951: the Matrix crossing grid.
     behaviour(
         "crates/kudelma-canvas/src/input/crossing_input.rs",

@@ -38,6 +38,39 @@ pub(super) struct ChoiceDrag {
     handle: usize,
 }
 
+/// A drag of a handle that has a track: it keeps where the handle and the
+/// pointer were across the plot at the press, as shares of its width, so
+/// the handle moves as far as the pointer does and a press alone changes
+/// nothing (module-faces.md, The bells form, The handle).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct TrackDrag {
+    /// The face's widget on the tile.
+    widget: usize,
+    /// The handle on the face.
+    handle: usize,
+    /// Where the handle was at the press.
+    from: f32,
+    /// Where the pointer was at the press.
+    pointer: f32,
+}
+
+/// The position `track` gives at `at` across the plot, between its two
+/// nearest entries; `None` where the track leaves the value as it is, or
+/// next to such a place.
+pub(super) fn along_track(track: &[f32], at: f32) -> Option<f32> {
+    let last = track.len().checked_sub(1)?;
+    let place = at.clamp(0.0, 1.0) * last as f32;
+    let low = (place.floor() as usize).min(last);
+    let high = (low + 1).min(last);
+    let between = place - low as f32;
+    let position = if between == 0.0 {
+        track[low]
+    } else {
+        track[low] + (track[high] - track[low]) * between
+    };
+    position.is_finite().then_some(position)
+}
+
 /// The index of the place in `places` nearest `at`; a tie goes to the
 /// lower one.
 fn nearest(places: &[f32], at: f32) -> Option<usize> {
@@ -397,6 +430,19 @@ impl CanvasModel<'_> {
             .face_parts(module, widget)
             .and_then(|(_, _, value)| value.choices.get(handle).filter(|places| !places.is_empty()))
             .map(|_| ChoiceDrag { widget, handle });
+        // A handle with a track keeps its place and the pointer's, so the
+        // drag moves it as far as the pointer moves.
+        let world = state.camera.to_world(screen);
+        let track = self.face_parts(module, widget).and_then(|(_, layout, value)| {
+            value.tracks.get(handle).filter(|track| !track.is_empty())?;
+            let place = value.handles.get(handle)?;
+            Some(TrackDrag {
+                widget,
+                handle,
+                from: place.x,
+                pointer: (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON),
+            })
+        });
         self.begin(
             state,
             Interaction::Handle {
@@ -406,6 +452,7 @@ impl CanvasModel<'_> {
                 axes,
                 falls,
                 choice,
+                track,
             },
             out,
         );
@@ -432,6 +479,7 @@ impl CanvasModel<'_> {
             axes,
             falls,
             choice,
+            track,
             ..
         } = &mut state.interaction
         else {
@@ -439,8 +487,47 @@ impl CanvasModel<'_> {
         };
         let moved = screen - *last;
         *last = screen;
+        if let Some(drag) = *track {
+            self.drag_track(*module, axes, drag, pointer, out);
+            return;
+        }
         let moved = if *falls { Vector::new(moved.x, -moved.y) } else { moved };
         self.drag_handle(*module, (axes, choice), (moved, pointer), fine, out);
+    }
+
+    /// A handle with a track dragged to `pointer`, the pointer's place in
+    /// the world now: its twin takes the position the track gives where the
+    /// handle is now, as far from its place at the press as the pointer is
+    /// from its own. Past the track's end the value stays (module-faces.md,
+    /// The bells form, The handle).
+    fn drag_track(
+        &self,
+        module: u32,
+        axes: &mut super::HandleAxes,
+        drag: TrackDrag,
+        pointer: Point,
+        out: &mut Reaction,
+    ) {
+        let Some((twin, part, position)) = axes[0].as_mut() else {
+            return;
+        };
+        if !self.twin_shown(module, *twin) {
+            return;
+        }
+        let Some((_, layout, value)) = self.face_parts(module, drag.widget) else {
+            return;
+        };
+        let Some(track) = value.tracks.get(drag.handle) else {
+            return;
+        };
+        let now = (pointer.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON);
+        let Some(next) = along_track(track, drag.from + now - drag.pointer) else {
+            return;
+        };
+        if next != *position {
+            *position = next;
+            self.set_part(out, module, *twin, *part, next);
+        }
     }
 
     /// A handle dragged by `moved` screen pixels: across moves `along`,

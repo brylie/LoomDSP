@@ -111,6 +111,19 @@ impl Instrument {
         self.kind().partials.iter().map(move |p| (p.ratio_at(hz), p.pair))
     }
 
+    /// Its tones on the solid that plays `hz` with the player's `beats`: the
+    /// numbers the solid is tuned to, for a picture of them. A pair's second
+    /// mode is [`Tone::beat`] hertz above the first, and 0.6 as loud.
+    #[inline]
+    pub fn tones(self, hz: f32, beats: f32) -> impl Iterator<Item = Tone> {
+        let kind = self.kind();
+        kind.partials.iter().map(move |p| Tone {
+            ratio: p.ratio_at(hz),
+            level: p.level,
+            beat: p.pair.then(|| kind.apart(p, beats)),
+        })
+    }
+
     /// How long its first mode takes to fall 60 dB at `hz`, in seconds, with
     /// its tube open: the real one's, which [`Settings::ring`] multiplies.
     #[inline]
@@ -207,6 +220,18 @@ struct Partial {
 /// The marimba's top note, C7 in hertz.
 const TOP: f32 = 2093.0;
 
+/// One tone of an instrument: a mode, or a pair of modes that beat.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tone {
+    /// Its pitch as a ratio to the note.
+    pub ratio: f32,
+    /// How loud it is for a blow that wakes every mode alike, from the table.
+    pub level: f32,
+    /// For a pair, how far apart its two modes are in hertz, which is how many
+    /// times a second they beat; `None` for a single mode.
+    pub beat: Option<f32>,
+}
+
 impl Partial {
     /// A marimba partial that reaches `ratio` at the highest bar.
     const fn slides(self, hz: f32, ratio: f32) -> Self {
@@ -294,6 +319,15 @@ struct Kind {
     /// How the touch follows the speed of the blow: with the speed to this
     /// power. [`HERTZ`] for a solid head, [`WOUND`] for a wound one.
     stiffens: f32,
+}
+
+impl Kind {
+    /// How far apart the two modes of `pair` are, in hertz, for the player's
+    /// `beats`: a higher pair is further apart, as a tube's are, and a pair
+    /// at the note itself beats at `beats`.
+    fn apart(&self, pair: &Partial, beats: f32) -> f32 {
+        beats * (pair.ratio / self.partials[0].ratio.max(1.0)).sqrt()
+    }
 }
 
 /// How fast a mallet's touch gets shorter with pitch. The bar itself hardly
@@ -775,7 +809,7 @@ impl Solid {
                 // The louder one is the pitch, as the ear takes the stronger
                 // of two tones that beat.
                 // A higher pair is further apart, as a tube's are.
-                let apart = beats * (partial.ratio / kind.partials[0].ratio.max(1.0)).sqrt();
+                let apart = kind.apart(partial, beats);
                 let gain = gain / (1.0 + SECOND);
                 self.ring.set(mode, hz, seconds, gain);
                 self.ring.set(mode + 1, hz + apart, seconds, gain * SECOND);

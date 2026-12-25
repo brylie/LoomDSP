@@ -29,6 +29,7 @@ static FACE: FaceSpec = FaceSpec {
         rattle: None,
         moves: Some("bow_used"),
         words: bowing::words,
+        tones: None,
     },
 };
 

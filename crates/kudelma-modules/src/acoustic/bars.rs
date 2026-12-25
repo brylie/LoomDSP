@@ -6,9 +6,9 @@
 
 use kudelma_core::signal::{EdgeDetector, pitch};
 use kudelma_core::{
-    BodyShape, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
-    FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault,
-    PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    BodyShape, BodyTone, BodyTones, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
+    FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
+    ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_dsp::solids::{Instrument, Settings, Solid};
 
@@ -72,14 +72,31 @@ static BAR_FACE: FaceSpec = FaceSpec {
         rattle: None,
         moves: None,
         words: |_| BodyWords::Time("Rings"),
+        tones: None,
     },
 };
 
-/// What rings and how far it swings. A bell is struck in one place, so it has
-/// no handle (bars-and-bells.md, Face).
+/// A bell's tones, from the tables and the beat its sound is made from. Its
+/// ratios do not change with the note, so any note gives them.
+fn bell_tones(params: &[f32]) -> Vec<BodyTone> {
+    let instrument = choice(BELL_INSTRUMENTS, params[Struck::<true>::INSTRUMENT]);
+    let beats = params[Struck::<true>::THIRD].max(0.0);
+    instrument
+        .tones(440.0, beats)
+        .map(|tone| BodyTone {
+            ratio: tone.ratio,
+            level: tone.level,
+            beat: tone.beat,
+        })
+        .collect()
+}
+
+/// What rings, its tones, and how fast they beat. A bell is struck in one
+/// place, so its one handle is Beats, on the line of its beat
+/// (bars-and-bells.md, Face; module-faces.md, The bells form).
 static BELL_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
-    handles: &[],
+    handles: &[Handle::along("beats")],
     reads: &["swing", "rings"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {
@@ -91,6 +108,11 @@ static BELL_FACE: FaceSpec = FaceSpec {
         rattle: None,
         moves: None,
         words: |_| BodyWords::Time("Rings"),
+        tones: Some(BodyTones {
+            tones: bell_tones,
+            beats: "beats",
+            hardness: "hardness",
+        }),
     },
 };
 
@@ -372,7 +394,7 @@ pub static BELLS: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "beats",
             label: "Beats",
-            description: "How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster.",
+            description: "How fast the pairs beat: the singing bowl's lowest pair beats this many times a second, and the tubular bell's, which sits higher, about 1.4 times as fast, with higher pairs faster still.",
             min: 0.0,
             max: 4.0,
             default: 1.0,

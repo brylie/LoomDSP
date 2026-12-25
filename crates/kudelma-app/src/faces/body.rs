@@ -106,11 +106,18 @@ pub(crate) fn live_words(corner: &str, voices: u32) -> Vec<String> {
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let FaceDraw::Body {
-        shape: of, place, glow, ..
+        shape: of,
+        place,
+        glow,
+        tones,
+        ..
     } = face.draws
     else {
         return FaceValue::default();
     };
+    if let Some(tones) = tones {
+        return bells(d, face, node, of, tones);
+    }
     let params = &node.params;
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
     let shape = shape(of(params));
@@ -135,6 +142,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         glow: glow
             .and_then(|name| d.param_index(name))
             .map_or(0.0, |index| d.params[index].normalize(params[index])),
+        bells: None,
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -145,6 +153,114 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
         parts,
         handles,
         readouts,
+        picture: FacePicture::Body(picture),
+        ..FaceValue::default()
+    }
+}
+
+/// How many places a bell's track has across the plot: enough that the handle
+/// stays under the pointer to within a pixel at the largest face.
+const TRACK: usize = 256;
+
+/// The rate one hears from the slowest pair of `tones`, with one decimal:
+/// "2.1".
+fn rate_words(rate: f32) -> String {
+    format!("{rate:.1}")
+}
+
+/// A bell's face value: its tones and its beat, the Beats handle on the beat
+/// line with its track, and its words (module-faces.md, The bells form).
+fn bells(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    node: &Node,
+    of: fn(&[f32]) -> kudelma_core::BodyShape,
+    tones: kudelma_core::BodyTones,
+) -> FaceValue {
+    use std::hash::{Hash, Hasher};
+    let params = &node.params;
+    let mut parts = vec![format!("{}.", super::name(d, face, params))];
+    let found = (tones.tones)(params);
+    let slowest = |found: &[kudelma_core::BodyTone]| found.iter().find_map(|tone| tone.beat).unwrap_or(0.0);
+    let rate = slowest(&found);
+    let beats = d.param_index(tones.beats);
+    // How many times faster than Beats the slowest pair beats: the same at any
+    // Beats, so it is read at 1 Hz, which also serves when Beats is 0.
+    let factor = beats.map_or(1.0, |index| {
+        let mut at_one = params.clone();
+        at_one[index] = 1.0;
+        slowest(&(tones.tones)(&at_one))
+    });
+    let mut handles = Vec::new();
+    let mut readouts = Vec::new();
+    let mut tracks = Vec::new();
+    if let Some(index) = beats {
+        let spec = &d.params[index];
+        let shown = d.is_shown(index, params);
+        handles.push(kudelma_canvas::bells_handle_place(rate, shown));
+        let mut words = super::value_words(spec, params[index]);
+        // The knob and the rate one hears, linked, wherever either is said;
+        // on a bell whose slowest pair beats at Beats they are one.
+        if (factor - 1.0).abs() > 1e-3 {
+            words = format!("{words}. The slowest pair beats {} times a second", rate_words(rate));
+        }
+        if shown {
+            parts.push(format!("{} {words}.", spec.label));
+        }
+        readouts.push((spec.label.to_string(), words));
+        tracks.push(
+            (0..=TRACK)
+                .map(|step| {
+                    kudelma_canvas::bells_rate_at(step as f32 / TRACK as f32)
+                        .filter(|_| factor > 0.0)
+                        .map_or(f32::INFINITY, |heard| {
+                            spec.normalize((heard / factor).clamp(spec.min, spec.max))
+                        })
+                })
+                .collect(),
+        );
+    }
+    let loudest = found
+        .iter()
+        .map(|tone| tone.level)
+        .fold(0.0f32, f32::max)
+        .max(f32::EPSILON);
+    // The note stands where no tone is, as on the tubular bell.
+    let tick = !found.iter().any(|tone| (tone.ratio - 1.0).abs() < 0.03);
+    if tick {
+        parts.push("The note stands where no tone is.".to_string());
+    }
+    let hardness = d
+        .param_index(tones.hardness)
+        .map_or(0.5, |index| d.params[index].normalize(params[index]));
+    let picture = BodyPicture {
+        shape: shape(of(params)),
+        bells: Some(kudelma_canvas::BellsPicture {
+            tube: of(params) == kudelma_core::BodyShape::Tube,
+            hardness,
+            tones: found
+                .iter()
+                .map(|tone| kudelma_canvas::BellTone {
+                    ratio: tone.ratio,
+                    level: tone.level / loudest,
+                    beat: tone.beat,
+                })
+                .collect(),
+            tick,
+            beat: rate,
+        }),
+        ..BodyPicture::default()
+    };
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    parts.hash(&mut hasher);
+    format!("{picture:?}").hash(&mut hasher);
+    FaceValue {
+        line: parts.join(" "),
+        key: hasher.finish(),
+        parts,
+        handles,
+        readouts,
+        tracks,
         picture: FacePicture::Body(picture),
         ..FaceValue::default()
     }
