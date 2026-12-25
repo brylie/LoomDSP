@@ -660,8 +660,9 @@ pub fn default_panel_size(d: &ModuleDescriptor) -> (u8, u8) {
 /// Hides the marked widgets and closes the panel up around them, keeping
 /// its width (ADR-0030). A row that loses a widget closes its gap, each
 /// widget keeps the gap it had to the next one, up to one unit more than
-/// the row's smallest (the smallest alone when that would not fit), and the
-/// row is centred again in the space it had. A number one grid row below knobs is in their row
+/// the row's smallest (the smallest alone when that would not fit), or what
+/// two knobs' names need to stand centred, and the row is centred again in
+/// the space it had. A number one grid row below knobs is in their row
 /// (panels.md, Panel layout, principle 7), so it closes up with them. Grid
 /// rows that only hidden widgets used are removed, so the panel gets
 /// shorter.
@@ -732,6 +733,20 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         if widths.saturating_add(gaps.iter().sum()) > end - start {
             gaps.iter_mut().for_each(|g| *g = gap);
         }
+        // A gap too narrow for the names of the two knobs beside it widens,
+        // so each name stands centred under its own knob. The last name
+        // must still fit before the edge.
+        let named: Vec<u8> = (gaps.iter().zip(shown.windows(2)))
+            .map(|(&gap, pair)| gap.max(gap_for_names(&panel.widgets[pair[0]], &panel.widgets[pair[1]])))
+            .collect();
+        let room = (end - start).checked_sub(widths.saturating_add(named.iter().sum()));
+        let last = shown.last().map_or(0.0, |&i| past_its_knob(&panel.widgets[i]));
+        // The tile reaches half a unit past its panel, and a name stops
+        // short of its edge.
+        let margin = kudelma_canvas::GRID * 0.5 - kudelma_style::DARK.chrome.space.gap;
+        if room.is_some_and(|room| last <= f32::from(room.div_ceil(2)) * kudelma_canvas::GRID + margin) {
+            gaps = named;
+        }
         let used = widths.saturating_add(gaps.iter().sum());
         let mut x = start + (end - start - used.min(end - start)) / 2;
         for (n, &i) in shown.iter().enumerate() {
@@ -753,6 +768,32 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         .map(|&row| row - lines_before(&closed, row))
         .collect();
     panel.height -= lines_before(&closed, panel.height);
+}
+
+/// The gap, in grid units, that knobs `a` and `b` side by side need for each
+/// name to stand centred under its own knob with a space between the two
+/// (panels.md, Panel layout, principle 5). 0 for any other pair.
+fn gap_for_names(a: &WidgetView, b: &WidgetView) -> u8 {
+    let (a, b) = (past_its_knob(a), past_its_knob(b));
+    if a.max(b) <= 0.0 {
+        return 0;
+    }
+    // Two names that both reach out get half the gap each, so the longer one
+    // sets it.
+    let reach = if a > 0.0 && b > 0.0 { 2.0 * a.max(b) } else { a + b };
+    let space = kudelma_style::DARK.chrome.space.gap;
+    ((reach + space) / kudelma_canvas::GRID).ceil().max(0.0) as u8
+}
+
+/// How far the name of `w` reaches past each side of its knob, in world
+/// units. Below 0 it stays inside, and it is far below for a widget that is
+/// no knob, whose name is not under it.
+fn past_its_knob(w: &WidgetView) -> f32 {
+    if !matches!(w.kind, WidgetViewKind::Knob { .. }) {
+        return f32::NEG_INFINITY;
+    }
+    let name = kudelma_canvas::text_width(&w.label, kudelma_style::DARK.canvas.text.label);
+    (name - f32::from(w.size().0) * kudelma_canvas::GRID) * 0.5
 }
 
 /// True for a face with a title band, and for a widget that stands in
