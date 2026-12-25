@@ -97,7 +97,7 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 continue;
             }
             // A ratio and a Q are heard as multiples, as a frequency is, and
-            // so is Brownian's speed: it sets how far the particle moves per
+            // so is Wandering Particle's speed: it sets how far the particle moves per
             // second, a rate over three decades like a frequency.
             let multiple = MULTIPLES;
             let expected = if matches!(param.unit, "Hz" | "s") || listed(multiple, descriptor, param.name) {

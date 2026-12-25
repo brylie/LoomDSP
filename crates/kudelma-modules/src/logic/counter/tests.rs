@@ -147,7 +147,7 @@ fn one_step_wraps_on_every_trigger_after_the_first() {
 }
 
 /// With two steps the phase goes 0, 0.5, 0: never a jump of more than half a
-/// cycle. So neither a wrap detector nor Phase Scale sees a wrap, and the wrap
+/// cycle. So neither a wrap detector nor Phase Ratio sees a wrap, and the wrap
 /// output is the one to use.
 #[test]
 fn two_steps_do_not_look_like_a_wrap() {

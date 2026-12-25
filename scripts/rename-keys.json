@@ -28,17 +28,19 @@
     },
     "core.clock.counter": {
       "inputs": {
-        "trigger": "clock"
+        "clock": "trigger"
       }
     },
     "core.route.selector": {
       "inputs": {
-        "step": "clock"
+        "step": "trigger",
+        "clock": "trigger"
       }
     },
     "core.pitch.scale": {
       "inputs": {
-        "next": "clock"
+        "next": "trigger",
+        "clock": "trigger"
       }
     },
     "core.logic.logic": {
@@ -72,7 +74,7 @@
         "shape": "distribution"
       }
     },
-    "core.filter.all-pass": {
+    "core.fx.diffuser": {
       "params": {
         "gain": "feedback"
       }
@@ -102,7 +104,7 @@
         "pm": "phase_mod"
       }
     },
-    "core.filter.one-pole": {
+    "core.filter.gentle": {
       "outputs": {
         "lowpass": "low_pass",
         "highpass": "high_pass"
@@ -234,7 +236,7 @@
         }
       }
     },
-    "core.distort.shaper": {
+    "core.distort.wave-shaper": {
       "version": 2,
       "values": {
         "output": {
@@ -258,6 +260,57 @@
     "core.role.source": {
       "inputs": {
         "pm": "phase_mod"
+      }
+    },
+    "core.level.depth-offset": {
+      "params": {
+        "factor": "depth"
+      }
+    },
+    "core.filter.quarter-cycle-pair": {
+      "outputs": {
+        "real": "out0",
+        "imaginary": "out90"
+      }
+    },
+    "core.filter.formant": {
+      "params": {
+        "center": "centre"
+      },
+      "inputs": {
+        "center": "centre"
+      }
+    },
+    "core.mix.crossfade": {
+      "params": {
+        "law": "curve"
+      }
+    },
+    "core.note.repeat": {
+      "params": {
+        "velocity": "repeat_velocity"
+      }
+    },
+    "core.logic.shift-register": {
+      "inputs": {
+        "clock": "trigger"
+      }
+    },
+    "core.route.distributor": {
+      "inputs": {
+        "clock": "trigger"
+      }
+    },
+    "core.logic.state-machine": {
+      "outputs": {
+        "gate1": "state1",
+        "gate2": "state2",
+        "gate3": "state3",
+        "gate4": "state4",
+        "gate5": "state5",
+        "gate6": "state6",
+        "gate7": "state7",
+        "gate8": "state8"
       }
     }
   }

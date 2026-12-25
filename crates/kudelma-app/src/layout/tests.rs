@@ -497,7 +497,7 @@ fn still(modules: usize) -> Generate {
     Generate { modules, moving: false }
 }
 
-/// `--moving` cables one LFO into every SVF's cutoff and puts a Spectrum
+/// `--moving` cables one LFO into every Multimode Filter's cutoff and puts a Spectrum
 /// on every third voice's filter, in the free column of its row, so the
 /// layout keeps every tile apart.
 #[test]
@@ -524,7 +524,7 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
     for svf in &filters {
         assert!(
             graph.cables().any(|(from, to)| from.module == lfo && to.module == *svf),
-            "SVF {svf:?} is moved"
+            "Multimode Filter {svf:?} is moved"
         );
     }
     let spectra = of(display::SPECTRUM.id);

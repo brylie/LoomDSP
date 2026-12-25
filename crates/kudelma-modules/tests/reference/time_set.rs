@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `core.fx.delay-line`.
+/// Reference render for `core.fx.simple-delay`.
 #[test]
 fn delay() {
     // A 220 Hz sine with a slow ±2 ms modulation around a 15 ms delay.
@@ -21,7 +21,7 @@ fn delay() {
         .check(reference!("delay"));
 }
 
-/// Reference render for `core.fx.delay-line` at High Quality, to pin the
+/// Reference render for `core.fx.simple-delay` at High Quality, to pin the
 /// 6-point read across platforms: the same moving time as [`delay`], on a
 /// sine with treble, where the two reads differ.
 #[test]
@@ -44,7 +44,7 @@ fn delay_high() {
         .check(reference!("delay_high"));
 }
 
-/// Reference render for `core.filter.all-pass`.
+/// Reference render for `core.fx.diffuser`.
 #[test]
 fn allpass() {
     // A short 330 Hz tone burst diffused through a 7 ms Schroeder all-pass

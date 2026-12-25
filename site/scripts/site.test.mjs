@@ -199,8 +199,8 @@ test("the marked example keeps surrounding snippets and the rest of the guide", 
 });
 
 /** The harp is the listening version. The pulse in the guide stays in the source. */
-test("All-Pass has live Time and Feedback controls below its still panel", () => {
-  const html = page("modules/core.filter.all-pass/");
+test("Diffuser has live Time and Feedback controls below its still panel", () => {
+  const html = page("modules/core.fx.diffuser/");
   const [intro, example] = html.split('<h2 id="example-patch">');
   assert.ok(!intro.includes('type="range"'));
   assert.ok(example.includes("Harp in the pines"));

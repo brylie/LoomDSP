@@ -1,15 +1,15 @@
-# All-Pass
+# Diffuser
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A delay-based filter that passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers.
+An all-pass filter made with a delay: it passes every frequency at the same level but smears their timing. Chains of them build reverbs and diffusers.
 
 | | |
 |---|---|
-| ID | `core.filter.all-pass` |
+| ID | `core.fx.diffuser` |
 | Version | 1 |
 | Family | Filters and effects |
-| Category | Filter |
+| Category | Effect |
 | Fills roles | [Effect](core.role.effect.md) |
 
 ## Inputs
@@ -46,9 +46,9 @@ A delay-based filter that passes every frequency at the same level but smears th
 
 ## When to use it
 
-Use All-Pass to blur the timing of a sound without changing its tone. It passes every frequency at the same level, but delays some more than others.
+Use Diffuser to blur the timing of a sound without changing its tone. It passes every frequency at the same level, but delays some more than others.
 
-One All-Pass is subtle. Several in a chain, with different times, spread a short sound into a dense wash, which is how many reverbs start. Gain sets how strong the effect is; at 0 it is a plain delay.
+One Diffuser is subtle. Several in a chain, with different times, spread a short sound into a dense wash, which is how many reverbs start. Gain sets how strong the effect is; at 0 it is a plain delay.
 
 Quality High helps when the time sweeps and the treble matters, as in a phaser-like wash. Standard is fine for a fixed time, as in most reverb chains, and uses less CPU.
 
@@ -62,7 +62,7 @@ Patch(
     metadata: Metadata(name: "Allpass Diffuser"),
     modules: [
         PatchModule(id: 1, kind: "core.osc.pulse@1", params: {"width": 0.1}),
-        PatchModule(id: 2, kind: "core.filter.all-pass@1", params: {"time": 0.02, "feedback": 0.6}),
+        PatchModule(id: 2, kind: "core.fx.diffuser@1", params: {"time": 0.02, "feedback": 0.6}),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
     cables: [
@@ -75,4 +75,4 @@ Patch(
 ## See also
 
 - [Delays and interpolation](../learn/delays-and-interpolation.md)
-- [Delay](core.fx.delay-line.md)
+- [Delay](core.fx.simple-delay.md)

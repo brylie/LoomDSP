@@ -19,7 +19,7 @@ pub static FROM_CLOCK: ModuleDescriptor = ModuleDescriptor {
     name: "Clock to Phase",
     category: "Phase",
     family: kudelma_core::Family::TimeAndRhythm,
-    description: "Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Scale after it, and take its Trigger, to multiply the clock.",
+    description: "Turns a steady clock's triggers into a phase, one cycle per trigger. Patch Phase Ratio after it, and take its Trigger, to multiply the clock.",
     inputs: &[PortSpec {
         name: "clock",
         label: "Clock",

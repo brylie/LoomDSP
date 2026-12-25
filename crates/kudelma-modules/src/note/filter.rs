@@ -1,4 +1,4 @@
-//! Note Filter (MT-NOTE-07): passes the notes inside a pitch and velocity
+//! Note Split (MT-NOTE-07): passes the notes inside a pitch and velocity
 //! range on one gate, and the rest on another (`docs/design/note-effects.md`,
 //! Note filter).
 //!
@@ -12,7 +12,7 @@ use kudelma_core::{
     PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
 };
 
-/// A `Downmix` input of Note Filter.
+/// A `Downmix` input of Note Split.
 const fn input(
     name: &'static str,
     label: &'static str,
@@ -32,7 +32,7 @@ const fn input(
     }
 }
 
-/// A gate output of Note Filter.
+/// A gate output of Note Split.
 const fn gate_output(name: &'static str, label: &'static str, description: &'static str) -> PortSpec {
     PortSpec {
         name,
@@ -76,15 +76,15 @@ const fn velocity_end(name: &'static str, label: &'static str, description: &'st
     .percent()
 }
 
-/// `core.note.filter` (MT-NOTE-07): passes the notes inside a pitch and
+/// `core.note.split` (MT-NOTE-07): passes the notes inside a pitch and
 /// velocity range on one gate, and the rest on another.
 pub static FILTER: ModuleDescriptor = ModuleDescriptor {
-    id: "core.note.filter",
+    id: "core.note.split",
     version: 1,
-    name: "Note Filter",
+    name: "Note Split",
     category: "Note",
     family: kudelma_core::Family::NotesAndPitch,
-    description: "Passes notes inside a pitch and velocity range on one gate, and the rest on another.",
+    description: "A note filter with two ways out: passes notes inside a pitch and velocity range on one gate, and the rest on another.",
     inputs: &[
         input(
             "pitch",
@@ -172,7 +172,7 @@ enum Route {
     Rest,
 }
 
-/// One voice of Note Filter.
+/// One voice of Note Split.
 #[derive(Clone)]
 struct NoteFilter {
     gate: GateReader,
@@ -221,7 +221,7 @@ impl NoteFilter {
     const fn port_default(port: usize) -> f32 {
         match FILTER.inputs[port].default {
             PortDefault::Value(value) => value,
-            _ => panic!("Note Filter's inputs have fixed-value defaults"),
+            _ => panic!("Note Split's inputs have fixed-value defaults"),
         }
     }
 

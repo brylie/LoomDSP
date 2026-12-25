@@ -389,7 +389,7 @@ fn restoring_a_snapshot_keeps_implied_ids() {
     assert_eq!(restored.ids().path_of(copy), hierarchy.ids().path_of(copy));
 }
 
-/// A spread on an unmodulated choice, the Delay Line's Quality, is refused
+/// A spread on an unmodulated choice, the Simple Delay's Quality, is refused
 /// before the sync changes anything: the generated assignments are checked
 /// first, so the controller keeps the modules and assignments it had.
 #[test]
@@ -398,7 +398,7 @@ fn a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything
         .replace(
             r#"PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),"#,
             r#"PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
-                PatchModule(id: 6, kind: "core.fx.delay-line@1"),"#,
+                PatchModule(id: 6, kind: "core.fx.simple-delay@1"),"#,
         )
         .replace(
             r#"exposed: [Exposed(name: "cutoff", module: 5, param: "cutoff")],"#,

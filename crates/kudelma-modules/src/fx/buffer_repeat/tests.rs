@@ -4,7 +4,7 @@ use kudelma_core::testing::run;
 
 const RATE: f32 = 48_000.0;
 
-/// A Buffer Repeat at `RATE` with `changes` set, after `reset`.
+/// A Stutter at `RATE` with `changes` set, after `reset`.
 fn module(changes: &[(usize, f32)]) -> BufferRepeat {
     let mut module = BufferRepeat::new(&ModuleConfig {
         sample_rate: RATE,

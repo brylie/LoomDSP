@@ -10,7 +10,7 @@ use kudelma_core::param;
 use kudelma_modules::transport;
 use kudelma_ui_core::{Key, Modifiers};
 
-/// The subtractive patch with the SVF (module 4) selected, its rows laid
+/// The subtractive patch with the Multimode Filter (module 4) selected, its rows laid
 /// out.
 fn svf() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
@@ -19,12 +19,12 @@ fn svf() -> Ui {
     ui
 }
 
-/// The SVF's button and chooser as the inspector shows them now.
+/// The Multimode Filter's button and chooser as the inspector shows them now.
 fn add(ui: &Ui) -> AddModulation {
     let Inspector::Module(rows) = ui.app().inspector_model() else {
-        panic!("the SVF's inspector");
+        panic!("the Multimode Filter's inspector");
     };
-    rows.add.expect("the SVF takes assignments")
+    rows.add.expect("the Multimode Filter takes assignments")
 }
 
 /// A press and a release on `id`, as the pointer does.
@@ -116,7 +116,7 @@ fn the_chooser_opens_on_the_last_row_and_moves_by_its_keys() {
     assert_eq!(ui.runtime().focused(), Some(&button_id(4)), "Cancel, before the lists");
 }
 
-/// The place in the SVF's parameter list of the row labelled `label`.
+/// The place in the Multimode Filter's parameter list of the row labelled `label`.
 fn param_at(ui: &Ui, label: &str) -> usize {
     add(ui)
         .params
@@ -179,7 +179,7 @@ fn a_knob_turned_on_the_tile_marks_its_row() {
         .controller
         .graph()
         .node(ModuleId(4))
-        .expect("the SVF")
+        .expect("the Multimode Filter")
         .descriptor
         .panel
         .widgets

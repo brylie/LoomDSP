@@ -79,7 +79,7 @@ Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one.
 
 ## Example patch
 
-Applies slow sine modulation to filter cutoff. A Scale sets the depth first: the cutoff input adds pitch, 0.1 per octave, so a factor of 0.05 sweeps half an octave each way.
+Applies slow sine modulation to filter cutoff. A Depth and Offset sets the depth first: the cutoff input adds pitch, 0.1 per octave, so a depth of 0.05 sweeps half an octave each way.
 
 ```ron example
 Patch(
@@ -90,7 +90,7 @@ Patch(
         PatchModule(id: 2, kind: "core.osc.saw@1"),
         PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"cutoff": 1200, "resonance": 0.0765223}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
-        PatchModule(id: 5, kind: "core.level.factor-offset@1", params: {"factor": 0.05}),
+        PatchModule(id: 5, kind: "core.level.depth-offset@1", params: {"depth": 0.05}),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (5, "in")),

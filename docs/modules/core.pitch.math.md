@@ -60,7 +60,7 @@ Put a pitch through it to move it in ways a player means: a third up in key, an 
 - **Octave** and **Semitones** add whole octaves and semitones. **Ratio top** over **Ratio bottom** adds a frequency ratio: 3 over 2 is a just fifth, 5 over 4 a just third.
 - **Add** sums a second pitch in, so an LFO or a Pitch Constant there moves every voice.
 - **Low** and **High** are the pitch less and plus half the **Spread**, in cents. Two oscillators on them give a detuned pair.
-- For keytracking, use [Scale](core.level.factor-offset.md) after a pitch, not this module.
+- For keytracking, use [Scale](core.level.depth-offset.md) after a pitch, not this module.
 
 ## Example patch
 

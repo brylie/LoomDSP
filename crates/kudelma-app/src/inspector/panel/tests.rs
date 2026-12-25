@@ -1950,7 +1950,7 @@ fn the_title_starts_with_the_family_icon() {
     let name = ui
         .painted_texts(kudelma_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text == "SVF")
+        .find(|(text, _)| text == "Multimode Filter")
         .expect("the name")
         .1;
     assert!(icon.rect.x + icon.rect.width <= name.x, "before the name");

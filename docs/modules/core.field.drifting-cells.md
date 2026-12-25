@@ -1,12 +1,12 @@
-# Voronoi Field
+# Drifting Cells
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A plane divided into cells around seed points that wander. A probe reads which cell it is in and how far it is from the edge, and fires a trigger when it crosses into another cell.
+A Voronoi field: a plane divided into cells around seed points that wander. A probe reads which cell it is in and how far it is from the edge, and fires a trigger when it crosses into another cell.
 
 | | |
 |---|---|
-| ID | `core.field.voronoi` |
+| ID | `core.field.drifting-cells` |
 | Version | 1 |
 | Family | Modulation |
 | Category | Field |
@@ -48,7 +48,7 @@ A plane divided into cells around seed points that wander. A probe reads which c
 
 Picture a map of a few countries whose borders slowly shift. **Cell** says which country the probe stands in, as a step from 0 to 1, so it makes a short set of values to turn into notes. **Edge** says how far the probe is from the nearest border: it falls to 0 just as the probe crosses, so it makes a smooth swell between the steps. **Cross** fires at each border.
 
-With X and Y unpatched the probe stands still in the middle, and the borders drift past it at **Drift**: a slow, uneven rhythm with no clock. Patch an LFO or a Brownian particle into X and Y to walk the probe across the map as well. The map wraps at its edges, so a value past 1 comes back in at -1, and a rising ramp sweeps on for ever.
+With X and Y unpatched the probe stands still in the middle, and the borders drift past it at **Drift**: a slow, uneven rhythm with no clock. Patch an LFO or a Wandering Particle particle into X and Y to walk the probe across the map as well. The map wraps at its edges, so a value past 1 comes back in at -1, and a rising ramp sweeps on for ever.
 
 **Seeds** sets how many countries there are. Each keeps its place when you add one more, so the map changes a little rather than all at once. **Seed**, in the inspector, picks another map; the same seed always gives the same map and the same wander.
 
@@ -62,9 +62,9 @@ Patch(
     metadata: Metadata(name: "Drifting Cells"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.phys.brownian@1", params: {"speed": 0.3}),
-        PatchModule(id: 3, kind: "core.field.voronoi@1", params: {"seeds": 6.0, "drift": 0.2}),
-        PatchModule(id: 4, kind: "core.level.factor-offset@1", params: {"factor": 0.5}),
+        PatchModule(id: 2, kind: "core.phys.wandering-particle@1", params: {"speed": 0.3}),
+        PatchModule(id: 3, kind: "core.field.drifting-cells@1", params: {"seeds": 6.0, "drift": 0.2}),
+        PatchModule(id: 4, kind: "core.level.depth-offset@1", params: {"depth": 0.5}),
         PatchModule(id: 5, kind: "core.pitch.quantise@1"),
         PatchModule(id: 6, kind: "core.osc.sine@1"),
         PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.002, "decay": 0.3}),
@@ -86,7 +86,7 @@ Patch(
 
 ## See also
 
-- [Living systems](../design/living-systems.md#voronoi-field-mt-mod-09)
+- [Living systems](../design/living-systems.md#drifting-cells-mt-mod-09)
 - [Fractal Noise](core.mod.fractal-noise.md)
-- [Brownian](core.phys.brownian.md)
+- [Wandering Particle](core.phys.wandering-particle.md)
 - [Quantise](core.pitch.quantise.md)

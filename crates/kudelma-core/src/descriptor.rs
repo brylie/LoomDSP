@@ -323,7 +323,7 @@ impl ModuleDescriptor {
     ///
     /// ```
     /// # static SVF: kudelma_core::ModuleDescriptor = kudelma_core::ModuleDescriptor {
-    /// #     id: "doc.svf", version: 1, name: "SVF", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
+    /// #     id: "doc.svf", version: 1, name: "Multimode Filter", category: "Doc", family: kudelma_core::Family::FiltersAndEffects, description: "",
     /// #     inputs: &[], outputs: &[], params: &[], role: kudelma_core::ModuleRole::UnitDelay,
     /// #     panel: kudelma_core::Panel::EMPTY, displays: &[], data: &[], roles: &[],
     /// # };

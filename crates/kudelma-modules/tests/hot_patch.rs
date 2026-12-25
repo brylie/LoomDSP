@@ -56,7 +56,7 @@ fn music(n: usize) -> f32 {
     0.5 * (std::f32::consts::TAU * 110.0 * t).sin() + 0.25 * (std::f32::consts::TAU * 440.0 * t).sin()
 }
 
-/// What changes on the right side when a running SVF turns stereo at frame
+/// What changes on the right side when a running Multimode Filter turns stereo at frame
 /// `join`, with the same signal on both sides. Copy 0 has run all along.
 /// Copy 1 is created as rule 13 says: from the registry, reset, then given
 /// the current parameter values. So its first frame is frame `join`.
@@ -99,7 +99,7 @@ fn a_cold_right_copy_clicks_and_a_crossfade_only_hides_it() {
     let join = 4_800;
     let frames = join + 9_600;
     let fade = (0.005 * SAMPLE_RATE) as usize;
-    println!("SVF copy 1 joining at 100 ms, same signal on both sides");
+    println!("Multimode Filter copy 1 joining at 100 ms, same signal on both sides");
     println!("output    cutoff  res   | cold: peak  step    settle | 5 ms fade: peak  step    settle");
     // The harness resets a new instance after its values are set, so copy
     // 1 starts at its cutoff with no glide (live patching spec, rule 7).
@@ -152,7 +152,7 @@ fn a_cold_highpass_copy_steps_in_one_sample() {
 
 #[test]
 fn a_right_copy_with_copied_state_matches_the_left_exactly() {
-    // The state-copy option. The SVF's state is its two integrators and its
+    // The state-copy option. The Multimode Filter's state is its two integrators and its
     // parameter smoothing. Taking copy 0's state at the join with
     // `copy_state_from` makes copy 1 bit-identical to copy 0 from the join
     // on (ADR-0022, stereo spec rules 25 and 26).
@@ -161,7 +161,7 @@ fn a_right_copy_with_copied_state_matches_the_left_exactly() {
         .param(param!(SVF, "cutoff"), 500.0)
         .param(param!(SVF, "resonance"), 0.9)
         .input(input!(SVF, "in"), Signal::from_fn(music));
-    assert!(harness.check_copy_state(4_800), "the SVF copies its state");
+    assert!(harness.check_copy_state(4_800), "the Multimode Filter copies its state");
 }
 
 // --- Cases 2 and 3: unit delays the compiler inserts ---------------------
@@ -210,7 +210,7 @@ fn render_changing(
     left
 }
 
-/// A sine at middle C, from a Phase module into a Sine module.
+/// A sine at middle C, from a Phase Generator into a Sine module.
 fn sine(parts: &mut kudelma_core::EngineParts) -> ModuleId {
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
@@ -247,7 +247,7 @@ fn a_new_loop_through_a_fallback_input_does_not_drop_out() {
         let source = sine(&mut parts);
         let c = &mut parts.controller;
         let scale = c.add_module(&level::SCALE).unwrap();
-        c.set(scale, param!(level::SCALE, "factor"), 0.3).unwrap();
+        c.set(scale, param!(level::SCALE, "depth"), 0.3).unwrap();
         let bias = c.add_module(&level::SCALE).unwrap();
         c.set(bias, param!(level::SCALE, "offset"), 1.0).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
@@ -309,7 +309,7 @@ fn a_new_loop_through_an_input_that_reads_zero_matches_a_running_delay() {
         let source = sine(&mut parts);
         let c = &mut parts.controller;
         let scale = c.add_module(&level::SCALE).unwrap();
-        c.set(scale, param!(level::SCALE, "factor"), 0.5).unwrap();
+        c.set(scale, param!(level::SCALE, "depth"), 0.5).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
         c.connect_ports(source, output!(osc::SINE, "out"), mix, input!(math::ADD, "a"))
             .unwrap();
@@ -354,7 +354,7 @@ fn a_new_loop_through_an_input_that_reads_zero_matches_a_running_delay() {
 fn a_delay_that_moves_to_another_cable_does_not_click() {
     // Case 3. A running loop: Add B -> Scale (0.5) -> back into Add B.
     // The compiler delays the Add's B input. Then a cable is added that
-    // changes nothing you can hear (it goes through a Scale set to 0),
+    // changes nothing you can hear (it goes through a Depth and Offset set to 0),
     // but makes a second loop. The compiler now delays a different cable,
     // the Scale's input, and the old delay is gone. A new delay that
     // started at 0 dropped the feedback for one sample: -17 dB. Rule 5
@@ -372,8 +372,8 @@ fn a_delay_that_moves_to_another_cable_does_not_click() {
         let feedback = c.add_module(&level::SCALE).unwrap();
         let front = c.add_module(&math::ADD).unwrap();
         let silent = c.add_module(&level::SCALE).unwrap();
-        c.set(feedback, param!(level::SCALE, "factor"), 0.5).unwrap();
-        c.set(silent, param!(level::SCALE, "factor"), 0.0).unwrap();
+        c.set(feedback, param!(level::SCALE, "depth"), 0.5).unwrap();
+        c.set(silent, param!(level::SCALE, "depth"), 0.0).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
@@ -434,7 +434,7 @@ fn an_unrelated_edit_keeps_a_running_loop_bit_identical() {
         let c = &mut parts.controller;
         let mix = c.add_module(&math::ADD).unwrap();
         let feedback = c.add_module(&level::SCALE).unwrap();
-        c.set(feedback, param!(level::SCALE, "factor"), 0.5).unwrap();
+        c.set(feedback, param!(level::SCALE, "depth"), 0.5).unwrap();
         let source = sine(&mut parts);
         let c = &mut parts.controller;
         let out = c.add_module(&io::AUDIO_OUT).unwrap();

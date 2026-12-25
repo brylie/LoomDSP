@@ -543,7 +543,7 @@ def old_on_purpose(text, at):
     """True when the function `at` is in says it keeps old keys or versions on purpose."""
     return OLD_ON_PURPOSE in text[max(text.rfind("fn ", 0, at), 0) : at]
 RAW = re.compile(r'r(#+)"(.*?)"\1', re.S)
-FENCE = re.compile(r"^```[a-z]*\n(.*?)^```", re.S | re.M)
+FENCE = re.compile(r"^```[a-z ]*\n(.*?)^```", re.S | re.M)
 
 
 def patch_texts(path, text):

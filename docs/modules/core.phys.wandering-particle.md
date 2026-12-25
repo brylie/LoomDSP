@@ -1,12 +1,12 @@
-# Brownian
+# Wandering Particle
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-A particle that wanders smoothly between two walls: random pushes move it, and drag slows it. The seed makes it repeatable.
+Brownian motion: a particle that wanders smoothly between two walls: random pushes move it, and drag slows it. The seed makes it repeatable.
 
 | | |
 |---|---|
-| ID | `core.phys.brownian` |
+| ID | `core.phys.wandering-particle` |
 | Version | 1 |
 | Family | Modulation |
 | Category | Physics |
@@ -57,8 +57,8 @@ Patch(
     metadata: Metadata(name: "Drifting Tone"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.phys.brownian@1", params: {"speed": 0.3, "glide": 1.0}),
-        PatchModule(id: 3, kind: "core.level.factor-offset@1", params: {"factor": 0.1}),
+        PatchModule(id: 2, kind: "core.phys.wandering-particle@1", params: {"speed": 0.3, "glide": 1.0}),
+        PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.1}),
         PatchModule(id: 4, kind: "core.osc.sine@1"),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
@@ -74,6 +74,6 @@ Patch(
 
 ## See also
 
-- [Living systems](../design/living-systems.md#brownian-mt-mod-08)
+- [Living systems](../design/living-systems.md#wandering-particle-mt-mod-08)
 - [Repeatable randomness](../learn/repeatable-randomness.md)
 - [Random](core.mod.random.md)

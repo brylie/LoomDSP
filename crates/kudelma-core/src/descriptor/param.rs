@@ -148,7 +148,7 @@ pub struct ParamOptions {
     /// and "Ring", or `None`. Set with [`ParamSpec::mix_words`].
     pub mix_words: Option<&'static MixWords>,
     /// The gain in dB that the parameter's top stands for, when a value
-    /// from 0 to 1 reads as a gain in whole dB, such as the Shaper's Drive,
+    /// from 0 to 1 reads as a gain in whole dB, such as the Wave Shaper's Drive,
     /// "+9 dB" at 0.25 of +36 dB, or `None`. Set with
     /// [`ParamSpec::reads_in_db`] and [`ParamSpec::reads_in_db_per`].
     pub db_span: Option<DbSpan>,
@@ -234,7 +234,7 @@ pub struct MixWords {
 /// ([`ParamSpec::reads_in_db`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum DbSpan {
-    /// The same span always, such as the Shaper's Drive, +36 dB.
+    /// The same span always, such as the Wave Shaper's Drive, +36 dB.
     Fixed(f32),
     /// One span for each choice of another parameter of the same module,
     /// such as Drive's, +30 dB in Overdrive and +48 dB in Fuzz

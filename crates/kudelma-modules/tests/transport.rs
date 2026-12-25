@@ -210,7 +210,7 @@ fn midi_start_fires_the_reset_trigger_and_a_song_position_does_not() {
     assert_eq!(reference, render_clock(512));
 }
 
-/// The bar and beat triggers fire on the same frames as the trigger of a Phase Scale on
+/// The bar and beat triggers fire on the same frames as the trigger of a Phase Ratio on
 /// the bar and beat phase outputs, in normal playback.
 #[test]
 fn bar_and_beat_triggers_agree_with_a_phase_modules() {
@@ -537,7 +537,7 @@ fn midi_clock_does_not_wrap_until_the_bar_pulse() {
     assert_eq!(reference, render_clock(512));
 }
 
-/// An unpatched Phase Scale reads the bar phase (clock.md): it fires on
+/// An unpatched Phase Ratio reads the bar phase (clock.md): it fires on
 /// exactly the frames of the Transport's bar trigger while the transport
 /// runs, and stays low before it starts and after it stops. The Transport
 /// runs while a toggle Button is on. The same at block sizes 1, 77, and

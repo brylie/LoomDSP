@@ -4,7 +4,7 @@ use super::*;
 use kudelma_core::{data, input, output, param};
 use kudelma_modules::note;
 
-/// Reference render for `core.mod.note-values`: one voice climbing a
+/// Reference render for `core.note.to-gates`: one voice climbing a
 /// semitone every 10 ms with its gate pulsing, so each name's gate lights
 /// in turn and the count follows the gate.
 #[test]
@@ -240,7 +240,7 @@ fn strum() {
         .check(reference!("strum"));
 }
 
-/// Note Filter: six notes climbing an octave each half-step of the range,
+/// Note Split: six notes climbing an octave each half-step of the range,
 /// with soft and loud velocities, split by a range around middle C and a
 /// velocity range from 50 %.
 #[test]

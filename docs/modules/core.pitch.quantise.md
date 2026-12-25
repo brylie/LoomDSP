@@ -57,7 +57,7 @@ Put a pitch through it to keep it in key. A slow random walk, an LFO, or a hand 
 
 [Wandering in Key](../../patch-library/patches/wandering-in-key.ron): a random walk glides a little on each beat, and the quantiser snaps it to C major, then C minor on the next bar. Changed plays an AD envelope on each new note.
 
-The Transport's **Playing** gate goes to the Scale module's **Reset**, so bar 1 is always C major. A new Pitch Quantiser follows the patch scale, so it needs no setting.
+The Transport's **Playing** gate goes to Scale and Tuning's **Reset**, so bar 1 is always C major. A new Pitch Quantiser follows the patch scale, so it needs no setting.
 
 ```ron example
 Patch(
@@ -80,7 +80,7 @@ Patch(
         PatchModule(id: 9, kind: "core.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "on_bar"), to: (2, "clock")),
+        PatchCable(from: (1, "on_bar"), to: (2, "trigger")),
         PatchCable(from: (1, "playing"), to: (2, "reset")),
         PatchCable(from: (1, "on_beat"), to: (3, "trigger")),
         PatchCable(from: (1, "jump"), to: (3, "reset")),

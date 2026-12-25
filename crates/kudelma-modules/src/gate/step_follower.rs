@@ -1,7 +1,7 @@
 //! Which of N steps a phase or a clock is on, and when a step is entered.
-//! Euclidean Rhythm and Quantise to Clock share it, so their grids agree
+//! Euclidean Rhythm and Clock Quantise share it, so their grids agree
 //! (`docs/design/p2-modules.md`, Euclidean rhythm; `docs/design/clock.md`,
-//! Quantise to Clock).
+//! Clock Quantise).
 
 use kudelma_core::TransportInfo;
 use kudelma_core::signal::WrapDetector;

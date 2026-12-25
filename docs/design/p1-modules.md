@@ -11,7 +11,7 @@ The ports, parameters, ranges, defaults, and behaviour of the M1 modules that br
 - **Issues:** [#303](https://github.com/brylie/LoomDSP/issues/303) (Constant), [#173](https://github.com/brylie/LoomDSP/issues/173) (Phase wrap and fold), [#39](https://github.com/brylie/LoomDSP/issues/39) (Compare, Logic, Memory), [#38](https://github.com/brylie/LoomDSP/issues/38) (Mixer, Crossfade, Clamp, Scale), [#1027](https://github.com/brylie/LoomDSP/issues/1027) (Compare's other modes, Remap), [#37](https://github.com/brylie/LoomDSP/issues/37) (Sample and hold, Slew), [#36](https://github.com/brylie/LoomDSP/issues/36) (LFO), [#35](https://github.com/brylie/LoomDSP/issues/35) (Envelope AD), [#34](https://github.com/brylie/LoomDSP/issues/34) (Ladder low-pass), [#33](https://github.com/brylie/LoomDSP/issues/33) (One-pole), [#30](https://github.com/brylie/LoomDSP/issues/30) (Controller input).
 - **Code:** `crates/kudelma-modules/src`.
 
-Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](clock.md#modules).
+Modules in the clock family (Transport, Clock, Phase Ratio) are in [clock.md](clock.md#modules).
 
 ## Goal
 
@@ -21,11 +21,11 @@ Modules in the clock family (Transport, Clock, Phase Scale) are in [clock.md](cl
 
 1. **Names follow the catalogue, IDs follow the category.** A module ID is `core.<slug>.<name>`, where the slug is the category's from the table in [port and parameter text, Module IDs and categories](port-and-parameter-text.md#module-ids-and-categories) (ADR-0075).
 2. **Every port and parameter has a `label` and a one-sentence `description`** ([port and parameter text](port-and-parameter-text.md)). The tables below give names only. Labels are the name in sentence case unless noted.
-3. **Parameters that change a value over time are smoothed over 5 ms,** unless the table says otherwise. *Why:* a knob turn must not click (the existing `Constant` and `Scale` do the same).
+3. **Parameters that change a value over time are smoothed over 5 ms,** unless the table says otherwise. *Why:* a knob turn must not click (the existing `Constant` and `Depth and Offset` do the same).
 4. **A module added with non-default values starts at those values.** See [live patching, rule 7](live-patching.md#rules).
 5. **Choices are whole-number parameters with choice names** ([panels](panels.md#choice-names)). The tables list the names in order. A patch file holds the name ([choices go by name](port-and-parameter-text.md#choices-go-by-name)).
 6. **Each module follows the [module checklist](../../CONTRIBUTING.md#adding-a-module)** and has a reference test at block sizes 1, 77, and 512.
-7. **A result of finite inputs that overflows holds at the largest finite value of its sign** ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). This covers Amplifier, Mixer, Crossfade, Scale, and the four arithmetic modules here. A non-finite input still passes through.
+7. **A result of finite inputs that overflows holds at the largest finite value of its sign** ([ADR-0037](../adr/0037-finite-inputs-hold-at-the-largest-finite-value.md)). This covers Amplifier, Mixer, Crossfade, Depth and Offset, and the four arithmetic modules here. A non-finite input still passes through.
 
 ## Constant family (MT-LEVEL-01)
 
@@ -139,7 +139,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Multiply `core.math.multiply` | `a × b` | 1 |
 | Divide `core.math.divide` | `a ÷ b`, or 0 while `b` is within 1e-9 of zero | 1 |
 
-- **Each does its arithmetic and nothing else.** A fixed scale or offset is Scale, below. Loudness is the Amplifier. A parameter's depth is its [modulation assignment](modulation.md). *Why:* a gain or an offset inside an arithmetic module would be a second copy of each of these, and it leads patches to use Multiply for loudness.
+- **Each does its arithmetic and nothing else.** A fixed scale or offset is Depth and Offset, below. Loudness is the Amplifier. A parameter's depth is its [modulation assignment](modulation.md). *Why:* a gain or an offset inside an arithmetic module would be a second copy of each of these, and it leads patches to use Multiply for loudness.
 - `a` with no cable reads 0, so each module is useful with one cable: Multiply with only `a` passes it, and Add with only `a` passes it.
 - A result of finite inputs that overflows holds at the largest finite value (rule 7). Divide's guard near zero keeps infinity off the cable: a guard, not a scale.
 - **`a` and `b` run per channel** ([stereo](stereo.md), rule 4). A stereo cable into either input keeps its two sides: Add sums two stereo mixes side by side, and Subtract removes one part of a mix from the same side. *Why:* these modules carry audio as often as control, and a downmix would fold a mix to mono with no sign on the tile.
@@ -196,8 +196,8 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 |---|---|
 | Inputs | `a`, `b` (default 0) |
 | Output | `out` |
-| Parameters | `mix`: 0 to 1, default 0.5. `law`: 0 Equal power (default), 1 Linear |
-| Panel | A horizontal fader, and a select list for `law` |
+| Parameters | `mix`: 0 to 1, default 0.5. `curve`: 0 Equal power (default), 1 Linear |
+| Panel | A horizontal fader, and a select list for `curve` |
 
 - `mix` 0 is all `a`, 1 is all `b`. A [modulation assignment](modulation.md) can drive `mix`, so there is no `mix` input.
 - **Equal power:** `out = a × cos(mix × π/2) + b × sin(mix × π/2)`. **Linear:** `a × (1 - mix) + b × mix`.
@@ -215,21 +215,21 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **If `low` is above `high`, the limits swap.** *Why:* silence or a stuck value would be a bad surprise, and a modulated limit can cross the other.
 - NaN becomes 0 before clamping. *Why:* Clamp is the tool for making a signal safe.
 
-### Scale `core.level.factor-offset`
+### Depth and Offset `core.level.depth-offset`
 
 | | |
 |---|---|
 | Input | `in` |
 | Output | `out` |
-| Parameters | `factor`: −10 to 10, default 1. `offset`: −10 to 10, default 0. Both are smoothed over 5 ms and offer Scale's [control ranges](control-ranges.md), starting on −1 to 1 |
+| Parameters | `depth`: −10 to 10, default 1. `offset`: −10 to 10, default 0. Both are smoothed over 5 ms and offer Depth and Offset's [control ranges](control-ranges.md), starting on −1 to 1 |
 | Panel | Its number line face with two rulers, 11 by 3 grid units, and the two knobs under it: a tile 11 by 6, compact beside the modules that shape sound (Brylie, 2026-12-06) |
 
-- `out = in × factor + offset`. A factor of −1 inverts. Bipolar to unipolar is factor 0.5 with offset 0.5.
-- **Scale is the attenuverter** ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)). A fixed depth before a cable input, or a flip, is a Scale. Loudness is the Amplifier, and a parameter's own depth is its modulation assignment.
-- **The factor reaches 10** on a wider range, so a signal can be raised, not only lowered. On the default range, −1 to 1, the knob is an attenuverter: left flips the signal, the middle silences it, right passes it.
+- `out = in × depth + offset`. A depth of −1 inverts. Bipolar to unipolar is depth 0.5 with offset 0.5.
+- **Depth and Offset is the attenuverter** ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)). A fixed depth before a cable input, or a flip, is a Depth and Offset. Loudness is the Amplifier, and a parameter's own depth is its modulation assignment.
+- **The depth reaches 10** on a wider range, so a signal can be raised, not only lowered. On the default range, −1 to 1, the knob is an attenuverter: left flips the signal, the middle silences it, right passes it.
 - **The offset is in the input's unit:** on a pitch, 0.1 is one octave.
 - A result of a finite input that overflows holds at the largest finite value (rule 7). A non-finite input follows IEEE rules.
-- Mapping one range onto another is Remap, below. Scale's description says so, and the module browser searches descriptions, so "range" and "map" find Remap.
+- Mapping one range onto another is Remap, below. Depth and Offset's description says so, and the module browser searches descriptions, so "range" and "map" find Remap.
 
 ### Remap `core.level.remap`
 
@@ -240,7 +240,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Parameters | `in_low`, `in_high`, `out_low`, `out_high`: each −10 to 10, offering the control ranges, smoothed over 5 ms. Defaults −1, 1, 0, 1 |
 | Panel | Its number line face, with the four knobs under it |
 
-- **The map** takes `in_low` to `out_low` and `in_high` to `out_high`, in a straight line: `out = out_low + ((in − in_low) × (out_high − out_low)) / (in_high − in_low)`. With the defaults (minus 1 to 1 onto 0 to 1) it turns a bipolar signal into a unipolar one. *Why a module of its own:* a range is set by its ends, and Scale by a factor and an offset. Mapping minus 1 to 1 onto 0 to 10 with Scale means working out a factor of 5 and an offset of 5. Four range ends are a different tile from a factor and an offset.
+- **The map** takes `in_low` to `out_low` and `in_high` to `out_high`, in a straight line: `out = out_low + ((in − in_low) × (out_high − out_low)) / (in_high − in_low)`. With the defaults (minus 1 to 1 onto 0 to 1) it turns a bipolar signal into a unipolar one. *Why a module of its own:* a range is set by its ends, and Scale by a factor and an offset. Mapping minus 1 to 1 onto 0 to 10 with Depth and Offset means working out a depth of 5 and an offset of 5. Four range ends are a different tile from a factor and an offset.
 - **Crossed ends flip the signal.** `out_low` above `out_high`, or `in_low` above `in_high`, inverts the map.
 - **No clipping.** An input outside the input range maps past the output range. Clamp limits a signal, and cables are never clipped (ADR-0007).
 - **An input range of zero width** (`in_low` equals `in_high`) gives `out_low` for every finite input. Close to zero width, the map is very steep, and a result that overflows holds at the largest finite value of its sign (rule 7). So when a smoothed `in_low` slides across `in_high`, a finite input gives a finite output on every frame.
@@ -304,7 +304,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 - **Nothing is clamped.** An `offset` that pushes the wave past ±1 leaves it there, as every cable carries any value (ADR-0007). *Why:* a clamp would bend the wave into a shape the player did not choose. Folding or clipping a wave is the job of a shaper after the LFO.
 - **Amount and Offset both glide** over 5 ms, as `rate` does, so a turn of either knob makes no step. Each reports its glide (ADR-0022). The defaults give the same values as the wave without them, so a patch made before them plays as it did.
 - **The face** draws one cycle of the wave the outputs give, with `amount`, `offset`, and `skew`, on a −1 to 1 axis, with a dot at the phase now (the `phase_now` display value). Any part past ±1 is cut at the edge of the well. While a cable drives `phase`, and on the Wavetable shape, it draws the cycle the LFO really played instead ([module faces](module-faces.md#the-waveform-face)).
-- **Reset.** A rising edge on `reset` (ADR-0068 thresholds) restarts the wave in every mode. All four outputs read their quarters from phase 0 on that frame. The jump is not smoothed: a reset is meant to be heard as a restart, and a Slew after the LFO softens it. A high on the first frame counts as an edge, as the Phase module's does ([P2 modules](p2-modules.md)). The input is read on every frame in every mode, so a gate held high across a change of mode, or across a pulled phase cable, does not reset again: the wave runs on from the last phase it used. Each voice has its own edge and phase, so a polyphonic gate restarts each voice's LFO on its own note.
+- **Reset.** A rising edge on `reset` (ADR-0068 thresholds) restarts the wave in every mode. All four outputs read their quarters from phase 0 on that frame. The jump is not smoothed: a reset is meant to be heard as a restart, and a Slew after the LFO softens it. A high on the first frame counts as an edge, as the Phase Generator's does ([P2 modules](p2-modules.md)). The input is read on every frame in every mode, so a gate held high across a change of mode, or across a pulled phase cable, does not reset again: the wave runs on from the last phase it used. Each voice has its own edge and phase, so a polyphonic gate restarts each voice's LFO on its own note.
   - **While the LFO follows a phase,** in Synced mode or by a cable, the used phase is `fract((phase − start) × cycles)`. `start` is the input's place in its cycle at the last reset, from 0 up to 1, and 0 before the first. *Why inside one cycle:* a huge value on the cable would otherwise swallow every later phase, and the wave would stand still. So the wave starts at the reset and goes on at its source's speed. The source does not move, nor does anything else that reads it. With no reset the output is `fract(phase × cycles)`, bit for bit. A reset on a frame whose phase is not finite sets `start` to 0.
   - **`start` goes back to 0 when the LFO follows something else:** a cable goes in or out, or the mode changes with no cable. Turning `sync` under a cable changes nothing, because the cable plays in both modes.
   - **Back in line with the bar.** With no cable, `start` also goes back to 0 when the transport jumps: a return to bar 1, a new time signature, or a new song position. *Why:* a song that starts from the top then sounds the same each time. The bar phase jumps on that frame anyway, so this adds no click of its own. With a cable, only a reset or a new source moves `start`, because the cable may not come from the transport.
@@ -322,13 +322,13 @@ The Envelope, `core.mod.envelope`, has its own specification: [Envelope](envelop
 
 Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
 
-### SVF resonance `core.filter.multimode`
+### Multimode Filter resonance `core.filter.multimode`
 
 - **Resonance steps the Q evenly in its logarithm.** The damping is `k = 2 × 100^(−resonance)` and `Q = 1/k`, so Q runs from 0.5 at 0 to 50 at 1, and each tenth of the knob multiplies Q by the same amount (about 1.58). *Why:* a straight line in `k` packed most of the audible change into the last tenth of the knob (module audit, A-19).
 - **The default 0.2 gives a small peak:** Q ≈ 1.26, so the low-pass is 1.98 dB up at the cutoff and peaks 2.73 dB up just below it.
 - The Multimode is at version 2 for this change. An old patch's resonance converts as `r_new = log10(2 / (2 − 1.98 r_old)) / 2`, which keeps its Q ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)).
 
-### One-Pole `core.filter.one-pole`
+### Gentle Filter `core.filter.gentle`
 
 | | |
 |---|---|
@@ -337,7 +337,7 @@ Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 | Parameter | `cutoff`: 1 to 20000 Hz, logarithmic, default 1000 |
 
 - First order, 6 dB per octave. `high_pass = in − low_pass`.
-- **The cutoff is smoothed like the SVF, and the coefficient follows the smoothed value each sample.** *Why:* one rule for every filter. A cable into `cutoff` is applied per sample.
+- **The cutoff is smoothed like the Multimode Filter, and the coefficient follows the smoothed value each sample.** *Why:* one rule for every filter. A cable into `cutoff` is applied per sample.
 - At the cutoff frequency both outputs are 3 dB down (the −3 dB test, at 100 Hz, 1 kHz, and 10 kHz).
 
 ### Ladder low-pass `core.filter.ladder`
@@ -349,7 +349,7 @@ Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 | Parameters | `cutoff`: 20 to 20000 Hz, logarithmic, default 1000. `resonance`: 0 to 1, default 0.2. `drive`: 0 to 1, default 0. `slope`: a choice, 0 12 dB, 1 18 dB, 2 24 dB (default) |
 | Panel | A response curve face, a select list for `slope`, knobs for the rest |
 
-- **One module with a slope setting, not several modules.** The slope picks how many one-pole stages sit in the loop: 2, 3, or 4. *Why:* a player who wants a gentler filter should not have to swap modules, and the stages are the same code. The 6 dB slope is the [one-pole filter](#one-pole-corefilteronepole), which has no resonance.
+- **One module with a slope setting, not several modules.** The slope picks how many one-pole stages sit in the loop: 2, 3, or 4. *Why:* a player who wants a gentler filter should not have to swap modules, and the stages are the same code. The 6 dB slope is the [one-pole filter](#gentle-filter-corefiltergentle), which has no resonance.
 - Cascaded one-pole low-pass stages with feedback from the last stage of the chosen length back to the input. `out` is that last stage.
 - **Resonance scales the feedback gain `k`.** `k = resonance × k_max`, with `k_max` 4.2 at 24 dB, 8.4 at 18 dB, and 8 at 12 dB. *Why:* for N identical stages, the loop reaches self-oscillation when `(1 + s)^N = -k` has a root on the imaginary axis. That is `k = 4` for N = 4 (at the cutoff) and `k = 8` for N = 3 (at 1.7 times the cutoff). The 24 and 18 dB values are 5% above those limits, so at `resonance` 1 those slopes do self-oscillate: at the limit itself the loop only keeps an oscillation that is already there, and the tanh pulls it below, so it dies away. Two stages never reach it: at `k = 8` the 12 dB slope has a peak of about +4 dB, which is a strong resonance but not a whistle.
 - **No gain compensation.** The low end thins as resonance rises, as on a classic ladder. *Why:* it is part of the character the catalogue entry describes. A player who wants the level kept raises `drive` or follows the filter with an amplifier.
@@ -395,9 +395,9 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 - [x] Remap maps its defaults from −1 to 1 onto 0 to 1; crossed ends invert; a zero-width input range gives `out_low`; a smoothed `in_low` sliding across `in_high`, and a width too small for a normal `f32`, give only finite output from a finite input; a non-finite input follows the rules above. Tests: `the_defaults_turn_bipolar_into_unipolar`, `crossed_ends_invert`, `a_zero_width_input_range_gives_out_low`, `in_low_sliding_across_in_high_gives_only_finite_output`, `a_subnormal_width_gives_only_finite_values`, `an_overflow_holds_at_the_largest_finite_value`, `a_non_finite_input_follows_ieee_rules`; reference `remap`.
 - [x] Stereo Mixer: a mono input at the centre is −3 dB on each side and all on one side at each end, with its power held; a stereo input passes at unity at the centre and loses only its far side; levels, mutes, and the sum match the Mixer; the output is the same at block sizes 1, 77, and 512; a change of width glides with the cable fade on both sides, and a patch that opens on a stereo cable starts as a balance; a pan move glides over 5 ms from its frame with the power held on every frame; "L 40" and "Left 40" both type in; a screen reader names the controls "Pan 1" and "Mute 1". Tests: `stereo_mixer::a_mono_input_is_panned_with_the_constant_power_law`, `a_stereo_input_is_balanced`, `levels_mutes_and_the_sum_match_the_mixer`, `block_sizes_give_the_same_output`, `a_change_of_width_glides_over_the_cable_fade`, `a_pan_types_in_as_a_letter_or_a_word`, `live_changes::a_pan_glides_from_its_frame_at_constant_power`, `a11y::tests::the_stereo_mixers_pans_and_mutes_name_their_strip`; reference `stereo_mixer`.
 - [x] Mixer solo: for each of the 16 mute and solo states of two strips the output matches the rule, and each is the same at block sizes 1, 77, and 512; a solo fades over 5 ms as a mute does; the Stereo Mixer solos on both sides. Tests: `mixer_solo::each_of_the_16_states_matches_the_rule`, `each_state_is_the_same_at_every_block_size`, `a_solo_fades_like_a_mute`, `the_stereo_mixer_solos_on_both_sides`, `mute_wins_and_solo_silences_the_rest`; reference `mixer_solo`.
-- [x] Mixer mute fades over 5 ms. Crossfade equal power gives 0.7071 of each side at mix 0.5, linear gives 0.5. Clamp swaps crossed limits and turns NaN into a value inside the limits. Scale inverts at factor −1. Tests: `mixer_mute_fades`, `crossfade_laws_at_the_middle`, `clamp_limits_swaps_and_cleans_nan`, `scale_inverts_and_offsets`.
-- [x] Scale's factor and offset reach −10 to 10, start on −1 to 1, and offer −0.01 to 0.01 before the wide list; every Scale in the examples loads on the range it should; a new Scale plays its factor from its first frame. Tests: `scale_holds_a_result_that_overflows` (factor ±10), `scales_ranges_are_the_wide_list_with_a_finer_one_first`, `every_example_scale_loads_on_its_intended_range`, `first_values::a_new_scale_starts_at_its_factor`.
-- [x] Scale holds a finite result that overflows at the largest finite value, keeping its sign, and passes a non-finite input by IEEE rules; its factor and offset each glide over 5 ms from the frame of a change. Tests: `scale_holds_a_result_that_overflows`, `a_non_finite_input_still_passes_through`, `live_changes::a_smoothed_parameter_glides_from_its_frame`.
+- [x] Mixer mute fades over 5 ms. Crossfade equal power gives 0.7071 of each side at mix 0.5, linear gives 0.5. Clamp swaps crossed limits and turns NaN into a value inside the limits. Depth and Offset inverts at depth −1. Tests: `mixer_mute_fades`, `crossfade_laws_at_the_middle`, `clamp_limits_swaps_and_cleans_nan`, `scale_inverts_and_offsets`.
+- [x] Depth and Offset's depth and offset reach −10 to 10, start on −1 to 1, and offer −0.01 to 0.01 before the wide list; every Depth and Offset in the examples loads on the range it should; a new Depth and Offset plays its depth from its first frame. Tests: `scale_holds_a_result_that_overflows` (depth ±10), `scales_ranges_are_the_wide_list_with_a_finer_one_first`, `every_example_scale_loads_on_its_intended_range`, `first_values::a_new_scale_starts_at_its_factor`.
+- [x] Depth and Offset holds a finite result that overflows at the largest finite value, keeping its sign, and passes a non-finite input by IEEE rules; its depth and offset each glide over 5 ms from the frame of a change. Tests: `scale_holds_a_result_that_overflows`, `a_non_finite_input_still_passes_through`, `live_changes::a_smoothed_parameter_glides_from_its_frame`.
 - [x] Amplifier above level 1 is linear in both responses, and the exponential curve meets the line at 1 with no step. Tests: `above_level_1_both_responses_are_linear`, `the_exponential_curve_meets_the_line_at_1_with_no_step`.
 - [x] Add, Subtract, Multiply, and Divide run `a` and `b` per channel: a stereo cable keeps its sides at block sizes 1, 77, and 512. Tests: `math_stereo::a_left_only_stereo_a_keeps_its_sides`, `math_stereo::a_stereo_b_keeps_its_sides`.
 - [x] Sample and Hold captures on the same frame at all three block sizes. Slew moves at `rise` and `fall` seconds per 1.0, so a larger jump takes longer at the same speed, and a new module starts at its input. Tests: reference `sample_hold` at block sizes 1, 77, and 512, `rises_and_falls_at_a_constant_rate`, `a_larger_jump_takes_longer_at_the_same_speed`, `starts_at_its_input`.
