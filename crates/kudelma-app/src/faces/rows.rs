@@ -8,15 +8,26 @@ use kudelma_core::{
     Controller, FaceDraw, FaceSpec, MAX_READOUT, ModuleDescriptor, ModuleId, Node, RowsDraw, RowsState,
 };
 
-/// The rows module `id` has grown, or none before it has run.
+/// The rows module `id` has grown, or none before it has run. Its own count
+/// of steps is kept only while an assignment moves it: a setting is known at
+/// once, and the read-out still has the count from before the edit then.
 pub(crate) fn state_now(controller: &Controller, id: ModuleId, draw: &RowsDraw) -> RowsState {
     let mut read = vec![0; draw.words.min(MAX_READOUT)];
     controller.readout(id, &mut read);
-    (draw.rows)(&read)
+    let state = (draw.rows)(&read);
+    let graph = controller.graph();
+    let param = graph.node(id).and_then(|node| node.descriptor.param_index(draw.steps));
+    let moved = graph
+        .assignments()
+        .any(|(_, a)| a.enabled && a.target == id && Some(a.param) == param);
+    RowsState {
+        steps: if moved { state.steps } else { 0 },
+        ..state
+    }
 }
 
-/// How many steps a row has: those the module plays, or its setting before
-/// it has run.
+/// How many steps a row has: those the module plays where it says so, else
+/// its setting ([`state_now`]).
 fn steps(node: &Node, draw: &RowsDraw, state: &RowsState) -> usize {
     if state.steps > 0 {
         return state.steps as usize;
