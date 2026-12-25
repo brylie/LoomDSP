@@ -715,4 +715,6 @@ mod routes;
 pub(crate) mod rows;
 
 #[cfg(test)]
+mod row_fit_tests;
+#[cfg(test)]
 mod tests;

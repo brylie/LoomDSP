@@ -110,7 +110,7 @@ impl StepFollower {
         let follows_bar = matches!(source, StepSource::Phase { follows_bar: true });
         let mut cleared = false;
         let mut silent = false;
-        // Following the bar, the transport rule of Phase Trigger applies:
+        // Following the bar, the transport rule of a phase module's trigger applies:
         // nothing plays while stopped, and a jump enters no step mid-way. The
         // first running frame after either plays only at the very start of a
         // bar; anywhere else it takes its step silently and plays from the
@@ -118,8 +118,8 @@ impl StepFollower {
         if follows_bar {
             let stopped = !transport.playing();
             if stopped || (i == 0 && transport.jumped()) {
-                // The wrap detector keeps this frame's phase, as Clock and
-                // Phase Trigger do, so a bar that starts on the next frame
+                // The wrap detector keeps this frame's phase, as Clock does,
+                // so a bar that starts on the next frame
                 // still fires.
                 self.step = None;
                 cleared = true;

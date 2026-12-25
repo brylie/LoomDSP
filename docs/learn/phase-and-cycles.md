@@ -3,8 +3,8 @@
 What a phase signal is, how Kudelma finds the end of a cycle, and why the obvious ways to do it fail. For musicians and developers who are new to phase-driven patching.
 
 - **Kind:** explainer.
-- **Used by:** [clock and transport specification](../design/clock.md) (Phase Trigger, Clock Divide), [arrangement specification](../design/arrangement.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signal model), [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) (arrangement from phase).
-- **Code:** `kudelma_core::signal::WrapDetector`, `core.phase.generator`, `core.phase.trigger`.
+- **Used by:** [clock and transport specification](../design/clock.md) (the trigger of a phase module, Clock Divide), [arrangement specification](../design/arrangement.md), [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signal model), [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) (arrangement from phase).
+- **Code:** `kudelma_core::signal::WrapDetector`, `core.phase.generator`.
 
 ## What a phase is
 
@@ -108,7 +108,7 @@ To fire when the phase passes a position *p*, shift the phase by *-p* and then l
 
 Example with *p* = 0.3. A scrub moves from 0.29 to 0.31. After shifting by -0.3 (and wrapping into 0 to 1), it moves from 0.99 to 0.01. That is a jump of 0.98, so it fires. It works in both directions, and for phases that never go all the way around.
 
-So a "crossing detector" is not a new idea. It is a phase shift followed by Phase Trigger.
+So a "crossing detector" is not a new idea. It is a phase shift, and the shifted phase's wrap. Phase Shift has a Trigger that fires there.
 
 ### Turnarounds: look upstream
 
@@ -116,8 +116,8 @@ A ping-pong phase turns around at the ends. A turnaround is not a jump, so the w
 
 The answer is to look at what *makes* the ping-pong. A mirror is driven by an ordinary sawtooth phase. Its output turns around at the bottom when the input wraps, and at the top when the input passes 0.5. So:
 
-- Phase Trigger on the mirror's **input** marks the bottom turnaround.
-- A shift by 0.5, then Phase Trigger, on the input marks the top one.
+- A wrap of the mirror's **input** marks the bottom turnaround. Phase Mirror's Trigger fires there.
+- A wrap of the input shifted by 0.5 marks the top one. Phase Shift's Trigger fires there.
 
 In a phase-driven patch there is almost always a plain wrapping phase upstream. Take events from it, not from the shaped output.
 
@@ -130,11 +130,11 @@ A phase moves at one speed from 0 to 1. Bend it, and the same cycle has a fast p
 | Bend | One end is slow, the other is fast | Make a pattern rush or drag across a bar |
 | S-curve | The middle is fast and the ends slow, or the other way | Ease a sweep in and out |
 | Skew | The first half is longer than the second, or the other way | Swing two steps |
-| Mirror | Up, then back | Play a pattern or a clip forward, then backward |
+| Mirror | Up, then back. Its Turn says where in the cycle it turns, so at one end it only runs backward | Play a pattern or a clip forward, then backward, or only backward |
 
 Three rules keep a bent phase a phase:
 
-- **It starts at 0 and ends at 1, and only rises.** Then the cycles still line up, and a Phase Trigger after it fires at the same moment. A curve that went down for a moment would play a piece backward. Mirror does that on purpose, so it does not wrap at all.
+- **It starts at 0 and ends at 1, and only rises.** Then the cycles still line up, and a trigger from its wrap fires at the same moment. A curve that went down for a moment would play a piece backward. Mirror does that on purpose, so it does not wrap at all.
 - **It never gets too steep.** The wrap rule asks for a jump of more than half a cycle. Where a curve runs 100 times as fast as its input, two samples in the middle of the cycle can be that far apart, and the jump at the end can be shorter than that. So our curves stop at 8 times.
 - **It never reaches 1.** The place 1 is the place 0. A value just below 1 can round up to 1, so a reader would be at the wrong end of the cycle for a sample. Our curves hold the last number below 1 instead.
 
@@ -148,13 +148,13 @@ Musicians do not play one fixed ratio. Measurements of jazz drummers found ratio
 
 Swing is about pairs, so it needs a rule for where a pair starts. Count from each bar line: the first two steps of the bar are a pair, then the next two. When a bar holds an odd number of steps, as 3/4 holds three quarter notes, the last one has no partner in the bar, and it plays straight. So every bar line stays where it was, and swing never drags a downbeat late.
 
-A swung phase is still a phase: within a pair, it only rises, and each step still runs from 0 to 1. A Phase Trigger after it fires on each swung step, and an envelope on its gate plays late in the same way.
+A swung phase is still a phase: within a pair, it only rises, and each step still runs from 0 to 1. A trigger from its wrap fires on each swung step, and an envelope on its gate plays late in the same way.
 
 ## Restarting and spreading a cycle
 
 Two things players often want from an LFO are about where its cycle starts, not about its shape.
 
-**Restarting.** A free LFO runs on its own, so each note meets the wave at a different place. A rising gate on the LFO's `reset` input sets its phase back to 0 on that frame, so every note starts the wave from the same place. This is retrigger, or key sync. An LFO that follows the bar, or a phase on a cable, restarts too. The phase it follows belongs to someone else, so the LFO does not move it: it only remembers where the phase was at the reset, and counts its own cycle from there. The wave starts on the note and still goes at the tempo. When the song returns to bar 1, an LFO that follows the bar is in line with it again. To restart a phase for several modules at once, put Phase Reset in its path. In a polyphonic patch each voice has its own LFO and its own gate, so each voice restarts on its own note.
+**Restarting.** A free LFO runs on its own, so each note meets the wave at a different place. A rising gate on the LFO's `reset` input sets its phase back to 0 on that frame, so every note starts the wave from the same place. This is retrigger, or key sync. An LFO that follows the bar, or a phase on a cable, restarts too. The phase it follows belongs to someone else, so the LFO does not move it: it only remembers where the phase was at the reset, and counts its own cycle from there. The wave starts on the note and still goes at the tempo. When the song returns to bar 1, an LFO that follows the bar is in line with it again. To restart a phase for several modules at once, put the Phase module in its path, and cable the gate to its Reset. In a polyphonic patch each voice has its own LFO and its own gate, so each voice restarts on its own note.
 
 **Spreading.** Several copies of one wave, each a fixed part of a cycle ahead of the one before, give a chorus of LFOs: four voices that swell one after another, or a stereo field that turns. A phase makes this a sum. Take one phase, add an offset in cycles, and wrap: the copy reads the same wave, that much ahead. Phase Shift does the adding.
 
@@ -178,20 +178,22 @@ So Kudelma rounds a count **up**, to the smallest `f32` that is not below the tr
 
 ## Who should report the end of a cycle
 
-The module that *makes* the motion knows best when its cycle ends. A looper knows when it has played its length; an LFO knows its own cycle. Such modules should have their own end trigger, as the Maths has its EOC output, and they use the same rule inside (`WrapDetector`), so they agree with Phase Trigger.
+The module that *makes* the motion knows best when its cycle ends. A looper knows when it has played its length; an LFO knows its own cycle. Such modules should have their own end trigger, as the Maths has its EOC output, and they use the same rule inside (`WrapDetector`), so they all agree on where a cycle ends.
 
-Phase Trigger is the general tool for every other phase: one you made yourself, bent, scaled, or received from another module.
+The modules that make or change a phase have a Trigger for the same reason. For any other phase, such as one you made yourself or a place in a sound file, patch it into the Phase module and take its Trigger.
+
+Such a trigger answers the phase, not the player. If you turn a phase shift's knob while the phase stands still, the output moves past the start of its cycle, but nothing has gone round. So the module compares where the *input* was and where it is now, both with the same knob setting, and fires only for that.
 
 ## From triggers to a phase
 
 A drum machine, or a pulse from another module, gives a clock as triggers only. A trigger says "now", and nothing about the time between. To play four hits for each trigger, you need to know how long the gap is.
 
-Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Scale, or fire from it with Phase Trigger.
+Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Scale, and take the Trigger beside the phase.
 
 The guess can be wrong, because nobody knows the next gap yet:
 
 - **The trigger is late.** The phase waits just below 1. Wrapping early would make a hit that the clock never asked for.
-- **The trigger is early.** The phase goes back to 0 from where it is, so the last hits of that gap are skipped. If the clock has doubled its speed, the phase goes back from less than 0.5. That jump is too small to be a wrap, so Phase Trigger does not see that one trigger. Catching up slowly instead would leave the two clocks apart for a while.
+- **The trigger is early.** The phase goes back to 0 from where it is, so the last hits of that gap are skipped. If the clock has doubled its speed, the phase goes back from less than 0.5. That jump is too small to be a wrap, so a module that reads only the phase does not see that one trigger. Clock to Phase's own Trigger reads the clock, so it does. Catching up slowly instead would leave the two clocks apart for a while.
 - **No trigger comes.** After two gaps the clock counts as stopped.
 
 So it needs a steady clock. Add swing after the phase, not before it.
@@ -205,17 +207,16 @@ The event that marks the end of a cycle is a **trigger**. In Kudelma a trigger o
 | Piece | What it does |
 |---|---|
 | `kudelma_dsp::phase::Phasor` | The running phase and its step limit, usable outside a patch. |
-| `core.phase.generator` | Makes a phase at a pitch, with a `Phasor`, to share or to bend. |
+| `core.phase.generator` | Makes a phase at a pitch, with a `Phasor`, to share or to bend. With a cable, follows a phase and restarts its own copy. |
 | `core.osc.sine`, `saw`, `pulse`, `triangle` | Run the same phase from their own pitch while their phase input has no cable ([oscillators](../design/oscillators.md)). |
 | `kudelma_dsp::oscillator` | Shapes from a phase. A function takes the true step, and a struct works it out from the last phase. |
-| `core.phase.trigger` (Phase Trigger) | A trigger on each wrap of its input phase. |
 | `core.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
 | `core.clock.divide` (Clock Divide) | Passes on the first trigger after a reset, then every Nth. |
 | `kudelma_core::signal::WrapDetector` | The wrap rule, shared by every module that marks the end of a cycle. |
 | `kudelma_core::signal::EdgeDetector` | Finds rising edges on trigger and gate inputs. |
-| `core.phase.ratio`, `core.phase.wrap`, `core.phase.reset` | Multiply and divide a phase, wrap or fold a signal into one, and restart one. |
-| `core.phase.shift`, `core.phase.reverse` | Move a phase along its cycle, and run it backward. |
-| `core.phase.warp` (Phase Warp), `core.phase.mirror` (Phase Mirror) | Bend a phase inside its cycle, and run it up and back. |
+| `core.phase.ratio`, `core.phase.wrap` | Multiply and divide a phase, and wrap or fold a signal into one. |
+| `core.phase.shift` | Moves a phase along its cycle. |
+| `core.phase.warp` (Phase Warp), `core.phase.mirror` (Phase Mirror) | Bend a phase inside its cycle, and run it up and back, or only backward. |
 | `kudelma_dsp::phase::warp` | The curves of both, usable outside a patch. |
 
 ## Further reading

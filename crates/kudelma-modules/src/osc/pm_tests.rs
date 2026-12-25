@@ -58,18 +58,7 @@ fn render(descriptor: &ModuleDescriptor, pitch: &[f32], phase: Option<&[f32]>, p
 /// What a Phase module makes from `pitch`: the own phase, bit for bit
 /// (oscillators.md, rule 1).
 fn phase_of(pitch: &[f32]) -> Vec<f32> {
-    let mut module = create(&PHASE, &[], pitch.len());
-    let mut out = vec![0.0; pitch.len()];
-    let reset = vec![0.0; pitch.len()];
-    run(
-        module.as_mut(),
-        RATE,
-        &[pitch, &reset],
-        &[true, false],
-        &mut [&mut out],
-        &[],
-    );
-    out
+    process(&PHASE, &[], &[(input!(PHASE, "pitch"), pitch)], pitch.len())
 }
 
 /// The raw `kudelma_dsp` shape of `descriptor` read at `phases`, as the
@@ -158,9 +147,12 @@ fn process(
         inputs[index] = signal;
         connected[index] = true;
     }
-    let mut out = vec![0.0; frames];
-    run(module.as_mut(), RATE, &inputs, &connected, &mut [&mut out], &[]);
-    out
+    // The first output is the one these tests read. A phase module has a
+    // trigger after it.
+    let mut outs = vec![vec![0.0; frames]; descriptor.outputs.len()];
+    let mut refs: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+    run(module.as_mut(), RATE, &inputs, &connected, &mut refs, &[]);
+    outs.swap_remove(0)
 }
 
 /// The pitch of `hz`, at 0.1 per octave from middle C.
@@ -178,12 +170,12 @@ fn scaled(phase: &[f32], multiply: f32) -> Vec<f32> {
     )
 }
 
-/// Phase Reverse on `phase`.
+/// Phase Mirror on `phase` at a Turn of 0%, where it runs backward.
 fn reversed(phase: &[f32]) -> Vec<f32> {
     process(
-        &phase::REVERSE,
-        &[],
-        &[(input!(phase::REVERSE, "phase"), phase)],
+        &phase::MIRROR,
+        &[(param!(phase::MIRROR, "turn"), 0.0)],
+        &[(input!(phase::MIRROR, "phase"), phase)],
         phase.len(),
     )
 }

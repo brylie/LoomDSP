@@ -1,6 +1,6 @@
 //! Modules that follow the bar while their phase input has no cable: they
 //! hold still while the transport is stopped and start again from bar 1 on a
-//! transport reset, as Phase Trigger does (module audit A-13 and A-25,
+//! transport reset, as a phase module's trigger does (module audit A-13 and A-25,
 //! `docs/research/2026-12-06-module-audit.md`).
 
 use crate::common;

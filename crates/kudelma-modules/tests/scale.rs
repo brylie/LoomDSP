@@ -44,12 +44,12 @@ fn engine() -> EngineParts {
 fn two_keys(parts: &mut EngineParts) -> ModuleId {
     let c = &mut parts.controller;
     let scale = c.add_module(&pitch::SCALE).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     c.set(scale, param!(pitch::SCALE, "scales"), 2.0).unwrap();
     c.set(scale, param!(pitch::SCALE, "root2"), 7.0).unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
         input!(pitch::SCALE, "clock"),
     )

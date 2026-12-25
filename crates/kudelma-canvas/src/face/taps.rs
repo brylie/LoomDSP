@@ -8,6 +8,7 @@
 //! the control buffer, built on change: a taps face takes no part of the
 //! frame budget (module-faces.md, Drawing).
 
+use super::handle::Outline;
 use super::number_line::{End, head};
 use super::{FaceLayout, HandlePlace};
 use crate::trace::Segment;
@@ -137,7 +138,16 @@ fn tail_colour(style: &Style, bright: f32, along: f32) -> Color {
 /// radius under the plot's top, so the Pre-delay handle sits on the tail's
 /// first point (reverb.md, The taps face).
 fn tail_at(layout: &FaceLayout, x: f32, level: f32) -> Point {
-    let top = handle_centre(layout, HandlePlace { x, y: 1.0, shown: true }).y;
+    let top = handle_centre(
+        layout,
+        HandlePlace {
+            x,
+            y: 1.0,
+            shown: true,
+            lifted: false,
+        },
+    )
+    .y;
     let axis = axis_y(layout);
     Point::new(layout.at(x, 0.0).x, axis - (axis - top) * level.clamp(0.0, 1.0))
 }
@@ -526,23 +536,22 @@ pub(crate) fn handle_mark(
     place: HandlePlace,
     style: &Style,
 ) -> Vec<Shape> {
-    let centre = handle_centre(layout, place);
+    let centre = layout.handle_centre(place);
     let side = super::HANDLE_SIZE;
-    let rect = Rect::new(
-        Point::new(centre.x - side * 0.5, centre.y - side * 0.5),
-        Size::new(side, side),
-    );
-    let mut shapes = vec![if picture.hollow == Some(index) {
-        Shape::new(rect, side * 0.5, Color::TRANSPARENT, style.roles.value, TAPS.ring)
-    } else {
-        Shape::new(
-            rect,
-            side * 0.5,
+    let dot = Outline::dot(layout.handle_rect(place));
+    let mut shapes: Vec<Shape> = super::handle::tie(layout, place, style).into_iter().collect();
+    if picture.hollow == Some(index) {
+        shapes.push(dot.gap(style.surfaces.face_well, style));
+        shapes.push(Shape::new(
+            dot.rect,
+            dot.radius,
+            Color::TRANSPARENT,
             style.roles.value,
-            style.canvas.controls.handle_edge,
-            style.canvas.controls.handle_edge_width,
-        )
-    }];
+            TAPS.ring,
+        ));
+    } else {
+        shapes.extend(dot.mark(style.surfaces.face_well, style));
+    }
     if let Some(end) = picture.past.get(index).copied().flatten() {
         let direction = match end {
             End::Low => -1.0,

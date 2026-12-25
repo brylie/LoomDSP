@@ -22,8 +22,9 @@ impl Hierarchy {
             hierarchy.note_flat(&flat);
         }
         hierarchy.give_mark_keys();
+        hierarchy.set_held_widgets_aside(graph);
         hierarchy.refresh_surfaces(graph);
-        hierarchy.note_panels();
+        hierarchy.note_panels(graph);
         Ok(hierarchy)
     }
 
@@ -38,8 +39,9 @@ impl Hierarchy {
         let mut hierarchy = Self::read_patch(patch, graph, ids, registry)?;
         hierarchy.note_flat(flat);
         hierarchy.give_mark_keys();
+        hierarchy.set_held_widgets_aside(graph);
         hierarchy.refresh_surfaces(graph);
-        hierarchy.note_panels();
+        hierarchy.note_panels(graph);
         Ok(hierarchy)
     }
 

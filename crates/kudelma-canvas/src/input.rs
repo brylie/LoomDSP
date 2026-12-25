@@ -1624,6 +1624,8 @@ enum Interaction {
         module: u32,
         /// The face's widget index.
         widget: usize,
+        /// The handle, by its place in the face's handles.
+        handle: usize,
         /// Where the pointer was on screen at the last move.
         last: Point,
         /// Each axis's twin, the piece of it the axis moves, and its

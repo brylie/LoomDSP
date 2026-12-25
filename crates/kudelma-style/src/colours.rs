@@ -163,6 +163,12 @@ impl Style {
         with_alpha(self.surfaces.tile, self.canvas.veil)
     }
 
+    /// The glow of a handle under the pointer: the value colour at
+    /// `faces.handle.glow_alpha` (module-faces.md, The look of a handle).
+    pub const fn handle_glow(&self) -> Color {
+        with_alpha(self.roles.value, self.faces.handle.glow_alpha)
+    }
+
     /// Phase Wrap and Fold's 0 to 1 zone: the Phase colour at
     /// `faces.line.zone_alpha` (G22).
     pub const fn face_zone(&self) -> Color {

@@ -100,15 +100,15 @@ Hard sync restarts an oscillator's own phase each time another phase, the master
 |---|---|---|---|---|
 | Input | `sync` | phase | 0, never syncs | Each wrap of this phase restarts the own phase at the moment the wrap fell. |
 
-Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, the Buffer Reader, and Phase do not: the LFO and the Buffer Reader restart their own phase from a trigger, and Phase Reset restarts any phase.
+Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, the Buffer Reader, and Phase do not: the LFO and the Buffer Reader restart their own phase from a trigger, and [the Phase module](#the-phase-module) restarts a copy of any phase.
 
 18. **`sync` takes a phase, not a trigger.** Patch a Phase module's output, the master, into it. A wrap is a jump of more than half a cycle from one frame to the next, in either direction, as `WrapDetector` finds every wrap in Kudelma. *Why a phase:* a phase tells where inside the sample the master wrapped (`edge_fraction`), and the band limit needs that share. A trigger tells only the sample, and an edge rounded to a whole sample makes the period wobble by up to a sample, which is heard as roughness on a high note. A gate patched here syncs only where it falls by more than half, so it does not do what it seems to: the help says so.
 19. **A `sync` that never wraps changes nothing, bit for bit.** Unpatched, `sync` reads 0, and a cable at 0, or at any phase that holds still, plays the same as no cable (ADR-0043). The oscillator runs its usual code until the master first wraps. *Why:* existing patches sound the same, an unpatched `sync` costs almost nothing, and an input's normal must sound like a cable carrying it.
-20. **`sync` restarts the own phase only.** While a `phase` cable is in, `sync` does nothing, and the help says so. *Why:* a phase from a cable belongs to its source, as the LFO restarts only its own phase ([phase and cycles](../learn/phase-and-cycles.md)). To sync a shared phase, put Phase Reset in its path; that restart is not band-limited.
+20. **`sync` restarts the own phase only.** While a `phase` cable is in, `sync` does nothing, and the help says so. *Why:* a phase from a cable belongs to its source, as the LFO restarts only its own phase ([phase and cycles](../learn/phase-and-cycles.md)). To sync a shared phase, put a Phase module in its path; that restart is not band-limited.
 21. **A synced wave is made many times per sample and filtered down, and it plays two samples late.** The plain wave runs with its restart at its own place between the samples, and one low-pass filter takes the whole of it down to the sample rate ([DSP algorithms, hard sync](dsp-algorithms.md#hard-sync)). The filter needs two samples on each side. From the master's first wrap the synced wave fades in over the usual one in 32 samples (0.67 ms at 48 kHz), and fades out the same way when the cable is pulled. The fade moves once per frame, so it is the same at every block size. Until the fade in ends, the usual wave plays on with no restart, so only the filtered wave ever jumps. *Why a fade:* the two waves are two samples apart, so a hard switch would step. *Why so short:* while both play they cancel near 12 kHz. *Why this late:* two samples is Brylie's choice of 2026-12-16 ([ADR-0090](../adr/0090-a-synced-wave-plays-two-samples-late.md)). Two samples are 42 µs at 48 kHz. A synced oscillator mixed with an unsynced copy has a dip near 12 kHz.
 22. **The jump is whatever the wave was doing.** At the restart, the wave jumps from its value at the edge to its value at phase 0, and a Sine or Triangle also changes slope there. The filter treats both alike, so nothing needs to know their size. *Why:* a sync jump is not a fixed size, unlike a wrap.
 23. **An own phase running backward restarts towards the end of its cycle.** A negative pitch runs the phase backward; after a restart it leaves 0 downward, so it reads the wave just below 1. *Why:* the same restart, read in the direction the phase moves.
-24. **A master that falls syncs as one that rises.** A falling master wraps when it passes 0, and the share since is `(1 - now) / step`. *Why:* Phase Reverse and a negative pitch make a falling phase, and the sync must still land on the wrap.
+24. **A master that falls syncs as one that rises.** A falling master wraps when it passes 0, and the share since is `(1 - now) / step`. *Why:* Phase Mirror at a Turn of 0% makes a falling phase, and the sync must still land on the wrap.
 25. **The restart lands on the master's wrap whatever the block size.** The edge, the phase, and the switch to sync are worked out per frame. *Why:* hard rule 2.
 26. **Wavetable takes the same input once it is built,** reading its table in place of a shape. *Why:* one rule for every oscillator. The algorithm takes any wave read from a phase (`Wave`), so this is one line in the module.
 27. **Under sync, `phase_mod` still moves the read.** The own phase restarts at 0, and the wave is read at that phase plus `phase_mod`, as without sync (rule 10). So the restart lands where `phase_mod` puts the read, and the wave's own edges fall where the read phase meets them, moving at the own step plus the change in `phase_mod`, as without sync (rule 7). Agreed with the navigator, 2026-12-13. *Why:* FM under sync stays band-limited, and patching `sync` does not change what `phase_mod` means.
@@ -125,13 +125,28 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 
 | | |
 |---|---|
-| Inputs | `pitch` (pitch, default 0, middle C), `reset` (trigger, default 0) |
-| Output | `phase` |
+| Inputs | `pitch` (pitch, default 0, middle C), `phase` (phase, default **own phase**), `reset` (trigger, default 0) |
+| Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
 | Parameters | `tune` and `octave`, as on an oscillator |
 
 1. **It keeps its pitch input, with `tune` and `octave`.** *Why:* what it shares it shares between oscillators, and they are tuned by pitch. One cable from a note then tunes every shape that reads it. Nothing needs to be patched: it runs at middle C with no cable, so it is a phase source as [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) describes one, which needs no input.
 2. **It has no rate in Hz.** *Why:* a mode would give one module two sets of controls, and the LFO already has one in Hz.
 3. **The LFO's free phase stays the LFO's**, while its `phase` input is unplugged; a cable drives it in either mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). *Why:* the LFO is set in Hz because a slow rate is heard as a speed, not as a pitch, and its wave and phase belong together. Its `phase` output gives that phase to anything.
+
+### A cable in its phase input
+
+With a cable in `phase`, the module follows that phase, and `reset` restarts only this copy. So one phase can start again for one sound while the others that read it go on.
+
+- **Its speed next to the source is the pitch it would play, over middle C's:** `2^octave × 2^(tune / 12 + pitch / 0.1)`. With all three at 0 the speeds are the same. One octave up is twice the source's speed.
+- **Reset puts the output at 0 on that frame,** and it goes on from there. The source, and everything else that reads it, does not move. A reset that is high on the first frame counts. *Why:* the module changes where a cycle starts, for its own readers only.
+- **It listens to its pitch under a cable, and an oscillator does not.** *Why:* an oscillator with a cable reads its wave at the place the cable gives, and a second speed would pull it off that place. This module's whole job is where a cycle starts and how fast it runs.
+- **At the same speed** the output is `fract(input − offset)`, worked out from the input on each frame, never added up. The offset is 0 when the cable goes in, so the phase passes through bit for bit until the first reset, and never drifts.
+- **Turned up by Octave alone,** with Tune and the pitch at exactly 0, the speed `s` is 2, 4, 8, and so on, and the output is `fract(s × input − offset)`. So it meets the source on each of its cycles for as long as it plays. *Why only Octave:* a pitch cable of 0.1 is not exactly one octave in `f32`, so it gives a speed a hair off 2, and drifts slowly.
+- **At any other speed** it adds `s` times the input's movement on each frame, the shorter way round, in `f64`, and at most 0.49 of a cycle, the limit an own phase has. It then meets the source again only by chance, or on a reset. For a locked ratio such as 3 to 2, or a cycle over several bars, use Phase Scale.
+- **A turned knob makes no jump.** When the speed changes, the output goes on from where it is. *The cost:* an octave turned up in the middle of a bar stays off the bar line until the next reset. *Why:* a jump clicks in every sound that reads the phase. A patch that opens with the octave set starts in line.
+- **Plugging and pulling.** A cable that goes in takes over at its own place, and that fires no trigger unless the source is at exactly 0. When it is pulled, the phase runs on from where it is, at its own pitch. A voice past a narrower cable counts as unplugged.
+- **A phase that is not finite** gives 0. A reset on that frame does nothing, since there is no place to restart from.
+- **To restart a phase of the bar,** patch Transport's bar phase into `phase` and a trigger into `reset`. *Why the extra cable:* with no cable the module runs by itself.
 
 | To get a phase at | Use |
 |---|---|
@@ -140,6 +155,7 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 | a note length | Clock |
 | the bar or the beat | Transport, or no cable at all on an input that follows the bar |
 | the speed of triggers from elsewhere | Clock to Phase |
+| the speed of another phase, with a start of its own | Phase, with that phase in its `phase` input |
 
 ## Chaotic source
 
@@ -193,13 +209,16 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 - [x] The help pages show `own phase` as the phase input's default, and Tune and Octave on each oscillator.
 - [x] Every example patch where a Phase module fed only one oscillator now patches the pitch into the oscillator, and its reference render does not change.
 - [x] The Phase module's description and help page say when to use it, and which module to use instead for each other kind of phase ([The Phase module](#the-phase-module)).
+- [x] With a cable in its `phase` and pitch, Tune, and Octave at 0, the Phase module's output is the source less its place at the last reset, bit for bit, with resets on many frames and on the first, and a source that rises, falls, jumps, is outside 0 to 1, or is not finite (`a_followed_phase_restarts_bit_for_bit`).
+- [x] At Octave 1 and 2, its output is 0 on each frame where the source is, after 10,000 cycles (`octaves_stay_locked`).
+- [x] A change of its speed moves the output by no more than one frame's step, and fires nothing (`a_change_of_speed_makes_no_jump`).
 - [x] Every registered module that declares an own phase moves with no cable and plays differently with a cable of zeros (`tests/own_phase.rs`), so a module that forgets its own phase fails. A voice past a narrower phase bundle runs its own phase too (`narrower_phase_bundles_pad_with_own_phase` in `tests/polyphony.rs`, on the sine), which a module that asks `!io.is_connected` instead of `io.uses_default` gets wrong.
 - [x] With `phase_mod` unplugged, each oscillator's output equals the raw `kudelma_dsp::oscillator` shape fed the same phases, bit for bit, with the own phase and with a phase cable.
 - [x] `mise run reference-report` on main and on the branch match line for line, sample counts and largest differences included.
 - [x] `shift` equals Phase Shift's old expression bit for bit over the wrap edges, negatives, NaN, infinity, and 1e30. Phase Shift's references do not move.
 - [x] A Sine at frame 0 on its own phase reads above 0.9999 with `phase_mod` 0.25, and below -0.9999 with `phase_mod` -0.25.
 - [x] Each oscillator on its own phase with a moving `phase_mod` equals Phase, then Phase Shift with `phase_mod` at its `offset` input, then the same shape on a cable, bit for bit.
-- [x] At f = 220 Hz, Saw, Pulse, and Triangle on their own phase with `phase_mod` from Phase(f) through Phase Scale ×2 (read speed 3f) match the same shape on Phase(f) through Phase Scale ×3, within 1e-4. With `phase_mod` from Phase(f) through Phase Scale ×4 and Phase Reverse (read speed -3f), they match the shape on Phase(f) through Phase Scale ×3 and Phase Reverse.
+- [x] At f = 220 Hz, Saw, Pulse, and Triangle on their own phase with `phase_mod` from Phase(f) through Phase Scale ×2 (read speed 3f) match the same shape on Phase(f) through Phase Scale ×3, within 1e-4. With `phase_mod` from Phase(f) through Phase Scale ×4 and Phase Mirror at a Turn of 0% (read speed -3f), they match the shape on Phase(f) through Phase Scale ×3 and the same Mirror.
 - [x] A Sine keeps its pitch under phase modulation. Fed exact phase cables at 1,200 Hz (carrier) and 300 Hz (modulator), with a `phase_mod` peak of 0.1 (β ≈ 0.628), over a whole number of 160-sample periods, the lines at fc, fc ± fm, and fc ± 2fm match J0, J1, and J2 within 1 % of each (J0 ≈ 0.904, J1 ≈ 0.299, J2 ≈ 0.048).
 - [x] At 48 kHz, with fc 300 Hz and a `phase_mod` peak of 0.3 at fm 1,200 Hz, each sample from the second period on is within 1e-4 of the one 160 before it. The same modulator into `pitch` gives some sample more than 0.1 from the one 160 before it.
 - [x] A DC `phase_mod` of 0.3 on a Sine at 300 Hz gives the same number of upward zero crossings over whole cycles, counted from off frame 0, as no `phase_mod`.
@@ -225,7 +244,7 @@ Sine, Saw, Pulse, and Triangle have it, as input 3, after `phase_mod`. The LFO, 
 - [x] With the pitch moving one octave each way at 2,970 and 6,050 Hz, Sine, Saw, Triangle, and Pulse synced stay within 5 dB of the false tones of the same wave made at 32 times the rate (`a_moving_pitch_adds_no_false_tones_under_sync`).
 - [x] A huge value on `sync` is a real wrap: the extreme-input test checks `sync` stays bounded, with that reason.
 - [x] Reference renders of all four synced to 220 Hz while their own pitch glides match at block sizes 1, 77, and 512 (`tests/reference/*_synced.wav`).
-- [x] The help pages show `sync` on each oscillator, say it plays two samples late, and send a player with a phase cable to Phase Reset. The Sound source role lists `sync`, so a slot swap from Saw to Sine keeps the cable.
+- [x] The help pages show `sync` on each oscillator, say it plays two samples late, and send a player with a phase cable to the Phase module. The Sound source role lists `sync`, so a slot swap from Saw to Sine keeps the cable.
 - [x] The Pulse help page shows how to patch a sub octave and links to Phase Scale, whose example patch is the sub (rule 28).
 - [x] Chaotic source: no Chaos setting of any system is silent at 220 Hz (`no_setting_is_silent`).
 - [x] Chaotic source: with no cable it plays middle C, about 262 upward zero crossings a second, and the default's first harmonic is its loudest.

@@ -125,7 +125,12 @@ pub(crate) fn value(
             && (handle.level || !points.is_empty());
         let [x, value] = (draw.handle)(params, n);
         let y = height(&draw, value);
-        handles.push(HandlePlace { x, y, shown });
+        handles.push(HandlePlace {
+            x,
+            y,
+            shown,
+            lifted: false,
+        });
         if handle.level {
             marks.push(WaveMark::Level);
             // The last level handle stands on the wave's top: a faint guide

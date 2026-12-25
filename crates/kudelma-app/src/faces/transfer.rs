@@ -65,6 +65,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             x: place(input, range),
             y: place(output, range),
             shown,
+            lifted: false,
         });
         if let Some(p) = param.filter(|_| shown) {
             let spec = &d.params[p];

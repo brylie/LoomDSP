@@ -486,7 +486,7 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
         };
         let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), config);
         let c = &mut parts.controller;
-        let trig = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+        let trig = c.add_module(&phase::SCALE).unwrap();
         let add = c.add_module(&math::ADD).unwrap();
         let delay = c.add_module(&time::DELAY).unwrap();
         let feedback = c.add_module(&level::SCALE).unwrap();
@@ -495,13 +495,8 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
         // With the inserted 1-sample unit delay on the return cable, echoes
         // are spaced by `200 + 1 = 201` samples.
         c.set(feedback, param!(level::SCALE, "factor"), 0.5).unwrap();
-        c.connect_ports(
-            trig,
-            output!(phase::PHASE_TRIGGER, "trigger"),
-            add,
-            input!(math::ADD, "a"),
-        )
-        .unwrap();
+        c.connect_ports(trig, output!(phase::SCALE, "trigger"), add, input!(math::ADD, "a"))
+            .unwrap();
         c.connect_ports(add, output!(math::ADD, "out"), delay, input!(time::DELAY, "in"))
             .unwrap();
         c.connect_ports(delay, output!(time::DELAY, "out"), feedback, input!(level::SCALE, "in"))
@@ -524,7 +519,7 @@ fn delay_in_feedback_loop_gets_an_inserted_unit_delay_and_is_block_invariant() {
     assert_eq!(b32, b77, "32 vs 77");
     assert_eq!(b32, b1024, "32 vs 1024");
 
-    // `core.phase.trigger` fires 1.0 on frame 0 (bar start).
+    // The phase trigger fires 1.0 on frame 0 (bar start).
     // First pass through the 200-sample delay line arrives at frame 200 (1.0),
     // second pass after `200 + 1 = 201` samples at frame 401 (0.5),
     // third pass at frame 602 (0.25).
@@ -894,7 +889,7 @@ fn midi_note_runs_unconnected_and_a_noise_source_does_not() {
 }
 
 /// An engine running `max_block`-frame buffers with a Clock at 1/4 on the
-/// left output and a Phase Trigger on the bar phase on the right. The LFO in
+/// left output and a Phase Scale's trigger on the bar phase on the right. The LFO in
 /// synced mode passes the bar phase on, since its phase input follows the
 /// transport. The fade-in has played and the transport has been reset, so
 /// the next frame is bar 1.
@@ -909,27 +904,17 @@ fn clock_against_bar(block: usize) -> EngineParts {
     let clock = c.add_module(&clock::CLOCK).unwrap();
     let lfo = c.add_module(&lfo::LFO).unwrap();
     c.set(lfo, param!(lfo::LFO, "sync"), 1.0).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.connect_ports(clock, output!(clock::CLOCK, "trigger"), join, input!(mix::JOIN, "left"))
         .unwrap();
-    c.connect_ports(
-        lfo,
-        output!(lfo::LFO, "phase"),
-        bar,
-        input!(phase::PHASE_TRIGGER, "phase"),
-    )
-    .unwrap();
-    c.connect_ports(
-        bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
-        join,
-        input!(mix::JOIN, "right"),
-    )
-    .unwrap();
+    c.connect_ports(lfo, output!(lfo::LFO, "phase"), bar, input!(phase::SCALE, "phase"))
+        .unwrap();
+    c.connect_ports(bar, output!(phase::SCALE, "trigger"), join, input!(mix::JOIN, "right"))
+        .unwrap();
     c.commit().unwrap();
     // Play past the fade-in, which runs even with the safety stage off.
     render(&mut parts, 1_024, block, &[]);

@@ -1,7 +1,8 @@
 use super::*;
-use crate::phase::{PHASE_TRIGGER, SCALE};
+use crate::phase::SCALE;
 use kudelma_core::ParamKey;
 use kudelma_core::param;
+use kudelma_core::signal::WrapDetector;
 use kudelma_core::testing::run;
 use kudelma_core::{ModuleConfig, ModuleRole};
 
@@ -146,7 +147,7 @@ fn one_step_wraps_on_every_trigger_after_the_first() {
 }
 
 /// With two steps the phase goes 0, 0.5, 0: never a jump of more than half a
-/// cycle. So neither Phase Trigger nor Phase Scale sees a wrap, and the wrap
+/// cycle. So neither a wrap detector nor Phase Scale sees a wrap, and the wrap
 /// output is the one to use.
 #[test]
 fn two_steps_do_not_look_like_a_wrap() {
@@ -163,17 +164,25 @@ fn two_steps_do_not_look_like_a_wrap() {
             assert!(key.is_of(descriptor));
             module.set_param(key.index(), value);
         }
-        let mut out = vec![0.0; frames];
+        let (mut out, mut trigger) = (vec![0.0; frames], vec![0.0; frames]);
         let connected = vec![true; inputs.len()];
-        run(module.as_mut(), 48_000.0, inputs, &connected, &mut [&mut out], &[]);
+        run(
+            module.as_mut(),
+            48_000.0,
+            inputs,
+            &connected,
+            &mut [&mut out, &mut trigger],
+            &[],
+        );
         out
     };
     let input = pulses(20);
     let silent = vec![0.0; input.len()];
     let (phase, wrap) = count(2.0, &input, &silent);
     assert_eq!(frames(&wrap).len(), 9);
-    let fired = through(&PHASE_TRIGGER, &[&phase], &[]);
-    assert!(frames(&fired[1..]).is_empty(), "{fired:?}");
+    let mut rule = WrapDetector::new();
+    let fired: Vec<bool> = phase.iter().map(|&p| rule.wrapped(p)).collect();
+    assert!(fired[1..].iter().all(|&fired| !fired), "{fired:?}");
     // Divided by 4, a counted wrap would lift the output past 0.125.
     let scaled = through(&SCALE, &[&phase, &silent], &[(param!(SCALE, "divide"), 4.0)]);
     assert!(scaled.iter().all(|&x| x <= 0.125), "{scaled:?}");
