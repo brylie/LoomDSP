@@ -113,7 +113,7 @@ fn mode_problems_are_named() {
         ),
         (
             SubPatch {
-                modules: vec![member(1, "a"), PatchModule::new(2, osc::SAW.kind())],
+                modules: vec![member(1, "a"), PatchModule::new(2, osc::OSCILLATOR.kind())],
                 ..layer()
             },
             "not a sub-patch",

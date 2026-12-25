@@ -14,7 +14,10 @@ fn telemetry_stream_reports_a_watched_meter() {
         .unwrap()
         .load_into(&mut parts.controller)
         .unwrap();
-    let output = parts.controller.output(ModuleId(3), output!(osc::SINE, "out")).unwrap();
+    let output = parts
+        .controller
+        .output(ModuleId(3), output!(osc::OSCILLATOR, "out"))
+        .unwrap();
     let probe = parts.controller.add_probe(output, ProbeKind::Meter).unwrap();
     parts.controller.commit().unwrap();
     let mut left = [0.0; 512];

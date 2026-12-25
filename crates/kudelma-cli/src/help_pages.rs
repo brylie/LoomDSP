@@ -25,7 +25,7 @@ pub const INDEX: &str = "README.md";
 /// How to regenerate the pages, for messages.
 pub const REGENERATE: &str = "mise run help-pages";
 
-/// File name of a module's page: its ID, such as `core.osc.sine.md`.
+/// File name of a module's page: its ID, such as `core.osc.oscillator.md`.
 pub fn file_name(d: &ModuleDescriptor) -> String {
     format!("{}.md", d.id)
 }
@@ -434,6 +434,7 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
         WidgetKind::Range { high, .. } => format!("Range: {} to {}", param(w.bind()), param(high)),
         WidgetKind::Toggle => format!("Toggle: {}", param(w.bind())),
         WidgetKind::Select => format!("Select: {}", param(w.bind())),
+        WidgetKind::TwoWay => format!("Two-way box: {}", param(w.bind())),
         WidgetKind::Button { mode: "", hold } => format!("Button: {} (momentary)", param(hold)),
         WidgetKind::Button { mode, hold } => format!(
             "Button: {} (toggle), {} (momentary), chosen by {}",

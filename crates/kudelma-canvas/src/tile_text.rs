@@ -574,16 +574,25 @@ fn room_in_ring(inner: Rect, radius: f32, (top, bottom): (f32, f32)) -> f32 {
 
 fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<(Point, Align, f32)> {
     match kind {
-        // Room before the text, and after it for the mark.
-        WidgetViewKind::Select { .. } => {
+        // Room before the text, and after it for the mark. A two-way box's
+        // pips reach further left than a list's arrow, centred where it is,
+        // so the text keeps the same gap before them (panel-widgets.md,
+        // Two-way box).
+        WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } => {
             let box_rect = control_box(rect, kind.name_side(), style);
+            let controls = &style.canvas.controls;
+            let pips = 2.0 * controls.two_way_pip + controls.two_way_pip_gap;
+            let wider = match kind {
+                WidgetViewKind::TwoWay { .. } => (pips - controls.arrow[0]).max(0.0),
+                _ => 0.0,
+            };
             Some((
                 Point::new(
-                    box_rect.x + style.canvas.controls.box_text[0],
-                    box_rect.center_y() - style.canvas.controls.box_text_lift,
+                    box_rect.x + controls.box_text[0],
+                    box_rect.center_y() - controls.box_text_lift,
                 ),
                 Align::Left,
-                box_rect.width - style.canvas.controls.box_text.iter().sum::<f32>(),
+                box_rect.width - controls.box_text.iter().sum::<f32>() - wider,
             ))
         }
         WidgetViewKind::Readout { status, .. } => {
@@ -710,7 +719,7 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             }
             // The box, in the row below the caption.
             WidgetViewKind::Number { symbol: Some(_), .. } => rect,
-            WidgetViewKind::Select { .. } | WidgetViewKind::Number { .. } => {
+            WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } | WidgetViewKind::Number { .. } => {
                 control_box(rect, widget.kind.name_side(), style)
             }
             WidgetViewKind::Readout { status, .. } => readout_box(rect, *status, style),
@@ -764,9 +773,10 @@ fn unnamed(widget: &crate::WidgetView, rect: Rect) -> bool {
         WidgetViewKind::Shape { .. } | WidgetViewKind::Curve(_) | WidgetViewKind::XyPad { .. } => true,
         // Its own text says what it is, and its status line what it lacks.
         WidgetViewKind::Readout { status: true, .. } => true,
-        WidgetViewKind::Number { .. } | WidgetViewKind::Select { .. } | WidgetViewKind::Readout { .. } => {
-            rect.height < 2.5 * GRID
-        }
+        WidgetViewKind::Number { .. }
+        | WidgetViewKind::Select { .. }
+        | WidgetViewKind::TwoWay { .. }
+        | WidgetViewKind::Readout { .. } => rect.height < 2.5 * GRID,
         _ => false,
     }
 }
@@ -813,6 +823,7 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         | WidgetViewKind::Light { .. }
         | WidgetViewKind::Number { .. }
         | WidgetViewKind::Select { .. }
+        | WidgetViewKind::TwoWay { .. }
         | WidgetViewKind::Range { vertical: false, .. }
             if kind.name_side() == NameSide::Below =>
         {
@@ -839,7 +850,8 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         | WidgetViewKind::Light { .. }
         | WidgetViewKind::Number { .. }
         | WidgetViewKind::Readout { .. }
-        | WidgetViewKind::Select { .. } => rect.y + GRID * 0.5 - style.canvas.controls.box_caption_lift,
+        | WidgetViewKind::Select { .. }
+        | WidgetViewKind::TwoWay { .. } => rect.y + GRID * 0.5 - style.canvas.controls.box_caption_lift,
         // A step grid of one lane has its lane's name as its caption, in its
         // last row; one of more lanes names them in a column and has none.
         WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => rect.y + rect.height - GRID * 0.5,

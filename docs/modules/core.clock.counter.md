@@ -75,7 +75,7 @@ Patch(
         PatchModule(id: 1, kind: "core.clock.clock@2"),
         PatchModule(id: 2, kind: "core.clock.counter@1", params: {"steps": 4}),
         PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.2}),
-        PatchModule(id: 4, kind: "core.osc.triangle@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Triangle"), params: {"shape": "Triangle"}),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],

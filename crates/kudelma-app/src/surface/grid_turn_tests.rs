@@ -109,7 +109,7 @@ fn a_grid_on_the_front_panel_reads_its_turn() {
         PatchModule(id: 3, kind: "core.route.matrix@1", position: Some((0.0, 0.0))),
     ],
     exposed: [
-        Exposed(name: "Routing", module: 3, grid: "crossings"),
+        Exposed(name: "Routing", module: 3, control: "crossings"),
     ],
 )"#;
     let mut ui = Ui::with_app(app_of(top));

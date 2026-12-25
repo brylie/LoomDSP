@@ -60,7 +60,7 @@ fn a_failed_commit_clears_the_history_and_stops_recording_until_the_graph_is_sen
     // An edit whose commit fails: the graph keeps a change the engine
     // does not have (here a module the engine was never sent).
     begin(&mut edits, &c, &positions);
-    c.add_module(&osc::SINE).unwrap();
+    c.add_module(&osc::OSCILLATOR).unwrap();
     edits.committed(false);
     record(&mut edits, &c, &positions);
     assert_eq!(edits.history.len(), 0, "the history is cleared");

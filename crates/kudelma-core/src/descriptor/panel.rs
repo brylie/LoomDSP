@@ -10,6 +10,7 @@ use super::{
     ParamMapping, ParamSpec, ShownWhen,
 };
 
+mod cases;
 mod closing;
 mod crossings;
 mod curve;
@@ -18,6 +19,7 @@ mod face_draws;
 mod grid;
 mod half;
 mod twins;
+use cases::check_cases;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
@@ -787,6 +789,26 @@ impl Widget {
         }
     }
 
+    /// A two-way box for a whole-number parameter with exactly two named
+    /// values: a click changes to the other (panel-widgets.md, Two-way box).
+    pub const fn two_way(x: u8, y: u8, param: &'static str) -> Self {
+        Self {
+            kind: WidgetKind::TwoWay,
+            x,
+            y,
+            bind: param,
+            caption: None,
+            shown_when: None,
+            width: None,
+            height: None,
+            letter: None,
+            level: false,
+            joined: None,
+            beside: None,
+            driven: None,
+        }
+    }
+
     /// A light for display value `display`.
     pub const fn light(x: u8, y: u8, display: &'static str) -> Self {
         Self {
@@ -1082,15 +1104,6 @@ impl Widget {
         }
     }
 
-    /// Rule squares (panel-widgets.md, Rule squares): one square for each bit
-    /// of `param`, a whole number from 0 to 255. A number on the same panel
-    /// binds `param` too, and is where a name finds it.
-    pub const fn cases(x: u8, y: u8, param: &'static str) -> Self {
-        let mut widget = Self::knob(x, y, param);
-        widget.kind = WidgetKind::Cases;
-        widget
-    }
-
     /// A button that is always momentary: `param` is high while it is held.
     /// It has no mode parameter (its `mode` is empty) and writes `param`
     /// only, which should be transient. The Transport's Reset uses it.
@@ -1301,6 +1314,10 @@ pub enum WidgetKind {
     Toggle,
     /// A compact box that opens a list of named choices.
     Select,
+    /// A box like a select list's for a parameter with exactly two named
+    /// choices: it shows the current one, and a click changes to the other,
+    /// with no list (panel-widgets.md, Two-way box).
+    TwoWay,
     /// A display value as brightness, clamped to 0 to 1.
     Light,
     /// A small ring of a cycle: a display value that counts the step
@@ -1511,7 +1528,11 @@ impl WidgetKind {
     /// True for a control that takes a dropped output as a modulation
     /// assignment (modulation.md, Making an assignment).
     pub const fn takes_modulation(&self) -> bool {
-        self.is_mapped() || matches!(self, Self::Toggle | Self::Select | Self::Crossings { .. })
+        self.is_mapped()
+            || matches!(
+                self,
+                Self::Toggle | Self::Select | Self::TwoWay | Self::Crossings { .. }
+            )
     }
 
     /// True for a display that takes a resized tile's extra size
@@ -1547,7 +1568,7 @@ impl WidgetKind {
             Self::Curve { spec } => spec.size(),
             Self::Toggle | Self::Light => (3, 3),
             Self::Ring { .. } => (2, 2),
-            Self::Select | Self::GridShow | Self::ChordField { .. } => (6, 3),
+            Self::Select | Self::TwoWay | Self::GridShow | Self::ChordField { .. } => (6, 3),
             Self::Button { .. } => (6, 3),
             Self::Keys { .. } => (14, 5),
             Self::Cases => (16, 3),
@@ -1612,6 +1633,7 @@ impl PartialEq for WidgetKind {
             | (Self::Toggle, Self::Toggle)
             | (Self::Select, Self::Select)
             | (Self::Cases, Self::Cases)
+            | (Self::TwoWay, Self::TwoWay)
             | (Self::Light, Self::Light)
             | (Self::Meter, Self::Meter)
             | (Self::Scope, Self::Scope)
@@ -1676,6 +1698,7 @@ impl PartialEq for WidgetKind {
                 | Self::Number { .. }
                 | Self::Toggle
                 | Self::Select
+                | Self::TwoWay
                 | Self::Light
                 | Self::Ring { .. }
                 | Self::Readout { .. }
@@ -2186,8 +2209,15 @@ impl ModuleDescriptor {
             if let Some(driven) = widget.driven {
                 self.check_driven(widget, driven).map_err(|problem| name(&problem))?;
             }
-            if widget.level && !matches!(widget.kind, WidgetKind::Number { .. } | WidgetKind::Select) {
-                return Err(name("only a number or a select list stands level with a grid's cells"));
+            if widget.level
+                && !matches!(
+                    widget.kind,
+                    WidgetKind::Number { .. } | WidgetKind::Select | WidgetKind::TwoWay
+                )
+            {
+                return Err(name(
+                    "only a number, a select list, or a two-way box stands level with a grid's cells",
+                ));
             }
             if let Some(when) = widget.shown_when {
                 if widget.is_control() {
@@ -2281,17 +2311,21 @@ impl ModuleDescriptor {
                             "a select list needs a whole-number parameter with 1 to 128 values",
                         ));
                     }
-                    WidgetKind::Cases if !(integer && param.min == 0.0 && param.max == 255.0) => {
-                        return Err(name("rule squares need a whole-number parameter from 0 to 255"));
-                    }
-                    WidgetKind::Cases
-                        if !(panel.widgets.iter())
-                            .any(|w| matches!(w.kind, WidgetKind::Number { .. }) && w.bind == widget.bind) =>
-                    {
-                        return Err(name("rule squares need a number for the same parameter"));
-                    }
+                    WidgetKind::Cases => check_cases(panel, widget, param).map_err(name)?,
                     WidgetKind::Button { .. } if !(integer && param.min == 0.0 && param.max == 1.0) => {
                         return Err(name("a button needs a whole-number parameter from 0 to 1"));
+                    }
+                    // Two names, both always offered: a click goes to the
+                    // other one, so neither may be held back.
+                    WidgetKind::TwoWay
+                        if !integer
+                            || param.value_count() != 2
+                            || param.options.choices.is_empty()
+                            || !param.left_out_choices().is_empty() =>
+                    {
+                        return Err(name(
+                            "a two-way box needs a whole-number parameter with exactly two names, none held back",
+                        ));
                     }
                     _ => {}
                 }
@@ -2384,6 +2418,10 @@ impl ModuleDescriptor {
                 let least = match widget.kind {
                     WidgetKind::Number { .. } => 3,
                     WidgetKind::Select | WidgetKind::Button { .. } => 4,
+                    // Its two pips take more room than a list's arrow, so a
+                    // short name needs one more unit (panel-widgets.md,
+                    // Two-way box).
+                    WidgetKind::TwoWay => 5,
                     WidgetKind::Toggle if widget.letter.is_some() => 2,
                     // A pan bar on a mixer strip: a short track, as narrow
                     // as the strip (module-faces.md, Levels).
@@ -2431,7 +2469,12 @@ impl ModuleDescriptor {
             // box stands just to its right, as tall, and shows no caption of
             // its own (panel-widgets.md, Joined boxes).
             if widget.joined.is_some() {
-                let boxed = |w: &Widget| matches!(w.kind, WidgetKind::Number { .. } | WidgetKind::Select);
+                let boxed = |w: &Widget| {
+                    matches!(
+                        w.kind,
+                        WidgetKind::Number { .. } | WidgetKind::Select | WidgetKind::TwoWay
+                    )
+                };
                 let size = self.widget_size(widget);
                 let next = panel.widgets.get(i + 1).filter(|next| {
                     boxed(next)
@@ -2548,7 +2591,7 @@ impl ModuleDescriptor {
             if choice {
                 if !widgets
                     .iter()
-                    .any(|w| matches!(w.kind, WidgetKind::Select) && w.bind == param)
+                    .any(|w| matches!(w.kind, WidgetKind::Select | WidgetKind::TwoWay) && w.bind == param)
                 {
                     return Err(format!(
                         "handle on `{param}`: a choice's twin is a select bound to it on the same panel"
@@ -2558,7 +2601,7 @@ impl ModuleDescriptor {
                 // fader, or number on it too would take the select's place.
                 if widgets
                     .iter()
-                    .any(|w| !matches!(w.kind, WidgetKind::Select) && w.is_twin_of(param))
+                    .any(|w| !matches!(w.kind, WidgetKind::Select | WidgetKind::TwoWay) && w.is_twin_of(param))
                 {
                     return Err(format!(
                         "handle on `{param}`: a choice's twin is its select alone; no knob, fader, or number may be bound to it"

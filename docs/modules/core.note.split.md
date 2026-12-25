@@ -51,7 +51,7 @@ Put it after a note source to send some notes one way and the rest another: low 
 - **A note is tested when its gate rises,** on its pitch and its velocity, and keeps its output until the gate falls. A note that glides out of the range while it sounds stays where it went.
 - **Gate** is high for a note inside both ranges, and **Rest** for a note outside either. The pitch and velocity cables go to both sounds unchanged; only the gates differ.
 - **Notes** is the pitch range, in semitones from middle C, and **Velocity** the velocity range. Their defaults pass every note. A turned range reaches the next note. The arrow keys move a range end by about 1.27 semitones, so for an exact note type a whole number in the inspector.
-- Note input gives one bundle per MIDI channel, so to split by channel use one Note input for each.
+- MIDI Note gives one bundle per MIDI channel, so to split by channel use one MIDI Note module for each.
 
 ## Example patch
 
@@ -65,8 +65,8 @@ Patch(
         PatchModule(id: 1, kind: "core.clock.clock@2"),
         PatchModule(id: 2, kind: "core.mod.random@1", params: {"low": -0.1, "high": 0.1}),
         PatchModule(id: 3, kind: "core.note.split@1", params: {"lowest_note": -60, "highest_note": -1}),
-        PatchModule(id: 4, kind: "core.osc.sine@1"),
-        PatchModule(id: 5, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Sine")),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"release": 0.2}),
         PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"release": 0.2}),
         PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.3}),

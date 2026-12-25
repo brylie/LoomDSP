@@ -16,6 +16,8 @@
 
 Build your own instruments and effects by connecting small modules with virtual cables: oscillators, filters, envelopes, logic, and more. Hear every change as you make it. Plug in a MIDI keyboard or controller and play what you built. Then send the patch file to a friend.
 
+It is built for Linux from day one, alongside the Mac, because new sound software often leaves Linux musicians out. Windows support is experimental.
+
 Kudelma is free, with no accounts, no subscriptions, and no paid tiers. The whole thing is open source, so you can see how every module makes its sound, and nobody can take your instruments away.
 
 ## Who it is for
@@ -50,8 +52,8 @@ The goal is bigger than a synth. Kudelma is for **living musical systems**: patc
 | **M2. Encapsulation and polyphony** (done) | Sub-patches, a library of your own parts, polyphony, and swappable parts in slots. |
 | **M2.5. Design system** (done) | One visual style for the app and every module, and the first pictures of what modules do. |
 | **M3. Living systems** (now) | Front panels first. Then loopers, sequencers, scenes, counters, and logic: patches that arrange themselves on stage. |
-| M3.5. Studio and polish | A locked performance mode, presets, and set lists. Pitch, spectral, and other studio modules. |
-| M4. Sharing | Self-contained patch files, a patch library, and a module SDK for community modules. |
+| M3.5. Studio and polish | A locked performance mode, presets, and set lists. The patch library, open inside the app. Pitch, spectral, and other studio modules. |
+| M4. Sharing | Self-contained patch files, and a module SDK for community modules. |
 
 Plugin and standalone export (CLAP, VST3) and a browser version come after M3. They will ship: the roadmap sets when, not whether. See the full [roadmap](docs/product/roadmap.md).
 
@@ -90,7 +92,7 @@ The Windows download is **experimental**: nobody on the project has a Windows co
 
 - **macOS:** open the `.dmg` file. A window shows Kudelma and your Applications folder: drag Kudelma onto Applications, then open it from there. The first time, macOS asks whether to open an app from the internet; choose **Open**.
 - **macOS, unsigned build:** the release notes say whether a release is signed. If it is not, open Kudelma from Applications. macOS refuses to open it the first time; close that message. Open **System Settings**, then **Privacy & Security**, and under **Security** choose **Open Anyway** beside Kudelma. Confirm with **Open Anyway** and your password when macOS asks. You do this once. On macOS 14 or older, right-clicking the app and choosing **Open** also works.
-- **Linux:** unpack the `.tar.gz` file and run `./kudelma-app` in a terminal. Its `README.txt` has the same steps.
+- **Linux:** unpack the `.tar.gz` file, then run `./install.sh` in a terminal in that folder. It adds Kudelma to your applications menu, with no sudo. To start it without installing, run `./kudelma-app`. Its `README.txt` has the same steps.
 - **Windows:** unpack the `.zip` file and double-click `kudelma-app.exe`. The app is not signed yet, so Windows may show **Windows protected your PC**: choose **More info**, then **Run anyway**. If Smart App Control is on, Windows can block the app completely. Please leave your protection on, and wait for a signed build.
 
 Get a patch to start from: the Linux and Windows downloads have them in `patch-library/patches`, and every patch is in the [patch library](https://brylie.github.io/Kudelma/library/). Open `subtractive.ron` from the app. Connect a MIDI keyboard first, or click **Hold note** in the toolbar, then turn the filter's **Cutoff** knob while the note plays. To play chords, open `polysynth.ron`, an 8-voice synth built from primitives, and play a MIDI keyboard. **Hold note** plays one note there, quietly, because the gain leaves room for 8; raise the Amplifier's **Gain** to hear it louder. [Getting started](docs/guide/getting-started.md) walks you through your first patch.

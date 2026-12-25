@@ -60,21 +60,21 @@ Patch(
         PatchModule(id: 7, kind: "core.pitch.quantise@1", position: Some((800.0, 520.0))),
         PatchModule(id: 8, kind: "core.logic.shift-register@1", label: Some("Three steps of one line"), params: {"mode": "Values", "source": "Input"}, position: Some((1180.0, 520.0))),
         // Lead
-        PatchModule(id: 9, kind: "core.osc.sine@1", label: Some("Lead"), position: Some((1680.0, 520.0))),
-        PatchModule(id: 10, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 1.5}, position: Some((1960.0, 520.0))),
+        PatchModule(id: 9, kind: "core.osc.oscillator@1", label: Some("Lead"), position: Some((1680.0, 520.0))),
+        PatchModule(id: 10, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 1.5, "curve": 0.0}, position: Some((1960.0, 520.0))),
         PatchModule(id: 11, kind: "core.level.amplifier@1", params: {"gain": 0.3}, position: Some((2460.0, 520.0))),
         // Answer
-        PatchModule(id: 12, kind: "core.osc.triangle@1", label: Some("Answer"), position: Some((1680.0, 1040.0))),
-        PatchModule(id: 13, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.05, "decay": 2.5}, position: Some((1960.0, 1040.0))),
+        PatchModule(id: 12, kind: "core.osc.oscillator@1", label: Some("Answer"), params: {"shape": "Triangle"}, position: Some((1680.0, 1040.0))),
+        PatchModule(id: 13, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.05, "decay": 2.5, "curve": 0.0}, position: Some((1960.0, 1040.0))),
         PatchModule(id: 14, kind: "core.level.amplifier@1", params: {"gain": 0.25}, position: Some((2460.0, 1040.0))),
         // Low voice: changes note only while its filter is closed
         PatchModule(id: 15, kind: "core.clock.divide@1", params: {"division": 3.0}, position: Some((480.0, 1420.0))),
-        PatchModule(id: 16, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 1.5, "decay": 3.0}, position: Some((800.0, 1420.0))),
+        PatchModule(id: 16, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 1.5, "decay": 3.0, "curve": 0.0}, position: Some((800.0, 1420.0))),
         PatchModule(id: 22, kind: "core.math.constant@1", params: {"value": 0.05}, position: Some((1300.0, 1420.0))),
         PatchModule(id: 23, kind: "core.logic.compare@1", label: Some("Filter closed"), params: {"mode": "Below"}, position: Some((1300.0, 1680.0))),
         PatchModule(id: 17, kind: "core.pitch.quantise@1", label: Some("Low note, held"), params: {"mode": "On trigger"}, position: Some((1700.0, 1420.0))),
         PatchModule(id: 18, kind: "core.pitch.math@1", params: {"octave": -1.0}, position: Some((2040.0, 1420.0))),
-        PatchModule(id: 19, kind: "core.osc.triangle@1", label: Some("Low voice"), position: Some((2480.0, 1420.0))),
+        PatchModule(id: 19, kind: "core.osc.oscillator@1", label: Some("Low voice"), params: {"shape": "Triangle"}, position: Some((2480.0, 1420.0))),
         PatchModule(id: 20, kind: "core.filter.multimode@2", params: {"cutoff": 150.0, "resonance": 0.15}, position: Some((2760.0, 1420.0))),
         PatchModule(id: 21, kind: "core.level.amplifier@1", params: {"gain": 0.18}, position: Some((3060.0, 1420.0))),
         // Listening: the lead's level, and whether it is rising
@@ -85,7 +85,7 @@ Patch(
         // Noise
         PatchModule(id: 28, kind: "core.osc.noise@1", label: Some("Noise voice"), params: {"colour": "Pink", "seed": 2.0}, position: Some((480.0, 1920.0))),
         PatchModule(id: 29, kind: "core.filter.bank@1", params: {"tuning": "Scale", "frequency": 220.0, "bands": 6.0, "resonance": 0.7}, position: Some((780.0, 1920.0))),
-        PatchModule(id: 30, kind: "core.mod.envelope@1", params: {"mode": "AR", "attack": 1.5, "release": 4.0}, position: Some((1300.0, 2000.0))),
+        PatchModule(id: 30, kind: "core.mod.envelope@1", params: {"mode": "AR", "attack": 1.5, "release": 4.0, "curve": 0.0}, position: Some((1300.0, 2000.0))),
         PatchModule(id: 31, kind: "core.level.amplifier@1", params: {"gain": 1.5}, position: Some((1980.0, 1920.0))),
         PatchModule(id: 32, kind: "core.mod.lfo@1", label: Some("Noise drift"), params: {"rate": 0.03}, position: Some((2260.0, 1920.0))),
         PatchModule(id: 33, kind: "core.mod.random@1", label: Some("Run Random"), params: {"low": -1.0, "high": 1.0, "seed": 31.0}, position: Some((480.0, 2120.0))),

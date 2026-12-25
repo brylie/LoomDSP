@@ -429,6 +429,35 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// Space or Enter on the focused control: a toggle or a two-way box
+    /// changes to its other side, a button presses, and a select list
+    /// opens. A held key does not do it again.
+    fn press_focused_control(
+        &self,
+        state: &mut CanvasInput,
+        named: Key,
+        repeat: bool,
+        (module, widget): (u32, usize),
+        out: &mut Reaction,
+    ) {
+        let other_side = if self.position(module, widget) > 0.5 { 0.0 } else { 1.0 };
+        match self.widget_kind(module, widget) {
+            Some(WidgetViewKind::Toggle { .. }) => self.set_control(out, module, widget, other_side),
+            // A repeated key must not press again. The first press is
+            // still held, so key up can release it.
+            Some(WidgetViewKind::Button) if repeat => {}
+            Some(WidgetViewKind::Button) => {
+                self.press_button_key(state, named, module, widget, out);
+            }
+            Some(WidgetViewKind::Select { .. }) if !repeat => self.open_select(state, module, widget),
+            // One press, one change: a held key does not flutter
+            // (panel-widgets.md, Two-way box).
+            Some(WidgetViewKind::TwoWay { .. }) if !repeat => self.set_control(out, module, widget, other_side),
+            // Keep an accidental Space on a focused control away from Run.
+            _ => {}
+        }
+    }
+
     /// Starts a hold for one key. If that key was holding another button, and
     /// nothing else is, that button is released first.
     pub(super) fn press_button_key(
@@ -940,7 +969,11 @@ impl CanvasModel<'_> {
                 // A list reads from top to bottom, so Down is its next choice,
                 // open or closed (panel-widgets.md, Select list).
                 let up = match kind {
-                    Some(WidgetViewKind::Select { .. }) => matches!(named, Key::Down | Key::Right),
+                    // A two-way box reads as a list does: Down or Right is
+                    // its second choice (panel-widgets.md, Two-way box).
+                    Some(WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. }) => {
+                        matches!(named, Key::Down | Key::Right)
+                    }
                     _ => matches!(named, Key::Up | Key::Right),
                 };
                 if matches!(kind, Some(WidgetViewKind::Button)) {
@@ -990,24 +1023,10 @@ impl CanvasModel<'_> {
             }
             named @ (Key::Space | Key::Enter) if !command => {
                 if let Some((module, widget)) = state.focus.control() {
-                    let position = self.position(module, widget);
                     let one_number = self
                         .widget_kind(module, widget)
                         .is_some_and(WidgetViewKind::is_one_number);
-                    match self.widget_kind(module, widget) {
-                        Some(WidgetViewKind::Toggle { .. }) => {
-                            self.set_control(out, module, widget, if position > 0.5 { 0.0 } else { 1.0 })
-                        }
-                        // A repeated key must not press again. The first press is
-                        // still held, so key up can release it.
-                        Some(WidgetViewKind::Button) if repeat => {}
-                        Some(WidgetViewKind::Button) => {
-                            self.press_button_key(state, named, module, widget, out);
-                        }
-                        Some(WidgetViewKind::Select { .. }) if !repeat => self.open_select(state, module, widget),
-                        // Keep an accidental Space on a focused control away from Run.
-                        _ => {}
-                    }
+                    self.press_focused_control(state, named, repeat, (module, widget), out);
                     !(one_number && matches!(named, Key::Enter))
                 } else if named == crate::shortcuts::RUN.key {
                     // Space with nothing focused is the Run shortcut. A

@@ -196,12 +196,13 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 |---|---|
 | Inputs | `a`, `b` (default 0) |
 | Output | `out` |
-| Parameters | `mix`: 0 to 1, default 0.5. `curve`: 0 Equal power (default), 1 Linear |
+| Parameters | `mix`: 0 to 1, default 0.5. `curve`: 0 Equal power, 1 Linear (default) |
 | Panel | A horizontal fader, and a select list for `curve` |
 
 - `mix` 0 is all `a`, 1 is all `b`. A [modulation assignment](modulation.md) can drive `mix`, so there is no `mix` input.
 - **Equal power:** `out = a × cos(mix × π/2) + b × sin(mix × π/2)`. **Linear:** `a × (1 - mix) + b × mix`.
-- *Why equal power by default:* audio from two sources adds in power, so a linear blend dips by 3 dB in the middle. Linear is exact for control signals, which is why it is offered.
+- *Why Linear by default:* most crossfades blend a sound with its own processed copy: a dry sound and an effect, or a tremolo's depth. Two related signals add in amplitude, so Linear keeps their level, and equal power rises by up to 3 dB in the middle. At mix 0 and 1 both laws pass a cable unchanged.
+- *When equal power is right:* two unrelated sounds, or a dry sound and a long echo, add in power, so a linear blend dips by 3 dB in the middle.
 
 ### Clamp `core.level.clamp`
 

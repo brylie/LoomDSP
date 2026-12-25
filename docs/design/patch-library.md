@@ -3,7 +3,7 @@
 A growing set of patches, kept in this repository and published on the project site, that players browse on the web and in the app, open, and save as their own. Each patch has a picture of how it is wired and credit to the people the idea came from.
 
 - **Kind:** living specification.
-- **Status:** Agreed 2026-12-14 (Brylie). M4.
+- **Status:** Agreed 2026-12-14 (Brylie). M3.5.
 - **Decision behind it:** [ADR-0084](../adr/0084-the-patch-library-is-served-as-static-files-from-the-project-site.md) (where the library lives and how it is read), [ADR-0085](../adr/0085-a-patch-credits-where-its-idea-came-from-never-as-author.md) (credit for where an idea came from), [ADR-0088](../adr/0088-each-module-has-an-icon-in-a-file-of-its-own.md) (an icon for each module).
 - **Use case and requirements:** UC7, UC9, FR-SHARE-02, FR-SHARE-04, FR-SHARE-07, FR-SHARE-08, FR-SHARE-09.
 - **Background:** [Licences for shared patches](../learn/patch-licences.md).
@@ -150,12 +150,12 @@ The patch file and the picture are separate files, fetched only when needed.
   "license_terms": {"summary": "…", "url": "https://creativecommons.org/publicdomain/zero/1.0/", "lets_me_change": true, "allows_commercial_use": true},
   "self_playing": true,
   "featured": true,
-  "modules": ["core.io.audio-out@1", "core.osc.sine@1"],
+  "modules": ["core.io.audio-out@1", "core.osc.oscillator@1"],
   "file": "../patches/drifting-drone.ron",
   "bytes": 2310,
   "sha256": "…",
   "picture": "../pictures/drifting-drone.svg",
-  "picture_description": "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Depth and Offset."
+  "picture_description": "6 modules. MIDI Note to Add to Oscillator to Amplifier to Audio Out. Oscillator feeds back to Add through Depth and Offset."
 }
 ```
 
@@ -247,7 +247,7 @@ The site's column of text is 928 px wide. A picture uses the normal column gap w
 
 The same patch always gives the same bytes.
 
-The SVG carries a title (the patch name) and a description in words, from the patch's structure: "6 modules. MIDI Note to Add to Sine to Amplifier to Audio Out. Sine feeds back to Add through Depth and Offset." A loop is said from the module where it starts, so "through" never names the module that feeds back or the one it goes back to: "Osc to Mixer. Mixer feeds back to itself through Filter and Delay."
+The SVG carries a title (the patch name) and a description in words, from the patch's structure: "6 modules. MIDI Note to Add to Oscillator to Amplifier to Audio Out. Oscillator feeds back to Add through Depth and Offset." A loop is said from the module where it starts, so "through" never names the module that feeds back or the one it goes back to: "Osc to Mixer. Mixer feeds back to itself through Filter and Delay."
 
 On the site, the picture has a short text alternative, "How the modules of Drifting drone are connected", and the description is in words on the page under it, folded away, one sentence per line, when it is long. A line says that dashed lines are modulation, when there are any. *Why:* a screen reader does not read the description inside an SVG that a page shows as an image. A picture wider than the page scrolls sideways in its own box, which takes the keyboard focus and has a name, and is never squeezed.
 

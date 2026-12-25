@@ -90,7 +90,7 @@ impl SurfaceMap {
     /// panel, the widget bound to the grid's own name (panels.md, A crossing
     /// grid on a designed panel).
     fn new(exposed: &[Exposed], panel: Option<&DesignedPanel>, grids: &[Option<WidgetKind>]) -> Self {
-        let single = |item: &Exposed| item.grid.is_none() && !item.is_grid();
+        let single = |item: &Exposed| item.grid.is_none() && !item.is_control();
         let draws_grid = |index: usize| grids.get(index).is_some_and(Option::is_some);
         let items: Vec<Option<ItemIndex>> = match panel {
             Some(panel) => {
@@ -207,6 +207,12 @@ impl Hierarchy {
                 continue;
             };
             let grids = self.drawn_grids(graph, path);
+            // One map per definition: every instance of it draws the same
+            // grids, since a grid entry reaches its module the same way in
+            // each. A grid is never reached through a slot, whose part could
+            // differ by instance: the reader refuses a grid on a slot, and
+            // Make slot drops a whole grid (sub-patches.md, Exposing a whole
+            // crossing grid).
             let map = maps
                 .entry(&instance.key)
                 .or_insert_with(|| Arc::new(SurfaceMap::new(&definition.exposed, definition.panel.as_ref(), &grids)));
