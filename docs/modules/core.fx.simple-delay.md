@@ -60,7 +60,7 @@ Patch(
     metadata: Metadata(name: "Echo Delay"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.triangle@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Triangle"), params: {"shape": "Triangle"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.01, "decay": 0.1, "sustain": 0, "release": 0.1}),
         PatchModule(id: 4, kind: "core.level.amplifier@1"),
         PatchModule(id: 5, kind: "core.fx.simple-delay@1", params: {"time": 0.25}),

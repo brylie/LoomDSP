@@ -16,10 +16,10 @@ fn patch(own: &str, part: &str) -> String {
     subpatches: {{
         "voice": SubPatch(
             metadata: Metadata(name: "Voice", authors: ["Lena"], credit_to: [{part}]),
-            modules: [(id: 1, kind: "core.osc.sine@1")],
+            modules: [(id: 1, kind: "core.osc.oscillator@1")],
         ),
     }},
-    modules: [(id: 1, kind: "core.osc.sine@1"), (id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"))],
+    modules: [(id: 1, kind: "core.osc.oscillator@1"), (id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"))],
 )"#
     )
 }

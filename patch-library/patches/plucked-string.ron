@@ -23,6 +23,7 @@ Patch(
             "attack": 0.001,
             "decay": 0.02,
             "mode": "AD",
+            "curve": 0.0,
         }),
         PatchModule(id: 4, kind: "core.osc.noise@1"),
         PatchModule(id: 5, kind: "core.level.amplifier@1", params: {"gain": 0.6}),

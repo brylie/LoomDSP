@@ -717,7 +717,7 @@ Every module belongs to one of eight families. The module browser lists modules 
 
 | Family | Icon | Built-in modules |
 |---|---|---|
-| Sources | A wave | Sine, Saw, Pulse, Triangle, Noise |
+| Sources | A wave | Oscillator, Noise |
 | Filters and effects | A falling curve | Multimode Filter, Ladder, Gentle Filter, EQ, Crossover, Dynamics, Simple Delay, Diffuser |
 | Modulation | A contour | Envelope, LFO, Random, Sample and Hold |
 | Time and rhythm | A ring with a hand | Transport, Clock, Clock Divide, Clock to Phase, Counter, Step Select, Chance, Euclidean Rhythm, Gate Shaper, Phase Generator, Phase Mirror, Phase Ratio, Phase Shift, Phase Warp, Phase Wrap and Fold |
@@ -782,7 +782,7 @@ The other icon tokens: `icons.colour` (`#C5CBD3`), `icons.stroke` (1.5, kind Str
 Every module a player can add has an icon of its own, beside its family's. A slot role, such as `core.role.filter`, is not a module, though it has a help page: a slot shows the icon of the module in it, and an empty slot shows none. So there are fewer icons than help pages. It shows in the [picture of a patch](patch-library.md#the-picture) and nowhere else: tile headers, the module browser, the inspector, and help show the family icon.
 
 - **Our own drawings** (ADR-0018). Each draws what its module does, and no two are the same. A few, such as Sine's, are the same drawing as their family's icon, since the family shows its best-known module. They use the colour of the family icons, `icons.colour`.
-- **One file each:** `crates/kudelma-style/icons/<module ID>.svg`, such as `core.osc.sine.svg`. The ID has no version, so all versions of a module share the icon.
+- **One file each:** `crates/kudelma-style/icons/<module ID>.svg`, such as `core.osc.oscillator.svg`. The ID has no version, so all versions of a module share the icon.
 - **One form.** A file has a 16-unit grid, `0 0` at the top left, and one stroke path, one fill path, or both, as a family icon has. The stroke has round caps and joins, and the fill uses the even-odd rule. A file holds path data only, with no colour of its own, text, style, script, or link:
 
   ```xml

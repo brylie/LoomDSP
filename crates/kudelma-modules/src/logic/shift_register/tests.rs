@@ -47,7 +47,8 @@ fn after_each_clock(out: &[f32]) -> Vec<f32> {
 #[test]
 fn a_fixed_loop_repeats_with_its_length() {
     for length in [1, 3, 8, 16] {
-        let mut module = register(&[(ShiftRegister::LENGTH, length as f32)]);
+        // Change 0 gives the fixed loop; a new register starts at 10%.
+        let mut module = register(&[(ShiftRegister::LENGTH, length as f32), (ShiftRegister::CHANGE, 0.0)]);
         let clock = clocks(1_000);
         let silent = vec![0.0; clock.len()];
         let out = after_each_clock(&play(&mut module, &silent, &clock, &silent)[0]);
@@ -331,7 +332,7 @@ fn an_unknown_parameter_changes_nothing() {
     let stages = module.stages;
     module.set_param(SHIFT_REGISTER.params.len(), 3.0);
     assert_eq!(module.stages, stages);
-    assert_eq!((module.length, module.change, module.seed), (8.0, 0.0, 1));
+    assert_eq!((module.length, module.change, module.seed), (8.0, 0.1, 1));
 }
 
 /// A seed that an assignment moves refills the stages on the frame it

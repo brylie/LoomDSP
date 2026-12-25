@@ -768,9 +768,12 @@ fn a_refused_swap_during_a_fade_leaves_everything_in_step() {
     let steps = app.session.edits.history.len();
     let _ = app.send(Message::SwapSlot {
         slot,
-        to: SwapTarget::Module(osc::SINE.kind()),
+        to: SwapTarget::Module(osc::OSCILLATOR.kind()),
     });
-    assert_eq!(app.alerts.status(), "Cannot swap Filter: Sine does not fill Filter");
+    assert_eq!(
+        app.alerts.status(),
+        "Cannot swap Filter: Oscillator does not fill Filter"
+    );
     assert!(
         app.session.hierarchy.fading_slots().is_empty(),
         "the fade was finished first"
@@ -787,7 +790,7 @@ fn a_refused_swap_during_a_fade_leaves_everything_in_step() {
             .controller
             .graph()
             .nodes()
-            .all(|(_, n)| n.descriptor.id != structure::FADE.id && n.descriptor.id != osc::SINE.id)
+            .all(|(_, n)| n.descriptor.id != structure::FADE.id && n.descriptor.id != osc::OSCILLATOR.id)
     );
     assert_eq!(app.session.edits.history.len(), steps, "no step for a refused swap");
     let _ = app.send(Message::SwapSlot {
@@ -1313,7 +1316,7 @@ fn a_slots_sub_patch_part_has_no_tile_of_its_own() {
 /// knows none of the newer one's ids.
 #[test]
 fn slot_steps_in_a_row_come_back() {
-    let sine = "Patch(version: 1, modules: [(id: 2, kind: \"core.osc.sine@1\")])";
+    let sine = "Patch(version: 1, modules: [(id: 2, kind: \"core.osc.oscillator@1\")])";
     for sub_patch in [false, true] {
         let mut app = if sub_patch { app_with(COMB_SLOT) } else { app_of(sine) };
         let (slot, kinds) = if sub_patch {
@@ -1322,7 +1325,7 @@ fn slot_steps_in_a_row_come_back() {
             let role = "core.role.source".to_string();
             let _ = app.send(Message::MakeSlot { module: 2, role });
             let slot = app.session.hierarchy.slot_of_part(kudelma_core::ModuleId(2)).unwrap().0;
-            (slot, [&osc::SAW.kind(), &osc::SINE.kind()])
+            (slot, [&osc::ADDITIVE.kind(), &osc::OSCILLATOR.kind()])
         };
         for kind in kinds {
             let to = SwapTarget::Module(kind.to_string());

@@ -58,9 +58,15 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     },
     AllInputException {
         module: env::ENVELOPE.id,
-        inputs: Inputs::Any,
+        inputs: Inputs::Default,
         settings: &[(param!(env::ENVELOPE, "mode"), 0.0)],
-        reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays.",
+        reason: "In ADSR mode, a huge gate is a real rising edge, so the envelope really plays. On busy inputs it recovers at the default curve, 0.5.",
+    },
+    AllInputException {
+        module: env::ENVELOPE.id,
+        inputs: Inputs::Busy,
+        settings: &[(param!(env::ENVELOPE, "loop"), 1.0)],
+        reason: "With Loop on, a huge gate is a real rising edge, and the loop keeps the envelope cycling from it, so on busy inputs it stays a little out of step with the clean render.",
     },
     AllInputException {
         module: env::ENVELOPE.id,

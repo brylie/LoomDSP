@@ -4,7 +4,7 @@ use super::*;
 use crate::faces::tests::one;
 use kudelma_core::{Handle, ModuleDescriptor};
 use kudelma_modules::lfo::LFO;
-use kudelma_modules::osc::{PULSE, SINE};
+use kudelma_modules::osc::OSCILLATOR;
 
 /// `d`'s node with its defaults, and then `params` set.
 fn node(d: &'static ModuleDescriptor, params: &[(&str, f32)]) -> Node {
@@ -58,20 +58,23 @@ fn past_four_notes_the_rest_are_counted() {
 /// note of its own, as while a phase cable drives the wave, names none.
 #[test]
 fn the_notes_come_from_the_voice_reads() {
-    let (widget, face) = face(&SINE);
+    let (widget, face) = face(&OSCILLATOR);
     let readings = voice_readings(widget, &[0.0, 4.0 * SEMITONE]);
-    assert_eq!(notes(ModuleId(1), widget, face, &SINE, &readings), "C4, E4");
+    assert_eq!(notes(ModuleId(1), widget, face, &OSCILLATOR, &readings), "C4, E4");
     let cabled = voice_readings(widget, &[f32::NAN]);
-    assert_eq!(notes(ModuleId(1), widget, face, &SINE, &cabled), "");
-    assert_eq!(notes(ModuleId(1), widget, face, &SINE, &FaceReadings::default()), "");
+    assert_eq!(notes(ModuleId(1), widget, face, &OSCILLATOR, &cabled), "");
+    assert_eq!(
+        notes(ModuleId(1), widget, face, &OSCILLATOR, &FaceReadings::default()),
+        ""
+    );
 }
 
 /// The oscillator's line names the module and its notes; it has no dot.
 #[test]
 fn the_oscillator_says_its_notes_and_stands_still() {
-    let (widget, face) = face(&SINE);
-    let node = node(&SINE, &[]);
-    let value = value(&SINE, face, &node, "C4, E4, G4", None);
+    let (widget, face) = face(&OSCILLATOR);
+    let node = node(&OSCILLATOR, &[]);
+    let value = value(&OSCILLATOR, face, &node, "C4, E4, G4", None);
     assert!(value.line.ends_with("C4, E4, G4."), "{}", value.line);
     let FacePicture::Wave(picture) = &value.picture else {
         panic!("not a wave picture");
@@ -85,8 +88,8 @@ fn the_oscillator_says_its_notes_and_stands_still() {
 /// at the top of the axis.
 #[test]
 fn the_picture_is_one_cycle() {
-    let (_, face) = face(&SINE);
-    let value = value(&SINE, face, &node(&SINE, &[]), "", None);
+    let (_, face) = face(&OSCILLATOR);
+    let value = value(&OSCILLATOR, face, &node(&OSCILLATOR, &[]), "", None);
     let points = &value.curves[0].points;
     assert_eq!(points.len(), POINTS + 1);
     let top = points.iter().max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
@@ -97,9 +100,15 @@ fn the_picture_is_one_cycle() {
 /// The Pulse's Width handle stands on its falling edge and moves sideways.
 #[test]
 fn the_pulse_width_is_a_sideways_handle() {
-    let (_, face) = face(&PULSE);
+    let (_, face) = face(&OSCILLATOR);
     assert_eq!(face.handles, &[Handle::along("width")]);
-    let value = value(&PULSE, face, &node(&PULSE, &[("width", 0.3)]), "", None);
+    let value = value(
+        &OSCILLATOR,
+        face,
+        &node(&OSCILLATOR, &[("shape", 3.0), ("width", 0.3)]),
+        "",
+        None,
+    );
     assert!((value.handles[0].x - 0.3).abs() < 1e-6);
     assert!((value.handles[0].y - 0.5).abs() < 1e-6);
     let FacePicture::Wave(picture) = &value.picture else {
@@ -172,10 +181,10 @@ fn the_lines_say_the_settings_then_the_notes() {
         value(&LFO, lfo, &node(&LFO, &[]), "", None).line,
         "LFO waveform, Sine shape. Rate 1.00 Hz, amount +1.00, offset +0.00, skew +0%."
     );
-    let (_, sine) = face(&SINE);
+    let (_, sine) = face(&OSCILLATOR);
     assert_eq!(
-        value(&SINE, sine, &node(&SINE, &[]), "C4, E4, G4", None).line,
-        "Sine waveform. C4, E4, G4."
+        value(&OSCILLATOR, sine, &node(&OSCILLATOR, &[]), "C4, E4, G4", None).line,
+        "Oscillator waveform, Sine shape. C4, E4, G4."
     );
 }
 

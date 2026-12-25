@@ -18,12 +18,12 @@ const MISSING: &str = "acme.future.router@1";
 /// Matrix a module this build does not have.
 fn fixture(nested: bool, missing: bool) -> String {
     let matrix = if missing { MISSING.to_string() } else { MATRIX.kind() };
-    let sine = kudelma_modules::osc::SINE.kind();
+    let sine = kudelma_modules::osc::OSCILLATOR.kind();
     let voice = format!(
         r#""voice": SubPatch(
             metadata: Metadata(name: "Voice"),
             modules: [PatchModule(id: 3, kind: "{matrix}", position: Some((0.0, 0.0)))],
-            exposed: [Exposed(name: "Routing", module: 3, grid: "crossings")],
+            exposed: [Exposed(name: "Routing", module: 3, control: "crossings")],
         ),"#
     );
     let (part, outer, key) = match nested {
@@ -33,7 +33,7 @@ fn fixture(nested: bool, missing: bool) -> String {
             r#""rack": SubPatch(
             metadata: Metadata(name: "Rack"),
             modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((0.0, 0.0)))],
-            exposed: [Exposed(name: "Mixer", module: 2, grid: "Routing")],
+            exposed: [Exposed(name: "Mixer", module: 2, control: "Routing")],
         ),"#
             .to_string(),
             "rack",
@@ -73,8 +73,8 @@ fn state(app: &App) -> (Vec<Option<SavedValue>>, usize, usize) {
 /// grid: what a grid must behave as.
 fn single(nested: bool, missing: bool) -> String {
     fixture(nested, missing)
-        .replace(r#"grid: "crossings""#, r#"param: "in1_to_out2""#)
-        .replace(r#"grid: "Routing""#, r#"param: "Routing""#)
+        .replace(r#"control: "crossings""#, r#"param: "in1_to_out2""#)
+        .replace(r#"control: "Routing""#, r#"param: "Routing""#)
         .replace(" in1_to_out2\"", "\"")
 }
 

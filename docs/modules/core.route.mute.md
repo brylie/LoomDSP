@@ -57,7 +57,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Muted by an LFO"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.saw@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"rate": 2.0}),
         PatchModule(id: 3, kind: "core.route.mute@1", params: {"fade_in": 0.1}),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.25}),

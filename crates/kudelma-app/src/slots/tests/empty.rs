@@ -30,7 +30,7 @@ const EMPTY: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice"), position: Some((200.0, 200.0))),
         PatchModule(id: 3, kind: "core.io.audio-out@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
@@ -382,7 +382,7 @@ const STACKED: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
@@ -679,7 +679,7 @@ fn check_removal_wiring(app: &App, slot: u32, what: &str) {
         .collect();
     assert_eq!(fades.len(), 4, "{what}: a fade per copy");
     let sine = controller
-        .output(one_of(app, &osc::SINE), output!(osc::SINE, "out"))
+        .output(one_of(app, &osc::OSCILLATOR), output!(osc::OSCILLATOR, "out"))
         .unwrap();
     let sum = one_of(app, &structure::modes::SUM);
     let inputs: Vec<kudelma_core::InputKey> = structure::modes::SUM.input_keys().collect();
@@ -969,7 +969,7 @@ const TWO_SLOTS: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Two slots"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

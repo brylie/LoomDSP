@@ -21,7 +21,7 @@ The patch loads, the unknown module shows as a placeholder, and saving writes it
 
 ### Which modules are unknown
 
-A module is unknown when its `kind` (`"id@version"`) is not in this build's registry. That includes a known module at a version this build does not have, such as `core.osc.saw@2` when only `@1` exists.
+A module is unknown when its `kind` (`"id@version"`) is not in this build's registry. That includes a known module at a version this build does not have, such as `core.osc.oscillator@2` when only `@1` exists.
 
 | In the patch file | What happens |
 |---|---|
@@ -35,7 +35,7 @@ A module is unknown when its `kind` (`"id@version"`) is not in this build's regi
 - **The tile.** Its title is the module's label if it has one, else its `kind`. Its body shows a question mark and "Unknown module". Its border is dashed. It has no controls, lights, or meters. It is sized to fit its ports, like any tile. *Why a dashed border and a mark:* the tile must look different by shape and text, not only by colour (NFR-UX-03).
 - **The inspector.** It shows the `kind`, then "This version of Kudelma does not have this module. It makes no sound. Its settings are kept and saved." An editable **Label** field changes the tile title. Pressing Enter or **Apply** saves the field as one undo step. An empty field clears the label and restores the kind as the title. Typing before applying is session-only. Below that, the saved parameters, by name, with their numbers as the file has them, are read only. Assignments and MIDI mappings that touch it are listed as for any module.
 - **Sound.** Every output is 0. Inputs are read by nothing. The placeholder is scheduled like any other module, so a feedback loop through it is handled as any loop is.
-- **On load,** the status bar says how many modules are unknown and what to do, for example: **2 modules are not in this version: `core.fx.shimmer@1`, `core.osc.saw@2`. They make no sound. Their settings are kept when you save. A newer Kudelma may have them, or they were renamed.** When some modules share a kind, it counts both: **5 modules of 1 kind are not in this version: `core.fx.shimmer@1`.** With more than three kinds, it names three and says how many more. *Why "or they were renamed":* before the first release a module ID can change (ADR-0075), and a patch saved with the old ID opens with that module unknown. There is no lookup from an old ID to its new one, because that is a migration, which starts with the first release.
+- **On load,** the status bar says how many modules are unknown and what to do, for example: **2 modules are not in this version: `core.fx.shimmer@1`, `core.osc.oscillator@2`. They make no sound. Their settings are kept when you save. A newer Kudelma may have them, or they were renamed.** When some modules share a kind, it counts both: **5 modules of 1 kind are not in this version: `core.fx.shimmer@1`.** With more than three kinds, it names three and says how many more. *Why "or they were renamed":* before the first release a module ID can change (ADR-0075), and a patch saved with the old ID opens with that module unknown. There is no lookup from an old ID to its new one, because that is a migration, which starts with the first release.
 
 ### What the user can do with it
 

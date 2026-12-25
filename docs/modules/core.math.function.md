@@ -58,7 +58,7 @@ Patch(
         PatchModule(id: 3, kind: "core.mod.random@1", params: {"low": -0.1, "high": 0.1}),
         PatchModule(id: 4, kind: "core.math.constant@1", params: {"value": 0.0083333}),
         PatchModule(id: 5, kind: "core.math.function@1", params: {"function": "Round"}),
-        PatchModule(id: 6, kind: "core.osc.saw@1"),
+        PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 7, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.3}),
         PatchModule(id: 8, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 9, kind: "core.io.audio-out@1"),

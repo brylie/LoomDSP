@@ -245,7 +245,7 @@ const VOICE_FILE: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
@@ -471,7 +471,7 @@ fn linked_fingerprints_change_with_an_edit_inside_but_not_with_an_exposed_value(
     assert_ne!(hierarchy.linked_fingerprints(controller.graph(), moved), after_value);
     // And a module added inside.
     let (_, added) = hierarchy.new_module(&inside).unwrap();
-    controller.add_module_with_id(added, &osc::SAW).unwrap();
+    controller.add_module_with_id(added, &osc::OSCILLATOR).unwrap();
     assert_ne!(hierarchy.linked_fingerprints(controller.graph(), layout), after_value);
     // Unlinked, there is nothing to compare.
     assert_eq!(hierarchy.unlink_key("voice").as_deref(), Some("Voice"));

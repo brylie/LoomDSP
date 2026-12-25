@@ -317,12 +317,15 @@ impl<A: App> Panels<'_, A> {
         self.window.set_hint(shown);
     }
 
-    /// Tells the app the focused element changed since it was last told,
-    /// through [`App::focus_moved`], for the next turn. Each change is told
-    /// once; a ring alone is no change.
-    pub(crate) fn report_focus(&mut self) {
-        if let Some(message) = self.focus_report() {
-            self.waker.send(message);
+    /// Asks for a turn when the focused element changed since the app was
+    /// last told, for a move made outside a turn, by a layout or a press.
+    /// That turn tells the app first, through [`App::focus_moved`], before
+    /// any message that waits. So the report never goes on the queue, where
+    /// a background result that came earlier would run before it and find
+    /// the app's copy of the focus behind. A ring alone is no change.
+    pub(crate) fn report_focus(&self) {
+        if self.focused_part() != self.focus.reported {
+            self.waker.nudge();
         }
     }
 

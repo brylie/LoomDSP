@@ -1788,7 +1788,7 @@ fn question_focus(g: &mut Gallery) -> Recording {
     g.ui.app_mut().edit(|app| {
         app.session
             .controller
-            .add_module(&kudelma_modules::osc::SINE)
+            .add_module(&kudelma_modules::osc::OSCILLATOR)
             .expect("a sine added");
         app.commit();
     });

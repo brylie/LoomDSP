@@ -71,7 +71,7 @@ Patch(
         PatchModule(id: 2, kind: "core.pattern.chaos-steps@1", params: {"rate": 4.0, "chaos": 0.6}),
         PatchModule(id: 3, kind: "core.level.depth-offset@1", params: {"depth": 0.2}),
         PatchModule(id: 4, kind: "core.pitch.quantise@1"),
-        PatchModule(id: 5, kind: "core.osc.sine@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.005, "decay": 0.2}),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.3}),
         PatchModule(id: 8, kind: "core.io.audio-out@1"),

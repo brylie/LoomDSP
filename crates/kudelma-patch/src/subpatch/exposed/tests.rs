@@ -40,22 +40,22 @@ fn each_kind_has_its_own_key_in_the_file() {
     }
 }
 
-/// An entry with no key, with two keys, or with a range on a display is
-/// refused, and the message names the item.
+/// An entry with no key, with two keys, with the old `grid` key, or with a
+/// range on a display is refused, and the message names the item.
 #[test]
 fn a_bad_entry_is_refused_by_name() {
     let cases = [
         (
             r#"(name: "Level", module: 3)"#,
-            "exposed item `Level` needs one of `param`, `display`, `output`, and `grid`",
+            "exposed item `Level` needs one of `param`, `display`, `output`, and `control`",
         ),
         (
             r#"(name: "Level", module: 3, param: "gain", display: "level")"#,
-            "exposed item `Level` has more than one of `param`, `display`, `output`, and `grid`",
+            "exposed item `Level` has more than one of `param`, `display`, `output`, and `control`",
         ),
         (
             r#"(name: "Level", module: 3, display: "level", output: "out")"#,
-            "exposed item `Level` has more than one of `param`, `display`, `output`, and `grid`",
+            "exposed item `Level` has more than one of `param`, `display`, `output`, and `control`",
         ),
         (
             r#"(name: "Level", module: 3, display: "level", range: Some((0.0, 1.0)))"#,
@@ -64,6 +64,10 @@ fn a_bad_entry_is_refused_by_name() {
         (
             r#"(name: "Level", module: 3, output: "out", range: Some((0.0, 1.0)))"#,
             "exposed item `Level` is not a parameter, and only a parameter has a range",
+        ),
+        (
+            r#"(name: "Routing", module: 3, grid: "crossings")"#,
+            "exposed item `Routing` uses `grid`, which is now `control`: write `control: \"crossings\"`",
         ),
     ];
     for (text, words) in cases {
