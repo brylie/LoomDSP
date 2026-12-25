@@ -61,14 +61,23 @@ pub(crate) fn lines_words(d: &ModuleDescriptor, lines: &[TraceLine]) -> Vec<Stri
 /// changes too fast to mean anything. Each lane says whether its gate is
 /// high and how many times it rose in the window, or that it did not. A line with no reading
 /// yet says nothing.
-pub(crate) fn live_words(d: &ModuleDescriptor, lines: &[TraceLine], now: &[LineNow]) -> Vec<String> {
+///
+/// A line in `adds` with a value adds a parameter to an input that has a
+/// cable, so it also says what it adds, as "Level 0.80, B plus Threshold
+/// 0.50" (module-faces.md, The time trace).
+pub(crate) fn live_words(
+    d: &ModuleDescriptor,
+    lines: &[TraceLine],
+    now: &[LineNow],
+    adds: &[Option<f32>],
+) -> Vec<String> {
     let port = |from: TraceFrom| match from {
         TraceFrom::Input(name) => d.inputs.iter().find(|p| p.name == name),
         TraceFrom::Output(name) => d.outputs.iter().find(|p| p.name == name),
     };
     let mut values = Vec::new();
     let mut lanes = Vec::new();
-    for (line, now) in lines.iter().zip(now) {
+    for (i, (line, now)) in lines.iter().zip(now).enumerate() {
         let Some(port) = port(line.from) else {
             continue;
         };
@@ -96,6 +105,11 @@ pub(crate) fn live_words(d: &ModuleDescriptor, lines: &[TraceLine], now: &[LineN
             }
         } else if let Some(value) = now.value {
             values.push(format!("{} {}", line_label(line, port.label), said(value, 2)));
+            let added = line.plus.zip(adds.get(i).copied().flatten());
+            if let Some((name, offset)) = added {
+                let label = d.params.iter().find(|p| p.name == name).map_or(name, |p| p.label);
+                values.push(format!("{} plus {label} {}", port.label, said(offset, 2)));
+            }
         }
     }
     let mut words = Vec::new();
@@ -104,6 +118,30 @@ pub(crate) fn live_words(d: &ModuleDescriptor, lines: &[TraceLine], now: &[LineN
     }
     words.extend(lanes);
     words
+}
+
+/// For each line, the set value of the parameter it adds, when the input
+/// it adds it to has a cable (`patched` says, by input index); `None` for
+/// any other line. With no cable the line is the set value alone, which
+/// its own reading already says.
+pub(crate) fn added_by_cable(
+    d: &ModuleDescriptor,
+    lines: &[TraceLine],
+    node: &Node,
+    patched: impl Fn(usize) -> bool,
+) -> Vec<Option<f32>> {
+    lines
+        .iter()
+        .map(|line| {
+            let name = line.plus?;
+            let TraceFrom::Input(input) = line.from else {
+                return None;
+            };
+            let port = d.inputs.iter().position(|p| p.name == input)?;
+            let index = d.params.iter().position(|p| p.name == name)?;
+            patched(port).then(|| node.params.get(index).copied()).flatten()
+        })
+        .collect()
 }
 
 /// The name a line goes by: its port's label, or "Level" for a line that
