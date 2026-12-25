@@ -167,29 +167,51 @@ impl CanvasModel<'_> {
                 ));
                 continue;
             }
-            let mut x = row.x;
-            for piece in pieces {
-                painter.text(&one_line(
-                    piece.label,
-                    label_px,
-                    piece.label_width * zoom,
-                    Align::Left,
-                    to_screen(Point::new(x, y)),
-                    colour,
-                    clip,
-                ));
-                x += piece.label_width + space;
-                painter.text(&one_line(
-                    piece.number,
-                    label_px,
-                    piece.box_width * zoom,
-                    Align::Left,
-                    to_screen(Point::new(x, y)),
-                    colour,
-                    clip,
-                ));
-                x += piece.box_width + gap;
-            }
+            self.paint_readout_row(
+                &pieces,
+                (row.x, y),
+                (space, gap),
+                (label_px, zoom, clip),
+                to_screen,
+                painter,
+            );
+        }
+    }
+
+    /// Lays one row of readouts from `x` along `y`: each label, then its
+    /// number one `space` after it in a box as wide as its widest value,
+    /// and `gap` before the next readout (module-faces.md, rule 8).
+    fn paint_readout_row(
+        &self,
+        pieces: &[Readout<'_>],
+        (mut x, y): (f32, f32),
+        (space, gap): (f32, f32),
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let colour = self.style.canvas.port_label;
+        for piece in pieces {
+            painter.text(&one_line(
+                piece.label,
+                label_px,
+                piece.label_width * zoom,
+                Align::Left,
+                to_screen(Point::new(x, y)),
+                colour,
+                clip,
+            ));
+            x += piece.label_width + space;
+            painter.text(&one_line(
+                piece.number,
+                label_px,
+                piece.box_width * zoom,
+                Align::Left,
+                to_screen(Point::new(x, y)),
+                colour,
+                clip,
+            ));
+            x += piece.box_width + gap;
         }
     }
 }
