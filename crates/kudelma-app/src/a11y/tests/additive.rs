@@ -2,7 +2,7 @@
 //! the whole app (sound-sources.md, Additive oscillator, rules 15 and 16).
 
 use crate::ui_test::Ui;
-use kudelma_canvas::{GridPlace, WidgetViewKind};
+use kudelma_canvas::{GridAttribute, GridEdit, GridPlace, WidgetViewKind};
 use kudelma_ui_core::Point;
 
 /// A window with an Additive at 100% zoom, with these parameters.
@@ -101,12 +101,20 @@ fn the_dashed_wave_follows_a_stroke() {
     refresh(&mut ui);
     let before = dashed(&ui);
     assert!(!before.is_empty(), "Slope is modulated");
-    let (from, to) = (over(&mut ui, 0, 0.0), over(&mut ui, 6, 0.0));
+    let from = over(&mut ui, 0, 0.0);
     let _ = ui.move_to(from);
     let _ = ui.press();
-    let _ = ui.move_to(to);
+    // A move, before the frame after which its bars are sent.
+    let bars = wave(&ui) + 1;
+    let edit = GridEdit::Draw {
+        lane: 0,
+        from: (0, 0.0),
+        to: (6, 0.0),
+    };
+    ui.app_mut().grid_edit(1, bars, &edit, true, GridAttribute::default());
+    assert!(ui.app().session.grid.newest_any().is_some(), "not sent yet");
     let stroke = dashed(&ui);
-    assert_ne!(stroke, before, "the pointer is still down");
+    assert_ne!(stroke, before, "the stroke shows at once");
     refresh(&mut ui);
     assert_eq!(dashed(&ui), stroke, "a frame keeps it");
 }
