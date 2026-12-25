@@ -522,8 +522,8 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/kudelma-canvas/src/face/bells.rs",
-        "UPPER",
-        "the level of a pair's upper mode against its lower: the module's mix, physics",
+        "MALLET",
+        "how strongly the mallet ring shows, from the softest mallet to the hardest: a share of its colour, how the picture reads Hardness",
     ),
     behaviour(
         "crates/kudelma-canvas/src/face/bells.rs",

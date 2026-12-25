@@ -473,6 +473,9 @@ pub struct BodyTone {
     pub level: f32,
     /// For a pair, how many times a second it beats; `None` for one mode.
     pub beat: Option<f32>,
+    /// For a pair, the upper mode's level as a share of the lower's, as the
+    /// module mixes them; 0 for one mode.
+    pub upper: f32,
 }
 
 /// What the bells form reads from its module (module-faces.md, The bells

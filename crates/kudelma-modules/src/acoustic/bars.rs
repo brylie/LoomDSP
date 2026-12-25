@@ -87,6 +87,7 @@ fn bell_tones(params: &[f32]) -> Vec<BodyTone> {
             ratio: tone.ratio,
             level: tone.level,
             beat: tone.beat,
+            upper: tone.upper,
         })
         .collect()
 }

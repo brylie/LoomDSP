@@ -14,12 +14,14 @@ fn tube() -> BellsPicture {
             ratio,
             level,
             beat: None,
+            upper: 0.0,
         })
         .collect();
     tones.extend(pairs.iter().map(|&ratio| BellTone {
         ratio,
         level: 0.5,
         beat: Some(1.5 * ratio.sqrt()),
+        upper: 0.6,
     }));
     BellsPicture {
         tube: true,
@@ -96,14 +98,36 @@ fn every_mode_has_a_stem_that_grows_with_the_swing() {
 /// next tone.
 #[test]
 fn a_pair_stays_short_of_the_next_tone() {
+    let style = kudelma_style::DARK;
+    let layout = layout();
     let picture = tube();
-    let tones = &picture.tones;
-    for (index, tone) in tones.iter().enumerate() {
-        let Some(beat) = tone.beat else { continue };
-        let x = tone_x(tones, tone.ratio);
-        let next = tones.get(index + 1).map_or(ACROSS[1], |next| tone_x(tones, next.ratio));
-        let gap = (GAP_PER_HZ * beat).min(GAP_MOST * (next - x));
-        assert!(gap > 0.0 && x + gap < next, "pair {index}");
+    // Each stem is a line and its dot; the lines' middles, in drawing order:
+    // a tone, then its pair's upper stem.
+    let shapes = stems(&layout, &picture, 1.0, &style);
+    let xs: Vec<f32> = shapes
+        .iter()
+        .step_by(2)
+        .map(|shape| shape.rect()[0] + shape.rect()[2] / 2.0)
+        .collect();
+    let plot = layout.plot;
+    let mut drawn = xs.iter().copied();
+    let mut places = Vec::new();
+    for tone in &picture.tones {
+        let x = drawn.next().expect("a stem for every tone");
+        let upper = tone.beat.map(|_| drawn.next().expect("a pair's upper stem"));
+        places.push((x, upper));
+    }
+    let right = plot.x + plot.width * ACROSS[1];
+    for (index, &(x, upper)) in places.iter().enumerate() {
+        let Some(upper) = upper else { continue };
+        let next = places.get(index + 1).map_or(right, |&(next, _)| next);
+        assert!(upper > x, "pair {index}: the upper stem is to the right");
+        assert!(
+            upper - x <= GAP_MOST * (next - x) + 0.5,
+            "pair {index}: {} of {}",
+            upper - x,
+            next - x
+        );
     }
 }
 

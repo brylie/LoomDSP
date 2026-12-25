@@ -30,8 +30,9 @@ const GAP_PER_HZ: f32 = 0.012;
 const GAP_MOST: f32 = 0.42;
 /// How tall a stem is at rest, as a share of its height at the widest swing.
 const REST: f32 = 0.35;
-/// The upper mode of a pair, as a share of the lower: the module's mix.
-const UPPER: f32 = 0.6;
+/// How strongly the mallet ring shows for the softest mallet, as a share of
+/// its colour; the hardest shows it whole.
+const MALLET: f32 = 0.45;
 /// The slowest beat the line shows one beat of, in hertz: one beat in fits in
 /// its seconds.
 pub const SLOWEST: f32 = 1.0 / SECONDS;
@@ -47,6 +48,9 @@ pub struct BellTone {
     pub level: f32,
     /// For a pair, how many times a second it beats; `None` for one mode.
     pub beat: Option<f32>,
+    /// For a pair, the upper mode's level as a share of the lower's, as the
+    /// module mixes them; 0 for one mode.
+    pub upper: f32,
 }
 
 /// What a bells face draws besides its handle.
@@ -234,7 +238,7 @@ fn body(plot: Rect, picture: &BellsPicture, full: bool, style: &Style, shapes: &
         Point::new(middle + half + reach * angle.cos(), rim + reach * angle.sin())
     };
     if full {
-        let edge = style.surfaces.text_dim.faded(0.45 + 0.55 * hard);
+        let edge = style.surfaces.text_dim.faded(MALLET + (1.0 - MALLET) * hard);
         shapes.push(super::chain::dot(
             touch,
             ring,
@@ -268,7 +272,7 @@ pub(crate) fn stems(layout: &FaceLayout, picture: &BellsPicture, swing: f32, sty
         if let Some(beat) = tone.beat {
             let next = tones.get(index + 1).map_or(ACROSS[1], |next| tone_x(tones, next.ratio));
             let gap = (GAP_PER_HZ * beat).min(GAP_MOST * (next - x));
-            stem(x + gap, tone.level * UPPER);
+            stem(x + gap, tone.level * tone.upper);
         }
     }
     shapes

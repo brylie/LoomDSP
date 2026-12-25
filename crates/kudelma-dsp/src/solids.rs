@@ -121,6 +121,7 @@ impl Instrument {
             ratio: p.ratio_at(hz),
             level: p.level,
             beat: p.pair.then(|| kind.apart(p, beats)),
+            upper: if p.pair { SECOND } else { 0.0 },
         })
     }
 
@@ -230,6 +231,9 @@ pub struct Tone {
     /// For a pair, how far apart its two modes are in hertz, which is how many
     /// times a second they beat; `None` for a single mode.
     pub beat: Option<f32>,
+    /// For a pair, the upper mode's level as a share of the lower's, as the
+    /// solid mixes them; 0 for a single mode.
+    pub upper: f32,
 }
 
 impl Partial {

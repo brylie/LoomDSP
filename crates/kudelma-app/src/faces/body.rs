@@ -158,16 +158,21 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
     }
 }
 
-/// On a bell, how many times a second its slowest pair beats at `live`, the
-/// parameters it plays now, while that differs from the set rate by more than
-/// a thousandth; `None` on any other body, and where the two are one, so no
-/// dashed line shows (module-faces.md, The bells form, The beat).
+/// On a bell, how many times a second its slowest pair beats at the Beats of
+/// `live`, the parameters it plays now, while that differs from the set rate
+/// by more than a thousandth; `None` on any other body, and where the two are
+/// one, so no dashed line shows (module-faces.md, The bells form, The beat).
 pub(crate) fn played_rate(face: &FaceSpec, node: &Node, live: &[f32]) -> Option<f32> {
     let FaceDraw::Body { tones: Some(tones), .. } = face.draws else {
         return None;
     };
+    let beats = node.descriptor.param_index(tones.beats)?;
     let slowest = |params: &[f32]| (tones.tones)(params).iter().find_map(|tone| tone.beat).unwrap_or(0.0);
-    let (set, played) = (slowest(&node.params), slowest(live));
+    // The knobs' values with only Beats as it plays, so a moving Instrument
+    // draws no played line.
+    let mut moved = node.params.clone();
+    moved[beats] = *live.get(beats)?;
+    let (set, played) = (slowest(&node.params), slowest(&moved));
     ((played - set).abs() > 1e-3 * set.max(1.0)).then_some(played)
 }
 
@@ -257,6 +262,7 @@ fn bells(
                     ratio: tone.ratio,
                     level: tone.level / loudest,
                     beat: tone.beat,
+                    upper: tone.upper,
                 })
                 .collect(),
             tick,

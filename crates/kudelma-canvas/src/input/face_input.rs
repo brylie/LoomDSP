@@ -527,6 +527,12 @@ impl CanvasModel<'_> {
             return;
         };
         let now = (pointer.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON);
+        // A move straight up or down leaves the value as it is: the track
+        // is read between its places, so the press's own place may read a
+        // hair off the value.
+        if now == drag.pointer {
+            return;
+        }
         let Some(next) = along_track(track, drag.from + now - drag.pointer) else {
             return;
         };

@@ -399,3 +399,42 @@ fn a_played_line_steps_with_reduced_motion() {
     let slots: Vec<u64> = changes.iter().map(|ms| ms / 250).collect();
     assert!(slots.windows(2).all(|pair| pair[0] < pair[1]), "{changes:?}");
 }
+
+/// The played line goes when its assignment is turned off, and an LFO on
+/// another control than Beats draws none (module-faces.md, The bells form,
+/// The beat).
+#[test]
+fn a_played_line_goes_with_its_assignment() {
+    let (mut app, id, widget) = bells_under_lfo(2.0, false);
+    assert!(played_over(&mut app, (id, widget), 20).iter().any(Option::is_some));
+    let (assignment, _) = app
+        .session
+        .controller
+        .graph()
+        .assignments()
+        .next()
+        .expect("the LFO's assignment");
+    app.session
+        .controller
+        .set_assignment_enabled(assignment, false)
+        .unwrap();
+    app.commit();
+    let after = played_over(&mut app, (id, widget), 20);
+    assert!(after.iter().skip(2).all(Option::is_none), "{after:?}");
+    let (mut ring, id, widget) = bells_lfo_on("ring", 2.0, false);
+    assert!(played_over(&mut ring, (id, widget), 20).iter().all(Option::is_none));
+}
+
+/// A bell's whole spoken line, in the body form's order: the name, the
+/// handle's words, then the live ones (module-faces.md, The bells form).
+#[test]
+fn a_bells_line_says_its_beat_then_how_long_it_rings() {
+    let (mut app, id, widget) = bells_under_lfo(0.0, false);
+    let _ = played_over(&mut app, (id, widget), 8);
+    let line = app.face_line(id.0, widget).expect("the face's line");
+    let beats = line.find("Beats 1.00 Hz.").expect("Beats");
+    let tick = line.find("The note stands where no tone is.").expect("the tick");
+    let rings = line.find("Rings").expect("Rings");
+    assert!(line.starts_with("Bells body, Tubular bells instrument."), "{line}");
+    assert!(beats < tick && tick < rings, "{line}");
+}

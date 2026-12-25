@@ -327,8 +327,9 @@ pub struct FaceValue {
     /// Each handle's track, in handle order: its knob twin's position at
     /// even places across the plot, from the plot's left edge at the first
     /// to its right edge at the last, and infinity where a drag leaves the
-    /// value as it is: not NaN, so two equal tracks compare equal. A drag on a handle with a track sets the value of the place
-    /// the handle is dragged to, so the handle stays under the pointer on an
+    /// value as it is: not NaN, so two equal tracks compare equal. A drag
+    /// on a handle with a track sets the value of the place the handle is
+    /// dragged to, so the handle stays under the pointer on an
     /// axis that is not its knob's, as the bells form's Beats does
     /// (module-faces.md, The bells form). Empty for most faces.
     pub tracks: Vec<Vec<f32>>,
