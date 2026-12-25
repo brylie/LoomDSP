@@ -85,10 +85,12 @@ fn a_loud_drawing_is_drawn_to_fit() {
     assert!(line.contains("Drawn smaller to fit."), "{line}");
 }
 
-/// "Partials in line" is said while Drift is up, and not at the default.
+/// "Partials in line" is said while Drift is up, as it is on a new Additive,
+/// and not with Drift at 0.
 #[test]
 fn the_words_show_while_drift_is_up() {
-    assert!(!drawn(&additive("")).1.contains("Partials in line"));
-    let (_, line) = drawn(&additive(r#""drift": 0.5"#));
+    let (_, line) = drawn(&additive(""));
     assert!(line.contains("Partials in line"), "{line}");
+    let (_, line) = drawn(&additive(r#""drift": 0.0"#));
+    assert!(!line.contains("Partials in line"), "{line}");
 }

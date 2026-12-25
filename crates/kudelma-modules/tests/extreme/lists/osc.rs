@@ -26,6 +26,12 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
 /// The osc set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
+        module: osc::ADDITIVE.id,
+        inputs: Inputs::Busy,
+        settings: &[],
+        reason: DRIFT_MOVES_ON,
+    },
+    AllInputException {
         module: osc::SWEEP.id,
         inputs: Inputs::Busy,
         settings: &[],
@@ -38,6 +44,11 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         reason: MODAL_RINGS,
     },
 ];
+
+/// Why a huge phase leaves the Additive's partials at other offsets.
+const DRIFT_MOVES_ON: &str = "With Drift up, each partial moves by a share of every step of the phase. A huge phase \
+                              makes other steps while it lasts, so the partials come back at other offsets, as an \
+                              oscillator does after a huge pitch. With Drift at 0 the wave recovers.";
 
 /// Why a huge trigger leaves the Swept Sine different from a clean render.
 const SWEEP_RESTARTS: &str = "A huge trigger is a real rising edge, so the sweep really starts again from Start, \

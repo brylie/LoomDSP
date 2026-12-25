@@ -94,7 +94,8 @@ fn rising_crossings(samples: &[f32]) -> usize {
     samples.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count()
 }
 
-/// With nothing patched it plays at once, a saw that peaks near 1.2.
+/// With nothing patched it plays at once, a saw that peaks near 1.2 while its
+/// partials have hardly drifted.
 #[test]
 fn it_plays_with_nothing_patched() {
     let mut m = make(&[]);
@@ -156,6 +157,18 @@ fn the_seed_picks_the_drift() {
     assert_eq!(tone(3.0, 1.0), tone(3.0, 1.0));
     assert_ne!(tone(3.0, 1.0), tone(4.0, 1.0));
     assert_eq!(tone(3.0, 0.0), tone(4.0, 0.0));
+}
+
+/// A new Additive drifts a little, at 0.3, so it is not the still tone. Two
+/// with the same seed play the same bits, and another seed sets them apart.
+#[test]
+fn a_new_additive_drifts() {
+    let tone = |params: &[(ParamKey, f32)]| render(make(params).as_mut(), 48_000, 128, None, None);
+    let new = tone(&[]);
+    assert_eq!(new, tone(&[(param!(ADDITIVE, "drift"), 0.3)]));
+    assert_ne!(new, tone(&[(param!(ADDITIVE, "drift"), 0.0)]));
+    assert_eq!(new, tone(&[]), "the same seed");
+    assert_ne!(new, tone(&[(param!(ADDITIVE, "seed"), 2.0)]), "another seed");
 }
 
 /// A seed is rounded and held to 1 to 65535 on every path, and a value
@@ -259,12 +272,13 @@ fn a_seed_write_restarts_on_the_same_frame_at_any_block_size() {
     assert_ne!(unwritten[2_400..], one[2_400..]);
 }
 
-/// The drawing sets the levels: with only partial 3 drawn full, the tone is
+/// The drawing sets the levels. Drift is 0 on purpose, as a formula is the
+/// measure: with only partial 3 drawn full, the tone is
 /// that sine alone, upside down, at the Saw's first partial's level.
 #[test]
 fn the_drawing_is_the_tone() {
     let phase: Vec<f32> = (0..200).map(|i| i as f32 / 200.0).collect();
-    let mut m = make(&[]);
+    let mut m = make(&[(param!(ADDITIVE, "drift"), 0.0)]);
     let third = drawing(|k| if k == 3 { 1.0 } else { 0.0 });
     let out = render_drawn(m.as_mut(), &third, 200, 64, None, Some(&phase));
     for (p, y) in phase.iter().zip(&out) {
@@ -273,13 +287,14 @@ fn the_drawing_is_the_tone() {
     }
 }
 
-/// A new Additive is the Saw: the two at one pitch differ only by the Saw's
+/// With Drift at 0, set here on purpose, a new Additive is the Saw, which
+/// proves that the sum of partials is right: the two at one pitch differ only by the Saw's
 /// partials above the 64th, so they add as one tone and never cancel. At
 /// 110 Hz those are 65 to 218, whose share of the power is
 /// `(1/64.5 − 1/218.5) / (π²/6)`, so the difference is 0.081 of the Saw,
 /// 22 dB down.
 #[test]
-fn the_default_is_the_saw_module() {
+fn with_no_drift_the_default_is_the_saw_module() {
     let Some(create) = crate::osc::SAW.role.factory() else {
         unreachable!("the Saw plays")
     };
@@ -289,7 +304,13 @@ fn the_default_is_the_saw_module() {
     });
     let frames = 48_000;
     let pitch = vec![kudelma_core::signal::pitch::from_hz(110.0); frames];
-    let additive = render(make(&[]).as_mut(), frames, 512, Some(&pitch), None);
+    let additive = render(
+        make(&[(param!(ADDITIVE, "drift"), 0.0)]).as_mut(),
+        frames,
+        512,
+        Some(&pitch),
+        None,
+    );
     let zeros = vec![0.0; 512];
     let mut plain = vec![0.0; frames];
     for (pitch, out) in pitch.chunks(512).zip(plain.chunks_mut(512)) {
@@ -317,7 +338,7 @@ fn the_default_is_the_saw_module() {
 /// phase cable at three times the pitch plays: the partials that would pass
 /// the top of the band fade out at the speed they are read at (rule 2;
 /// oscillators.md, rule 14). At 660 Hz the 33rd is the first silent one, and
-/// at 220 Hz all 64 play.
+/// at 220 Hz all 64 play. Drift is 0, as the two move the offsets differently.
 #[test]
 fn phase_mod_fades_the_partials_by_the_speed_of_the_read() {
     let frames = 4_800;
@@ -334,7 +355,7 @@ fn phase_mod_fades_the_partials_by_the_speed_of_the_read() {
         let ctx = ProcessContext::new(RATE, frames, &[]).with_data(&data);
         let cabled = [false, true, true, false];
         run_with_context(
-            make(&[]).as_mut(),
+            make(&[(param!(ADDITIVE, "drift"), 0.0)]).as_mut(),
             &ctx,
             &[&zeros, phase, moved_by, &zeros],
             &cabled,
@@ -405,7 +426,13 @@ fn drift_back_at_0_brings_the_still_tone_back() {
     let one = tone(77, false);
     assert_eq!(tone(512, false), one);
     assert_eq!(tone(512, true), one);
-    let still = render(make(&[]).as_mut(), one.len(), 512, None, None);
+    let still = render(
+        make(&[(param!(ADDITIVE, "drift"), 0.0)]).as_mut(),
+        one.len(),
+        512,
+        None,
+        None,
+    );
     assert_ne!(one[60_000..90_000], still[60_000..90_000], "on the way");
     let home = 9_600 + 96_000;
     assert_eq!(one[home..], still[home..], "back in line");

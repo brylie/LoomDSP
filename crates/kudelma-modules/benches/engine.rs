@@ -837,8 +837,8 @@ fn additive_alone(case: AdditiveCase) -> EngineParts {
     parts
 }
 
-/// Benchmarks the Additive at 16 partials and at its default, 64: still,
-/// synced, with Slope moving, and with Drift up, and with eight
+/// Benchmarks the Additive at 16 partials and at its default, 64: as a
+/// new one plays, synced, with Slope moving, and with no Drift, and with eight
 /// voices, so its cost stays near what sound-sources.md
 /// states.
 fn additive(c: &mut Criterion) {
@@ -851,27 +851,21 @@ fn additive(c: &mut Criterion) {
         voices: 1,
         synced: false,
         moving: false,
-        drift: 0.0,
+        drift: 0.3,
     };
     let few = AdditiveCase { partials: 16.0, ..free };
     let moving = AdditiveCase { moving: true, ..free };
-    let both = AdditiveCase { drift: 0.5, ..moving };
     for (label, case) in [
         ("16 partials, free", few),
         ("64 partials, free", free),
         ("16 partials, synced", AdditiveCase { synced: true, ..few }),
         ("64 partials, synced", AdditiveCase { synced: true, ..free }),
         ("64 partials, slope moving", moving),
-        ("64 partials, drifting", AdditiveCase { drift: 0.5, ..free }),
-        ("64 partials, drifting, slope moving", both),
+        ("64 partials, no drift", AdditiveCase { drift: 0.0, ..free }),
         ("eight voices of 64 partials, free", AdditiveCase { voices: 8, ..free }),
         (
             "eight voices of 64 partials, slope moving",
             AdditiveCase { voices: 8, ..moving },
-        ),
-        (
-            "eight voices of 64 partials, drifting, slope moving",
-            AdditiveCase { voices: 8, ..both },
         ),
     ] {
         let mut parts = additive_alone(case);

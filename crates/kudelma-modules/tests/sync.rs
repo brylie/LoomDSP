@@ -43,7 +43,8 @@ const WIDTH: f32 = 0.3;
 enum Played {
     /// One of the four basic shapes.
     Basic(Shape),
-    /// The Additive's default partials, which depend on the speed.
+    /// The Additive's default partials with Drift at 0, which depend on the
+    /// speed.
     Additive,
 }
 
@@ -142,6 +143,16 @@ fn harness(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harn
     harness
 }
 
+/// [`harness`] with the Additive's Drift at 0 on purpose, so that its wave
+/// repeats and can be measured against a naive one.
+fn still(descriptor: &'static ModuleDescriptor, hz: f64, seconds: f64) -> Harness {
+    let harness = harness(descriptor, hz, seconds);
+    if std::ptr::eq(descriptor, &osc::ADDITIVE) {
+        return harness.param(param!(osc::ADDITIVE, "drift"), 0.0);
+    }
+    harness
+}
+
 /// The `out` of `harness`.
 fn render(descriptor: &'static ModuleDescriptor, harness: &Harness) -> Vec<f32> {
     harness.render().output(out(descriptor)).to_vec()
@@ -167,11 +178,12 @@ fn a_sync_that_never_wraps_changes_no_bit() {
 }
 
 /// Synced, the wave repeats at the master's period: 200 Hz is exactly 240
-/// samples, whatever the module's own pitch.
+/// samples, whatever the module's own pitch. The Additive has Drift at 0, as
+/// its partials keep their offsets through a restart (sound-sources.md, rule 7).
 #[test]
 fn the_wave_repeats_at_the_masters_period() {
     for (descriptor, _) in sync_modules() {
-        let synced = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(200.0));
+        let synced = still(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(200.0));
         let wave = render(descriptor, &synced);
         let worst = (480..wave.len() - 240).fold(0.0f32, |worst, n| worst.max((wave[n] - wave[n + 240]).abs()));
         assert!(worst < 1e-3, "{}: cycles differ by up to {worst}", descriptor.id);
@@ -225,8 +237,8 @@ fn a_falling_master_syncs_as_a_rising_one() {
     for (descriptor, shape) in sync_modules() {
         let on_a_sample = if matches!(shape, Played::Additive) { 3e-3 } else { 1e-3 };
         for (master, most) in [(201.3, 1e-4), (200.0, on_a_sample)] {
-            let rising = harness(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(master));
-            let falling = harness(descriptor, 200.0 * RATIO, 0.1).input(
+            let rising = still(descriptor, 200.0 * RATIO, 0.1).input(key(descriptor, "sync"), Signal::phase(master));
+            let falling = still(descriptor, 200.0 * RATIO, 0.1).input(
                 key(descriptor, "sync"),
                 Signal::from_fn(move |n| {
                     let p = (master * n as f64 / RATE).fract();
@@ -307,7 +319,7 @@ fn every_synced_module_has_far_less_aliasing_than_a_naive_one() {
         let masters: &[f64] = if additive { &[MASTER, 221.0] } else { &[MASTER] };
         for &master in masters {
             let hz = f64::from(pitch::to_hz(pitch::from_hz((master * RATIO) as f32)));
-            let synced = harness(descriptor, master * RATIO, 1.0 + SKIP as f64 / RATE)
+            let synced = still(descriptor, master * RATIO, 1.0 + SKIP as f64 / RATE)
                 .input(key(descriptor, "sync"), Signal::phase(master));
             let played = render(descriptor, &synced);
             let second = RATE as usize;
@@ -393,7 +405,7 @@ fn a_moving_pitch_adds_no_false_tones_under_sync() {
             if matches!(shape, Played::Additive) {
                 continue;
             }
-            let synced = harness(descriptor, MASTER * RATIO, frames as f64 / RATE)
+            let synced = still(descriptor, MASTER * RATIO, frames as f64 / RATE)
                 .input(key(descriptor, "pitch"), Signal::from_fn(moving))
                 .input(key(descriptor, "sync"), Signal::phase(MASTER));
             let played = render(descriptor, &synced);
@@ -454,7 +466,7 @@ fn a_synced_wave_with_no_jump_passes_its_peak_only_by_the_ripple_of_a_restart() 
             for ratio in [1.3, 1.5, 2.25, 2.5, 2.7, 3.75, 7.25, 11.25] {
                 for master in [55.0, 220.0, 1_100.0, 4_000.0] {
                     let mut synced =
-                        harness(descriptor, master * ratio, 0.3).input(key(descriptor, "sync"), Signal::phase(master));
+                        still(descriptor, master * ratio, 0.3).input(key(descriptor, "sync"), Signal::phase(master));
                     if matches!(shape, Played::Additive) {
                         synced = synced
                             .param(param!(osc::ADDITIVE, "partials"), partials)
@@ -478,8 +490,8 @@ fn a_synced_wave_with_no_jump_passes_its_peak_only_by_the_ripple_of_a_restart() 
 #[test]
 fn the_first_wrap_puts_no_unfiltered_jump_in_the_output() {
     for (descriptor, _) in sync_modules() {
-        let free = render(descriptor, &harness(descriptor, 523.0, 0.02));
-        let synced = harness(descriptor, 523.0, 0.02).input(key(descriptor, "sync"), Signal::phase(220.0));
+        let free = render(descriptor, &still(descriptor, 523.0, 0.02));
+        let synced = still(descriptor, 523.0, 0.02).input(key(descriptor, "sync"), Signal::phase(220.0));
         let played = render(descriptor, &synced);
         let wrap = (RATE / 220.0).ceil() as usize;
         assert_eq!(played[..=wrap], free[..=wrap], "{}", descriptor.id);
@@ -522,7 +534,7 @@ fn a_one_partial_additive_syncs_as_cleanly_as_sine() {
     const SKIP: usize = 480;
     let descriptor = &osc::ADDITIVE;
     let hz = f64::from(pitch::to_hz(pitch::from_hz((MASTER * RATIO) as f32)));
-    let synced = harness(descriptor, MASTER * RATIO, 1.0 + SKIP as f64 / RATE)
+    let synced = still(descriptor, MASTER * RATIO, 1.0 + SKIP as f64 / RATE)
         .param(param!(osc::ADDITIVE, "partials"), 1.0)
         .input(key(descriptor, "sync"), Signal::phase(MASTER));
     let played = render(descriptor, &synced);

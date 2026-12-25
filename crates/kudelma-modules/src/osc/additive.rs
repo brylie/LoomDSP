@@ -42,8 +42,8 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "The tone. A saw drawing is as loud as the Saw. With many high bars it peaks well above 1, so turn \
-                      it down after the module.",
+        description: "The tone. A saw drawing is as loud as the Saw. With Drift up, or with many high bars, it peaks well \
+                      above 1, so turn it down after the module.",
         default: PortDefault::Value(0.0),
         range: PortRange::Signal,
         channels: Channels::PerChannel,
@@ -100,11 +100,11 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "drift",
             label: "Drift",
-            description: "Lets each partial wander slowly on its own, for a slow shimmer on long, held sounds. \
-                          Repeated notes, as in a bass line, then each start with a different wave.",
+            description: "Lets each partial wander slowly on its own, as a real instrument's do. At 0 the wave \
+                          repeats exactly, and each note starts with the same one.",
             min: 0.0,
             max: 1.0,
-            default: 0.0,
+            default: 0.3,
             unit: "",
             options: ParamOptions::DEFAULT,
         },

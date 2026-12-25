@@ -54,8 +54,8 @@ fn the_picture_follows_what_the_bars_make() {
     assert!((sine[STEPS / 4] + core::f32::consts::FRAC_2_PI).abs() < 1e-5);
 }
 
-/// The words show while Stretch or Drift is up and while the partials glide
-/// back, and at no other time.
+/// The words show while Stretch or Drift is up, as Drift is on a new
+/// Additive, and while the partials glide back, and at no other time.
 #[test]
 fn the_words_show_only_while_the_partials_are_apart() {
     let said = |changed: &[(usize, f32)], apart: f32| {
@@ -69,8 +69,9 @@ fn the_words_show_only_while_the_partials_are_apart() {
             link: None,
         })
     };
-    assert_eq!(said(&[], 0.0), "");
-    assert_eq!(said(&[], 1.0), "Partials in line");
-    assert_eq!(said(&[(Additive::DRIFT, 0.1)], 0.0), "Partials in line");
-    assert_eq!(said(&[(Additive::STRETCH, 0.1)], 0.0), "Partials in line");
+    let still = (Additive::DRIFT, 0.0);
+    assert_eq!(said(&[], 0.0), "Partials in line");
+    assert_eq!(said(&[still], 0.0), "");
+    assert_eq!(said(&[still], 1.0), "Partials in line");
+    assert_eq!(said(&[still, (Additive::STRETCH, 0.1)], 0.0), "Partials in line");
 }
