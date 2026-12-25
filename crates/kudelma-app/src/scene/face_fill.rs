@@ -604,17 +604,26 @@ pub(super) fn modulated(
 pub(super) fn dashed_curve(
     values: &mut PanelValues,
     hierarchy: &Hierarchy,
-    (id, node, index): (ModuleId, &Node, usize),
+    (id, node, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
     (controller, reaches, source): (&Controller, &Reaches, &mut LiveSource<'_>),
     points: impl Fn(&[f32]) -> Vec<[f32; 2]>,
     as_live: bool,
 ) {
     let moved =
         (0..node.params.len()).filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
-    let live = live_shape::live_params(controller, (id, node), moved, source)
-        .map(|live| points(&live))
-        .unwrap_or_default();
-    set_contour_live_shape(values, hierarchy, (id, index), live, as_live);
+    let params = live_shape::live_params(controller, (id, node), moved, source);
+    let live = params.as_deref().map(&points).unwrap_or_default();
+    let cross = params.as_deref().and_then(|params| live_cross(face, params));
+    set_contour_live_shape(values, hierarchy, (id, index), (live, cross), as_live);
+}
+
+/// A transfer face's cross at the `live` values, the ones the module plays,
+/// for the face whose dashed curve they draw; `None` for any other face.
+pub(super) fn live_cross(face: &kudelma_core::FaceSpec, live: &[f32]) -> Option<[f32; 2]> {
+    match face.draws {
+        kudelma_core::FaceDraw::Transfer(draw) => crate::faces::transfer::cross_at(draw, live),
+        _ => None,
+    }
 }
 
 /// Hands a taps face with a running edge, as the Reverb's, its edge's place
@@ -685,21 +694,21 @@ pub(super) fn fill_any_face(
             fill_transfer(values, hierarchy, (id, node, index, face), readings);
             let modulated = |live: &[f32]| crate::faces::transfer::live_points(draw, &node.params, live);
             let modulation = (controller, reaches, &mut *source);
-            dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, true);
+            dashed_curve(values, hierarchy, (id, node, index, face), modulation, modulated, true);
             return;
         }
         kudelma_core::FaceDraw::Waveform(draw) => {
             fill_wave(values, controller, hierarchy, (id, node, index, face), readings);
             let modulated = |live: &[f32]| crate::faces::wave::live_points(draw, &node.params, live);
             let modulation = (controller, reaches, &mut *source);
-            dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, false);
+            dashed_curve(values, hierarchy, (id, node, index, face), modulation, modulated, false);
             return;
         }
         kudelma_core::FaceDraw::Contour(draw) => {
             fill_contour(values, controller, hierarchy, (id, node, index, face), readings);
             let modulated = |live: &[f32]| crate::faces::contour::live_points(draw, &node.params, live);
             let modulation = (controller, reaches, &mut *source);
-            dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, false);
+            dashed_curve(values, hierarchy, (id, node, index, face), modulation, modulated, false);
             return;
         }
         kudelma_core::FaceDraw::Notes(_) => {
@@ -744,7 +753,7 @@ pub(super) fn fill_any_face(
         dashed_curve(
             values,
             hierarchy,
-            (id, node, index),
+            (id, node, index, spec),
             (controller, reaches, source),
             modulated,
             false,

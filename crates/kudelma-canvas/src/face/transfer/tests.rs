@@ -295,3 +295,49 @@ fn close_turns_are_one_band() {
     assert!(lines.iter().all(|piece| matches!(piece, Piece::Line(..))));
     assert_eq!(lines.len(), wide.len() - 1);
 }
+
+/// While a setting is modulated, the white part and the cross lie on the
+/// live curve, the one the sound plays, not on the curve at the knobs'
+/// values (module-faces.md, The signal form).
+#[test]
+fn the_reach_and_the_cross_follow_the_live_curve() {
+    let layout = layout();
+    let picture = TransferPicture {
+        live: vec![[0.0, 0.0], [1.0, 1.0]],
+        cross: Some([0.5, 0.5]),
+        live_cross: Some([0.5, 0.9]),
+        ..TransferPicture::default()
+    };
+    let value = FaceValue {
+        curves: vec![crate::face::FaceCurve {
+            points: vec![[0.0, 0.5], [1.0, 0.5]],
+            ..Default::default()
+        }],
+        picture: crate::face::FacePicture::Transfer(picture),
+        ..FaceValue::default()
+    };
+    let shapes = reach_marks(&layout, &value, [0.25, 0.75], true, &DARK);
+    // The white piece climbs with the live curve, from 0.25 up to 0.75.
+    let [_, _, _, height] = shapes[0].rect();
+    let rise = (layout.at(0.25, 0.25).y - layout.at(0.75, 0.75).y).abs();
+    assert!(
+        height >= rise,
+        "the white lies on the flat set curve: {height} < {rise}"
+    );
+    // The cross's two bars are centred on the live cross.
+    let at = layout.at(0.5, 0.9);
+    let [x, y, width, height] = shapes[2].rect();
+    assert!((x + width * 0.5 - at.x).abs() < 0.01 && (y + height * 0.5 - at.y).abs() < 0.01);
+}
+
+/// With no live curve the white part and the cross keep the knobs' curve,
+/// so a face with nothing modulated draws as before.
+#[test]
+fn with_no_live_curve_the_cross_keeps_the_knobs_values() {
+    let picture = TransferPicture {
+        cross: Some([0.5, 0.5]),
+        live_cross: Some([0.5, 0.9]),
+        ..TransferPicture::default()
+    };
+    assert_eq!(picture.cross_now(), Some([0.5, 0.5]));
+}

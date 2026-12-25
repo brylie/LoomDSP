@@ -33,6 +33,16 @@ fn place(db: f32, range: [f32; 2]) -> f32 {
     (db - range[0]) / (range[1] - range[0])
 }
 
+/// Where the cross stands at `params`, from 0 to 1 on the axes: the point
+/// the signal rests on, on a signal-form face that has one, else `None`.
+pub(crate) fn cross_at(draw: kudelma_core::TransferDraw, params: &[f32]) -> Option<[f32; 2]> {
+    let TransferForm::Signal(form) = draw.form else {
+        return None;
+    };
+    form.centre
+        .map(|centre| centre(params).map(|value| place(value, draw.range)))
+}
+
 /// The curve at `params`: one point each step of the input axis, as
 /// places on the face.
 pub(crate) fn curve_points(draw: kudelma_core::TransferDraw, params: &[f32]) -> Vec<[f32; 2]> {
@@ -158,11 +168,9 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
                 .collect(),
             ..TransferPicture::default()
         },
-        TransferForm::Signal(form) => TransferPicture {
+        TransferForm::Signal(_) => TransferPicture {
             zero: Some(place(0.0, range)),
-            cross: form
-                .centre
-                .map(|centre| centre(params).map(|value| place(value, range))),
+            cross: cross_at(draw, params),
             lines,
             ..TransferPicture::default()
         },
