@@ -42,7 +42,7 @@ Use Subtract to take one signal away from another: find how far apart two pitche
 
 ## Example patch
 
-Subtracts an envelope from a steady value to create an inverted modulation contour. A Scale sets its depth on the filter's cutoff: a factor of 0.3 gives up to three octaves (0.1 per octave).
+Subtracts an envelope from a steady value to create an inverted modulation contour. A Depth and Offset sets its depth on the filter's cutoff: a depth of 0.3 gives up to three octaves (0.1 per octave).
 
 ```ron example
 Patch(
@@ -55,7 +55,7 @@ Patch(
         PatchModule(id: 4, kind: "core.osc.saw@1"),
         PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
-        PatchModule(id: 7, kind: "core.level.factor-offset@1", params: {"factor": 0.3}),
+        PatchModule(id: 7, kind: "core.level.depth-offset@1", params: {"depth": 0.3}),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (3, "a")),
@@ -71,5 +71,5 @@ Patch(
 ## See also
 
 - [Add](core.math.add.md)
-- [Scale](core.level.factor-offset.md)
+- [Scale](core.level.depth-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

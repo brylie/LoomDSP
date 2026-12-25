@@ -3,7 +3,7 @@ use kudelma_core::param;
 use kudelma_core::testing::run;
 use std::f32::consts::TAU;
 
-/// Builds a `core.fx.delay-line` instance settled at `time` seconds.
+/// Builds a `core.fx.simple-delay` instance settled at `time` seconds.
 fn make_delay(sample_rate: f32, time: f32) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = DELAY.role else {
         unreachable!()
@@ -17,7 +17,7 @@ fn make_delay(sample_rate: f32, time: f32) -> Box<dyn Module> {
     m
 }
 
-/// Builds a `core.filter.all-pass` instance settled at `time` seconds and `gain`.
+/// Builds a `core.fx.diffuser` instance settled at `time` seconds and `gain`.
 fn make_allpass(sample_rate: f32, time: f32, gain: f32) -> Box<dyn Module> {
     let ModuleRole::Dsp(create) = ALLPASS.role else {
         unreachable!()
@@ -177,7 +177,7 @@ fn clamps_limits_and_sanitizes_nan_and_infinity_on_time_input() {
     );
 }
 
-/// Checks that `core.filter.all-pass` with `gain = 0` equals `core.fx.delay-line` for the same delay in samples.
+/// Checks that `core.fx.diffuser` with `gain = 0` equals `core.fx.simple-delay` for the same delay in samples.
 #[test]
 fn allpass_with_zero_gain_equals_delay_line_for_same_delay_in_samples() {
     // 1. Step level: identical `delay_samples >= 2.0`, including fractional
@@ -343,7 +343,7 @@ fn reset_clears_buffered_echoes_and_settles_smoothers() {
     assert!(out.iter().all(|&x| x == 0.0), "{out:?}");
 }
 
-/// Checks that `core.fx.delay-line` and `core.filter.all-pass` stay finite and bounded under
+/// Checks that `core.fx.simple-delay` and `core.fx.diffuser` stay finite and bounded under
 /// audio-rate `time` modulation (both via the `time` input port and via parameter
 /// modulation) at extreme feedback gains (`±0.95`), and that the all-pass tail decays
 /// after the input stops.
@@ -536,7 +536,7 @@ fn time_now_after(module: &mut dyn Module, time_in: &[f32], block: usize) -> f32
     values[0]
 }
 
-/// The Delay Line's and the All-Pass's `time_now` is the knob plus the
+/// The Simple Delay's and the Diffuser's `time_now` is the knob plus the
 /// Time input, clamped as the line reads, and the same at block sizes 1,
 /// 77, and 512 (module-faces.md, The taps face; delay.md).
 #[test]
@@ -550,14 +550,14 @@ fn time_now_is_the_time_read_at_any_block_size() {
     let allpass_most = delay::Allpass::new(0.2, 48_000.0).tick_samples(f64::INFINITY);
     for (name, make, knob, most, floor) in [
         (
-            "Delay Line",
+            "Simple Delay",
             (|time| make_delay(48_000.0, time)) as fn(f32) -> Box<dyn Module>,
             0.2,
             (line_most / 48_000.0) as f32,
             1.0,
         ),
         (
-            "All-Pass",
+            "Diffuser",
             |time| make_allpass(48_000.0, time, 0.5),
             0.01,
             (allpass_most / 48_000.0) as f32,
@@ -585,7 +585,7 @@ fn time_now_is_the_time_read_at_any_block_size() {
     }
 }
 
-/// The Delay Line's and the All-Pass's `time_now` have words in the one
+/// The Simple Delay's and the Diffuser's `time_now` have words in the one
 /// format for seconds, so a sub-patch surface that exposes it shows a
 /// readout, as delay.md says, not a light.
 #[test]
@@ -673,8 +673,8 @@ const FADE: usize = 240;
 /// frames can take over `frames`: the largest step either read takes
 /// there, plus the most the mix can add in one frame, the largest gap
 /// between the two reads divided by the fade's length. It holds by
-/// construction for the Delay Line, whose output is the mix of the two
-/// reads. In the All-Pass the blended read feeds the loop, so there it is
+/// construction for the Simple Delay, whose output is the mix of the two
+/// reads. In the Diffuser the blended read feeds the loop, so there it is
 /// an observed bound.
 fn crossfade_step_bound(from: &[f32], to: &[f32], frames: std::ops::Range<usize>) -> f32 {
     let gap = frames.clone().map(|i| (to[i] - from[i]).abs()).fold(0.0, f32::max);
@@ -859,7 +859,7 @@ fn a_reset_line_plays_its_quality_with_no_fade() {
         .iter()
         .map(|&x| line.tick_with(x, raw, Interpolation::Lagrange6))
         .collect();
-    assert_eq!(out, want, "the Delay Line");
+    assert_eq!(out, want, "the Simple Delay");
 
     let mut m = make_allpass(QUALITY_RATE, SETTLED_TIME, 0.5);
     m.set_param(Allpass::QUALITY, 1.0);
@@ -870,7 +870,7 @@ fn a_reset_line_plays_its_quality_with_no_fade() {
         .iter()
         .map(|&x| line.tick_with(x, raw, 0.5, Interpolation::Lagrange6))
         .collect();
-    assert_eq!(out, want, "the All-Pass");
+    assert_eq!(out, want, "the Diffuser");
 }
 
 /// Makes a line settled at [`SETTLED_TIME`].

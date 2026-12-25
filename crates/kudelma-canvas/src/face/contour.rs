@@ -125,7 +125,7 @@ pub(crate) fn build(
         );
     }
     if full {
-        pictures.over.extend(handle_discs(layout, value, picture, style));
+        pictures.over.extend(super::handle_marks(layout, value, style));
         // A handle past the edge stays at it, with an arrow that says the
         // shape goes on.
         for place in value.handles.iter().filter(|place| place.shown && place.x > 1.0) {
@@ -206,47 +206,6 @@ fn faded(a: Point, b: Point, edge: f32, fade: f32) -> Vec<(Point, Point)> {
         pieces.push((p(t0), p(t1)));
     }
     pieces
-}
-
-/// Each shown handle's disc, with no line under it: a contour's corners
-/// are the shape's own.
-pub(crate) fn handle_discs(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    picture: &ContourPicture,
-    style: &Style,
-) -> Vec<Shape> {
-    (0..value.handles.len())
-        .filter_map(|handle| handle_mark(layout, value, picture, handle, style))
-        .collect()
-}
-
-/// Handle `handle`'s mark: a disc for a time, a short bar for the level.
-/// `None` for a handle not shown.
-pub(crate) fn handle_mark(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    picture: &ContourPicture,
-    handle: usize,
-    style: &Style,
-) -> Option<Shape> {
-    let place = value.handles.get(handle).filter(|place| place.shown)?;
-    if picture.bar != Some(handle) {
-        return Some(super::handle_disc(layout.handle_rect(*place), style));
-    }
-    let [wide, high] = style.faces.handle.bar;
-    let centre = layout.handle_centre(*place);
-    let rect = Rect::new(
-        Point::new(centre.x - wide * 0.5, centre.y - high * 0.5),
-        Size::new(wide, high),
-    );
-    Some(Shape::new(
-        rect,
-        style.canvas.controls.handle_radius,
-        style.roles.value,
-        style.canvas.controls.handle_edge,
-        style.canvas.controls.handle_edge_width,
-    ))
 }
 
 /// The live marks: a white dot where each voice is, ringed in the well's

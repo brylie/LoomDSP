@@ -28,6 +28,6 @@ ID `core.role.shaper` · Version 1
 ## Modules that fill this role
 
 - [Drive](core.distort.drive.md)
-- [Shaper](core.distort.shaper.md)
+- [Wave Shaper](core.distort.wave-shaper.md)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

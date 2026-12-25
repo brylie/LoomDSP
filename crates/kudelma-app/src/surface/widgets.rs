@@ -96,15 +96,15 @@ pub fn control_target(
             spec: node.control_spec(index)?,
         });
     }
+    let item = item_of(hierarchy, ModuleId(tile), widget)?;
+    // A grid on a surface: only a cell's part names a parameter.
+    if hierarchy.grid_at(graph, ModuleId(tile), item).is_some() {
+        return super::grid::cell_target(graph, hierarchy, ModuleId(tile), item, part);
+    }
     if part != ControlPart::Main {
         return None;
     }
-    item_target(
-        graph,
-        hierarchy,
-        ModuleId(tile),
-        item_of(hierarchy, ModuleId(tile), widget)?,
-    )
+    item_target(graph, hierarchy, ModuleId(tile), item)
 }
 
 /// The parameter the exposed item `item` of the sub-patch tile `instance`
@@ -217,7 +217,13 @@ pub fn widget_name(graph: &Graph, hierarchy: &Hierarchy, tile: u32, widget: usiz
             let w = node.descriptor.panel.widgets.get(widget)?;
             Some(if w.face_spec().is_some() { FACE } else { w.bind() }.to_string())
         }
-        None => Some(widget_item(hierarchy, ModuleId(tile), widget)?.name.clone()),
+        // A crossing grid's widget is named for the grid, not for its first
+        // part, as its panel widget binds it (panels.md, A crossing grid on
+        // a designed panel).
+        None => {
+            let item = widget_item(hierarchy, ModuleId(tile), widget)?;
+            Some(item.grid.as_ref().map_or(&item.name, |grid| &grid.name).clone())
+        }
     }
 }
 

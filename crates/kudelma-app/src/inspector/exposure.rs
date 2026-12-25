@@ -11,7 +11,7 @@
 use super::{ExposureRow, Message, surface_names};
 use crate::App;
 use crate::surface::WidgetIndex;
-use kudelma_core::ModuleId;
+use kudelma_core::{Graph, ModuleId};
 use kudelma_patch::{Hierarchy, ItemRef, Tile};
 
 #[cfg(test)]
@@ -54,22 +54,58 @@ fn grid_off(hierarchy: &Hierarchy, tile: u32, param: &str, row: &ExposureRow) ->
 }
 
 /// What the inspector of the sub-patch tile `instance` says of the whole
-/// crossing grids on its surface: the tile does not draw them, and their
-/// values are its rows.
-pub(super) fn grid_note(hierarchy: &Hierarchy, instance: ModuleId) -> Option<String> {
-    let mut names: Vec<&str> = Vec::new();
-    for grid in hierarchy.exposed_items(instance).filter_map(|(_, e)| e.grid.as_ref()) {
+/// crossing grids on its surface that the tile does not draw, and why: one
+/// on a module this build does not know, and one that a designed panel has
+/// no room for (panels.md, A crossing grid on a designed panel). Their
+/// values are its rows. A grid the tile draws needs no note.
+pub(super) fn grid_note(graph: &Graph, hierarchy: &Hierarchy, instance: ModuleId) -> Option<String> {
+    let map = hierarchy.surface_map(instance);
+    let level = hierarchy.surface_path(instance)?;
+    let (mut missing, mut no_room): (Vec<&str>, Vec<&str>) = (Vec::new(), Vec::new());
+    for (item, entry) in hierarchy.exposed_items(instance) {
+        let Some(grid) = entry.grid.as_ref().filter(|_| map.widget(item).is_none()) else {
+            continue;
+        };
+        let names = match hierarchy.grid_behind(graph, level, entry) {
+            Some(_) => &mut no_room,
+            None => &mut missing,
+        };
         if !names.contains(&grid.name.as_str()) {
             names.push(&grid.name);
         }
     }
-    match names.as_slice() {
+    let lines: Vec<String> = [grid_missing_line(&missing), grid_no_room_line(&no_room)]
+        .into_iter()
+        .flatten()
+        .collect();
+    (!lines.is_empty()).then(|| lines.join(" "))
+}
+
+/// The note's line for grids on a module this build does not know.
+fn grid_missing_line(names: &[&str]) -> Option<String> {
+    match names {
         [] => None,
         [one] => Some(format!(
-            "{one} is a crossing grid. The tile does not draw it. Its values still play."
+            "{one} is a crossing grid on a module this build does not have. The tile does not draw it. Its values still play."
         )),
         [rest @ .., last] => Some(format!(
-            "{} and {last} are crossing grids. The tile does not draw them. Their values still play.",
+            "{} and {last} are crossing grids on modules this build does not have. The tile does not draw them. Their values still play.",
+            rest.join(", ")
+        )),
+    }
+}
+
+/// The note's line for grids a designed panel has no room for. A panel
+/// takes a new widget below the others until it is as tall as a panel can
+/// be, so only then is there no room.
+fn grid_no_room_line(names: &[&str]) -> Option<String> {
+    match names {
+        [] => None,
+        [one] => Some(format!(
+            "{one} is a crossing grid. The panel is as tall as a panel can be and has no room for it. Move or remove widgets to make room, and the panel draws it."
+        )),
+        [rest @ .., last] => Some(format!(
+            "{} and {last} are crossing grids. The panel is as tall as a panel can be and has no room for them. Move or remove widgets to make room, and the panel draws them.",
             rest.join(", ")
         )),
     }

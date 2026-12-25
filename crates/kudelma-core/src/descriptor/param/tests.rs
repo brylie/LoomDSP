@@ -708,7 +708,7 @@ fn mix_words_stand_alone() {
     );
 }
 
-/// A drive from 0 to 1 that reads as a gain, as the Shaper's: +36 dB at 1.
+/// A drive from 0 to 1 that reads as a gain, as the Wave Shaper's: +36 dB at 1.
 fn drive() -> ParamSpec {
     ParamSpec {
         name: "drive",

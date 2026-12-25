@@ -141,6 +141,7 @@ const STEP_SELECT_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
         noun: "steps",
         words: kudelma_core::LampWords::Port("high"),
         off: Some("Off: Enable is low."),
+        names: false,
     }),
 };
 

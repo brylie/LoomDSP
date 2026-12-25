@@ -44,6 +44,27 @@ pub(crate) fn row(tile: u32, kind: Kind, name: &str) -> UiId {
     panel(tile).with(kind.key()).with(name)
 }
 
+/// The UI ID of a sub-patch tile's row for its surface item `exposed`:
+/// `inspector/7/exposed/Cutoff`, or for a part of a whole crossing grid
+/// inside the grid's group, `inspector/7/exposed/grid: Routing/Routing in1_to_out2`
+/// (visual-system.md, The inspector, A crossing grid's rows).
+pub(crate) fn exposed_row(tile: u32, exposed: &kudelma_patch::Exposed) -> UiId {
+    match &exposed.grid {
+        Some(grid) => panel(tile)
+            .with(Kind::Exposed.key())
+            .with(grid_group(&grid.name))
+            .with(exposed.name.as_str()),
+        None => row(tile, Kind::Exposed, &exposed.name),
+    }
+}
+
+/// The key of the group of a crossing grid's rows on a sub-patch tile:
+/// "grid: Routing". *Why the prefix:* a single item may have the grid's
+/// own name, and its row's key must not meet the group's.
+pub(crate) fn grid_group(name: &str) -> String {
+    format!("grid: {name}")
+}
+
 /// The UI ID of a row under **Displays**, inside `parent`:
 /// `inspector/4/displays/display/level` for a module's display value,
 /// `inspector/4/displays/output/out` for an output a meter or a scope shows,

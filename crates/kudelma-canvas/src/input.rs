@@ -1624,6 +1624,8 @@ enum Interaction {
         module: u32,
         /// The face's widget index.
         widget: usize,
+        /// The handle, by its place in the face's handles.
+        handle: usize,
         /// Where the pointer was on screen at the last move.
         last: Point,
         /// Each axis's twin, the piece of it the axis moves, and its
@@ -2575,7 +2577,7 @@ impl Steps {
     }
 }
 
-/// Modules with a light or meter on screen, at a step where they are drawn:
+/// Modules with a live reading on screen, at a step where it is drawn:
 /// every one but at the header-and-jacks step, where only the focused tile
 /// `full` draws them, so its live values still move.
 fn visible_lights(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>) -> Vec<u32> {
@@ -2584,7 +2586,7 @@ fn visible_lights(scene: &Scene, camera: &Camera, size: Size, full: Option<u32>)
         .modules()
         .iter()
         .filter(|m| tile_detail(camera.zoom, m.id, full) != Detail::HeaderAndJacks)
-        .filter(|m| m.panel.widgets.iter().any(|w| w.reads_live()) && m.bounds().intersects(visible))
+        .filter(|m| scene.reads_live(m) && m.bounds().intersects(visible))
         .map(|m| m.id)
         .collect()
 }

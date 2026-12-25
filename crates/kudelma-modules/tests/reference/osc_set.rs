@@ -233,7 +233,7 @@ fn sweep() {
         .check(reference!("sweep"));
 }
 
-/// Reference render for `core.osc.modal`: a membrane struck at 10 ms, with
+/// Reference render for `core.acoustic.resonant-body`: a membrane struck at 10 ms, with
 /// the default 16 modes, so the render covers the strike and its ring.
 #[test]
 fn modal() {

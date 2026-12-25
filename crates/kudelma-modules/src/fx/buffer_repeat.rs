@@ -1,4 +1,4 @@
-//! Buffer Repeat (MT-FX-04): while its `repeat` gate is high it loops the
+//! Stutter (MT-FX-04): while its `repeat` gate is high it loops the
 //! slice that began when the gate rose, forwards or backwards, and while
 //! its `stop` gate is high the sound slows to a halt, as a tape or a
 //! turntable losing power. Spec: `docs/design/buffer-repeat.md`.
@@ -41,14 +41,14 @@ const HALT_SHARE: f32 = 0.05;
 /// How long the continuous knobs glide, in seconds.
 const GLIDE_SECONDS: f32 = 0.01;
 
-/// `core.fx.buffer-repeat`.
+/// `core.fx.stutter`.
 pub static BUFFER_REPEAT: ModuleDescriptor = ModuleDescriptor {
-    id: "core.fx.buffer-repeat",
+    id: "core.fx.stutter",
     version: 1,
-    name: "Buffer Repeat",
+    name: "Stutter",
     category: "Effect",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "Loops a slice of the sound while its Repeat gate is high, forwards or backwards, and slows the sound to a halt while its Stop gate is high.",
+    description: "A buffer repeat: it loops a slice of the sound while its Repeat gate is high, forwards or backwards, and slows the sound to a halt while its Stop gate is high.",
     inputs: &[
         stereo_port("in", "In", "The sound to repeat.", Channels::Stereo),
         PortSpec {
@@ -187,7 +187,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     } else {
         "forwards"
     };
-    format!("Buffer Repeat. {length}, {direction}.")
+    format!("Stutter. {length}, {direction}.")
 }
 
 /// `sin²` of a quarter turn times `t`, 0 to 1: the splice's rising gain.
@@ -220,7 +220,7 @@ enum Repeat {
     },
 }
 
-/// State for `core.fx.buffer-repeat`: both sides at once.
+/// State for `core.fx.stutter`: both sides at once.
 #[derive(Clone)]
 struct BufferRepeat {
     sample_rate: f32,

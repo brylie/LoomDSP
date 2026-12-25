@@ -161,7 +161,7 @@ fn butterworth_and_comb_never_allocate() {
 }
 
 /// The Biquad with a stable and an unstable setting, its shape and
-/// response, the Hilbert Pair, and the Subharmonic through a division
+/// response, the Quarter-Cycle Pair, and the Subharmonic through a division
 /// change, a stop, and a reset.
 #[test]
 fn biquad_hilbert_and_subharmonic_never_allocate() {

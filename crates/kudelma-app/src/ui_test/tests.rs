@@ -1084,7 +1084,7 @@ fn the_inspector_draws_pick_lists_and_range_selectors() {
     assert!(ui.text("Shape").is_some());
     assert!(ui.text("Sine").is_some(), "the shape's value is its name");
     let scale = select_new(&mut ui, &level::SCALE);
-    assert!(ui.text("Factor").is_some());
+    assert!(ui.text("Depth").is_some());
     let _ = ui.app_mut().send(Message::Inspector(crate::inspector::Message::Range {
         module: scale.0,
         index: 0,

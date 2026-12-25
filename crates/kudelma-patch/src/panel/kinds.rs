@@ -77,8 +77,8 @@ impl ItemFacts {
                 ItemKind::Param => WidgetKind::Knob,
                 ItemKind::Display => WidgetKind::Light,
                 ItemKind::Output => WidgetKind::Meter,
-                // Never drawn: a grid's entry and its members are left out
-                // of a surface's widgets.
+                // Never drawn: a grid with nothing readable behind it is
+                // held (`ItemFacts::is_held`).
                 ItemKind::Grid => WidgetKind::Knob,
             },
             item,
@@ -150,10 +150,21 @@ impl ItemFacts {
                         .iter()
                         .any(|d| d.name == item.name && d.kind.latches());
             }
-            // A grid's entry is never one widget.
-            ItemKind::Grid => {}
+            // A whole grid is one widget, the module's own crossing grid.
+            ItemKind::Grid => {
+                if let Some(spec) = descriptor.crossing_grid(&item.name) {
+                    facts.own = WidgetKind::Crossings { spec };
+                }
+            }
         }
         facts
+    }
+
+    /// True for a whole crossing grid that cannot be drawn, because nothing
+    /// readable is behind it, as on a module this build does not have. Its
+    /// widget on a designed panel is kept as it is, and none is added.
+    pub fn is_held(&self) -> bool {
+        self.item == ItemKind::Grid && !matches!(self.own, WidgetKind::Crossings { .. })
     }
 
     /// The widget a saved `kind` stands for on this item, or `None` when it
@@ -203,6 +214,11 @@ impl ItemFacts {
             },
             PanelKind::Meter => WidgetKind::Meter,
             PanelKind::Scope => WidgetKind::Scope,
+            // Only a grid is shown as a grid, and nothing else as one.
+            PanelKind::Crossings => match self.own {
+                WidgetKind::Crossings { .. } => self.own,
+                _ => return None,
+            },
             PanelKind::Unknown => return None,
         };
         let own = kind_of(&self.own) == kind;
@@ -248,6 +264,7 @@ pub fn kind_of(kind: &WidgetKind) -> PanelKind {
         WidgetKind::Readout { .. } => PanelKind::Readout,
         WidgetKind::Meter => PanelKind::Meter,
         WidgetKind::Scope => PanelKind::Scope,
+        WidgetKind::Crossings { .. } => PanelKind::Crossings,
         _ => PanelKind::Unknown,
     }
 }
@@ -473,6 +490,18 @@ impl Patch {
         let kinds = FileKinds::new(registry, &self.subpatches);
         named_facts(&kinds, &&definition.modules[..], &surface_items(definition))
     }
+}
+
+/// The items a designed panel holds a widget for, by name and in order: a
+/// crossing grid is one item under its own name, where its first part is,
+/// whether `items` is a file's list or a level's opened one. So a panel
+/// settles the same when it is loaded and after every edit (panels.md,
+/// A crossing grid on a designed panel).
+///
+/// The list goes by name, never by position in `items`: a grid's parts
+/// are one item here. [`named_facts`] is the list by position.
+pub(crate) fn panel_facts<K: ItemKinds>(kinds: &K, level: &K::Level, items: &[Exposed]) -> Vec<(String, ItemFacts)> {
+    named_facts(kinds, level, &crate::hierarchy::grids::close(items))
 }
 
 /// The facts of `items`, the surface of `level`, with their names.

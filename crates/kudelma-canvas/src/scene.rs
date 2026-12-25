@@ -924,17 +924,6 @@ impl ModuleView {
         }
     }
 
-    /// The room of a number in port row `index`: the outputs' half of the
-    /// row, up to where the outputs' labels end, so its box ends level with
-    /// them (panels.md, Beside an input).
-    pub(crate) fn row_room(&self, index: usize) -> Rect {
-        let half = self.width() * 0.5;
-        Rect::new(
-            Point::new(self.position.x + half, self.port_y(true, index) - ROW * 0.5),
-            Size::new((half - self.label_start(true, 0)).max(0.0), ROW),
-        )
-    }
-
     /// How many port rows the tile has: as many as the side with more
     /// ports.
     pub fn rows(&self) -> usize {
@@ -1371,6 +1360,8 @@ pub struct Scene {
     /// ([`Scene::controls_generation`]).
     inert_generation: u64,
     non_live_controls: HashSet<(u32, usize)>,
+    /// Tiles with a toggle that a cable decides over.
+    driven_tiles: HashSet<u32>,
     /// True when a tile holds a face, whose picture differs at the Full
     /// and Reduced steps, so the control cache keys on the step.
     faces: bool,
@@ -1439,6 +1430,7 @@ impl Scene {
             lists_generation: next_generation(),
             inert_generation: 0,
             non_live_controls: HashSet::new(),
+            driven_tiles: HashSet::new(),
             faces,
             panel: false,
         };
@@ -1985,6 +1977,7 @@ pub fn snap(point: Point) -> Point {
     Point::new((point.x / GRID).round() * GRID, (point.y / GRID).round() * GRID)
 }
 
+mod driven;
 mod modulations;
 mod placement;
 #[cfg(test)]

@@ -1,5 +1,5 @@
 //! Module read-outs: a fixed block of words a module publishes for its face,
-//! such as Markov's learned notes and moves. Spec: `docs/design/telemetry.md`,
+//! such as Melody Chain's learned notes and moves. Spec: `docs/design/telemetry.md`,
 //! Module read-outs.
 //!
 //! A triple buffer, as ADR-0001 decides for large telemetry where only the

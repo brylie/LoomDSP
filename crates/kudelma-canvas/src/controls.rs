@@ -119,6 +119,11 @@ pub struct WidgetValue {
     /// Set while the value is past an end of the control's travel: an arrow
     /// at that end points past it (panels.md, Values on the front panel).
     pub beyond: Option<Beyond>,
+    /// A toggle that a cable decides over now: why it takes no press, as
+    /// "Set by the cable in Mute gate". Its position is then the state the
+    /// cable sets. `None` while the player sets it (panel-widgets.md, A
+    /// toggle a cable drives).
+    pub driven: Option<String>,
     /// The second value of an XY pad or a range. The fields above then hold
     /// the first value, and `text` holds both, as the widget says them.
     pub second: Option<PartValue>,
@@ -372,7 +377,7 @@ pub struct PanelValues {
     /// The overlay draws them every frame, so a change moves no generation
     /// and rebuilds no control (module-faces.md, Drawing).
     line_live: HashMap<(u32, usize), crate::number_line::LineLive>,
-    /// Each phase ring's live phases, step, and lamp, for the overlay, as
+    /// Each phase ring's live phases and step, for the overlay, as
     /// for the number lines.
     ring_live: HashMap<(u32, usize), crate::phase_ring::RingLive>,
     /// How far each body face's body swings, by tile and widget.
@@ -471,6 +476,11 @@ impl PanelValues {
             self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
             self.steady = self.generation;
         }
+    }
+
+    /// True for a toggle a cable decides over now ([`WidgetValue::driven`]).
+    pub fn is_driven(&self, module: u32, widget: usize) -> bool {
+        self.get(module, widget).is_some_and(|value| value.driven.is_some())
     }
 
     /// Sets a widget's value as a live one, as [`PanelValues::set`] does,
@@ -1062,7 +1072,13 @@ impl ControlGeometry {
                         }
                     }
                     WidgetViewKind::Toggle { letter: Some(_), name } => {
-                        shapes.extend(button(letter_button(rect, *name, style), position >= 0.5, style));
+                        let face = letter_button(rect, *name, style);
+                        let on = position >= 0.5;
+                        if values.is_driven(module.id, index) {
+                            shapes.push(driven_button(face, on, style));
+                        } else {
+                            shapes.extend(button(face, on, style));
+                        }
                     }
                     WidgetViewKind::Toggle { name, .. } => {
                         let on = position >= 0.5;
@@ -2883,6 +2899,15 @@ pub(crate) fn button(rect: Rect, on: bool, style: &Style) -> Vec<Shape> {
     } else {
         raised(rect, radius, style.surfaces.cap, style).to_vec()
     }
+}
+
+/// A two-state button while a cable decides over it: sunk whether it is on or
+/// off, with no raise, so it does not look like it takes a press. On is lit
+/// (panel-widgets.md, A toggle a cable drives).
+pub(crate) fn driven_button(rect: Rect, on: bool, style: &Style) -> Shape {
+    let fill = if on { style.roles.value } else { style.surfaces.slot };
+    Shape::new(rect, style.canvas.controls.button_radius, fill, Color::TRANSPARENT, 0.0)
+        .sunk(style.canvas.controls.well_shade)
 }
 
 /// A knob's pointer at `angle`, clockwise from the top: a box

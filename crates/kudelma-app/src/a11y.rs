@@ -582,6 +582,12 @@ impl crate::App {
             // A surface's control keeps the name its user gave it. A module's
             // control with no caption is named by its parameter's label.
             let name = match main {
+                // On a surface the grid is named for its surface name, as
+                // its hover text's title is (panel-widgets.md, Crossing grid,
+                // Exposed on a surface).
+                _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Crossings(_)) && node.is_none() => {
+                    view.hover.title.clone()
+                }
                 _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Crossings(_)) => CROSSINGS.to_string(),
                 Some((spec, _)) if node.is_some() && uncaptioned => spec.label.to_string(),
                 Some((spec, _)) if node.is_some() => whole_name(name, spec.label),

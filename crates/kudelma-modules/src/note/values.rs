@@ -44,18 +44,19 @@ static KEYS_FACE: FaceSpec = FaceSpec {
         noun: "notes",
         words: LampWords::Notes,
         off: None,
+        names: false,
     }),
 };
 
-/// `core.mod.note-values`: the chord being held, as a count and one gate
+/// `core.note.to-gates`: the chord being held, as a count and one gate
 /// per note name.
 pub static NOTE_VALUES: ModuleDescriptor = ModuleDescriptor {
-    id: "core.mod.note-values",
+    id: "core.note.to-gates",
     version: 1,
-    name: "Note Values",
-    category: "Modulation source",
-    family: kudelma_core::Family::Modulation,
-    description: "Reads every voice of a chord: how many keys are held, and a gate for each note name they are on.",
+    name: "Notes to Gates",
+    category: "Note",
+    family: kudelma_core::Family::NotesAndPitch,
+    description: "Reads the note values of a chord's voices: how many keys are held, and a gate for each note name they are on.",
     inputs: &[
         PortSpec {
             name: "pitch",
@@ -193,7 +194,7 @@ fn count_text(read: &PanelRead<'_>) -> String {
     }
 }
 
-/// State for `core.mod.note-values`: one gate reader per voice.
+/// State for `core.note.to-gates`: one gate reader per voice.
 #[derive(Clone)]
 struct NoteValues {
     gates: [GateReader; MAX_VOICES],

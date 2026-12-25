@@ -366,7 +366,8 @@ fn a_picture_draws_each_flag() {
 }
 
 /// A curve that names the signal its module plays draws its line in that
-/// signal's colour and its points as square handles in the value colour;
+/// signal's colour and its points as square handles in the value colour, each
+/// over its gap with no edge;
 /// one that names none draws both in the text colour.
 #[test]
 fn a_curve_takes_its_colour_from_its_signal() {
@@ -379,12 +380,15 @@ fn a_curve_takes_its_colour_from_its_signal() {
             .iter()
             .all(|line| line.colour() == packed(DARK.roles.modulation))
     );
-    let points = &played.over;
-    assert_eq!(points.len(), 4);
-    assert!(points.iter().all(|point| point.fill() == packed(DARK.roles.value)));
-    // The edge is inside the square, so the fill is as wide as a dot.
-    let side = DARK.canvas.controls.curve_point + 2.0 * DARK.canvas.controls.handle_edge_width;
-    assert!(points.iter().all(|point| point.rect()[2] == side));
+    let (side, gap) = (DARK.canvas.controls.curve_point, DARK.faces.handle.gap);
+    assert_eq!(played.over.len(), 2 * 4);
+    for point in played.over.chunks(2) {
+        assert_eq!(point[0].fill(), packed(DARK.surfaces.well));
+        assert_eq!(point[0].rect()[2], side + 2.0 * gap);
+        assert_eq!(point[1].fill(), packed(DARK.roles.value));
+        assert_eq!(point[1].rect()[2], side);
+        assert!(point.iter().all(|s| s.radius() == 0.0 && s.border_width() == 0.0));
+    }
     let plain = curve_picture(&data(1.0), &bare(None), &layout, &DARK);
     assert!(
         plain

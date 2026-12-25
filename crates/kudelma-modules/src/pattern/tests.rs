@@ -173,3 +173,24 @@ fn the_named_sets_are_worked_out() {
         "{edge:?}"
     );
 }
+
+/// The scope shows a whole orbit at the highest Limit, one dot per step,
+/// since an orbit's steps are points and not a path (living-systems.md,
+/// Escape-time fractal, rule 4).
+#[test]
+fn the_scope_shows_a_whole_orbit_as_dots() {
+    let scope = ESCAPE_TIME.panel.widgets.iter().find_map(|w| match w.kind {
+        kudelma_core::WidgetKind::XyScope { trail, dots, .. } => Some((trail, dots)),
+        _ => None,
+    });
+    let (trail, dots) = scope.expect("the panel has an XY scope");
+    assert!(dots, "the steps are dots");
+    let trail = trail.expect("the scope keeps a trail of its own");
+    let rate = &ESCAPE_TIME.params[param_index!(ESCAPE_TIME, "rate")];
+    let limit = &ESCAPE_TIME.params[param_index!(ESCAPE_TIME, "limit")];
+    assert_eq!(trail.rate, rate.name);
+    for hz in [rate.default, rate.max] {
+        let steps = trail.seconds(hz) * hz;
+        assert!(steps >= limit.max, "{hz} Hz shows {steps} steps");
+    }
+}

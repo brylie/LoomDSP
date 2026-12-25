@@ -48,7 +48,7 @@ fn clocked(harness: Harness, clock_input: InputKey, reset_input: InputKey) -> Re
 fn counter_plays_its_first_step_on_the_first_clock() {
     let render = clocked(
         Harness::new(&logic::COUNTER).param(param!(logic::COUNTER, "steps"), 4.0),
-        input!(logic::COUNTER, "clock"),
+        input!(logic::COUNTER, "trigger"),
         input!(logic::COUNTER, "reset"),
     );
     let phase = render.output(output!(logic::COUNTER, "phase"));
@@ -73,7 +73,7 @@ fn selector_plays_its_first_input_on_the_first_clock() {
         });
     let render = clocked(
         harness,
-        input!(route::SELECTOR, "clock"),
+        input!(route::SELECTOR, "trigger"),
         input!(route::SELECTOR, "reset"),
     );
     let out = render.output(output!(route::SELECTOR, "out"));
@@ -120,7 +120,7 @@ fn scale_and_tuning_plays_its_first_scale_on_the_first_clock() {
         Harness::new(&SCALE).param(param!(SCALE, "scales"), 4.0),
         |h, (root, n)| h.param(root, n as f32),
     );
-    let render = clocked(harness, input!(pitch::SCALE, "clock"), input!(pitch::SCALE, "reset"));
+    let render = clocked(harness, input!(pitch::SCALE, "trigger"), input!(pitch::SCALE, "reset"));
     let root = render.output(output!(SCALE, "root"));
     let semitone = 0.1 / 12.0;
     for (first, second) in FIRST.into_iter().zip(SECOND) {

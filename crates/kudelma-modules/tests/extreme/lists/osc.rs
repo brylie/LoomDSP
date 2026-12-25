@@ -59,7 +59,7 @@ const SWEEP_MOVES: &str = "A huge phase sets the position, so the sine plays ano
                            and its wave, which never jumps (sound-sources.md, Swept sine, rule 3), comes back at \
                            another point in its cycle, as an oscillator does after a huge pitch.";
 
-/// Why a huge `in` or `strike` leaves the Modal Resonator ringing.
+/// Why a huge `in` or `strike` leaves the Resonant Body ringing.
 const MODAL_RINGS: &str = "A huge strike is a real rising edge, and a huge input, held at the filters' ringing \
                            limit, really excites the modes, so the body rings for its decay time, 1.5 s by default \
                            (sound-sources.md, Modal resonator, rules 1 and 8).";

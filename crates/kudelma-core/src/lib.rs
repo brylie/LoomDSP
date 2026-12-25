@@ -139,6 +139,7 @@ pub use descriptor::DisplayKey;
 pub use descriptor::DisplayKind;
 pub use descriptor::DisplayRange;
 pub use descriptor::DisplaySpec;
+pub use descriptor::DrivenBy;
 pub use descriptor::ExampleError;
 pub use descriptor::FaceDraw;
 pub use descriptor::FaceKind;

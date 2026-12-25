@@ -427,6 +427,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -447,6 +448,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 
@@ -468,6 +470,7 @@ impl Widget {
             level: false,
             joined: None,
             beside: None,
+            driven: None,
         }
     }
 

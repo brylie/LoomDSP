@@ -70,7 +70,7 @@ Patch(
         PatchModule(id: 7, kind: "core.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "on_beat"), to: (2, "clock")),
+        PatchCable(from: (1, "on_beat"), to: (2, "trigger")),
         PatchCable(from: (2, "phase"), to: (3, "in")),
         PatchCable(from: (3, "bit1"), to: (4, "bit3")),
         PatchCable(from: (3, "bit2"), to: (4, "bit2")),

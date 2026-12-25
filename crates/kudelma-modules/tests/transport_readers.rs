@@ -154,8 +154,8 @@ fn the_guard_catches_an_unlisted_module_in_a_listed_file() {
 fn followers_include_the_transport_and_port_defaults() {
     assert!(follows_transport(&transport::TRANSPORT));
     assert!(
-        follows_transport(&kudelma_modules::lfo::LFO),
-        "the LFO's phase defaults to the bar"
+        follows_transport(&kudelma_modules::clock::START_RESET),
+        "Start and Reset's inputs default to the transport"
     );
     assert!(!follows_transport(&kudelma_modules::math::ADD));
 }

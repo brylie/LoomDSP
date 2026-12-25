@@ -11,6 +11,7 @@ fn matrix() -> CrossingsView {
         rows: names("In"),
         columns: names("Out"),
         names: (0..16).map(|n| format!("crossing {n}")).collect(),
+        on_surface: false,
     }
 }
 
@@ -104,6 +105,7 @@ fn silence_shows_a_dot_and_a_mute_dashes_the_line() {
         rows: vec!["In".into()],
         columns: vec!["Low".into(), "High".into()],
         names: vec!["a".into(), "b".into()],
+        on_surface: false,
     };
     let cell = |muted, silent| CrossingCell {
         position: 0.5,

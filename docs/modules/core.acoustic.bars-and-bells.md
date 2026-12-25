@@ -84,7 +84,7 @@ The other controls show for every instrument.
 
 ## Example patch
 
-A vibraphone with its motor on. A Markov melody plays it, and an LFO at 5 Hz opens and shuts its tubes.
+A vibraphone with its motor on. A Melody Chain melody plays it, and an LFO at 5 Hz opens and shuts its tubes.
 
 ```ron example
 Patch(
@@ -92,7 +92,7 @@ Patch(
     metadata: Metadata(name: "Vibraphone Motor"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.seq.markov@1"),
+        PatchModule(id: 2, kind: "core.seq.melody-chain@1"),
         PatchModule(id: 3, kind: "core.mod.lfo@1", params: {"rate": 5.0}),
         PatchModule(id: 4, kind: "core.acoustic.bars-and-bells@1", params: {"instrument": "Vibraphone", "resonator": 0.5}),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
@@ -111,5 +111,5 @@ Patch(
 ## See also
 
 - [How struck things ring](../learn/how-struck-things-ring.md): why a bar, a bell, and a skin sound as they do.
-- [Modal Resonator](core.osc.modal.md)
+- [Resonant Body](core.acoustic.resonant-body.md)
 - [LFO](core.mod.lfo.md)

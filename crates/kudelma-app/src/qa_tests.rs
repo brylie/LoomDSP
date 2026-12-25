@@ -46,7 +46,7 @@ fn example(name: &str) -> PathBuf {
 /// Full-scale noise scaled by 4 into both outputs.
 const NOISE_GAIN_4: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise gain 4"), modules: [
     PatchModule(id: 1, kind: "core.osc.noise@1"),
-    PatchModule(id: 2, kind: "core.level.factor-offset@1", params: {"factor": 4.0}),
+    PatchModule(id: 2, kind: "core.level.depth-offset@1", params: {"depth": 4.0}),
     PatchModule(id: 3, kind: "core.io.audio-out@1"),
 ], cables: [
     PatchCable(from: (1, "out"), to: (2, "in")),
@@ -1320,7 +1320,7 @@ fn a_new_patch_ends_the_loss_of_a_system_default() {
     assert_eq!(run.tape.stream_starts().len(), starts, "no second restart");
 }
 
-/// Noise into a Filter slot holding an SVF, out to the audio output, as
+/// Noise into a Filter slot holding a Multimode Filter, out to the audio output, as
 /// the player would swap it on stage.
 const NOISE_SLOT: &str = r#"Patch(version: 1, metadata: Metadata(name: "Noise slot"), modules: [
     PatchModule(id: 1, kind: "core.osc.noise@1"),
@@ -1647,7 +1647,7 @@ fn the_synth_voice_plays_and_swaps_its_filter_with_no_click() {
 
 /// The Synth voice stacks for unison: Mode Stack, Copies 4, and a `fine
 /// tune` spread of 0.1 give each copy a spread assignment of `0.1 × o`,
-/// `o` from −1 to 1, on the fine tune factor, whose knob spans 2, on one
+/// `o` from −1 to 1, on the fine tune depth, whose knob spans 2, on one
 /// semitone: ±20 and ±6.7 cents. It plays, and a filter swap in that state
 /// has no click (#700; unison.md).
 #[test]
@@ -1689,7 +1689,7 @@ fn the_synth_voice_stacks_for_unison() {
         "{}",
         run.app.alerts.status()
     );
-    // Each copy's fine tune factor carries a spread of 0.1 × its offset.
+    // Each copy's fine tune depth carries a spread of 0.1 × its offset.
     let graph = run.app.session.controller.graph();
     let mut cents: Vec<f32> = graph
         .assignments()
@@ -1698,7 +1698,7 @@ fn the_synth_voice_stacks_for_unison() {
                 && run.app.session.hierarchy.path_of(a.target).last() == 5
         })
         .map(|(_, a)| {
-            // A share of the factor's knob, which spans 2, on a span of
+            // A share of the depth's knob, which spans 2, on a span of
             // one semitone.
             a.depth * 2.0 * 100.0
         })
@@ -1818,12 +1818,12 @@ fn stepped_audio_warnings_reach_the_stats_bar_and_expire() {
     }
 }
 
-/// A runaway feedback loop: a Scale that adds 1 into a Scale by 4, whose
+/// A runaway feedback loop: a Depth and Offset that adds 1 into a Depth and Offset by 4, whose
 /// output feeds the first back and plays. It grows until it holds at the largest
 /// finite value (ADR-0037).
 const RUNAWAY_LOOP: &str = r#"Patch(version: 1, metadata: Metadata(name: "Runaway loop"), modules: [
-    PatchModule(id: 1, kind: "core.level.factor-offset@1", params: {"offset": 1.0}),
-    PatchModule(id: 2, kind: "core.level.factor-offset@1", params: {"factor": 4.0}),
+    PatchModule(id: 1, kind: "core.level.depth-offset@1", params: {"offset": 1.0}),
+    PatchModule(id: 2, kind: "core.level.depth-offset@1", params: {"depth": 4.0}),
     PatchModule(id: 3, kind: "core.io.audio-out@1"),
 ], cables: [
     PatchCable(from: (1, "out"), to: (2, "in")),

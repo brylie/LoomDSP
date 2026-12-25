@@ -104,7 +104,7 @@ const INPUTS: &[PortSpec] = &[
         name: "reset",
         label: "Reset",
         signal: SignalType::Gate,
-        description: "A rising gate restarts the wave from phase 0. It acts only in Free mode, with no cable on Phase.",
+        description: "A rising gate restarts the wave from phase 0. While the LFO follows the bar or a cable, only its own copy restarts, and it goes on at the same speed.",
         default: PortDefault::Value(0.0),
         range: kudelma_core::PortRange::Signal,
         channels: Channels::Downmix,
@@ -448,6 +448,17 @@ fn reads_table(params: &[f32]) -> bool {
 #[cfg(test)]
 mod face_tests;
 
+/// Where the LFO takes its phase from on a frame (ADR-0066).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    /// Its own free phase.
+    Own,
+    /// The bar phase, in Synced mode with no cable.
+    Bar,
+    /// A cable in `phase`, in either mode.
+    Cable,
+}
+
 #[derive(Clone)]
 struct Lfo {
     sample_rate: f64,
@@ -470,8 +481,13 @@ struct Lfo {
     /// last phase used, so free running goes on from there (ADR-0066).
     phasor: Phasor,
     /// Rising edges on `reset`, read on every frame in every mode, so a
-    /// gate held across a switch to Free mode does not restart the wave.
+    /// gate held across a change of source does not restart the wave.
     reset: EdgeDetector,
+    /// Where the phase came from on the last frame.
+    source: Source,
+    /// The followed phase's place at the last reset, where this copy's
+    /// cycle starts. 0 in line with the source.
+    start: f64,
     /// One reader of the table for each wave output, each with its own
     /// level pick and ramp (wavetables.md, rule 14).
     readers: [Reader; 4],
@@ -524,6 +540,8 @@ impl Lfo {
             skew: Self::smoothed(Self::SKEW, config),
             phasor: Phasor::new(),
             reset: EdgeDetector::new(),
+            source: Source::Own,
+            start: 0.0,
             readers: std::array::from_fn(|_| Reader::new(config.sample_rate)),
             position: Smoothed::new(position.default, config.sample_rate, position.options.smooth_seconds),
             reading: false,
@@ -564,7 +582,7 @@ impl Module for Lfo {
         kudelma_core::copy_state(self, other)
     }
 
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (sync_mod, rate_mod, cycles_mod, shape_mod) = (
             io.param(Self::SYNC),
             io.param(Self::RATE),
@@ -575,6 +593,11 @@ impl Module for Lfo {
         // A cable in `phase` drives the LFO in either mode (ADR-0066). A
         // voice past a narrower cable counts as unplugged.
         let cabled = !io.uses_default(Self::PHASE_IN);
+        // A return to bar 1 or a new time signature starts the bar afresh, so
+        // an LFO that follows it is in line with it again.
+        if self.source == Source::Bar && ctx.transport().jumped() {
+            self.start = 0.0;
+        }
         let position_mod = io.param(Self::POSITION);
         let table = io.wavetable(Self::TABLE);
         let ([phase_in, reset_in], [out, out90, out180, out270, phase_out]) = io.split::<2, 5>();
@@ -597,12 +620,28 @@ impl Module for Lfo {
             let amount = amount_mod.at_or(i, self.amount.tick());
             let offset = offset_mod.at_or(i, self.offset.tick());
             let skew = skew_mod.at_or(i, self.skew.tick());
-            let driven = synced || cabled;
+            let source = match (cabled, synced) {
+                (true, _) => Source::Cable,
+                (false, true) => Source::Bar,
+                (false, false) => Source::Own,
+            };
+            if source != self.source {
+                self.source = source;
+                self.start = 0.0;
+            }
+            let driven = source != Source::Own;
             let corner = skew_corner(skew, if driven { SKEW_DRIVEN } else { skew_limit(rate) });
             let p = if driven {
-                // `cycles` waves per input cycle. A whole number keeps the
-                // wave continuous where the input wraps.
-                let x = f64::from(phase_in[i]) * cycles;
+                // `cycles` waves per input cycle, from the last reset on. A
+                // whole number keeps the wave continuous where the input
+                // wraps.
+                let phase = f64::from(phase_in[i]);
+                if reset {
+                    // Inside one cycle: a huge place would swallow every
+                    // later phase in the subtraction below.
+                    self.start = if phase.is_finite() { phase - phase.floor() } else { 0.0 };
+                }
+                let x = (phase - self.start) * cycles;
                 let p = if x.is_finite() { x - x.floor() } else { 0.0 };
                 // Free running goes on from the last phase used, with no jump.
                 self.phasor.set(p);
@@ -694,6 +733,8 @@ impl Module for Lfo {
     fn reset(&mut self) {
         self.phasor.reset();
         self.reset.reset();
+        self.source = Source::Own;
+        self.start = 0.0;
         let target = self.rate.target();
         self.rate.reset(target);
         self.amount.reset(self.amount.target());

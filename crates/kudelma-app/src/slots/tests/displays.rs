@@ -76,7 +76,7 @@ fn widget(app: &App, part: u32, name: &str) -> usize {
         .0
 }
 
-/// Swaps the slot to the SVF, and plays past the fade.
+/// Swaps the slot to the Multimode Filter, and plays past the fade.
 fn to_svf(app: &mut App, slot: u32) {
     let to = SwapTarget::Module(filter::SVF.kind());
     let _ = app.send(Message::SwapSlot { slot, to });
@@ -300,7 +300,7 @@ fn a_slots_inspector_resets_its_parts_clip() {
     let Inspector::Slot(rows) = app.inspector_model() else {
         panic!("a slot inspector");
     };
-    assert!(!rows.resets_clip, "the SVF has no meter");
+    assert!(!rows.resets_clip, "the Multimode Filter has no meter");
 }
 
 /// A trace on a slot's tile is kept under the slot, where the canvas draws

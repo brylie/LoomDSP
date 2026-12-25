@@ -1,5 +1,5 @@
 //! Distortion: modules that add harmonics and grit, built from the plain
-//! curves in [`kudelma_dsp::shaper`] (the Shaper, MT-SHAPE-01, and Drive,
+//! curves in [`kudelma_dsp::shaper`] (the Wave Shaper, MT-SHAPE-01, and Drive,
 //! MT-FX-14), and the Bit Reducer (MT-SHAPE-02), from [`kudelma_dsp::reduce`]. Spec:
 //! `docs/design/shapers.md`. Explainer: `docs/learn/distortion-and-aliasing.md`.
 

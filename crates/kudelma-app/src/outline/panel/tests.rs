@@ -105,7 +105,7 @@ fn a_click_on_a_row_focuses_it() {
 #[test]
 fn the_jump_list_is_a_list_box_the_focus_enters_from_the_tree() {
     let mut ui = outline_open();
-    let filter = tile(&ui, "SVF");
+    let filter = tile(&ui, "Multimode Filter");
     ui.send(Message::Canvas(CanvasEvent::Select(vec![filter])));
     ui.send(Message::OutlineRow(crate::outline::row_id(format!("module-{filter}"))));
     let _ = ui.redraw();

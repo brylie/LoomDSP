@@ -157,7 +157,7 @@ fn the_part_list_steps_down_to_no_part_and_back() {
     version: 1,
     modules: [
         PatchModule(id: 1, kind: "core.osc.noise@1"),
-        PatchModule(id: 2, kind: "core.filter.ladder@1"),
+        PatchModule(id: 2, kind: "core.filter.gentle@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1", part: Some(2)))),
     ],
@@ -171,7 +171,7 @@ fn the_part_list_steps_down_to_no_part_and_back() {
     ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![9])));
     let filled = part_item(&ui, 9);
     let part = ids::part(&ids::panel(9), "part");
-    assert_eq!(ui.a11y_tree().node_by_id(&part).value(), Some("Ladder"));
+    assert_eq!(ui.a11y_tree().node_by_id(&part).value(), Some("Gentle Filter"));
     let Inspector::Slot(rows) = ui.app().inspector_model() else {
         panic!("a slot's inspector");
     };
@@ -183,8 +183,8 @@ fn the_part_list_steps_down_to_no_part_and_back() {
     let first_part = rows.choices[1].to.clone();
     assert_eq!(
         first_part,
-        crate::slots::SwapTarget::Module(filter::LADDER.kind()),
-        "the Ladder is the first part"
+        crate::slots::SwapTarget::Module(filter::ONEPOLE.kind()),
+        "Gentle Filter is the first part"
     );
     assert_eq!(
         part_step(&filled, false),
