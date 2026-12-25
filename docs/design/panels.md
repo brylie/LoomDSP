@@ -771,7 +771,7 @@ A built-in panel gives a widget a size of its own where the kind's own size woul
 
 #### Either of two conditions
 
-**Status:** Implemented. Code: `ParamSpec::or_when` and `ShownWhen::conditions` in `kudelma-core/src/descriptor/param.rs`.
+**Status:** Implemented. Code: `ParamSpec::or_when` in `kudelma-core/src/descriptor/param.rs`, and `ShownWhen::conditions` in `param/shown_when.rs` beside it.
 
 - A control may have a second condition, on another choice parameter (`or_when`). It shows while either condition holds. Repeater's Count shows in Burst, whatever the time mode, and in Fit, whatever the mode.
 - The registry checks the second condition as it checks the first.
