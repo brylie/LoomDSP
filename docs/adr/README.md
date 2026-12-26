@@ -64,7 +64,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0009](0009-ui-stack-iced.md) | UI stack: Iced (canvas decided in ADR-0010) | Superseded by ADR-0041 |
 | [0010](0010-own-patch-canvas.md) | Our own patch canvas, built as an Iced widget | Accepted |
 | [0011](0011-everything-is-a-module.md) | Everything is a module | Accepted |
-| [0012](0012-arrangement-from-phase-driven-primitives.md) | Arrangement from phase-driven primitives | Accepted |
+| [0012](0012-arrangement-from-phase-driven-primitives.md) | Arrangement from phase-driven primitives (that note loops read the bar phase superseded by ADR-0111) | Accepted |
 | [0013](0013-modules-carry-their-own-panel.md) | Modules carry their own panel | Accepted |
 | [0014](0014-modulation-without-cables.md) | Modulation without cables | Accepted |
 | [0015](0015-one-transport-per-patch.md) | One transport per patch, read by modules without cables | Accepted |
@@ -131,7 +131,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0076](0076-level-names-saved-values-and-parameter-jacks.md) | Level names, saved values, and parameter jacks | Accepted |
 | [0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md) | A module's lanes over song time, edited in a dock along the bottom | Accepted |
 | [0078](0078-a-parameter-with-no-choices-can-say-what-an-input-plays-unplugged.md) | A parameter with no choices can say what an input plays unplugged | Accepted |
-| [0079](0079-data-editors-live-in-an-editor-host-with-two-placements.md) | Data editors live in an editor host with two placements | Accepted |
+| [0079](0079-data-editors-live-in-an-editor-host-with-two-placements.md) | Data editors live in an editor host with two placements (that Automation builds the dock superseded by ADR-0111) | Accepted |
 | [0080](0080-code-names-modules-ports-and-parameters-through-their-descriptors.md) | Code names modules, ports, and parameters through their descriptors | Accepted |
 | [0081](0081-a-module-does-its-job-once.md) | A module does its job once; more come from copies or a sub-patch | Accepted |
 | [0082](0082-chord-makes-one-chord.md) | Chord makes one chord, and Chord Sequencer plays a row of them | Accepted |
@@ -158,4 +158,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0104](0104-module-names-say-what-a-player-hears-or-does.md) | Module names say what a player hears or does | Accepted |
 | [0105](0105-an-unpatched-reset-follows-the-song.md) | An unpatched Reset follows the song | Accepted |
 | [0110](0110-a-choice-may-pick-a-modules-icon.md) | A choice may pick a module's icon | Accepted |
+| [0111](0111-a-note-cycle-plays-one-phrase.md) | A Note Cycle plays one phrase, and a Phrase Sequencer plays several | Accepted |
 <!-- adr-index end -->

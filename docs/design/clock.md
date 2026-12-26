@@ -96,7 +96,7 @@ A module can declare a **default** for any input. The default is used while noth
 - The default is part of the module's static descriptor. It does not change with the module's parameters. A module whose mode picks another source, such as Euclidean Rhythm's Clock mode, ignores the default in that mode; a cable in that input still drives the module in every mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). *Why:* the compiler binds inputs when the patch changes, not when a parameter moves, so binding stays off the audio thread.
 - `PortIo::is_connected` still reports cables only. An input that follows its default reports false. *Why:* a module can still tell whether the user patched something, for example to show it or to pick a different behaviour.
 
-Examples: Note Cycle and Audio Cycle default their bar phase input to the transport (FR-LIB-20). Phase Ratio defaults its phase input to bar phase (see Phase Ratio details).
+Examples: Audio Cycle and Phrase Sequencer default their bar phase input to the transport (FR-LIB-20). [Note Cycle](note-cycle.md) runs its own phase, one turn for each phrase, in time with the transport. Phase Ratio defaults its phase input to bar phase (see Phase Ratio details).
 
 ### An unpatched Reset follows the song
 

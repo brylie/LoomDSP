@@ -69,7 +69,7 @@ A lane is a curve over song position. It is drawn in the dock, and it reaches th
 
 **Status:** Agreed. Not built.
 
-The dock is the bottom placement of the editor host ([panel widgets](panel-widgets.md), section "The editor host"; ADR-0079, not on main yet). The dock placement itself is built with the Automation module. What lanes add:
+The dock is the bottom placement of the editor host ([panel widgets](panel-widgets.md), section "The editor host"; [ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md)). The first editor that needs the dock builds it: the lanes, or the [note editor](note-editor.md). The dock shows one of the two at a time, chosen by the list at the left end of its title bar ([where the note editor opens](note-editor.md#where-it-opens)). What lanes add:
 
 ### Opening, and the title bar
 
@@ -78,7 +78,7 @@ The dock is the bottom placement of the editor host ([panel widgets](panel-widge
 - **Tab stops inside the dock,** in order: the title bar, the ruler, and the lane list. The first time the region cycle reaches the dock, focus goes to the lane list.
 - **Inside a lane, Escape steps out one level:** from a grab, from a lane's inside, from a label being typed, then to the lane list. From the lane list it does what the host says. *Why:* Escape already means "step out" inside a composite widget ([panel widgets](panel-widgets.md#shared-rules), rule 4).
 - **With no Automation module,** the dock shows one line and one button: "No automation lanes yet." and **Add lane**, with the Primary role, which works as below.
-- **The dock's name** for its region and landmark is "Automation".
+- **The dock's name** for its region and landmark is "Automation" while it shows the lanes.
 
 ### The time axis
 
@@ -302,6 +302,7 @@ Named so they are not built by accident.
 | Lane heights (navigator, 2026-12-08) | Flexible: drag to any height, or step through Large, Small, Collapsed; saved in pixels with the patch's view, with group collapse; no undo step; a change marks the patch unsaved, as a move does | [Lane heights](#lane-heights) |
 | Follow (navigator, 2026-12-08) | A live view mode: on at every open, not saved, no unsaved mark | [The playhead and Follow](#the-playhead-and-follow) |
 | The Curve module and the dock (Brylie, 2026-12-08) | The Curve module edits in the larger view; the bottom dock is Automation's | ADR-0079 (the editor host) |
+| The dock's second use (2026-12-26) | The dock also holds the notes of a Note Cycle or a Phrase Sequencer, one thing at a time | [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) |
 
 ## Open points
 

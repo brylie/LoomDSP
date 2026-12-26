@@ -164,7 +164,7 @@ Scope:
   - Modulated modulation depth (FR-MOD-02). Comments and colour groups on the canvas (FR-CANVAS-07). A light theme (FR-PANEL-06).
   - The rest of the catalogue's former M2 module types, now marked M3.
 - Arrangement from phase-driven primitives (ADR-0012, [specification](../design/arrangement.md)):
-  - Note and audio cycles that read the clock's bar phase and output an end trigger (FR-LIB-20).
+  - Note and audio cycles that follow the clock and output an end trigger (FR-LIB-20), and a Phrase Sequencer for phrases that take turns (FR-LIB-21, [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md)).
   - Counter (with phase output) and Step Select (FR-LIB-22), with Clock Divide from M1 (FR-LIB-27). These small logic modules can be built as early as M1.
   - Built-in abstractions made from them: Looper Group, Part, Song Sequencer (FR-LIB-21, FR-LIB-24).
 - Scenes: snapshots of module states, switched by triggers, with morph time (FR-LIB-23).

@@ -20,13 +20,14 @@ All primitives follow the signal model: timing is **phase**, events are **gates*
 
 | Module | Inputs | Outputs | Behaviour |
 |---|---|---|---|
-| **Note Cycle** | bar phase, play (gate) | pitch, gate, velocity, end (trigger) | Plays [stored notes](module-data.md#notes) in a loop that is *length* bars long. Play counts as high when not connected, so a cycle with nothing patched is a plain sequencer. Its editor is a piano roll: one module type, not two ([#681](https://github.com/brylie/LoomDSP/issues/681)). Mono first; the polyphonic version has a voice count and outputs a bundle ([polyphony](polyphony.md#a-note-cycle-with-overlapping-notes-m3)). |
+| **Note Cycle** | phase, play (gate), reset | pitch, gate, velocity, end (trigger) | Plays one phrase of [stored notes](module-data.md#notes), *length* bars long: in a loop, once for each trigger, or along a phase. With nothing patched it is a plain sequencer. [Its specification](note-cycle.md). |
+| **Phrase Sequencer** | bar phase, play (gate), reset, next, previous, random, select | pitch, gate, velocity, start, done (triggers) | Holds up to eight phrases and plays one at a time, on one set of voices. [Its specification](phrase-sequencer.md). |
 | **Audio Cycle** | bar phase, play (gate) | left, right, end (trigger) | Plays a stored audio loop that is *length* bars long. Fades over a few milliseconds when play changes, to avoid clicks. Recording follows OQ-15. |
 | **Clock Divide** | trigger, reset | trigger | With Offset 0 it fires on the first trigger after the start or a reset, then on every Nth. With Offset N minus 1 it fires on the Nth instead: "loop twice, then move on." |
 | **Counter** | trigger, reset | phase, wrap (trigger) | Counts triggers from 0 to N-1. The first trigger after the start or a reset plays step 1 (count 0). The phase output is count ÷ N, so any phase-reading module can follow it. Wrap fires when the count returns to 0. |
 | **Step Select** | phase, enable (gate) | N gates | Exactly one output is high: the step that the phase points at (step = floor(phase × N)). All outputs are low while enable is low. Enable counts as high when not connected. |
 
-**Status:** the Counter and Step Select rows are Implemented (details below), and Clock Divide is ([clock](clock.md#clock-divide-details)). The cycles are planned for M3.
+**Status:** the Counter and Step Select rows are Implemented (details below), and Clock Divide is ([clock](clock.md#clock-divide-details)). The Note Cycle and the Phrase Sequencer are Agreed and not built. The Audio Cycle is Draft.
 
 Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 
@@ -96,8 +97,8 @@ Acceptance criteria:
 
 Each rule has a reason, so later changes can be judged against it.
 
-1. **Cycles read the clock's bar phase, not their own clock.** Length in bars is a parameter. *Why:* every cycle follows the same clock, so loops stay in sync, change tempo together, and never drift.
-2. **Restart or join.** A cycle counts bar wraps internally to know where it is in its loop. In *restart* mode (the default), it starts from its beginning when play goes high. In *join* mode, it keeps counting while stopped and enters in step with the global position. *Why:* rotation needs each loop to start from its beginning; layered loops need to stay aligned with each other.
+1. **Cycles follow the song's position, not a clock of their own.** A Note Cycle runs its own phase, counted from that position. An Audio Cycle reads the bar phase. Length in bars is a parameter. *Why:* every cycle follows the same clock, so loops stay in sync, change tempo together, and never drift.
+2. **Restart or join.** For notes, a rise of Play restarts the phrase. To join in the middle, patch a Phase Span into a Note Cycle's Phase, or turn on Keep place in a Phrase Sequencer. An Audio Cycle counts bar wraps internally to know where it is in its loop. In *restart* mode (the default), it starts from its beginning when play goes high. In *join* mode, it keeps counting while stopped and enters in step with the global position. *Why:* rotation needs each loop to start from its beginning; layered loops need to stay aligned with each other.
 3. **End fires only while playing.** *Why:* the end outputs of a whole group can then be combined with one OR, and only the playing cycle advances the count.
 4. **Switches happen on loop boundaries.** Patched logic is driven by end triggers, which come at loop ends, so no separate quantise step is needed. The first switch is the start: a part's restart, or the song's start, also goes to its Counter's `trigger`, and plays step 1, as every first clock after a reset does. Each end after that moves one step. Manual triggers (a pad, a button) go through a clock quantiser first (FR-LIB-16). *Why:* musical changes land on the beat by construction.
 5. **Location does not matter.** Play inputs are ordinary gates. *Why:* loopers can sit anywhere on the canvas, or inside different sub-patches, and still rotate.
@@ -105,12 +106,12 @@ Each rule has a reason, so later changes can be judged against it.
 
 ## Worked example
 
-Part A has four audio cycles, plays each loop twice, and is done after two rounds. Part B is set up the same way. A song level alternates between them.
+Part A has four Note Cycles, plays each loop twice, and is done after two rounds. Part B is set up the same way. A song level alternates between them.
 
 ```mermaid
 flowchart LR
     subgraph partA[Part A]
-        A1[Audio Cycle A1] & A2[A2] & A3[A3] & A4[A4] -- end --> orA[OR]
+        A1[Note Cycle A1] & A2[A2] & A3[A3] & A4[A4] -- end --> orA[OR]
         orA --> divA[Clock Divide<br/>N=2, Offset 1: loops each] --> stepA[OR]
         restartA[restart] --> startA[Gate Shaper] -- start --> stepA
         startA -- start --> resetA[OR] -- reset --> divA & cntA & roundsA
@@ -121,7 +122,7 @@ flowchart LR
     end
 
     subgraph partB[Part B]
-        B1[Audio Cycle B1] & B2[B2] -- end --> orB[OR] --> divB[Clock Divide] --> cntB[Counter] -- phase --> selB[Step Select]
+        B1[Note Cycle B1] & B2[B2] -- end --> orB[OR] --> divB[Clock Divide] --> cntB[Counter] -- phase --> selB[Step Select]
         selB -- play --> B1 & B2
         cntB -- wrap --> roundsB[Clock Divide<br/>rounds]
     end
@@ -136,8 +137,11 @@ flowchart LR
     orParts --> song[Counter<br/>N=2: parts] -- phase --> parts[Step Select<br/>parts]
     parts -- enable --> selA
     parts -- enable --> selB
-    clock[Clock<br/>bar phase] -- bar phase --> partA & partB
 ```
+
+The Note Cycles need no cable from the clock: each runs its own phase, in time with the song (rule 1). An Audio Cycle in the same place reads the bar phase. When a cycle's last loop ends, its Play falls one frame after its End, and a Note Cycle waits that frame before it starts a new loop ([Note Cycle](note-cycle.md#rules), rule 5), so no first note is struck twice.
+
+For phrases that take turns on one synth, a [Phrase Sequencer](phrase-sequencer.md) does the work of a part in one tile. The example uses separate cycles, because each can then have a synth of its own.
 
 The song level uses the same two primitives as the part level: a counter driving a step select. Arrangement is a step sequencer of step sequencers.
 
@@ -164,8 +168,8 @@ Working with only primitives is powerful but slow, as Pure Data shows. Kudelma k
 
 | Abstraction | Made from | Ports |
 |---|---|---|
-| **Looper Group** | N cycles, an OR of their ends, Clock Divide (loops per cycle, Offset one less), an OR of its output and the restart as a trigger, Counter, Step Select, and an OR of the restart and the reset into the resets of the Clock Divides and the Counter | bar phase, enable, reset; round done (trigger); mixed audio or notes |
-| **Part** | A Looper Group plus a rounds counter | bar phase, start; done (trigger) |
+| **Looper Group** | N cycles, an OR of their ends, Clock Divide (loops per cycle, Offset one less), an OR of its output and the restart as a trigger, Counter, Step Select, and an OR of the restart and the reset into the resets of the Clock Divides and the Counter | bar phase (for audio), enable, reset; round done (trigger); mixed audio or notes |
+| **Part** | A Looper Group plus a rounds counter | bar phase (for audio), start; done (trigger) |
 | **Song Sequencer** | Counter and Step Select over parts, with the reset into the Counter's reset, an AND of the reset and playing into its clock, and a NOT of the reset into the Step Select's `enable` | done triggers, reset, playing in; enable gates out |
 
 Rule options for Looper Group: round robin, random, or chosen by an input. Users' own saved abstractions use the same format, which is how the shared library grows (FR-SHARE-*).
@@ -211,7 +215,7 @@ A built-in abstraction that fades a signal, usually the whole patch before Audio
 | Module data (FR-LIB-19, OQ-17) | Cycles store patterns and audio. | [#50](https://github.com/brylie/LoomDSP/issues/50), M3 |
 | Sub-patches (FR-ENCAP-*) | Without them the example is about 30 tiles; with them each part is one tile. | [#51](https://github.com/brylie/LoomDSP/issues/51), M2 |
 | Trigger convention (OQ-19) | Counters and dividers count triggers. | Decided in [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers) ([#47](https://github.com/brylie/LoomDSP/issues/47)) |
-| Clock and transport (FR-LIB-16, [clock specification](clock.md)) | Cycles read the bar phase. Their bar phase input follows the transport by default. | [#41](https://github.com/brylie/LoomDSP/issues/41) |
+| Clock and transport (FR-LIB-16, [clock specification](clock.md)) | Cycles follow the transport's position with no cable. | [#41](https://github.com/brylie/LoomDSP/issues/41) |
 
 ## Performance note
 
@@ -219,5 +223,5 @@ End → counter → select → play is a cycle in the graph. The compiler insert
 
 ## Open points
 
-- Whether Looper Group's "random" rule avoids repeating the same loop twice in a row.
-- How a cycle's view shows its play position and which loop of a group is next.
+- Whether Looper Group's "random" rule avoids repeating the same loop twice in a row. For notes it is settled: Random in a Phrase Sequencer never picks the phrase that plays.
+- How a Looper Group's view shows which loop is next.

@@ -159,7 +159,7 @@ Goal: a chord progression and a set of note clips play an 8-voice instrument, an
 2. Connect it to an 8-voice synth voice. When the chord changes, notes the two chords share keep sounding on the same voice, so their envelopes do not restart.
 3. Add a Strum between them, so each chord rolls from the lowest note to the highest.
 4. Add a polyphonic Note Cycle, 4 bars long. Record a melody with overlapping notes into it from a MIDI keyboard, quantised to the beat. Fix two notes by hand in its note editor.
-5. Make three more note cycles with variations. A Looper Group plays them round robin, as in UC8, while the chord sequencer runs on.
+5. Copy the phrase into a Phrase Sequencer, and make three variations of it there. A cable from its Start to its Next plays them round robin, while the chord sequencer runs on.
 6. Change the patch scale with a trigger. The step written as a scale step follows the new scale. The steps written by name stay as written.
 7. Send the same notes out as MIDI to a hardware synth.
 

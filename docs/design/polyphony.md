@@ -159,7 +159,7 @@ What the player sees.
 
 26. **A note-on and a note-off on the same frame give a one-sample gate.** A note-off followed by a note-on for the same pitch on one frame is a retrigger (rule 21). Events on one frame are applied in the order they arrived. *Why:* every order gives one answer, so the output is deterministic (hard rule 3).
 
-27. **Timing is at the sample.** A note that arrives for frame `i` changes the gate at frame `i`, whatever the block size. Note input already lands MIDI events on their frame. A stored clip reads its notes from the bar phase, so a note that starts between two samples starts on the first sample at or after its time. *Why:* hard rule 2. A gate on its sample is the whole of the note model's timing; there is no event queue to drain.
+27. **Timing is at the sample.** A note that arrives for frame `i` changes the gate at frame `i`, whatever the block size. Note input already lands MIDI events on their frame. A stored clip reads its notes along a phase, so a note that starts between two samples starts on the first sample at or after its time. *Why:* hard rule 2. A gate on its sample is the whole of the note model's timing; there is no event queue to drain.
 
 28. **Per-voice expression (FR-VOICE-04).** A source gives each voice a pitch (0.1 per octave, with bend added), a gate, a velocity (0 to 1), a pressure (0 to 1), and a timbre (0 to 1, the slide dimension). With MPE (FR-MIDI-03), each note's channel carries its own bend, pressure, and timbre, and they reach that voice only. Without MPE, channel bend and channel pressure reach every voice on the channel, and polyphonic key pressure reaches its note's voice. *Why these five:* they are the per-note dimensions MIDI 1.0 and MPE carry. Release velocity is out of scope.
 
@@ -496,6 +496,10 @@ How it is tested (technical design, 2026-11-15, [#676](https://github.com/brylie
 - **Lists the build extends:** `crates/kudelma-modules/src/tests/lists/voice.rs` adds `("core.voice.assign", "mode")` to its choice widgets, `voices` and `unison` to its number widgets, and `&["gate"]` to its display list.
 - **Help page** `docs/modules/core.voice.assign.md` from `mise run help-pages`.
 
+### Note Join (MT-NOTE-09)
+
+Two sources on one set of voices. It has [its own specification](note-join.md).
+
 ## Chords
 
 A chord is not a value on a cable. On a cable it is V pitches in a bundle with their gates. Stored, it is a symbol: a root, a shape, and a voicing, in a chord lane of a pattern ([module data](module-data.md#chords)). The Chord module (MT-NOTE-02, M3) turns a symbol into pitches when the patch plays, against the patch scale when the root is a scale step or the shape follows the scale ([scale and tuning](scale-and-tuning.md)). Inversion and octave spread are Chord's parameters. A step that stores its own replaces the parameter while it plays, 0 too; a step that stores none follows it. *Why a symbol:* a step written as "the fifth chord of the scale" must follow a scale change (UC10, step 6), and only a symbol can. *Why pitches on the cable:* then a chord is nothing new to the rest of the patch.
@@ -647,9 +651,9 @@ The Chord Sequencer (`core.seq.chords`, built as Chord) is the first source that
 
 A polyphonic Note cycle (MT-ARR-01, `voices` 8) into the synth.
 
-1. The cycle reads the bar phase and its stored clip ([module data](module-data.md#notes)). A note whose start falls between two samples starts on the first sample at or after it (rule 27). Two notes that overlap take two voices; within one frame, ends of earlier notes come before starts, and ends of notes that start on this frame come after them (rule 26; [module data](module-data.md#notes) has the whole order).
+1. The cycle reads its stored clip along its phase ([module data](module-data.md#notes)). A note whose start falls between two samples starts on the first sample at or after it (rule 27). Two notes that overlap take two voices; within one frame, ends of earlier notes come before starts, and ends of notes that start on this frame come after them (rule 26; [module data](module-data.md#notes) has the whole order).
 2. Two notes of the same pitch that overlap: the second retriggers the first's voice (rule 22). A clip that wants both sounding uses a different pitch or a different cycle. *Why:* a keyboard cannot do it either, and one rule is better than a special case in the clip reader.
-3. A tied note across the loop point: the clip reader sends no note-off and no note-on at the loop, so the voice keeps sounding.
+3. A note across the loop point: the clip reader sends no note-off and no note-on at the loop, so the voice keeps sounding.
 4. Nine overlapping notes in an 8-voice cycle: the ninth steals by the mode, as on a keyboard.
 5. Recording into the cycle, quantise, and overdub are OQ-15 and the arrangement spec; launching cycles in sync is the arrangement spec. Nothing here changes for them.
 
