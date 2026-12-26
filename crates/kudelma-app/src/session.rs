@@ -264,6 +264,41 @@ pub(crate) struct Started {
 /// The next session's number.
 static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
+/// What a session shows when it starts: the root level's scene, its map,
+/// and the panel values, each read from the loaded patch.
+struct FirstViews {
+    scene: Scene,
+    patch_map: crate::patch_map::PatchMap,
+    mode_key: Vec<(u32, usize, i64)>,
+    values: PanelValues,
+    data_widgets: crate::data_widgets::DataWidgets,
+}
+
+impl FirstViews {
+    /// Builds the root level's views from the loaded patch.
+    fn new(
+        controller: &Controller,
+        hierarchy: &Hierarchy,
+        positions: &BTreeMap<u32, (f32, f32)>,
+        sizes: &BTreeMap<u32, (u8, u8)>,
+    ) -> Self {
+        let scene = scene::build(controller, hierarchy, &ModulePath::root(), positions, sizes);
+        let patch_map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
+        let mode_key = scene::mode_key(controller);
+        let mut values = PanelValues::new();
+        scene::update_panel_values(&mut values, controller, hierarchy, &BTreeMap::new());
+        let data_widgets = crate::data_widgets::DataWidgets::new(controller, hierarchy);
+        data_widgets.fill_pickers(&mut values, controller, hierarchy);
+        Self {
+            scene,
+            patch_map,
+            mode_key,
+            values,
+            data_widgets,
+        }
+    }
+}
+
 impl PatchSession {
     /// Attaches audio and MIDI to a loaded patch. The only way to build a
     /// session: each field is named here, so a new one must say how it starts.
@@ -327,13 +362,7 @@ impl PatchSession {
             Err(e) => (None, None, format!("no audio ({e})"), Some(engine)),
         };
 
-        let scene = scene::build(&controller, &hierarchy, &ModulePath::root(), &positions, &sizes);
-        let patch_map = crate::patch_map::PatchMap::new(&controller, &hierarchy, &ModulePath::root(), &scene);
-        let mode_key = scene::mode_key(&controller);
-        let mut values = PanelValues::new();
-        scene::update_panel_values(&mut values, &controller, &hierarchy, &BTreeMap::new());
-        let data_widgets = crate::data_widgets::DataWidgets::new(&controller, &hierarchy);
-        data_widgets.fill_pickers(&mut values, &controller, &hierarchy);
+        let views = FirstViews::new(&controller, &hierarchy, &positions, &sizes);
         // The loaded patch may already have a cable on run, before any
         // commit of the app's own (#413 review).
         let run_driven = run_is_driven(&controller);
@@ -364,15 +393,15 @@ impl PatchSession {
             matrix: matrix::State::default(),
             run_driven,
             one_module: false,
-            scene,
+            scene: views.scene,
             pane: crate::pane::Pane::default(),
             larger: crate::larger::Larger::default(),
             holds: Vec::new(),
-            patch_map,
+            patch_map: views.patch_map,
             outline: crate::outline::State::default(),
-            mode_key,
-            values,
-            data_widgets,
+            mode_key: views.mode_key,
+            values: views.values,
+            data_widgets: views.data_widgets,
             grid_cells: crate::grid_current::GridCells::default(),
             chord_lists: crate::chord_lists::ChordLists::default(),
             lights: BTreeMap::new(),

@@ -273,27 +273,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             });
             continue;
         }
-        // A number in a port row has its name to its left too.
-        if let NameSide::InPortRow(_) = widget.kind.name_side() {
-            let (end, width) = row_caption(&widget.kind, rect, style);
-            f(TextItem {
-                kind: TextKind::Caption(index),
-                content: fit_label(&widget.label, width, LABEL_SIZE),
-                anchor: Point::new(end, y),
-                align: Align::Right,
-                size: LABEL_SIZE,
-                width,
-            });
-            if let Some((anchor, align, width)) = value_text_place(&widget.kind, rect, style) {
-                f(TextItem {
-                    kind: TextKind::Value(index),
-                    content: Cow::Borrowed(VALUE_STAND_IN),
-                    anchor,
-                    align,
-                    size: LABEL_SIZE,
-                    width,
-                });
-            }
+        if port_row_texts(index, widget, (rect, y), style, &mut f) {
             continue;
         }
         // A symbol draws no caption. Its place, over the symbol, holds the
@@ -623,6 +603,40 @@ fn room_in_ring(inner: Rect, radius: f32, (top, bottom): (f32, f32)) -> f32 {
     };
     let corner = into(inner.y + radius - top).max(into(bottom - (inner.y + inner.height - radius)));
     inner.width - 2.0 * corner
+}
+
+/// The texts of a number in a port row: its name to its left, ending at
+/// its box, and its value. False, with nothing drawn, for any other widget.
+fn port_row_texts<'a>(
+    index: usize,
+    widget: &'a crate::WidgetView,
+    (rect, y): (Rect, f32),
+    style: &Style,
+    f: &mut impl FnMut(TextItem<'a>),
+) -> bool {
+    let NameSide::InPortRow(_) = widget.kind.name_side() else {
+        return false;
+    };
+    let (end, width) = row_caption(&widget.kind, rect, style);
+    f(TextItem {
+        kind: TextKind::Caption(index),
+        content: fit_label(&widget.label, width, LABEL_SIZE),
+        anchor: Point::new(end, y),
+        align: Align::Right,
+        size: LABEL_SIZE,
+        width,
+    });
+    if let Some((anchor, align, width)) = value_text_place(&widget.kind, rect, style) {
+        f(TextItem {
+            kind: TextKind::Value(index),
+            content: Cow::Borrowed(VALUE_STAND_IN),
+            anchor,
+            align,
+            size: LABEL_SIZE,
+            width,
+        });
+    }
+    true
 }
 
 /// The texts of a readout besides its value: its lines, a row each, in the

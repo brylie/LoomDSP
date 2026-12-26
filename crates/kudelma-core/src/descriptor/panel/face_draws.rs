@@ -23,30 +23,7 @@ impl ModuleDescriptor {
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
             FaceDraw::Contour(_) => self.check_contour_draw(face)?,
             FaceDraw::Notes(_) => self.check_notes_draw(face)?,
-            FaceDraw::Body {
-                glow,
-                swing,
-                rings,
-                rattle,
-                moves,
-                ..
-            } => {
-                for name in [Some(swing), Some(rings), rattle, moves].into_iter().flatten() {
-                    if !face.reads.contains(&name) {
-                        return Err(format!("a body face draws `{name}`, so it must read it"));
-                    }
-                }
-                if let Some(glow) = glow
-                    && self.param_index(glow).is_none()
-                {
-                    return Err(format!("the body glows with `{glow}`: no such parameter"));
-                }
-                // One handle, on one axis: along the body, or a level, as a
-                // hi-hat's top plate (module-faces.md, The body form).
-                if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some()) {
-                    return Err("a body face has one handle at most, on one axis".to_string());
-                }
-            }
+            FaceDraw::Body { .. } => self.check_body_draw(face)?,
             FaceDraw::Fan(draw) => {
                 if self.param_index(draw.amount).is_none() {
                     return Err(format!("a voice fan spreads by `{}`: no such parameter", draw.amount));
@@ -79,30 +56,7 @@ impl ModuleDescriptor {
                     return Err("a chain face has no handles: its table is learned".to_string());
                 }
             }
-            FaceDraw::Rows(draw) => {
-                if draw.words == 0 || draw.words > crate::MAX_READOUT {
-                    return Err(format!(
-                        "a rows face reads 1 to {} words, not {}",
-                        crate::MAX_READOUT,
-                        draw.words
-                    ));
-                }
-                if !face.handles.is_empty() {
-                    return Err("a rows face has no handles: its rows are grown".to_string());
-                }
-                if !face.reads.contains(&draw.step) {
-                    return Err(format!("a rows face draws `{}`, so it must read it", draw.step));
-                }
-                let steps = self.param_index(draw.steps).map(|i| &self.params[i]);
-                if !steps.is_some_and(|p| p.options.integer && p.min >= 1.0 && p.max <= super::super::ROW_STEPS as f32)
-                {
-                    return Err(format!(
-                        "a rows face counts `{}`: no whole-number parameter from 1 to {}",
-                        draw.steps,
-                        super::super::ROW_STEPS
-                    ));
-                }
-            }
+            FaceDraw::Rows(draw) => self.check_rows_draw(face, draw)?,
             FaceDraw::ChordKeys {
                 words, widens, root, ..
             } => {
@@ -185,6 +139,66 @@ impl ModuleDescriptor {
                     ));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Checks a body face: it reads what it draws, its glow is a parameter,
+    /// and it has one handle at most, on one axis (module-faces.md, The body
+    /// form).
+    fn check_body_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Body {
+            glow,
+            swing,
+            rings,
+            rattle,
+            moves,
+            ..
+        } = face.draws
+        else {
+            return Ok(());
+        };
+        for name in [Some(swing), Some(rings), rattle, moves].into_iter().flatten() {
+            if !face.reads.contains(&name) {
+                return Err(format!("a body face draws `{name}`, so it must read it"));
+            }
+        }
+        if let Some(glow) = glow
+            && self.param_index(glow).is_none()
+        {
+            return Err(format!("the body glows with `{glow}`: no such parameter"));
+        }
+        // One handle, on one axis: along the body, or a level, as a
+        // hi-hat's top plate (module-faces.md, The body form).
+        if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some()) {
+            return Err("a body face has one handle at most, on one axis".to_string());
+        }
+        Ok(())
+    }
+
+    /// Checks a rows face: its words, no handles, the step it reads, and the
+    /// whole-number parameter it counts its steps with.
+    fn check_rows_draw(&self, face: &FaceSpec, draw: crate::RowsDraw) -> Result<(), String> {
+        if draw.words == 0 || draw.words > crate::MAX_READOUT {
+            return Err(format!(
+                "a rows face reads 1 to {} words, not {}",
+                crate::MAX_READOUT,
+                draw.words
+            ));
+        }
+        if !face.handles.is_empty() {
+            return Err("a rows face has no handles: its rows are grown".to_string());
+        }
+        if !face.reads.contains(&draw.step) {
+            return Err(format!("a rows face draws `{}`, so it must read it", draw.step));
+        }
+        let steps = self.param_index(draw.steps).map(|i| &self.params[i]);
+        if !steps.is_some_and(|p| p.options.integer && p.min >= 1.0 && p.max <= super::super::ROW_STEPS as f32) {
+            return Err(format!(
+                "a rows face counts `{}`: no whole-number parameter from 1 to {}",
+                draw.steps,
+                super::super::ROW_STEPS
+            ));
         }
         Ok(())
     }

@@ -311,11 +311,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     },
                 },
                 WidgetKind::Face { face, width, height } => {
-                    let view = crate::faces::view(d, face, width, height, values);
-                    WidgetViewKind::Face(Box::new(kudelma_canvas::FaceView {
-                        bars_below: d.bars_below(w).map_or(0, |(_, units)| units),
-                        ..view
-                    }))
+                    WidgetViewKind::Face(Box::new(crate::faces::tile_view(d, w, (face, width, height), values)))
                 }
                 WidgetKind::Shape { width, decorative, .. } => WidgetViewKind::Shape {
                     width,

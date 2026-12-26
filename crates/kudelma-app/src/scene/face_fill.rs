@@ -1012,6 +1012,27 @@ pub(super) fn set_running_edge(
     }
 }
 
+/// Fills a notes face from what was read for it: the axis a drag holds, the
+/// tempo, and the notes held for it, or else the notes the module plays now.
+fn fill_notes_read(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &Node, usize, &'static kudelma_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let held = readings.held_axes.get(&(id.0, index)).copied();
+    let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
+    let ramped = readings.ramped_from.is_some();
+    let playing = readings
+        .held_notes
+        .get(&(id.0, index))
+        .cloned()
+        .unwrap_or_else(|| crate::faces::notes::Playing::now(controller, id, face, !readings.reduced));
+    let from = (id, node, index, face);
+    fill_notes(values, controller, hierarchy, from, tempo, (held, ramped, playing));
+}
+
 /// Fills face `index` of module `id`, whatever its kind: the kinds with a
 /// fill of their own take it, a contour, a transfer face, or a waveform
 /// with its dashed modulated curve, and every other face the general fill
@@ -1121,22 +1142,7 @@ pub(super) fn fill_any_face(
             return;
         }
         kudelma_core::FaceDraw::Notes(_) => {
-            let held = readings.held_axes.get(&(id.0, index)).copied();
-            let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
-            let ramped = readings.ramped_from.is_some();
-            let playing = readings
-                .held_notes
-                .get(&(id.0, index))
-                .cloned()
-                .unwrap_or_else(|| crate::faces::notes::Playing::now(controller, id, face, !readings.reduced));
-            fill_notes(
-                values,
-                controller,
-                hierarchy,
-                (id, node, index, face),
-                tempo,
-                (held, ramped, playing),
-            );
+            fill_notes_read(values, controller, hierarchy, (id, node, index, face), readings);
             let points = |live: &[f32]| modulated(face, (id, node), (controller, None), live, None).unwrap_or_default();
             let modulation = (controller, reaches, &mut *source);
             dashed_curve(values, hierarchy, (id, node, index), modulation, points, false);
@@ -1162,14 +1168,8 @@ pub(super) fn fill_any_face(
     let tempo = readings.tempo.unwrap_or_else(|| tempo_now(controller));
     let spec = face;
     let face = (id, node, index, face);
-    fill_face(
-        values,
-        controller,
-        hierarchy,
-        face,
-        (reading, tempo, readings.ramped_from),
-        reduced,
-    );
+    let read = (reading, tempo, readings.ramped_from);
+    fill_face(values, controller, hierarchy, face, read, reduced);
     set_running_edge(values, hierarchy, face, readings);
     // A taps face's tail, or a map's rule, at the modulated values, dashed
     // over the set one, and a slopes face's line for the choice that plays.
@@ -1182,13 +1182,7 @@ pub(super) fn fill_any_face(
     {
         // A wave drawn by hand has returned above, so there is no stroke here.
         let modulated = |live: &[f32]| modulated(spec, (id, node), (controller, None), live, None).unwrap_or_default();
-        dashed_curve(
-            values,
-            hierarchy,
-            (id, node, index),
-            (controller, reaches, source),
-            modulated,
-            false,
-        );
+        let modulation = (controller, reaches, source);
+        dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, false);
     }
 }
