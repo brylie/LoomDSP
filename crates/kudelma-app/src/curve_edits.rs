@@ -11,6 +11,7 @@
 )]
 
 use crate::App;
+use crate::data_widgets::point_kind;
 use crate::edits::GridCell;
 use kudelma_canvas::CurveEdit;
 use kudelma_core::{Curve, CurvePoint, CurveSpec, DataKind, ModuleId, SlotData};
@@ -19,19 +20,32 @@ use std::sync::Arc;
 #[cfg(test)]
 mod tests;
 
+/// What the status line and a screen reader say of a smooth point.
+pub(crate) const SMOOTH_SAID: &str = "Smooth point.";
+/// What the status line says when a point turns into a corner.
+const CORNER_SAID: &str = "Corner.";
+/// What the status line says when both ends are pinned, and when they are not
+/// any more.
+const PINNED_SAID: &str = "Ends pinned.";
+/// See [`PINNED_SAID`].
+const UNPINNED_SAID: &str = "Ends unpinned.";
+
 /// The curve `edit` makes of `curve` in a slot with `spec`, or `None` when
 /// it changes nothing. A point stays between its neighbours, an end point
 /// moves only up and down, values stay from 0 to 1, and a bend stays from
-/// -1 to 1. With wrap, a move of either end's value moves both. With odd
+/// -1 to 1, and changes only where it shows. A new point is smooth when one
+/// beside it is. With wrap, a move of either end's value moves both. With odd
 /// symmetry, an edit on the left half acts on its twin on the right, the
 /// half the player edits, and the left half follows; the centre point
 /// stays. A point holding a marker, and an end point, are never removed,
 /// and a curve never has more than [`Curve::MAX_POINTS`] points. A marker
-/// moves to any point.
+/// moves to any point. A pinned end does not move, and a pin puts both ends
+/// where the slot pins them.
 pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Option<Curve> {
     let mut points = curve.points().to_vec();
     let mut markers = curve.markers().to_vec();
     let last = points.len() - 1;
+    let mut pinned = curve.is_pinned(spec);
     let edit = if spec.odd {
         on_right_half(&points, edit)?
     } else {
@@ -40,6 +54,9 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
     match edit {
         CurveEdit::Move { point, to } => {
             if point > last || !to[0].is_finite() || !to[1].is_finite() {
+                return None;
+            }
+            if pinned && (point == 0 || point == last) {
                 return None;
             }
             let (low, high) = match point {
@@ -65,6 +82,13 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
             if segment >= last || !bend.is_finite() {
                 return None;
             }
+            // A jump and a flat section show no bend, so none is set out of
+            // sight; one from an older patch can still be cleared. A smooth
+            // end hides a bend and keeps it.
+            let shaped = curve.is_smooth(segment) || curve.is_smooth(segment + 1);
+            if shaped || (bend != 0.0 && !curve.bends_at(segment)) {
+                return None;
+            }
             points[segment].bend = bend.clamp(-1.0, 1.0);
         }
         CurveEdit::Add { x } => {
@@ -79,12 +103,14 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
             }
             let at = points.partition_point(|point| point.x < x);
             let bend = points[at - 1].bend;
+            let smooth = curve.is_smooth(at - 1) || curve.is_smooth(at);
             points.insert(
                 at,
                 CurvePoint {
                     x,
                     y: curve.value_at(x),
                     bend,
+                    smooth,
                 },
             );
             for (_, index) in &mut markers {
@@ -104,6 +130,25 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
                 }
             }
         }
+        CurveEdit::Smooth { point, smooth } => {
+            if !curve.can_be_smooth(point, spec) {
+                return None;
+            }
+            points[point].smooth = smooth;
+            // The two ends of a curve that repeats are one point.
+            if point == 0 || point == last {
+                points[0].smooth = smooth;
+                points[last].smooth = smooth;
+            }
+        }
+        CurveEdit::Pin { pinned: pin } => {
+            let [first, end] = spec.pins?;
+            pinned = pin;
+            if pin {
+                points[0].y = first;
+                points[last].y = end;
+            }
+        }
         // A marker moves to any point, and two markers may share one.
         CurveEdit::Mark { marker, point } => {
             let id = spec.markers.get(marker)?.id;
@@ -116,7 +161,8 @@ pub(crate) fn edited(curve: &Curve, spec: &CurveSpec, edit: &CurveEdit) -> Optio
             }
         }
     }
-    let next = Curve::of_points(points, markers).fit(spec);
+    // Ends the player drags to where the slot pins them stay unpinned.
+    let next = Curve::of_points(points, markers).unpinned(!pinned).fit(spec);
     (next != *curve).then_some(next)
 }
 
@@ -152,6 +198,10 @@ fn on_right_half(points: &[CurvePoint], edit: &CurveEdit) -> Option<CurveEdit> {
                 edit.clone()
             }
         }
+        CurveEdit::Smooth { point, smooth } if points.get(point)?.x < 0.5 => CurveEdit::Smooth {
+            point: last - point,
+            smooth,
+        },
         CurveEdit::Add { x: 0.5 } => return None,
         CurveEdit::Add { x } if x < 0.5 => CurveEdit::Add { x: 1.0 - x },
         CurveEdit::Remove { point } => {
@@ -167,8 +217,20 @@ fn on_right_half(points: &[CurvePoint], edit: &CurveEdit) -> Option<CurveEdit> {
         }
         // A marker names its point: the symmetry keeps the curve, not
         // where a marker sits.
-        CurveEdit::Add { .. } | CurveEdit::Mark { .. } => edit.clone(),
+        CurveEdit::Add { .. } | CurveEdit::Smooth { .. } | CurveEdit::Pin { .. } | CurveEdit::Mark { .. } => {
+            edit.clone()
+        }
     })
+}
+
+/// The words that say why a move of `point` did nothing, when it is an end of
+/// `curve` that a slot with `spec` pins: "Pinned at 0. Unpin from the menu."
+/// `None` for any other point (panel-widgets.md, Curve, Pinned ends).
+fn pinned_said(curve: &Curve, spec: &CurveSpec, point: usize) -> Option<String> {
+    let points = curve.points();
+    let end = point == 0 || point + 1 == points.len();
+    let at = points.get(point).filter(|_| end && curve.is_pinned(spec))?;
+    Some(format!("Pinned at {}. Unpin from the menu.", at.y + 0.0))
 }
 
 /// The words that say why a remove of `point` did nothing, when the point
@@ -269,6 +331,62 @@ impl App {
             .collect()
     }
 
+    /// The context menu's Smooth item for point `point` of the curve at
+    /// `widget` on `tile`: whether it is smooth now, and the edit that turns
+    /// it, or why it is always a corner (panel-widgets.md, Curve, Smooth
+    /// points).
+    pub(crate) fn smooth_item(
+        &self,
+        tile: u32,
+        widget: usize,
+        point: usize,
+    ) -> Option<(bool, Result<crate::Message, &'static str>)> {
+        let (module, slot, spec) = self.curve_slot(tile, widget)?;
+        let curve = self.shown_curve(module, slot)?;
+        if point >= curve.points().len() {
+            return None;
+        }
+        let smooth = curve.is_smooth(point);
+        let turn = match point_kind(&curve, spec, point).always_corner() {
+            Some(why) => Err(why),
+            None => Ok(crate::Message::Canvas(kudelma_canvas::CanvasEvent::CurveEdit {
+                module: tile,
+                widget,
+                edit: CurveEdit::Smooth { point, smooth: !smooth },
+                moving: false,
+            })),
+        };
+        Some((smooth, turn))
+    }
+
+    /// The context menu's item for the ends of the curve at `widget` on
+    /// `tile`, when `point` is one of them and the slot pins them: "Unpin
+    /// ends", or "Pin ends at 0", and the edit it sends (panel-widgets.md,
+    /// Curve, Pinned ends).
+    pub(crate) fn pin_item(&self, tile: u32, widget: usize, point: usize) -> Option<(String, crate::Message)> {
+        let (module, slot, spec) = self.curve_slot(tile, widget)?;
+        let curve = self.shown_curve(module, slot)?;
+        let [first, end] = spec.pins?;
+        if point != 0 && point + 1 != curve.points().len() {
+            return None;
+        }
+        let pinned = curve.is_pinned(spec);
+        let label = if pinned {
+            "Unpin ends".to_owned()
+        } else if first == end {
+            format!("Pin ends at {first}")
+        } else {
+            format!("Pin ends at {first} and {end}")
+        };
+        let message = crate::Message::Canvas(kudelma_canvas::CanvasEvent::CurveEdit {
+            module: tile,
+            widget,
+            edit: CurveEdit::Pin { pinned: !pinned },
+            moving: false,
+        });
+        Some((label, message))
+    }
+
     /// An edit of the curve `widget` drawn on `tile`. One made while the
     /// pointer moves is sent after the next frame; any other at once. An
     /// edit outside a press, as a menu item or a screen reader makes, is a
@@ -293,12 +411,37 @@ impl App {
                     {
                         self.alerts.announce(crate::canvas::access::marker_here(marker.label));
                     }
+                    // The result stays on the line until the selection moves.
+                    let hold = matches!(
+                        edit,
+                        CurveEdit::Mark { .. } | CurveEdit::Pin { .. } | CurveEdit::Smooth { .. }
+                    );
+                    if let CurveEdit::Pin { pinned } = *edit {
+                        self.alerts.announce(if pinned { PINNED_SAID } else { UNPINNED_SAID });
+                    }
+                    if let CurveEdit::Smooth { smooth, .. } = *edit {
+                        self.alerts.announce(if smooth { SMOOTH_SAID } else { CORNER_SAID });
+                    }
+                    if hold && !moving && self.a11y.curve.is_some() {
+                        self.alerts.hold_result();
+                    }
                 }
                 // A point the module reads is kept, and the status line says
                 // why, so a press that does nothing is never silent.
                 None => {
                     if let CurveEdit::Remove { point } = *edit
                         && let Some(why) = kept_for_marker(&curve, spec, point)
+                    {
+                        self.alerts.announce(why);
+                    }
+                    if let CurveEdit::Move { point, .. } = *edit
+                        && !moving
+                        && let Some(why) = pinned_said(&curve, spec, point)
+                    {
+                        self.alerts.announce(why);
+                    }
+                    if let CurveEdit::Smooth { point, .. } = *edit
+                        && let Some(why) = point_kind(&curve, spec, point).always_corner()
                     {
                         self.alerts.announce(why);
                     }

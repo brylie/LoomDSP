@@ -55,6 +55,7 @@ fn scene() -> Scene {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     };
     let tile = ModuleView {
         size: None,
@@ -1112,6 +1113,7 @@ fn ring_scene() -> Scene {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     };
     let mut tile = scene.module(TILE).unwrap().clone();
     tile.panel.widgets[GRID_WIDGET].kind = WidgetViewKind::Grid(Box::new(grid));
@@ -1199,4 +1201,23 @@ fn a_paint_over_keys_takes_only_the_keys_it_passes() {
     assert_eq!(grid_events(along), [set(2), set(4)], "D and E, in one fast move");
     let up = drag(&canvas, &mut state, cell(&canvas, GATE, 3, STILL), now);
     assert_eq!(grid_events(up), [set(3)], "E flat, over them");
+}
+
+/// The hover text of a bar goes below it when the bars stand under the wave
+/// they make, so it never covers that wave, and above it on any other grid
+/// (panel-widgets.md, The bars layout, Words).
+#[test]
+fn a_bars_hover_text_goes_below_only_under_its_wave() {
+    let (views, selected) = (ring_views(), BTreeSet::new());
+    let target = crate::hover::HoverTarget::Cell(TILE, GRID_WIDGET, 0, 1);
+    for under_face in [false, true] {
+        let mut tile = ring_scene().module(TILE).unwrap().clone();
+        if let WidgetViewKind::Grid(view) = &mut tile.panel.widgets[GRID_WIDGET].kind {
+            view.under_face = under_face;
+        }
+        let scene = Scene::new(vec![tile], Vec::new());
+        let canvas = CanvasModel::new(&scene, &selected).data(&views);
+        assert_eq!(canvas.shows_wave_above(target), under_face);
+        assert!(!canvas.shows_wave_above(crate::hover::HoverTarget::Title(TILE)));
+    }
 }

@@ -8,10 +8,6 @@ use kudelma_core::{CHAIN_NOTES, ChainState, Controller, FaceDraw, FaceSpec, MAX_
 /// The most moves the readout names after the note now; more read "…".
 const SHOWN_MOVES: usize = 4;
 
-/// A note's cents are shown only when it is further than this from the
-/// nearest semitone (module-faces.md, The chain form, Note names).
-const CENTS_SHOWN: i32 = 5;
-
 /// What a chain face says and draws now, read from the module's read-out.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct ChainWords {
@@ -34,19 +30,11 @@ pub(crate) fn state_now(controller: &Controller, id: ModuleId, face: &FaceSpec) 
     chain(&read)
 }
 
-/// A note's name from its cents above middle C: its nearest semitone, with
-/// the cents only when it is more than 5 cents off ("G4", "G4 +12¢").
+/// A note's name from its cents above middle C, as the app writes a note
+/// everywhere, with the cents only when it is more than 5 cents off ("G4",
+/// "G4 +12¢").
 pub(crate) fn note_name(cents: i32) -> String {
-    const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-    let semitones = 60 + cents.div_euclid(100) + i32::from(cents.rem_euclid(100) >= 50);
-    let off = cents - (semitones - 60) * 100;
-    let name = NAMES[semitones.rem_euclid(12) as usize];
-    let octave = semitones.div_euclid(12) - 1;
-    if off.abs() > CENTS_SHOWN {
-        format!("{name}{octave} {off:+}¢")
-    } else {
-        format!("{name}{octave}")
-    }
+    kudelma_core::near_note_text(cents as f32 / 12_000.0)
 }
 
 /// The smallest chance, in thousandths, that the face draws as an arc out

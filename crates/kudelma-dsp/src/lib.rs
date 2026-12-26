@@ -36,6 +36,7 @@ pub mod limiter;
 pub mod loudness;
 pub mod markov;
 pub mod modal;
+pub mod monotone;
 pub mod noise;
 pub mod oscillator;
 pub mod phase;

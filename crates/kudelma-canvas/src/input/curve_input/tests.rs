@@ -79,8 +79,7 @@ pub(in crate::input) fn views() -> DataViews {
             points: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
             bends: vec![0.5, 0.0, 0.0],
             line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
-            words: String::new(),
-            flags: Vec::new(),
+            ..CurveData::default()
         },
     );
     views
@@ -284,8 +283,8 @@ fn the_shortcut_key_snaps_a_point_to_the_grid() {
     assert_eq!(held - canvas.overlay(&state, &lines).shapes.len(), 6);
 }
 
-/// A drag up on a segment raises its bend from the bend it had, 200 px for
-/// the whole range; a double-click straightens it.
+/// A drag up on a segment raises its bend from the bend it had, as far as
+/// keeps its middle under the pointer; a double-click straightens it.
 #[test]
 fn a_segment_drag_bends_and_a_double_click_straightens() {
     let (scene, views, selected) = (scene(), views(), BTreeSet::new());
@@ -295,12 +294,13 @@ fn a_segment_drag_bends_and_a_double_click_straightens() {
     let on_rise = place(&canvas, [0.25, 0.5]);
     assert_eq!(canvas.curve_at(TILE, on_rise), Some((CURVE, CurvePart::Segment(0))));
     press(&canvas, &mut state, on_rise, now);
-    let up = curve_events(drag(&canvas, &mut state, on_rise + Vector::new(0.0, -50.0), now));
-    assert_eq!(
-        the_edit(&up),
-        CurveEdit::Bend { segment: 0, bend: 1.0 },
-        "0.5 and a quarter of the throw's 2"
-    );
+    let up = curve_events(drag(&canvas, &mut state, on_rise + Vector::new(0.0, -10.0), now));
+    let height = canvas.curve_parts(TILE, CURVE).unwrap().1.area().height;
+    let CurveEdit::Bend { segment: 0, bend } = the_edit(&up) else {
+        panic!("{up:?}");
+    };
+    let expected = 0.5 + 10.0 / (height * crate::curve_view::BEND_REACH);
+    assert!((bend - expected).abs() < 1e-5, "{bend} for {expected}");
     release(&canvas, &mut state, on_rise, now);
 
     let mut state = self::state();
@@ -568,4 +568,65 @@ fn a_right_click_on_a_point_opens_its_menu() {
     assert_eq!(menu_point(middle), Some((Some(CURVE), Some(1))));
     let on_fall = place(&canvas, [0.75, 0.5]);
     assert_eq!(menu_point(on_fall), Some((Some(CURVE), None)));
+}
+
+/// The hover text over a marker's flag says which marker it is, since its
+/// word may not show; off the flag it says the curve's own words.
+#[test]
+fn the_hover_text_over_a_flag_names_its_marker() {
+    let (scene, views, selected) = (scene(), flagged_views(), BTreeSet::new());
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let (_, layout, data) = canvas.curve_parts(TILE, CURVE).unwrap();
+    let flag = crate::flag_places(data, &layout, &DARK)[0].flag.center();
+    let mut state = state();
+    pointer(&canvas, &mut state, PointerEvent::Moved, flag, Instant::now());
+    let expected = "Hold marker. Drag sideways to another point.";
+    assert_eq!(canvas.marker_words(&state, TILE, CURVE).as_deref(), Some(expected));
+    let off = layout.to_world([0.9, 0.95]);
+    pointer(&canvas, &mut state, PointerEvent::Moved, off, Instant::now());
+    assert_eq!(canvas.marker_words(&state, TILE, CURVE), None);
+}
+
+/// The curve with both its ends pinned.
+fn pinned_views() -> DataViews {
+    let mut views = DataViews::default();
+    let data = CurveData {
+        points: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        bends: vec![0.0; 3],
+        line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        pinned: true,
+        ..CurveData::default()
+    };
+    views.set_curve(TILE, CURVE, data);
+    views
+}
+
+/// A press on a pinned end selects it, and a drag from there edits nothing.
+/// The hover text says how to unpin it. The point between still moves.
+#[test]
+fn a_drag_on_a_pinned_end_moves_nothing() {
+    let (scene, views, selected) = (scene(), pinned_views(), BTreeSet::from([TILE]));
+    let canvas = CanvasModel::new(&scene, &selected).data(&views);
+    let now = Instant::now();
+    let dragged = |from: [f32; 2]| {
+        let mut state = state();
+        let at = place(&canvas, from);
+        press(&canvas, &mut state, at, now);
+        let part = state.focus.curve_part().map(|focus| focus.part);
+        let mut events = drag(&canvas, &mut state, at + Vector::new(0.0, 30.0), now);
+        events.extend(release(&canvas, &mut state, at, now));
+        (part, curve_events(events).is_empty())
+    };
+    assert_eq!(dragged([0.0, 0.0]), (Some(CurvePart::Point(0)), true));
+    assert_eq!(dragged([1.0, 0.0]), (Some(CurvePart::Point(2)), true));
+    assert_eq!(dragged([0.5, 1.0]), (Some(CurvePart::Point(1)), false));
+
+    let mut state = state();
+    let end = place(&canvas, [0.0, 0.0]);
+    pointer(&canvas, &mut state, PointerEvent::Moved, end, now);
+    let expected = "Pinned at 0. Unpin from the menu.";
+    assert_eq!(canvas.pinned_words(&state, TILE, CURVE).as_deref(), Some(expected));
+    let middle = place(&canvas, [0.5, 1.0]);
+    pointer(&canvas, &mut state, PointerEvent::Moved, middle, now);
+    assert_eq!(canvas.pinned_words(&state, TILE, CURVE), None);
 }

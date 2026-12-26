@@ -133,6 +133,15 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::lamps::marks(layout, picture, live, self.style));
                 }
             }
+            (crate::face::FacePicture::Voices(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .voices((module, widget))
+                    .or_else(|| values.voices_live(module, widget))
+                {
+                    shapes.extend(crate::face::voices::marks(layout, picture, live, self.style));
+                }
+            }
             // A waveform's dot is a contour's one dot, drawn the same way.
             (crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_), Some(values)) => {
                 if let Some(live) = state
@@ -174,7 +183,9 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Notes(_)
+                | crate::face::FacePicture::Fan(_)
                 | crate::face::FacePicture::StateSpace(_)
+                | crate::face::FacePicture::Splits(_)
                 | crate::face::FacePicture::Chain(_),
                 _,
             )
@@ -185,6 +196,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Contour(_)
                 | crate::face::FacePicture::Bar(_)
                 | crate::face::FacePicture::Lamps(_)
+                | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Wave(_),
@@ -459,9 +471,7 @@ impl CanvasModel<'_> {
         self.playing_marks(state, px, &mut overlay);
         // The level each bar of a bars grid sounds at.
         self.sounding_marks(state, &mut overlay);
-        // Each curve's live position.
         self.snap_marks(state, &mut overlay);
-        self.position_marks(state, &mut overlay);
         // The cell a grid's chord lists edit.
         self.selected_marks(state, px, &mut overlay);
         // The grip under the pointer, where a press would take it, takes
@@ -732,6 +742,10 @@ impl CanvasModel<'_> {
         {
             overlay.shapes.extend(self.curve_part_mark(module, widget, part, px));
         }
+        self.bend_marks(state, &mut overlay);
+        // Each curve's live position, over the handle and the selected section,
+        // so its ring stays whole.
+        self.position_marks(state, &mut overlay);
         match &state.interaction {
             Interaction::Wiring { from, pulled } => {
                 // A control that would take this output as an assignment is

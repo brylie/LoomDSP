@@ -441,6 +441,40 @@ fn a_module_with_lights_runs_unconnected() {
     assert!(report.skipped.is_empty());
 }
 
+/// A module whose face draws its read-out runs with no cable too, so the
+/// picture stays true.
+#[test]
+fn a_module_with_a_read_out_runs_unconnected() {
+    static FACE: crate::FaceSpec = crate::FaceSpec {
+        kind: crate::FaceKind::Voices,
+        handles: &[],
+        reads: &[],
+        mode: None,
+        draws: crate::FaceDraw::Voices(crate::VoicesDraw {
+            words: 2,
+            read: |_| crate::VoiceCells::default(),
+        }),
+    };
+    static READS_OUT: crate::ModuleDescriptor = crate::ModuleDescriptor {
+        id: "test.reads-out",
+        panel: crate::Panel::new(12, 5, &[crate::Widget::face(0, 0, 12, 5, &FACE)]),
+        ..FOLLOWER
+    };
+    let mut graph = followers(1);
+    add(&mut graph, 2, &READS_OUT);
+    cable(&mut graph, 1, 2, 0);
+    let (schedule, report) = compile(
+        &graph,
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        48_000.0,
+        64,
+    );
+    assert_eq!(scheduled_slots(&schedule), vec![0, 2]);
+    assert!(report.skipped.is_empty());
+}
+
 /// A modulated parameter shows a live dot on its knob, so its module
 /// runs, and so does the source that modulates it.
 #[test]

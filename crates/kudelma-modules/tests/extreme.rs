@@ -9,7 +9,7 @@ use crate::common;
 use common::transport_readers::follows_transport;
 use common::{assert_parts_hold_each_case_once, dsp_modules, failure, in_part, in_parts, settings};
 use kudelma_core::{InputKey, ModuleDescriptor, ParamKey, TransportSettings, input, output, param, param_index};
-use kudelma_modules::{ALL, acoustic, distort, fx, level, math, mix, note, phase, time};
+use kudelma_modules::{ALL, acoustic, distort, fx, level, math, mix, note, osc, phase, time};
 use kudelma_test::{EXTREME_FLIP, EXTREME_FRAMES, EXTREME_RENDER, EXTREME_START, Harness, Signal};
 
 mod lists;
@@ -72,6 +72,10 @@ const HILBERT_RINGS: &str = "A huge peak, held at +60 dB as it enters, rings dow
 /// holds what it is given (delay-effect.md, rule 14).
 const DELAY_HOLDS: &str = "A huge input is a real peak. The soft limit writes it below 2, and the loop rightly keeps its echoes past the end of the check: they fall slowly at the default 40% feedback and 375 ms, and hold at 100%.";
 
+/// Why the Simple Delay keeps a huge peak in Notes: its default note is longer
+/// than the check's settling time (delay.md, rule 13).
+const LINE_NOTE_HOLDS: &str = "A huge input is a real peak, and a delay line rightly plays it back one delay time later. In Notes the default 1/8 dotted is 375 ms at 120 BPM, past the end of the settling time. In Seconds the default 200 ms is not, and the run recovers.";
+
 /// Why the Reverb keeps a huge peak: its network rings for the decay time, so
 /// a guarded peak is still sounding when the check ends (reverb.md, rule 16).
 const REVERB_HOLDS: &str = "A huge input is a real peak. The guard holds it to a finite level, the soft limit writes it below 2, and the tail rightly rings past the end of the check at the default 2.8 s decay.";
@@ -91,10 +95,17 @@ const COUPLED_RATE: f32 = 8.0;
 /// after it is down to chance: it measured half the limit, so the case passed
 /// by luck, and any later change could tip it over. Every other input, and the
 /// all-input runs, still meet the huge values with the drift on.
+///
+/// The Additive's `phase` run has Drift at 0. The partials drift by a share of
+/// each step of the phase, so other steps during a huge value rightly leave
+/// them elsewhere, as DRIFT_MOVES_ON in the osc list says. At 0 the wave
+/// after it must be the clean one again.
 fn harness_on(descriptor: &'static ModuleDescriptor, port: InputKey, running: bool, busy: bool) -> Harness {
     let harness = harness(descriptor, running, busy);
     if port == input!(acoustic::STRING_SECTION, "velocity") {
         harness.param(param!(acoustic::STRING_SECTION, "wander"), 0.0)
+    } else if port == input!(osc::ADDITIVE, "phase") {
+        harness.param(param!(osc::ADDITIVE, "drift"), 0.0)
     } else {
         harness
     }
@@ -1019,4 +1030,14 @@ fn every_finite_only_entry_is_needed() {
             descriptor.id
         );
     }
+}
+
+/// The Additive's all-input exception on busy inputs is for its Drift alone:
+/// with Drift at 0 it comes back to the clean render after every input was
+/// huge at once.
+#[test]
+fn the_additive_recovers_on_busy_inputs_with_no_drift() {
+    harness(&osc::ADDITIVE, false, true)
+        .param(param!(osc::ADDITIVE, "drift"), 0.0)
+        .check_extreme_recovery_all();
 }

@@ -70,6 +70,10 @@ crate::group! {
         levels: (FaceLevels),
         /// A lamp column's cells (module-faces.md, The lamp column).
         lamp: (FaceLamp),
+        /// The voice cells (module-faces.md, The voice cells).
+        voices: (FaceVoices),
+        /// The voice fan (module-faces.md, The voice fan).
+        fan: (FaceFan),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
         keys: (FaceKeys),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
@@ -78,6 +82,12 @@ crate::group! {
         /// A state space face's shape and path (module-faces.md, The shape
         /// form).
         state: (FaceState),
+        /// A table's waves, one behind another (module-faces.md, A table's
+        /// waves).
+        stack: (FaceStack),
+        /// A split picture's dots and its upright line (module-faces.md, The
+        /// split picture).
+        splits: (FaceSplits),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -458,6 +468,9 @@ crate::group! {
         gap: Ratio,
         /// The room between the well's edge and the bars, on every side.
         pad: Spacing,
+        /// The band between a wave and the bars under it, for the wave's
+        /// words.
+        words: Size,
         /// The height of the white line at the level a bar sounds at now.
         mark: Stroke,
         /// The least room between the focused bar's ring and the bar on
@@ -473,6 +486,56 @@ crate::group! {
     pub struct FaceLamp {
         /// A cell's side: a square beside its jack.
         cell: Size,
+    }
+}
+
+crate::group! {
+    /// The voice fan (module-faces.md, The voice fan). The fan, its lines, and
+    /// its dots are `roles.modulation`.
+    pub struct FaceFan {
+        /// The axis's height in the plot, from its bottom, as a share.
+        level: Ratio,
+        /// The width of the fan and the upright marks.
+        line: Size,
+        /// The height of the mark at 0.
+        zero: Size,
+        /// The height of the tick at the amount.
+        tick: Size,
+        /// The height of the band behind a dot, as far as the voice wanders.
+        band: Size,
+        /// A dot's side.
+        dot: Size,
+        /// The width of the ring in the well's colour round a dot, so dots
+        /// that meet stay apart.
+        edge: Size,
+        /// The least room between the middles of two numbers.
+        apart: Size,
+    }
+}
+
+crate::group! {
+    /// The voice cells (module-faces.md, The voice cells). A held voice is
+    /// `roles.gate`, one let go its outline, and one not used yet
+    /// `surfaces.slot`; the ring on a new note is `faces.now`.
+    pub struct FaceVoices {
+        /// A cell's height.
+        cell: Size,
+        /// The room between two cells in a row.
+        gap: Size,
+        /// The room between two rows, which holds the bars.
+        row_gap: Size,
+        /// The width of a released voice's outline.
+        edge: Size,
+        /// The height of the bar under a voice that goes to the output.
+        bar: Size,
+        /// The room between a cell and its bar.
+        bar_gap: Size,
+        /// The width of the ring round a new note's cell, all outside it.
+        ring: Size,
+        /// The room before a number at the left of its cell.
+        pad: Size,
+        /// A held voice's number, dark on the gate colour.
+        text: Colour,
     }
 }
 
@@ -589,6 +652,40 @@ crate::group! {
 }
 
 crate::group! {
+    /// A waveform face that draws a table's waves one behind another
+    /// (module-faces.md, A table's waves). The shares are of the plot.
+    pub struct FaceStack {
+        /// How much of the colour the waves that do not play keep: the least
+        /// that stays a mark on the well.
+        faint: Ratio,
+        /// The line width of the waves that do not play.
+        faint_width: Stroke,
+        /// Where the last wave starts, as a share of the plot's width. The
+        /// rail stands left of it.
+        left: Ratio,
+        /// A wave's width, as a share of the plot's.
+        wave: Ratio,
+        /// A wave's height above or below its middle, at a level of 1, as a
+        /// share of the plot's height.
+        height: Ratio,
+        /// The width of the rail that the handle moves on.
+        rail: Size,
+    }
+}
+
+crate::group! {
+    /// A split picture (module-faces.md, The split picture).
+    pub struct FaceSplits {
+        /// A dot's width.
+        dot: Size,
+        /// How much of the signal's colour a dot keeps.
+        shade: Ratio,
+        /// The width of the upright line at the control's value.
+        line: Stroke,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -623,6 +720,10 @@ crate::group! {
         notes: [Size; 2],
         /// A bar face: width and height.
         bar: [Size; 2],
+        /// The voice cells: width and height.
+        voices: [Size; 2],
+        /// The voice fan: width and height.
+        fan: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a
         /// little larger than a response curve.
         time_trace: [Size; 2],
@@ -630,5 +731,8 @@ crate::group! {
         time_trace_lane: [Size; 2],
         /// A state space face in its shape form: across and down.
         state_space: Size,
+        /// A split picture: width and height. The strip of an XY scope six
+        /// grid units high.
+        splits: [Size; 2],
     }
 }

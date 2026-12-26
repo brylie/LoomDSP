@@ -183,6 +183,7 @@ fn numbers_are_exact() {
         x: 0.0,
         y: -0.0,
         bend: -0.0,
+        smooth: false,
     };
     let (curve, _) = Curve::new(vec![zero, CurvePoint { x: 1.0, ..zero }], []);
     let text = write::text_of(&SlotData::Curve(Arc::new(curve)));
@@ -813,4 +814,38 @@ fn long_text_is_cut_while_it_is_read() {
     assert_eq!(cut_of(&read).characters, 10);
     let SlotData::Text(kept) = read.value() else { panic!() };
     assert_eq!(kept.chars().count(), kudelma_core::MAX_TEXT_CHARS);
+}
+
+/// The smooth points of a curve survive the file, and a file without the word
+/// has none. A number that names no point is told.
+#[test]
+fn smooth_points_survive_the_file() {
+    let text = "Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, -0.3), (1.0, 0.25, 0.0)], smooth: [1, 2])";
+    let read = inline(text);
+    let SlotData::Curve(curve) = read.value() else {
+        panic!("a curve")
+    };
+    assert_eq!([0, 1, 2].map(|point| curve.points()[point].smooth), [false, true, true]);
+    assert_eq!(write::text_of(&SlotData::Curve(curve.clone())), text);
+    assert!(read.value_and_cut().1.is_nothing());
+    let lost = inline("Curve(points: [(0.0, 0.0, 0.0), (1.0, 0.5, 0.0)], smooth: [-1, 2])");
+    assert_eq!(lost.value_and_cut().1.limited, 2);
+}
+
+/// The file says so when a player unpinned the ends, and a file without the
+/// word holds ends that a slot may pin.
+#[test]
+fn unpinned_ends_survive_the_file() {
+    let text = "Curve(points: [(0.0, 0.0, 0.0), (0.5, 1.0, 0.0), (1.0, 0.0, 0.0)], pinned: false)";
+    let SlotData::Curve(curve) = inline(text).value() else {
+        panic!("a curve")
+    };
+    assert!(curve.is_unpinned());
+    assert_eq!(write::text_of(&SlotData::Curve(curve.clone())), text);
+    for plain in [text.replace(", pinned: false", ""), text.replace("false", "true")] {
+        let SlotData::Curve(curve) = inline(&plain).value() else {
+            panic!("a curve")
+        };
+        assert!(!curve.is_unpinned(), "{plain}");
+    }
 }

@@ -1,7 +1,7 @@
 //! Reference renders of the osc set's modules.
 
 use super::*;
-use kudelma_core::{input, param};
+use kudelma_core::{Lane, Pattern, SlotData, Step, data, input, param};
 
 /// An Oscillator playing the shape numbered `shape`.
 fn shaped(shape: f32) -> Harness {
@@ -186,7 +186,7 @@ fn modal() {
         .check(reference!("modal"));
 }
 
-/// The Additive with a little stretch and its default drift, rising an
+/// The Additive with a little stretch and drift, rising an
 /// octave in a second (a tenth of one over the render), so the band fade and the offsets both move.
 #[test]
 fn additive() {
@@ -194,5 +194,29 @@ fn additive() {
         .seconds(0.1)
         .input(input!(osc::ADDITIVE, "pitch"), Signal::from_fn(|i| i as f32 / 48_000.0))
         .param(param!(osc::ADDITIVE, "stretch"), 0.3)
+        .param(param!(osc::ADDITIVE, "drift"), 0.5)
         .check(reference!("additive"));
+}
+
+/// The Additive with a drawing of its own, three strong partials over a
+/// quiet flat bed, while Slope and Partials step, so the levels are on their
+/// way for much of the render.
+#[test]
+fn additive_levels() {
+    let steps = (1..=64)
+        .map(|k| Step {
+            value: if matches!(k, 1 | 4 | 7) { 1.0 } else { 0.1 },
+            ..Step::DEFAULT
+        })
+        .collect();
+    let drawing = SlotData::Pattern(std::sync::Arc::new(
+        Pattern::new(vec![Lane::Steps(steps)], Vec::new()).0,
+    ));
+    Harness::new(&osc::ADDITIVE)
+        .seconds(0.1)
+        .data(data!(osc::ADDITIVE, "levels"), drawing)
+        .param_at(0.02, param!(osc::ADDITIVE, "slope"), -1.0)
+        .param_at(0.05, param!(osc::ADDITIVE, "partials"), 12.0)
+        .param_at(0.07, param!(osc::ADDITIVE, "slope"), 0.5)
+        .check(reference!("additive_levels"));
 }

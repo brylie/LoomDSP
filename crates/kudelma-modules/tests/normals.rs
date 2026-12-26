@@ -175,7 +175,7 @@ fn every_unconnected_input_plays_its_declared_normal() {
                 let cabled = render(descriptor, k, value, true, moved);
                 // A reader on a loop of one sample, or on no audio, plays a
                 // constant, and the comparison would test nothing (rule 22).
-                if !slot_data(descriptor).is_empty() {
+                if descriptor.data.iter().any(|slot| slot.buffer().is_some()) {
                     let out = &cabled[0];
                     assert!(
                         out.iter().any(|&y| y != out[0]),

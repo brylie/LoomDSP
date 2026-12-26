@@ -38,7 +38,7 @@ None.
 
 ## When to use it
 
-Draw the shape on the tile: click an empty place to add a point, drag a point to move it, and drag a segment up or down to bend it. Double-click a point to remove it. Hold Ctrl (Cmd on a Mac) while dragging to snap to a grid. The white line shows where the curve is read now.
+Draw the shape on the tile: click an empty place to add a point, drag a point to move it, and drag a segment up or down to bend it. The segment under the pointer shows an orange bar: that is where to take hold of it. A segment too short for the bar still bends by its line. Double-click a point to remove it. For a line with no corners, right-click a point and pick **Smooth**, or select it and press C: a circle is a smooth point, a square a corner. The first and the last point are always corners. Hold Ctrl (Cmd on a Mac) while dragging to snap to a grid. The white line shows where the curve is read now.
 
 - **Over a bar.** With nothing in **Phase**, the curve runs once a bar, in time with the transport.
 - **Over many bars.** Patch a slower phase, such as Span's, into **Phase**, and one pass of the curve takes many bars.

@@ -868,3 +868,12 @@ fn the_longest_description_keeps_its_id() {
         "the ID inside the about area"
     );
 }
+
+/// The list of shortcuts says what the keys do inside a curve. C is there
+/// twice, as it opens the cable picker on a tile and turns a curve's point.
+#[test]
+fn the_shortcuts_name_a_curve_s_keys() {
+    let notes = crate::help::Help::shortcuts().model.notes;
+    assert!(notes.contains("C turns it smooth or into a corner"));
+    assert!(notes.contains("C opens the cable picker"));
+}

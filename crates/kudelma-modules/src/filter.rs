@@ -194,6 +194,7 @@ static SVF_FACE: FaceSpec = FaceSpec {
         every_response: false,
         peaks: None,
         turns: None,
+        whole: None,
         line: None,
     },
 };
@@ -427,6 +428,7 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
         every_response: false,
         peaks: None,
         turns: None,
+        whole: None,
         line: None,
     },
 };
@@ -648,6 +650,7 @@ static LADDER_FACE: FaceSpec = FaceSpec {
         every_response: false,
         peaks: None,
         turns: None,
+        whole: None,
         line: None,
     },
 };
@@ -910,6 +913,7 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
         every_response: true,
         peaks: None,
         turns: None,
+        whole: None,
         line: None,
     },
 };

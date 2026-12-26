@@ -21,6 +21,7 @@ fn grid(gains: &[f32]) -> (GridView, GridData) {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     };
     let cells = gains.iter().map(|&gain| GridCell::new(false, bar_height(gain)));
     let data = GridData {

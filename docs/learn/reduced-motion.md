@@ -20,7 +20,7 @@ WCAG 2.2, the web accessibility guidelines, asks for a way to pause, stop, or hi
 |---|---|---|
 | A knob's live dot, a preview's dashed live shape, a light's brightness, a face's moving marks | Every frame | Steps every 250 ms, showing the value at each step |
 | A trigger light | Flashes and fades over 120 ms | Lit for 250 ms, then dark, no fade |
-| A face's band | Its edge follows the cutoff | The range of the last second, as a still shape |
+| A filter face's dashed curve | It follows the values in use | A band instead: the range of the last second, as a still shape |
 | A scope, a level history, an XY Scope, a spectrum | Moves with the signal | A still snapshot, at most once a second, labelled "1 s ago" |
 | A level meter's bar | Rises and falls | The same |
 
@@ -36,7 +36,7 @@ A trigger is one sample long ([Triggers and gates](triggers-and-gates.md)). With
 
 ## Why the band is a range
 
-With full motion, the band's far edge follows the cutoff the filter uses, so an LFO makes it sweep. Stepping that edge every 250 ms would still be motion: a jump four times a second to a different place. Instead, the face keeps the lowest and highest cutoff of each quarter second, four quarters in a ring, and draws the band over all of them and the knob's own frequency. That is every place the moving band reached in the last second, drawn still. A steady LFO gives a steady band, and a modulation that stops shrinks the band within a second as its quarters roll out of the ring.
+With full motion, a filter's face draws a dashed curve at the values in use, so an LFO makes it sweep. Stepping that curve every 250 ms would still be motion: a whole line that jumps four times a second to a different place. Instead, the face keeps the lowest and highest cutoff of each quarter second, four quarters in a ring, and draws the band over all of them and the knob's own frequency. That is every place the cutoff reached in the last second, drawn still. A steady LFO gives a steady band, and a modulation that stops shrinks the band within a second as its quarters roll out of the ring.
 
 The ring holds four pairs of numbers and never grows, so keeping it allocates nothing.
 

@@ -29,6 +29,7 @@ impl Texts {
                 | TextKind::LaneNumber(at, _)
                 | TextKind::Value(at)
                 | TextKind::Status(at)
+                | TextKind::Line(at, _)
                 | TextKind::Joiner(at) => Some(at),
                 TextKind::Label(_) | TextKind::FrameTitle(_) => None,
                 TextKind::Title | TextKind::Badge | TextKind::Unknown | TextKind::Port(_) => return,
@@ -42,7 +43,9 @@ impl Texts {
                 }
                 .bounds(),
                 // What is written there changes, so it is the room for it.
-                None if matches!(item.kind, TextKind::Value(_) | TextKind::Status(_)) => room(&item),
+                None if matches!(item.kind, TextKind::Value(_) | TextKind::Status(_) | TextKind::Line(..)) => {
+                    room(&item)
+                }
                 None => item.bounds(),
             };
             if bounds.width <= 0.0 {

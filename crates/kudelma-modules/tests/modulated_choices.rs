@@ -368,7 +368,7 @@ fn logic_follows_a_modulated_invert() {
             high,
             output!(test_modules::LINEAR, "out"),
             logic,
-            input!(logic::LOGIC, "in1"),
+            input!(logic::LOGIC, "a"),
         )
         .unwrap();
     parts
@@ -400,7 +400,7 @@ fn logic_follows_a_modulated_op() {
             one,
             output!(test_modules::LINEAR, "out"),
             logic,
-            input!(logic::LOGIC, "in1"),
+            input!(logic::LOGIC, "a"),
         )
         .unwrap();
     parts
@@ -409,7 +409,7 @@ fn logic_follows_a_modulated_op() {
             two,
             output!(test_modules::LINEAR, "out"),
             logic,
-            input!(logic::LOGIC, "in2"),
+            input!(logic::LOGIC, "b"),
         )
         .unwrap();
     parts

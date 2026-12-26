@@ -69,8 +69,8 @@ pub use crossings::{
 };
 pub use current_cells::CurrentCells;
 pub use curve_view::{
-    AXIS_UNITS, CurveData, CurveFlag, CurveLayout, CurveView, FlagPlace, FlagShape, QUARTER_WORDS, QUARTERS,
-    flag_places,
+    AXIS_UNITS, BEND_REACH, CurveData, CurveFlag, CurveLayout, CurveView, FlagPlace, FlagShape, PointKind,
+    QUARTER_WORDS, QUARTERS, flag_places,
 };
 pub use data_view::{
     BAR_ARROW, BAR_NOT_A_NUMBER, BAR_STEP, BAR_UNITS, BARS_DB, BLOCK_STEPS, BarPart, BarParts, CELL_UNITS,
@@ -84,14 +84,17 @@ pub use face::bar::{self, BarLive, BarPicture};
 pub use face::body::{BodyLive, BodyPicture, BodyShape, handle_place as body_handle_place};
 pub use face::chain::{ChainArc, ChainDot, ChainPicture};
 pub use face::contour::{CONTOUR_DOTS, ContourLive, ContourPicture};
+pub use face::fan::{FanPicture, LEVEL as FAN_LEVEL};
 pub use face::lamps::{KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS, cell_width as lamp_cell_width, is_sharp};
-pub use face::notes::{LEVELS, NoteMark, NotesPicture};
+pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds};
 pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
+pub use face::splits::SplitsPicture;
 pub use face::state_space::StatePicture;
 pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};
 pub use face::transfer::{TransferLive, TransferPicture};
-pub use face::wave::{WaveMark, WavePicture};
+pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
+pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
     HandlePlace, HandleStop, HandleView, LEGEND_COLUMNS, LegendSlot, Lift, axis_hz, axis_position, log_position,
@@ -113,10 +116,10 @@ pub use input::{
     CurveEdit, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem, EditKind,
     FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, HINT_DELAY, KEYS_LEARN_HINT,
     LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, POINT_GRAB_HINT, POINT_KEYS_HINT,
-    PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
-    Steps, Still, StillDrag, TypedEdit, TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text,
-    cell_field_value, cell_value, cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip,
-    panel_room,
+    POINT_PINNED_HINT, PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT,
+    SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT, Steps, Still, StillDrag, TypedEdit, TypedRequest,
+    VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text, cell_field_value, cell_value, cell_value_text, detail,
+    grab_hint, grid_value_step, outline_dashes, panel_grip, panel_room,
 };
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use reaction::Reaction;

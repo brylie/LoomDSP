@@ -98,6 +98,30 @@ impl DisplayRange {
         format: DisplayFormat::Number { decimals: 2 },
     };
 
+    /// The range of a [`DisplayKind::Gate`] mask of `gates` gates, from 1
+    /// to 16: from 0 to 2ⁿ − 1, whole numbers, so a single gate's range is
+    /// [`DisplayRange::UNIT`]'s 0 to 1. The registry reads a Gate display's
+    /// gate count from its range (`docs/design/telemetry.md`, Gate values,
+    /// rule 7).
+    pub const fn gates(gates: u8) -> Self {
+        assert!(gates >= 1 && gates <= 16, "a gate mask holds 1 to 16 gates");
+        Self {
+            min: 0.0,
+            max: ((1_u32 << gates) - 1) as f32,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 0 },
+        }
+    }
+
+    /// The number of gates a [`DisplayKind::Gate`] mask of this range holds,
+    /// or `None` for a range no mask has: one that does not run from 0 to
+    /// 2ⁿ − 1, for n from 1 to 16.
+    pub fn gate_count(&self) -> Option<u8> {
+        let top = self.max as u32 + 1;
+        let whole = self.max.fract() == 0.0 && self.max >= 1.0 && self.max <= 65_535.0;
+        (self.min == 0.0 && whole && top.is_power_of_two()).then(|| top.trailing_zeros() as u8)
+    }
+
     /// What a readout shows for `value`. Text that does not name a number,
     /// such as for NaN, is "--", because a readout never fails.
     pub fn text(&self, value: f32) -> String {
@@ -164,11 +188,13 @@ pub enum DisplayKind {
     /// else 0.0. The display table keeps a 1.0 until the UI reads it, so a
     /// one-sample trigger between two frames still lights the light.
     Trigger,
-    /// A gate that can be high for a very short time: the module writes
-    /// 1.0 if the gate was high at any frame of the block, else 0.0. The
-    /// display table shows it as "high now, or high since the last read",
-    /// so a held gate stays lit and a gate shorter than a frame still
-    /// lights the light (`docs/design/telemetry.md`, Gate values).
+    /// Up to 16 gates that can each be high for a very short time, as a
+    /// mask: the module writes a whole number whose bit k is set if gate k
+    /// was high at any frame of the block, so a single gate writes 1.0 or
+    /// 0.0. The display table shows each gate as "high now, or high since
+    /// the last read", so a held gate stays lit and a gate shorter than a
+    /// frame still lights its light (`docs/design/telemetry.md`, Gate
+    /// values).
     Gate,
     /// The latest value, as [`Level`](Self::Level), which each voice can
     /// publish too, for a face that shows every voice

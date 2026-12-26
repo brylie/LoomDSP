@@ -3,7 +3,7 @@
 
 use super::{SUBHARMONIC, Subharmonic, division_from};
 use core::f32::consts::TAU;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, WaveformDraw};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, WaveCycle, WaveformDraw};
 use kudelma_dsp::subharmonic::DIVISIONS;
 
 /// How high the input is drawn against the sub tone's 1: lower, so the two
@@ -25,7 +25,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
     reads: &["sub_frequency"],
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
-        wave: |params, _, t| sub_wave(params, t),
+        wave: WaveCycle::Params(|params, _, t| sub_wave(params, t)),
         handle: end_handle,
         start: from_zero,
         range: [-1.15, 1.15],
@@ -41,6 +41,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         place: None,
         said: &["mix"],
         capture: None,
+        stack: None,
     }),
 };
 

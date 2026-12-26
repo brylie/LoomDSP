@@ -1,7 +1,7 @@
 //! A note picture's bars and words, from its module's own functions
 //! (module-faces.md, The note picture).
 
-use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LEVELS, NoteMark, NotesPicture};
+use kudelma_canvas::{FacePicture, FaceValue, HandlePlace, LEVELS, NoteMark, NotesPicture, StepMarks};
 use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::{
     Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, NoteBar, NotesDraw, NotesInput, Tempo,
@@ -15,7 +15,7 @@ const OCTAVE: f32 = 0.1;
 const ON_C: f32 = 1e-6;
 
 /// What a note picture reads of the patch around its module.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub(crate) struct Around {
     /// The tempo and the bar.
     pub(crate) tempo: Tempo,
@@ -25,6 +25,45 @@ pub(crate) struct Around {
     pub(crate) scale: Scale,
     /// Frames a second.
     pub(crate) sample_rate: f32,
+    /// What the module reports of itself, for a picture that draws it. Empty
+    /// draws the example.
+    pub(crate) playing: Playing,
+}
+
+/// What a module holds and plays now, as its picture draws it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(crate) struct Playing {
+    /// The module's read-out (telemetry.md, Module read-outs).
+    pub(crate) words: Vec<u32>,
+    /// True where the steps before the one that plays fade: not with reduced
+    /// motion.
+    pub(crate) fades: bool,
+}
+
+impl Playing {
+    /// What module `id`, whose face is `face`, reports now. Empty for a
+    /// picture that reads no read-out.
+    pub(crate) fn now(controller: &Controller, id: ModuleId, face: &FaceSpec, fades: bool) -> Self {
+        let mut words = vec![0; readout_len(face)];
+        // It answers whether the words are new, not whether there are any: a
+        // module that has not reported leaves the zeros, which hold no note.
+        controller.readout(id, &mut words);
+        Self { words, fades }
+    }
+
+    /// True while the module holds notes. Its picture then moves because the
+    /// module plays, so it is a live value.
+    pub(crate) fn holds(&self) -> bool {
+        self.words.first().is_some_and(|&held| held > 0)
+    }
+}
+
+/// How many words of read-out the picture `face` draws.
+pub(crate) fn readout_len(face: &FaceSpec) -> usize {
+    match face.draws {
+        FaceDraw::Notes(draw) => draw.readout,
+        _ => 0,
+    }
 }
 
 impl Around {
@@ -36,7 +75,13 @@ impl Around {
             tuning,
             scale,
             sample_rate: controller.config().sample_rate,
+            playing: Playing::default(),
         }
+    }
+
+    /// The same patch, with what the module itself reports.
+    pub(crate) fn with(self, playing: Playing) -> Self {
+        Self { playing, ..self }
     }
 
     /// A patch with no Scale and Tuning module, at `tempo` and
@@ -48,6 +93,7 @@ impl Around {
             tuning: tables.tuning,
             scale: *tables.view(0).scale,
             sample_rate,
+            playing: Playing::default(),
         }
     }
 
@@ -62,6 +108,7 @@ impl Around {
             own_scale: own_scale(draw.own_scale, node),
             sample_rate: self.sample_rate,
             held: None,
+            readout: &self.playing.words,
         }
     }
 }
@@ -213,12 +260,22 @@ pub(crate) fn value(
         notes_in: picture.notes_in.iter().map(|note| mark(note, 1.0)).collect(),
         notes_out: picture.notes_out.iter().map(|note| mark(note, 0.0)).collect(),
         levels: run.map(|run| run.levels.clone()).unwrap_or_default(),
+        steps: picture.steps.map(|steps| StepMarks {
+            divide: along(steps.divide),
+            now: steps.now,
+            fades: around.playing.fades,
+        }),
         rows: draw.rows,
         goes_on: picture.goes_on,
         seconds,
         live: Vec::new(),
         readout: words.readout,
-        span: super::taps::end_label(seconds),
+        // An axis of steps has no length in time: its readout counts them.
+        span: if picture.steps.is_some() {
+            String::new()
+        } else {
+            super::taps::end_label(seconds)
+        },
     };
     // Working the bars out is cheap, so the key is the picture itself: it
     // changes when what is drawn or said does, and at no other time.

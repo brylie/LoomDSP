@@ -1,9 +1,9 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceKeys, FaceLamp,
-    FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceRing, FaceState, FaceTaps, FaceTrace, FaceWell,
-    Faces,
+    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceHandle, FaceKeys,
+    FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceRing, FaceSplits, FaceStack, FaceState,
+    FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -161,10 +161,32 @@ pub(crate) const FACES: Faces = Faces {
         top: 3.0,
         gap: 0.3,
         pad: 12.0,
+        words: 16.0,
         mark: 1.75,
         ring_clear: 2.0,
     },
     lamp: FaceLamp { cell: 20.0 },
+    voices: FaceVoices {
+        cell: 20.0,
+        gap: 4.0,
+        row_gap: 8.0,
+        edge: 1.5,
+        bar: 3.0,
+        bar_gap: 1.5,
+        ring: 2.0,
+        pad: 6.0,
+        text: hex(0x15171B),
+    },
+    fan: FaceFan {
+        level: 0.62,
+        line: 2.0,
+        zero: 14.0,
+        tick: 18.0,
+        band: 6.0,
+        dot: 10.0,
+        edge: 1.0,
+        apart: 12.0,
+    },
     // The natural is the tile mixed 30% toward text: lit against it is
     // 3.4:1, it against the sharp 3.2:1, and light text on it 4.8:1.
     keys: FaceKeys {
@@ -196,6 +218,19 @@ pub(crate) const FACES: Faces = Faces {
         oldest_dot: 0.45,
         path_dot: 7.0,
     },
+    stack: FaceStack {
+        faint: 0.45,
+        faint_width: 1.5,
+        left: 0.16,
+        wave: 0.44,
+        height: 0.21,
+        rail: 5.0,
+    },
+    splits: FaceSplits {
+        dot: 1.2,
+        shade: 0.6,
+        line: 1.5,
+    },
     min: FaceMinimums {
         response_curve: [160.0, 64.0],
         number_line: [160.0, 42.75],
@@ -210,8 +245,11 @@ pub(crate) const FACES: Faces = Faces {
         waveform: [165.0, 60.0],
         notes: [165.0, 60.0],
         bar: [120.0, 64.0],
+        voices: [200.0, 98.0],
+        fan: [200.0, 98.0],
         time_trace: [165.0, 75.0],
         time_trace_lane: [165.0, 90.0],
         state_space: 96.0,
+        splits: [120.0, 90.0],
     },
 };

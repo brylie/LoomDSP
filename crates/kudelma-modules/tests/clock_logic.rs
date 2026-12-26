@@ -146,6 +146,30 @@ fn spans(gate: &[f32]) -> Vec<(usize, usize)> {
     rises(gate).into_iter().zip(falls).collect()
 }
 
+/// Logic modules in Or that join four gates, since one joins two: the
+/// four inputs, in order, and the module whose output is the result.
+struct OrTree {
+    /// Where each of the four gates goes in.
+    inputs: [(ModuleId, InputKey); 4],
+    /// The module whose output is the Or of all four.
+    out: ModuleId,
+}
+
+/// Adds an [`OrTree`] to `c`: two Logic modules in Or, each joining two
+/// gates, and a third joining their outputs.
+fn or_tree(c: &mut Controller) -> OrTree {
+    let or = |c: &mut Controller| add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
+    let (left, right, out) = (or(c), or(c), or(c));
+    for (from, to) in [(left, input!(logic::LOGIC, "a")), (right, input!(logic::LOGIC, "b"))] {
+        c.connect_ports(from, output!(logic::LOGIC, "out"), out, to).unwrap();
+    }
+    let (a, b) = (input!(logic::LOGIC, "a"), input!(logic::LOGIC, "b"));
+    OrTree {
+        inputs: [(left, a), (left, b), (right, a), (right, b)],
+        out,
+    }
+}
+
 /// Three steps that follow each other in a loop: each step's gate starts a Gate
 /// Wave Shaper, whose end moves the Counter that Step Select follows. The feedback
 /// takes one sample, so a step lasts its gate and one sample more (#175, #49,
@@ -160,16 +184,13 @@ fn steps_follow_each_other_in_a_loop() {
         output!(logic::STEP_SELECT, "gate2"),
         output!(logic::STEP_SELECT, "gate3"),
     ];
-    const ANY: [InputKey; 3] = [
-        input!(logic::LOGIC, "in1"),
-        input!(logic::LOGIC, "in2"),
-        input!(logic::LOGIC, "in3"),
-    ];
     for block in BLOCKS {
         let out = play(block, &vec![0.0; FRAMES], |c, _| {
             let counter = add(c, &logic::COUNTER, &[(param!(logic::COUNTER, "steps"), 3.0)]);
             let select = add(c, &logic::STEP_SELECT, &[(param!(logic::STEP_SELECT, "steps"), 3.0)]);
-            let any = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
+            // Four gates join in Or through a tree of two-input modules:
+            // the three steps' ends and the start.
+            let any = or_tree(c);
             let delay = add(c, &io::UNIT_DELAY, &[]);
             c.connect_ports(
                 counter,
@@ -178,8 +199,13 @@ fn steps_follow_each_other_in_a_loop() {
                 input!(logic::STEP_SELECT, "phase"),
             )
             .unwrap();
-            c.connect_ports(any, output!(logic::LOGIC, "out"), delay, input!(io::UNIT_DELAY, "in"))
-                .unwrap();
+            c.connect_ports(
+                any.out,
+                output!(logic::LOGIC, "out"),
+                delay,
+                input!(io::UNIT_DELAY, "in"),
+            )
+            .unwrap();
             c.connect_ports(
                 delay,
                 output!(io::UNIT_DELAY, "out"),
@@ -199,7 +225,8 @@ fn steps_follow_each_other_in_a_loop() {
                 input!(gate::SHAPER, "gate"),
             )
             .unwrap();
-            c.connect_ports(start, output!(gate::SHAPER, "start"), any, input!(logic::LOGIC, "in4"))
+            let (module, port) = any.inputs[3];
+            c.connect_ports(start, output!(gate::SHAPER, "start"), module, port)
                 .unwrap();
             for (step, length) in LENGTHS.into_iter().enumerate() {
                 let shaper = add(
@@ -209,7 +236,8 @@ fn steps_follow_each_other_in_a_loop() {
                 );
                 c.connect_ports(select, GATES[step], shaper, input!(gate::SHAPER, "gate"))
                     .unwrap();
-                c.connect_ports(shaper, output!(gate::SHAPER, "end"), any, ANY[step])
+                let (module, port) = any.inputs[step];
+                c.connect_ports(shaper, output!(gate::SHAPER, "end"), module, port)
                     .unwrap();
             }
             GATES.iter().map(|&gate| (select, gate)).collect()
@@ -239,13 +267,13 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
     let select = add(c, &logic::STEP_SELECT, &[(param!(logic::STEP_SELECT, "steps"), 2.0)]);
     let ends = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
     for (gate, input) in [
-        (output!(logic::STEP_SELECT, "gate1"), input!(logic::LOGIC, "in1")),
-        (output!(logic::STEP_SELECT, "gate2"), input!(logic::LOGIC, "in2")),
+        (output!(logic::STEP_SELECT, "gate1"), input!(logic::LOGIC, "a")),
+        (output!(logic::STEP_SELECT, "gate2"), input!(logic::LOGIC, "b")),
     ] {
         let end = add(c, &logic::LOGIC, &[]);
-        c.connect_ports(bar, output!(io::AUDIO_IN, "out"), end, input!(logic::LOGIC, "in1"))
+        c.connect_ports(bar, output!(io::AUDIO_IN, "out"), end, input!(logic::LOGIC, "a"))
             .unwrap();
-        c.connect_ports(select, gate, end, input!(logic::LOGIC, "in2")).unwrap();
+        c.connect_ports(select, gate, end, input!(logic::LOGIC, "b")).unwrap();
         c.connect_ports(end, output!(logic::LOGIC, "out"), ends, input).unwrap();
     }
     let delay = add(c, &io::UNIT_DELAY, &[]);
@@ -277,13 +305,8 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
         input!(logic::DIVIDE, "clock"),
     )
     .unwrap();
-    c.connect_ports(
-        each,
-        output!(logic::DIVIDE, "trigger"),
-        step,
-        input!(logic::LOGIC, "in1"),
-    )
-    .unwrap();
+    c.connect_ports(each, output!(logic::DIVIDE, "trigger"), step, input!(logic::LOGIC, "a"))
+        .unwrap();
     c.connect_ports(
         step,
         output!(logic::LOGIC, "out"),
@@ -319,23 +342,18 @@ fn part(c: &mut Controller, bar: ModuleId, transport: ModuleId) -> Part {
         input!(gate::SHAPER, "gate"),
     )
     .unwrap();
-    c.connect_ports(start, output!(gate::SHAPER, "start"), step, input!(logic::LOGIC, "in2"))
+    c.connect_ports(start, output!(gate::SHAPER, "start"), step, input!(logic::LOGIC, "b"))
         .unwrap();
     // The Transport's Reset also resets the part, on its own frame, so the
     // part's select never shows its old loop while the restart is on its way.
     let resets = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
-    c.connect_ports(
-        start,
-        output!(gate::SHAPER, "start"),
-        resets,
-        input!(logic::LOGIC, "in1"),
-    )
-    .unwrap();
+    c.connect_ports(start, output!(gate::SHAPER, "start"), resets, input!(logic::LOGIC, "a"))
+        .unwrap();
     c.connect_ports(
         transport,
         output!(transport::TRANSPORT, "reset"),
         resets,
-        input!(logic::LOGIC, "in2"),
+        input!(logic::LOGIC, "b"),
     )
     .unwrap();
     for (module, reset) in [
@@ -366,9 +384,10 @@ struct Part {
 fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, OutputKey)> {
     let song = add(c, &logic::COUNTER, &[(param!(logic::COUNTER, "steps"), 2.0)]);
     let parts = add(c, &logic::STEP_SELECT, &[(param!(logic::STEP_SELECT, "steps"), 2.0)]);
-    let done = add(c, &logic::LOGIC, &[(param!(logic::LOGIC, "mode"), 1.0)]);
+    // The two parts' rounds, the start, and a running reset join in Or.
+    let done = or_tree(c);
     c.connect_ports(
-        done,
+        done.out,
         output!(logic::LOGIC, "out"),
         song,
         input!(logic::COUNTER, "trigger"),
@@ -385,7 +404,8 @@ fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, OutputKey)> {
         input!(gate::SHAPER, "gate"),
     )
     .unwrap();
-    c.connect_ports(start, output!(gate::SHAPER, "start"), done, input!(logic::LOGIC, "in3"))
+    let (module, port) = done.inputs[2];
+    c.connect_ports(start, output!(gate::SHAPER, "start"), module, port)
         .unwrap();
     // The Transport's Reset sends the song to the top (arrangement.md, the
     // worked example). It resets the song Counter, and while the transport
@@ -404,21 +424,21 @@ fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, OutputKey)> {
         transport,
         output!(transport::TRANSPORT, "reset"),
         running_reset,
-        input!(logic::LOGIC, "in1"),
+        input!(logic::LOGIC, "a"),
     )
     .unwrap();
     c.connect_ports(
         transport,
         output!(transport::TRANSPORT, "playing"),
         running_reset,
-        input!(logic::LOGIC, "in2"),
+        input!(logic::LOGIC, "b"),
     )
     .unwrap();
     c.connect_ports(
         running_reset,
         output!(logic::LOGIC, "out"),
-        done,
-        input!(logic::LOGIC, "in4"),
+        done.inputs[3].0,
+        done.inputs[3].1,
     )
     .unwrap();
     let dip = add(
@@ -433,7 +453,7 @@ fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, OutputKey)> {
         transport,
         output!(transport::TRANSPORT, "reset"),
         dip,
-        input!(logic::LOGIC, "in1"),
+        input!(logic::LOGIC, "a"),
     )
     .unwrap();
     c.connect_ports(
@@ -455,16 +475,13 @@ fn song(c: &mut Controller, source: ModuleId) -> Vec<(ModuleId, OutputKey)> {
         output!(logic::STEP_SELECT, "gate1"),
         output!(logic::STEP_SELECT, "gate2"),
     );
-    for (gate, input) in [
-        (gate1, input!(logic::LOGIC, "in1")),
-        (gate2, input!(logic::LOGIC, "in2")),
-    ] {
+    for (gate, (module, input)) in [(gate1, done.inputs[0]), (gate2, done.inputs[1])] {
         let part = part(c, source, transport);
         c.connect_ports(parts, gate, part.select, input!(logic::STEP_SELECT, "enable"))
             .unwrap();
         c.connect_ports(parts, gate, part.restart, input!(io::UNIT_DELAY, "in"))
             .unwrap();
-        c.connect_ports(part.rounds, output!(logic::DIVIDE, "trigger"), done, input)
+        c.connect_ports(part.rounds, output!(logic::DIVIDE, "trigger"), module, input)
             .unwrap();
         outputs.extend([(part.select, gate1), (part.select, gate2)]);
     }

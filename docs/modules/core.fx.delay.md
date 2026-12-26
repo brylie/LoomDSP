@@ -80,6 +80,8 @@ Pick a **Mode** first:
 
 **Try this:** play short notes into a new Delay. The echoes keep time with the tempo and bounce from side to side, the sound known as ping-pong. Turn Ping-pong to Off, and each side echoes itself.
 
+For a long, spacey echo, set Note length to 1, 2, or 4 bars. It follows the tempo by itself, with no clock cable.
+
 ## Example patch
 
 A plucked saw with a tape echo a dotted eighth behind it. Play a few notes and listen to the repeats bounce between the sides.
@@ -112,7 +114,7 @@ Patch(
 - **Between Off and Full, the echoes gather in the middle.** They cross only part of the way to the other side. So they stay whole on a speaker that plays both sides as one.
 - **Feedback at 100% does not get louder.** Every repeat passes a soft limit. In Clean and Diffuse, with Tone at Flat and Ping-pong at Off or Full, the repeats last as long as you like. The other modes lose a little on each pass, so they fade.
 - **The pitch bends in Tape and Analog when you turn Time.** The echoes slide to the new time, as on a tape machine that changes speed. Clean and Diffuse fade to it instead, unless you set Change to Glide.
-- **Sometimes the time reads "held at" and a number.** Some modes cannot go as short or as long as others, and the tempo can ask for more than 8 s. The Delay then stays at its limit.
+- **Sometimes the time reads "held at" and a number.** Some modes cannot go as short or as long as others, and the tempo can ask for more than 16 s. The Delay then stays at its limit.
 - **Shimmer gets darker as it climbs.** Each repeat moves again by the Interval. Before a move up, a low-pass takes out the highest sounds, which would come back as false tones.
 
 [Echoes and reverberation](../learn/echoes-and-reverberation.md) explains the ideas, and the [design](../design/delay-effect.md) has every rule.

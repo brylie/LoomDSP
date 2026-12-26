@@ -219,6 +219,9 @@ pub struct GridView {
     /// Whether its cells are the notes of a tuning, which count from 0, and
     /// whether one of them can be the root.
     pub notes: NoteSet,
+    /// True for bars that stand right under a face and share its well, so
+    /// they draw none of their own.
+    pub under_face: bool,
 }
 
 impl GridView {
@@ -235,6 +238,7 @@ impl GridView {
             across: self.steps,
             scrolls: false,
             larger: true,
+            under_face: false,
             layout,
             ..self.clone()
         }

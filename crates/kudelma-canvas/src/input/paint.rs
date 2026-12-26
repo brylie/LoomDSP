@@ -117,11 +117,11 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Paints each curve marker's label beside its flag, in the text
-    /// colour, on the side of the stem its flag is on, so two flags back to
-    /// back keep their labels on their own sides (panel-widgets.md, Curve, Markers). At Full only: at
-    /// the Reduced step the flags still show, and a screen reader says the
-    /// marker.
+    /// Paints each curve marker's label where it is clear of the line, the
+    /// points, the flags, and the other labels, in the text colour
+    /// (panel-widgets.md, Curve, Markers). One with no such place is left out:
+    /// its flag still shows, and the hover text and a screen reader say it. At
+    /// Full only, so at the Reduced step the same holds for every marker.
     fn paint_flag_text(
         &self,
         module: &crate::scene::ModuleView,
@@ -139,27 +139,20 @@ impl CanvasModel<'_> {
             let Some((_, layout, data)) = self.curve_parts(module.id, index) else {
                 continue;
             };
-            let plot = layout.plot();
             let places = crate::curve_view::flag_places(data, &layout, self.style);
-            for place in &places {
-                let flag = &data.flags[place.index];
-                let middle = place.flag.center_y();
-                let (align, anchor, room) = if place.left {
-                    let x = place.flag.x - gap;
-                    (Align::Right, Point::new(x, middle), x - plot.x)
-                } else {
-                    let x = place.flag.x + place.flag.width + gap;
-                    (Align::Left, Point::new(x, middle), plot.x + plot.width - x)
-                };
-                if room <= 0.0 {
+            let words = crate::curve_view::label_places(data, &layout, &places, self.style);
+            for (place, word) in places.iter().zip(words) {
+                let Some(word) = word else {
                     continue;
-                }
+                };
                 painter.text(&one_line(
-                    &flag.label,
+                    &data.flags[place.index].label,
                     label_px,
-                    room * zoom,
-                    align,
-                    to_screen(anchor),
+                    // Its own width and the room up to the next thing, so
+                    // rounding never cuts it.
+                    (word.width + gap) * zoom,
+                    Align::Left,
+                    to_screen(Point::new(word.x, word.center_y())),
                     self.style.surfaces.text,
                     clip,
                 ));
@@ -587,10 +580,19 @@ impl CanvasModel<'_> {
                 // stand at its ends (module-faces.md, The contour form,
                 // The dots).
                 crate::face::FacePicture::Wave(picture) => {
-                    self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_wave_words(
+                        (picture, face.bars_below > 0),
+                        &layout,
+                        (label_px, zoom, clip),
+                        to_screen,
+                        painter,
+                    );
                 }
                 crate::face::FacePicture::Notes(picture) => {
                     self.paint_note_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                crate::face::FacePicture::Fan(picture) => {
+                    self.paint_fan_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
@@ -626,10 +628,21 @@ impl CanvasModel<'_> {
                         .lamps((module.id, widget))
                         .or_else(|| values.lamps_live(module.id, widget));
                     self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_lamp_voices(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                // Each voice's number and what goes to the output
+                // (module-faces.md, The voice cells).
+                crate::face::FacePicture::Voices(picture) => {
+                    let live = state
+                        .faces
+                        .voices((module.id, widget))
+                        .or_else(|| values.voices_live(module.id, widget));
+                    self.paint_voice_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
-                | crate::face::FacePicture::StateSpace(_) => {}
+                | crate::face::FacePicture::StateSpace(_)
+                | crate::face::FacePicture::Splits(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).
@@ -881,6 +894,23 @@ impl CanvasModel<'_> {
                             let place = tile_text::list_icon(item.anchor, self.style);
                             let place = Rect::new(to_screen(place.position()), place.size() * zoom);
                             painter.icon(&self.choice_icon_run(icon, place, self.style.surfaces.text_dim, clip));
+                        }
+                        return;
+                    }
+                    // A readout's line in its well: words that drop at the
+                    // Reduced step, as a face's do.
+                    TextKind::Line(widget, line) => {
+                        if step == Detail::Full {
+                            let words = self.box_text(values, module, widget).lines().nth(line);
+                            painter.text(&one_line(
+                                &crate::scene::fit_label(words.unwrap_or_default(), item.width, item.size),
+                                item.size * zoom,
+                                item.width * zoom,
+                                item.align,
+                                to_screen(item.anchor),
+                                self.style.surfaces.text_dim,
+                                clip,
+                            ));
                         }
                         return;
                     }
@@ -1506,6 +1536,7 @@ impl CanvasModel<'_> {
         let at = match self.crossing_hover_place(state, target, bounds) {
             Some((anchor, true)) => crate::hover::place_below(size, anchor, bounds, self.style),
             Some((grid, false)) => crate::hover::place(size, grid, bounds, self.style),
+            None if self.shows_wave_above(target) => crate::hover::place_below(size, anchor, bounds, self.style),
             None => crate::hover::place(size, anchor, bounds, self.style),
         };
         // The pointer keeps the text by where it is drawn.

@@ -4,7 +4,7 @@
 
 use super::text::spoken_line;
 use super::time::{Settings, taps_time};
-use super::{Delay, MOST_SECONDS, NOTE_NAMES, REVERSE, SHIMMER};
+use super::{Delay, KNOB_MOST_SECONDS, NOTE_NAMES, REVERSE, SHIMMER};
 use crate::clock::rate_seconds;
 use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, TapsPicture, Tempo};
 
@@ -31,7 +31,8 @@ const FEEDBACK_HANDLE: usize = 2;
 /// The Delay's picture: with N taps, stem k of repeat r at
 /// `r × T + k × T / N`, at `feedback^r × (N - k + 1) / N`, the first
 /// repeat solid and the later ones faded, for every stem above -60 dB up
-/// to the axis's end. Reverse and Shimmer draw the first stem alone, and
+/// to the axis's end. The first repeat is always drawn, so a note past the
+/// end keeps its stems, which the axis draws at its end. Reverse and Shimmer draw the first stem alone, and
 /// their Feedback handle is the hollow mark at (2T, feedback). Its handles,
 /// in the face's order: Time at the knob's value, Note at the note's own
 /// length, both at height `1 / N`, and Feedback on the first stem of the
@@ -54,7 +55,7 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
         for k in 1..=taps {
             let at = (repeat as f64 + k as f64 / taps as f64) * time;
             let size = level * (taps - k + 1) as f64 / taps as f64;
-            if at > MOST_SECONDS {
+            if repeat > 0 && at > KNOB_MOST_SECONDS {
                 break 'repeats;
             }
             if !above_floor(size) {
@@ -97,8 +98,8 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
 }
 
 /// Where Note's choice `index` sits: the note's own length at the tempo and
-/// the quarter notes in a bar, before the 8 s hold, so two notes held at
-/// 8 s keep their own places (module-faces.md, The handles).
+/// the quarter notes in a bar, before the 16 s hold, so two notes held at
+/// 16 s keep their own places (module-faces.md, The handles).
 pub(super) fn note_place(_: &[f32], tempo: Tempo, index: usize) -> f64 {
     let index = index.min(NOTE_NAMES.len() - 1);
     rate_seconds(index, tempo.bpm, tempo.quarters_per_bar)
@@ -153,7 +154,8 @@ pub(super) static DELAY_FACE: FaceSpec = FaceSpec {
         time: taps_time,
         stems: delay_stems,
         line: face_line,
-        axis: [0.001, MOST_SECONDS as f32],
+        axis: [0.001, KNOB_MOST_SECONDS as f32],
+        follows_tempo: true,
         beats: true,
         signed: false,
         choice_place: Some(note_place),

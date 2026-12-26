@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) mod dashes;
 mod face_live;
+mod live_curves;
 mod meter;
 mod range_cell;
 mod sounding;
@@ -368,6 +369,12 @@ pub struct PanelValues {
     /// the knob's value to the value the module uses, as places on the
     /// face's axis (module-faces.md, The band). A live value.
     bands: HashMap<(u32, usize), Vec<Band>>,
+    /// Each response curve's live curves, the values in use now, as places on
+    /// its graph (module-faces.md, The live curve).
+    live_curves: HashMap<(u32, usize), Vec<Vec<[f32; 2]>>>,
+    /// Each response curve's live marks: the frequencies in use now, as places
+    /// across its graph, on a face that draws several outputs.
+    live_marks: HashMap<(u32, usize), Vec<f32>>,
     /// Each face's description: its settings and live values, which move
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
@@ -398,6 +405,8 @@ pub struct PanelValues {
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
+    /// What each face of voice cells shows now, by module and widget.
+    voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -450,6 +459,8 @@ impl PanelValues {
             values: HashMap::new(),
             held_sides: HashMap::new(),
             bands: HashMap::new(),
+            live_curves: HashMap::new(),
+            live_marks: HashMap::new(),
             face_texts: HashMap::new(),
             spoken: HashMap::new(),
             line_live: HashMap::new(),
@@ -460,6 +471,7 @@ impl PanelValues {
             transfer_live: HashMap::new(),
             bar_live: HashMap::new(),
             lamps_live: HashMap::new(),
+            voices_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             grid_sounding: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
@@ -1164,15 +1176,8 @@ impl ControlGeometry {
                         let live = values.get(module.id, index).and_then(|v| v.live);
                         shapes.extend(reach_marks(&widget.kind, rect, modulation, live, style));
                     }
-                    // Text alone: a box round it would look like a number to
-                    // drag.
-                    WidgetViewKind::Readout { strip, .. } => {
-                        if *strip {
-                            let track = readout_track(rect, style);
-                            let slot = style.surfaces.slot;
-                            shapes.push(Shape::new(track, track.height / 2.0, slot, slot, 0.0));
-                            shapes.extend(readout_strip(rect, position, style));
-                        }
+                    WidgetViewKind::Readout { strip, lines, .. } => {
+                        shapes.extend(readout_shapes(rect, (*strip, *lines), position, style));
                     }
                     WidgetViewKind::Select { .. } => {
                         let side = widget.kind.name_side();
@@ -1410,6 +1415,7 @@ impl ControlGeometry {
                         };
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
                         crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
+                        lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {
@@ -1785,7 +1791,8 @@ fn light(rect: Rect, name: NameSide, beside: bool, position: f32, style: &Style)
 }
 
 /// Where a number shows how far its modulation reaches: a thin line inside
-/// the foot of its box, or under a symbol's value. Its left end is the
+/// the foot of its box, on the foot itself in a port row, or under a
+/// symbol's value. Its left end is the
 /// parameter's lowest setting and its right end the highest.
 fn reach_track(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
@@ -1793,7 +1800,10 @@ fn reach_track(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Rect {
         WidgetViewKind::Number { symbol: None, name, .. } => control_box(rect, *name, style),
         _ => rect,
     };
-    let [side, foot] = controls.reach_inset;
+    let [side, mut foot] = controls.reach_inset;
+    if let NameSide::InPortRow(_) = kind.name_side() {
+        foot = -controls.row_reach_below;
+    }
     let height = controls.reach_bar;
     Rect::new(
         Point::new(boxed.x + side, boxed.y + boxed.height - foot - height),
@@ -1943,6 +1953,7 @@ fn named_centre(rect: Rect, name: NameSide, style: &Style) -> f32 {
         // Level with a step grid's row, or with a strip above it, the box is
         // alone in its cell.
         _ if rect.height < 2.5 * GRID => rect.center_y(),
+        NameSide::InPortRow(_) => rect.center_y(),
         NameSide::Below => knob_centre(rect, style).y,
         NameSide::Above => rect.y + controls.box_inset[1] + controls.button_height / 2.0,
     }
@@ -2641,10 +2652,25 @@ pub fn corner_tick(area: Rect, corner: usize, line: f32, style: &Style) -> [Rect
     ]
 }
 
+/// A number's width on the panel's grid.
+const NUMBER_UNITS: u8 = 5;
+
 /// The box of a list or a number, at the box height of the shared measures,
 /// on the side of its name `name` gives.
 pub(crate) fn control_box(rect: Rect, name: NameSide, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
+    // In a port row, as wide as in a cell of its own, and low enough that
+    // the focus ring clears the row under it.
+    if let NameSide::InPortRow(_) = name {
+        let width = f32::from(NUMBER_UNITS) * GRID - 2.0 * controls.box_inset[0];
+        return Rect::new(
+            Point::new(
+                rect.x + rect.width - width,
+                rect.center_y() - controls.row_box_height / 2.0,
+            ),
+            Size::new(width, controls.row_box_height),
+        );
+    }
     let (side, height) = (controls.box_inset[0], controls.button_height);
     // On a face, inset from the well's side as from its top.
     let left = if name == NameSide::OnFace {
@@ -2758,6 +2784,22 @@ fn readout_track(rect: Rect, style: &Style) -> Rect {
         Point::new(under.x, under.y + under.height - height),
         Size::new(under.width, height),
     )
+}
+
+/// What a readout draws besides its text: the well behind its lines, or its
+/// strip. Text alone has no box, which would look like a number to drag
+/// (panel-widgets.md, Readout).
+fn readout_shapes(rect: Rect, (strip, lines): (bool, u8), position: f32, style: &Style) -> Vec<Shape> {
+    if lines > 0 {
+        return vec![crate::face::sunk_well(rect, style)];
+    }
+    if !strip {
+        return Vec::new();
+    }
+    let (track, slot) = (readout_track(rect, style), style.surfaces.slot);
+    let mut shapes = vec![Shape::new(track, track.height / 2.0, slot, slot, 0.0)];
+    shapes.extend(readout_strip(rect, position, style));
+    shapes
 }
 
 /// A readout's strip (panel-widgets.md, Readout, Strip): `place`, 0 to 1,

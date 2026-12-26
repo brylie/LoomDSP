@@ -4,7 +4,7 @@
 
 use super::{REDUCER, Reducer};
 use core::f32::consts::PI;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, WaveformDraw};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, WaveCycle, WaveformDraw};
 use kudelma_dsp::random::Rng;
 use kudelma_dsp::reduce::step_size;
 
@@ -36,7 +36,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
     reads: &[],
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
-        wave: |params, _, t| stepped(params, t),
+        wave: WaveCycle::Params(|params, _, t| stepped(params, t)),
         handle: corner,
         start: from_zero,
         range: [-0.15, 1.15],
@@ -52,6 +52,7 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         place: None,
         said: &["jitter", "mix"],
         capture: None,
+        stack: None,
     }),
 };
 

@@ -37,6 +37,7 @@ fn a_wave_that_leaves_the_plot_draws_two_runs() {
 #[test]
 fn what_goes_in_is_thin_and_under_the_wave() {
     let view = crate::face::FaceView {
+        bars_below: 0,
         archetype: crate::face::Archetype::Waveform,
         width: 11,
         height: 5,

@@ -503,6 +503,26 @@ fn only_the_shown_xy_scope_asks_for_a_probe() {
     assert!(!shown[0].dots, "Lorenz: a line");
 }
 
+/// The Chaotic Source's split picture stands beside a map's scope and goes
+/// with Lorenz's and Stochastic's, and the tile keeps its width, so no
+/// control moves when System does (oscillators.md, rule 42).
+#[test]
+fn the_split_picture_shows_for_the_maps_alone() {
+    use kudelma_modules::chaos::CHAOTIC_SOURCE;
+    let system = CHAOTIC_SOURCE.param_index("system").unwrap();
+    let (face, _) = CHAOTIC_SOURCE.face().expect("a face");
+    let mut values: Vec<f32> = CHAOTIC_SOURCE.params.iter().map(|p| p.default).collect();
+    let mut panel = |choice: f32| {
+        values[system] = choice;
+        crate::scene::panel_for(&CHAOTIC_SOURCE, &values)
+    };
+    for (choice, shown) in [(0.0, true), (1.0, true), (2.0, false), (3.0, false)] {
+        let panel = panel(choice);
+        assert_eq!(!panel.widgets[face].hidden, shown, "system {choice}");
+        assert_eq!(panel.width, 14, "system {choice}");
+    }
+}
+
 /// A mixer slot's bar and its fader's cap share one scale: a full-scale
 /// input at unity gain meets the cap, at three quarters of the travel;
 /// quieter sits below it; from 0 dB the level is over (module-faces.md, The
@@ -603,6 +623,42 @@ fn state_machines_lamps_stand_in_one_line() {
     );
 }
 
+/// The Additive's numbers stand in the empty port rows under Out: each
+/// target is its input's row on the outputs' side, and each box is level
+/// with the row and ends where the outputs' labels end (panels.md, Beside
+/// an input).
+#[test]
+fn numbers_stand_in_the_empty_port_rows() {
+    let tile = tile_of(&kudelma_modules::osc::ADDITIVE, &[]);
+    let labels_end = tile.output_position(0).x - tile.label_start(true, 0);
+    for (widget, input) in [(0, 1), (1, 2), (2, 3)] {
+        let (bounds, row) = (tile.widget_bounds(widget).unwrap(), tile.port_row(false, input));
+        assert_eq!((bounds.y, bounds.height), (row.y, row.height), "widget {widget}");
+        assert!(bounds.x >= row.x + row.width, "clear of the input's row");
+        assert!((bounds.x + bounds.width - labels_end).abs() < 0.01, "{bounds:?}");
+    }
+}
+
+/// The Additive's wave and its bars share one well: the face knows how high
+/// the bars under it are, and the bars draw no well of their own.
+#[test]
+fn the_additives_wave_and_bars_share_one_well() {
+    let tile = tile_of(&kudelma_modules::osc::ADDITIVE, &[]);
+    let widgets = &tile.panel.widgets;
+    let face = widgets.iter().position(|w| w.face().is_some()).unwrap();
+    let (over, under) = (tile.widget_bounds(face).unwrap(), tile.widget_bounds(face + 1).unwrap());
+    let WidgetViewKind::Grid(grid) = &widgets[face + 1].kind else {
+        panic!("the bars");
+    };
+    assert!(grid.under_face && !grid.enlarged().under_face);
+    let units = f32::from(widgets[face].face().unwrap().bars_below);
+    assert!(units > 0.0);
+    assert_eq!(
+        (over.x, over.width, over.y + over.height),
+        (under.x, under.width, under.y)
+    );
+}
+
 /// State Machine's lamps stand level with its Event inputs, so each gate's
 /// row says "State 2" beside its lamp, whole, and a lit lamp cannot read as
 /// an event's (module-faces.md, The lamp column, Names).
@@ -655,4 +711,53 @@ fn every_face_handle_has_a_title_of_its_own() {
         }
     }
     assert_eq!(envelope, ["Delay", "Attack", "Hold", "Decay", "Sustain", "Release"]);
+}
+
+/// Voice Split's names stand left of its lamps, whole, so a lit 3 on the
+/// first output cannot read as "Out 3", and its two lines of words are whole
+/// for every First and every number of voices (module-faces.md, Voice
+/// numbers in the lamps).
+#[test]
+fn voice_splits_names_and_words_are_whole() {
+    let split = &kudelma_modules::voice::SPLIT;
+    let tile = tile_of(split, &[]);
+    let column = tile
+        .panel
+        .widgets
+        .iter()
+        .position(|widget| matches!(widget.kind, WidgetViewKind::Face(_)))
+        .and_then(|index| tile.widget_bounds(index))
+        .unwrap();
+    let mut said = Vec::new();
+    let mut lines = 0;
+    kudelma_canvas::for_each_tile_text(&tile, &kudelma_style::DARK, |item| match item.kind {
+        kudelma_canvas::TextKind::Port(port) if port.output => {
+            assert!(item.anchor.x <= column.x, "the name is left of its lamp");
+            said.push(item.content.to_string());
+        }
+        kudelma_canvas::TextKind::Line(index, line) => {
+            let kudelma_core::WidgetKind::Readout { text: Some(text), .. } = split.panel.widgets[index].kind else {
+                return;
+            };
+            lines += 1;
+            for (first, voices) in (1..=16).flat_map(|first| (1..=16).map(move |voices| (first, voices))) {
+                let words = text(&kudelma_core::PanelRead {
+                    displays: &[first as f32, voices as f32],
+                    params: &[first as f32],
+                    tempo: 120.0,
+                    quarters_per_bar: 4.0,
+                    inputs_cabled: 0,
+                    data: &[],
+                    link: None,
+                });
+                let words = words.lines().nth(line).unwrap();
+                let wide = kudelma_canvas::text_width(words, item.size);
+                assert!(wide <= item.width, "{words:?} is {wide} px in {}", item.width);
+            }
+        }
+        _ => {}
+    });
+    let want: Vec<String> = (1..=8).map(|output| format!("Out {output}")).collect();
+    assert_eq!(said, want);
+    assert_eq!(lines, 2);
 }

@@ -12,15 +12,33 @@ pub enum LampLit {
     Port(&'static str),
     /// Any number of ports: a whole number whose bit k - 1 is set while
     /// cell k is lit. A display keeps its exact bits, so a mask is never
-    /// blended. The Bits pair.
+    /// blended. The Bits pair. A [`DisplayKind::Gate`] mask lights each
+    /// cell by its own gate, as a gate lamp: Logic's inputs.
     Mask(&'static str),
+    /// Every port that carries a voice, in order from the first: the display
+    /// value of the voice on the first port, counted from 1, and the one of
+    /// how many voices there are. Voice Split.
+    Voices {
+        /// The voice on the first port.
+        first: &'static str,
+        /// How many voices there are.
+        count: &'static str,
+    },
 }
 
 impl LampLit {
-    /// The display value it reads.
+    /// The display value it reads, the first of two for voices.
     pub const fn display(self) -> &'static str {
         match self {
-            Self::Port(name) | Self::Mask(name) => name,
+            Self::Port(name) | Self::Mask(name) | Self::Voices { first: name, .. } => name,
+        }
+    }
+
+    /// The second display value it reads, for voices.
+    const fn second(self) -> Option<&'static str> {
+        match self {
+            Self::Voices { count, .. } => Some(count),
+            Self::Port(_) | Self::Mask(_) => None,
         }
     }
 }
@@ -36,6 +54,14 @@ pub enum LampCells {
     /// natural and black for a sharp, each with its name inside. They are
     /// always in use. Notes to Gates (module-faces.md, The lamp column, Keys).
     Keys,
+    /// Square cells, this many, one for each port of a fixed group, all in
+    /// use. Beside inputs, an input with no cable has no slot, as the
+    /// module ignores it: Logic (module-faces.md, The lamp column).
+    Ports(u8),
+    /// This many square cells, always in use, each with the number of the
+    /// voice its port carries. Voice Split (module-faces.md, Voice numbers in
+    /// the lamps).
+    Voices(usize),
 }
 
 impl LampCells {
@@ -46,7 +72,7 @@ impl LampCells {
     pub const fn count(self) -> Option<&'static str> {
         match self {
             Self::Count(name) => Some(name),
-            Self::Keys => None,
+            Self::Keys | Self::Ports(_) | Self::Voices(_) => None,
         }
     }
 }
@@ -65,6 +91,9 @@ pub enum LampWords {
     /// The names of the notes lit, with no number: "Held: C, E, G.", or
     /// "Nothing held."
     Notes,
+    /// How many voices come in, and which ports carry which: "4 voices in.
+    /// Outputs 1 and 2 carry voices 3 and 4."
+    Voices,
 }
 
 /// What a lamp column needs from its module: a cell beside each port of a
@@ -99,21 +128,55 @@ pub struct LampsDraw {
 }
 
 impl LampsDraw {
-    /// Every display value it reads, in a fixed order: the lit ports, then
+    /// Every display value it reads, in a fixed order: the lit ports' one or
+    /// two, then
     /// the fade's two.
     pub fn reads(&self) -> impl Iterator<Item = &'static str> + use<> {
         let fade = self.fade.map(|(from, mix)| [from, mix]);
-        core::iter::once(self.lit.display()).chain(fade.into_iter().flatten())
+        core::iter::once(self.lit.display())
+            .chain(self.lit.second())
+            .chain(fade.into_iter().flatten())
     }
 }
 
 impl ModuleDescriptor {
+    /// Checks a widget beside `port`: a number in an input's port row, or a
+    /// light beside an output's jack.
+    pub(crate) fn check_beside(&self, widget: &Widget, port: &str) -> Result<(), String> {
+        if matches!(widget.kind, WidgetKind::Number { .. }) {
+            self.check_row_number(port)
+        } else {
+            self.check_port_lamp(widget, port)
+        }
+    }
+
+    /// Checks a number in the port row of `port`: an input whose row has no
+    /// output, under one that has, and the only number there (panels.md,
+    /// Beside an input).
+    fn check_row_number(&self, port: &str) -> Result<(), String> {
+        let Some(row) = self.input_index(port) else {
+            return Err(format!("a number stands beside an input: `{port}` is not one"));
+        };
+        if self.outputs.is_empty() {
+            return Err("a number in a port row needs an output above it".to_string());
+        }
+        if row < self.outputs.len() {
+            return Err(format!("the row of `{port}` has an output, so no number stands in it"));
+        }
+        if self.panel.widgets.iter().filter(|w| w.beside == Some(port)).count() > 1 {
+            return Err(format!("one number beside `{port}`"));
+        }
+        Ok(())
+    }
+
     /// Checks a light beside output `port`: it is a light, `port` is an
     /// output, no lamp column covers it, and no other lamp stands there
     /// (module-faces.md, The lamp column, A lamp beside one jack).
     pub(crate) fn check_port_lamp(&self, widget: &Widget, port: &str) -> Result<(), String> {
         if widget.kind != WidgetKind::Light {
-            return Err(format!("only a light stands beside a jack, not beside `{port}`"));
+            return Err(format!(
+                "only a light or a number stands beside a port, not beside `{port}`"
+            ));
         }
         let Some(index) = self.output_index(port) else {
             return Err(format!("a light stands beside an output: `{port}` is not one"));
@@ -139,6 +202,8 @@ impl ModuleDescriptor {
         match draw.cells {
             LampCells::Count(name) => self.param_index(name).map_or(0, |i| self.params[i].max as usize),
             LampCells::Keys => LampCells::KEYS,
+            LampCells::Ports(cells) => usize::from(cells),
+            LampCells::Voices(cells) => cells,
         }
     }
 
@@ -148,15 +213,25 @@ impl ModuleDescriptor {
         let FaceDraw::Lamps(draw) = face.draws else {
             return Ok(());
         };
+        let gates = |name: &str| {
+            self.display_index(name)
+                .filter(|&i| self.displays[i].kind == DisplayKind::Gate)
+                .and_then(|i| self.displays[i].range.gate_count())
+        };
+        let lit_by_gates = matches!(draw.lit, LampLit::Mask(_))
+            .then(|| gates(draw.lit.display()))
+            .flatten();
         for name in draw.reads() {
             if !face.reads.contains(&name) {
                 return Err(format!("a lamp column draws `{name}`, so it must read it"));
             }
-            if self
+            let level = self
                 .display_index(name)
-                .is_none_or(|i| self.displays[i].kind != DisplayKind::Level)
-            {
-                return Err(format!("a lamp column reads `{name}` as a level display"));
+                .is_some_and(|i| self.displays[i].kind == DisplayKind::Level);
+            if !level && (name != draw.lit.display() || lit_by_gates.is_none()) {
+                return Err(format!(
+                    "a lamp column reads `{name}` as a level display, or a mask of gates"
+                ));
             }
         }
         let cells = match draw.cells {
@@ -175,7 +250,26 @@ impl ModuleDescriptor {
                 }
                 LampCells::KEYS
             }
+            LampCells::Ports(cells) => {
+                if cells == 0 {
+                    return Err("a lamp column has at least one port".to_string());
+                }
+                usize::from(cells)
+            }
+            LampCells::Voices(cells) => cells,
         };
+        // A gate past the mask's count is one nobody publishes, so its cell
+        // would stay dark with no error (telemetry.md, Gate values, rule 7).
+        if lit_by_gates.is_some_and(|gates| usize::from(gates) < cells) {
+            return Err(format!(
+                "a lamp column of {cells} cells reads `{}`, which holds fewer gates",
+                draw.lit.display()
+            ));
+        }
+        let voices = matches!(draw.cells, LampCells::Voices(_));
+        if voices != matches!(draw.lit, LampLit::Voices { .. }) || voices != (draw.words == LampWords::Voices) {
+            return Err("a lamp column of voices has voices as its cells, its light, and its words".to_string());
+        }
         let side = if draw.outputs {
             self.outputs.len()
         } else {

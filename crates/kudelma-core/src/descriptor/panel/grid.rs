@@ -7,7 +7,7 @@
 )]
 
 use super::{Widget, WidgetKind};
-use crate::descriptor::{DataKind, LaneKind, ModuleDescriptor, PatternSpec};
+use crate::descriptor::{DataKind, FaceDraw, LaneKind, ModuleDescriptor, PatternSpec};
 
 /// Most steps a step grid draws across before it scrolls sideways. At two
 /// grid units a step, 16 steps are 480 px at 100% zoom.
@@ -381,7 +381,7 @@ impl GridSpec {
         if reach > u8::MAX as u32 { u8::MAX } else { reach as u8 }
     }
 
-    /// Grid units of a tile's column of lane names: [`KIND_UNITS`] where the
+    /// Grid units of a tile's column of lane names: `KIND_UNITS` where the
     /// lanes say what they are for, else none (panel-widgets.md, Step grid,
     /// Lane names).
     pub const fn kind_units(&self) -> u8 {
@@ -572,6 +572,26 @@ fn check_bars(spec: &GridSpec, pattern: &PatternSpec, (width, height): (u8, u8))
 }
 
 impl ModuleDescriptor {
+    /// The bars right under waveform face `widget`, on the same edges, and
+    /// how many grid units high they are: the two share one well
+    /// (module-faces.md, The Waveform face).
+    pub fn bars_below(&self, widget: &Widget) -> Option<(&Widget, u8)> {
+        let face = widget.face_spec()?;
+        if !matches!(face.draws, FaceDraw::Waveform(_)) {
+            return None;
+        }
+        let (wide, high) = self.widget_size(widget);
+        self.panel.widgets.iter().find_map(|w| match w.kind {
+            WidgetKind::Grid { spec } => match spec.layout {
+                GridLayout::Bars { width, height } if width == wide && w.x == widget.x && w.y == widget.y + high => {
+                    Some((w, height))
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+    }
+
     /// The number of steps the slot behind a step grid holds, when the grid
     /// is bound to a pattern slot.
     fn grid_steps(&self, widget: &Widget) -> Option<usize> {

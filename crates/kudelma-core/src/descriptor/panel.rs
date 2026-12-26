@@ -15,6 +15,7 @@ mod crossings;
 mod curve;
 mod driven;
 mod face_draws;
+mod gates;
 mod grid;
 mod half;
 mod text;
@@ -231,7 +232,9 @@ pub struct Widget {
     /// (panel-widgets.md, Joined boxes). The box to its right shows no
     /// caption of its own. Set with [`Widget::joined`].
     pub joined: Option<&'static str>,
-    /// The output whose jack this light stands beside, drawn as a lamp
+    /// For a number, the input whose port row it stands in, on the outputs'
+    /// side (panels.md, Beside an input). For a light, the
+    /// output whose jack it stands beside, drawn as a lamp
     /// cell in place of its own grid place (module-faces.md, The lamp
     /// column, A lamp beside one jack). Set with [`Widget::beside`].
     pub beside: Option<&'static str>,
@@ -308,6 +311,10 @@ impl Widget {
     /// keeps a light's rules and can still be exposed. The registry
     /// refuses it on another kind, beside a port that is not an output, or
     /// beside one a lamp column covers (module-faces.md, The lamp column).
+    ///
+    /// Or this number, in the port row of input `port`, on the outputs'
+    /// side, with its name to its left. The registry refuses it in a row
+    /// that has an output (panels.md, Beside an input).
     pub const fn beside(mut self, port: &'static str) -> Self {
         self.beside = Some(port);
         self
@@ -860,6 +867,7 @@ impl Widget {
                 empty: None,
                 status: None,
                 strip: false,
+                lines: 0,
             },
             x,
             y,
@@ -889,6 +897,7 @@ impl Widget {
                 empty: None,
                 status: None,
                 strip: false,
+                lines: 0,
             },
             x,
             y,
@@ -942,6 +951,7 @@ impl Widget {
                 text,
                 empty,
                 strip,
+                lines,
                 ..
             } => Self {
                 kind: WidgetKind::Readout {
@@ -951,6 +961,7 @@ impl Widget {
                     empty,
                     status: Some(status),
                     strip,
+                    lines,
                 },
                 ..self
             },
@@ -965,6 +976,18 @@ impl Widget {
     pub const fn strip(mut self) -> Self {
         if let WidgetKind::Readout { ref mut strip, .. } = self.kind {
             *strip = true;
+        }
+        self
+    }
+
+    /// A readout whose own text is `lines` lines, split at each line break,
+    /// from the left in a sunk well: words that a module shows, such as Voice
+    /// Split's two (panel-widgets.md, Readout, Lines in a well). Any other
+    /// widget is returned as it is.
+    #[must_use]
+    pub const fn in_well(mut self, count: u8) -> Self {
+        if let WidgetKind::Readout { ref mut lines, .. } = self.kind {
+            *lines = count;
         }
         self
     }
@@ -1278,6 +1301,9 @@ pub enum WidgetKind {
         /// True to draw the display value, 0 to 1, as a strip along the
         /// box's bottom edge.
         strip: bool,
+        /// How many lines its own text has, one under the other in a well,
+        /// or 0 for one line in no well ([`Widget::in_well`]).
+        lines: u8,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -1543,6 +1569,7 @@ impl PartialEq for WidgetKind {
                     height: ah,
                     status: sa,
                     strip: xa,
+                    lines: la,
                     ..
                 },
                 Self::Readout {
@@ -1550,9 +1577,10 @@ impl PartialEq for WidgetKind {
                     height: bh,
                     status: sb,
                     strip: xb,
+                    lines: lb,
                     ..
                 },
-            ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb,
+            ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb && la == lb,
             (Self::Number { symbol: a }, Self::Number { symbol: b }) => a == b,
             (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
             (Self::Knob, Self::Knob)
@@ -1760,7 +1788,8 @@ impl ModuleDescriptor {
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
-        // A lamp beside a jack takes no grid place (panel-widgets.md, Light).
+        // A lamp beside a jack takes no grid place (panel-widgets.md, Light),
+        // and neither does a number in a port row (panels.md).
         if widget.beside.is_some() {
             return (0, 0);
         }
@@ -1980,6 +2009,7 @@ impl ModuleDescriptor {
         if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 1 {
             return Err("more than one display value for each voice".to_string());
         }
+        self.check_gate_displays()?;
         for param in self.params {
             param.check_choices()?;
             if let Some(DbSpan::PerChoice { param: by, spans }) = param.options.db_span {
@@ -2150,7 +2180,7 @@ impl ModuleDescriptor {
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
             if let Some(port) = widget.beside {
-                self.check_port_lamp(widget, port).map_err(|problem| name(&problem))?;
+                self.check_beside(widget, port).map_err(|problem| name(&problem))?;
             }
             if let Some(driven) = widget.driven {
                 self.check_driven(widget, driven).map_err(|problem| name(&problem))?;
@@ -2299,9 +2329,19 @@ impl ModuleDescriptor {
                 text,
                 status,
                 strip,
+                lines,
                 ..
             } = widget.kind
             {
+                if lines > 0 && (text.is_none() || status.is_some() || strip) {
+                    return Err(name(
+                        "a readout's lines need its own text, with no status line and no strip",
+                    ));
+                }
+                // The well has room for its lines and a row for its edges.
+                if lines > 0 && self.widget_size(widget).1 <= lines {
+                    return Err(name("a readout's well is a row taller than its lines"));
+                }
                 if height < 2 {
                     return Err(name("a readout is at least 2 grid rows tall"));
                 }
@@ -2442,7 +2482,7 @@ impl ModuleDescriptor {
             if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            // A light beside a jack takes no room on the panel, so it
+            // A widget beside a port takes no room on the panel, so it
             // overlaps nothing (module-faces.md, A lamp beside one jack).
             for other in panel.widgets[..i]
                 .iter()
@@ -2601,6 +2641,7 @@ impl ModuleDescriptor {
             return Err(format!("reads `{read}`: no such display value"));
         }
         self.check_face_draws(face)?;
+        self.check_band_reads(face)?;
         if face.kind == FaceKind::ResponseCurve {
             for handle in face.handles {
                 let hz = self
@@ -2622,7 +2663,7 @@ impl ModuleDescriptor {
         let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
         if let Some(above) = widgets
             .iter()
-            .find(|w| w.is_control() && u16::from(w.y) < bottom && !in_band(w))
+            .find(|w| w.is_control() && w.beside.is_none() && u16::from(w.y) < bottom && !in_band(w))
         {
             return Err(format!(
                 "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",

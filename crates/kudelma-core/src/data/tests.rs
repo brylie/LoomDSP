@@ -87,6 +87,7 @@ fn slot_of(kind: DataKind, default: DataDefault) -> DataSlotSpec {
 const CURVE: DataKind = DataKind::Curve(CurveSpec {
     wrap: false,
     odd: false,
+    pins: None,
     markers: &[],
 });
 
@@ -313,6 +314,7 @@ fn a_marked_default_sets_its_markers() {
         DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
+            pins: None,
             markers: HOLD,
         }),
         DataDefault::MarkedCurve(UP, &[("hold", 1)]),

@@ -34,6 +34,7 @@ fn scene_of(steps: u8, larger: bool) -> Scene {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     };
     let widget = WidgetView {
         kind: WidgetViewKind::Grid(Box::new(grid)),

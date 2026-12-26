@@ -388,6 +388,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "SEEN",
         "how far a live shape must be from the knobs' shape to be drawn: a number tolerance",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/live_curve.rs",
+        "MOVED_DB",
+        "how far in dB a live curve must be from the solid one to be drawn: a level, not a size",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/live_curve.rs",
+        "MARK_APART",
+        "how far a live mark must be from the knob's place to be drawn: when it shows, not a size",
+    ),
     // #76: arranging a panel.
     behaviour(
         "crates/kudelma-canvas/src/input/panel_edit/marks.rs",
@@ -404,6 +414,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/input/spin_keys.rs",
         "PAGE_STEPS",
         "how many whole steps Page Up and Page Down move a spin button: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/curve_view.rs",
+        "BEND_REACH",
+        "how far a bend of 1 moves a curve's line at its middle, a share of the section: the bend's mathematics",
     ),
     // #287: a step grid's keys.
     behaviour(
@@ -451,6 +466,17 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/input/icons.rs",
         "BACK_IN",
         "how much farther in than the way out the zoom must go to leave icons view: a gesture",
+    ),
+    // #1352: the voice fan.
+    behaviour(
+        "crates/kudelma-app/src/faces/fan.rs",
+        "FULLEST",
+        "how much of Voice Spread's axis the amount may take before the next step: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/fan.rs",
+        "LEAST",
+        "the shortest of Voice Spread's axes, as a share of the control's range: measuring",
     ),
     // #1352: the pitch line.
     behaviour(
@@ -537,6 +563,12 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/input/face_input.rs",
         "SAME",
         "how far apart two places on a control's range are the same whole number: a rounding, not a look",
+    ),
+    // #1350: the split picture.
+    behaviour(
+        "crates/kudelma-app/src/faces/splits.rs",
+        "SAME",
+        "how near the live line stands to the set one before it is the same: a rounding, not a look",
     ),
     // #951: gate lamps.
     behaviour(

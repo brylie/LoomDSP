@@ -303,6 +303,8 @@ crate::group! {
         cap_shadow: (Shadow),
         /// A button's height: the box height of the shared measures.
         button_height: Size,
+        /// The height of a number's box in a port row.
+        row_box_height: Size,
         /// The room in a select list before its text, and the room its text
         /// leaves to the box's far edge for the mark.
         box_text: [Spacing; 2],
@@ -334,6 +336,9 @@ crate::group! {
         modulation_dot: Size,
         /// From a number's sides, and from its foot, to its reach bar.
         reach_inset: [Spacing; 2],
+        /// How far the reach bar passes the foot of a box in a port row,
+        /// which has no room for it under its text.
+        row_reach_below: Spacing,
         /// The height of a number's reach bar.
         reach_bar: Size,
         /// The line at a modulated number's value now, across and high.
