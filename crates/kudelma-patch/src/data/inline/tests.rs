@@ -163,6 +163,31 @@ fn defaults_are_not_written() {
     );
 }
 
+/// A clip that was emptied, in a slot that starts with notes, is written, and
+/// comes back empty and not as the slot's own notes.
+#[test]
+fn an_emptied_clip_stays_empty() {
+    use kudelma_core::{DataDefault, DataSlotSpec};
+    static ONE: &[Note] = &[Note {
+        pitch: 0.0,
+        start: 0.0,
+        length: 1.0,
+        velocity: 1.0,
+        chance: 1.0,
+    }];
+    let slot = test_modules::SEQUENCE.data.iter().find(|slot| slot.name == "clip");
+    let slot = DataSlotSpec {
+        default: DataDefault::Notes(ONE),
+        ..*slot.unwrap()
+    };
+    let none = SlotData::Notes(Arc::new(Notes::empty()));
+    let Some(PatchData::Inline(_)) = PatchData::from_slot(&none, &slot) else {
+        panic!("an emptied clip is written");
+    };
+    let read = PatchData::Inline(inline(&write::text_of(&none)));
+    assert_eq!(read.slot_value(&slot), Some(none));
+}
+
 /// Numbers come back as they were, to the last bit.
 #[test]
 fn numbers_are_exact() {

@@ -217,6 +217,47 @@ fn a_value_is_cut_to_its_slot() {
     }
 }
 
+/// A clip of notes can start with some in it. An engine plays those, a clip
+/// drawn back to them is the default again, and one with no notes stays empty.
+#[test]
+fn a_clip_can_start_with_notes() {
+    static TWO: &[Note] = &[
+        Note {
+            pitch: 0.0,
+            start: 0.0,
+            length: 1.0,
+            velocity: 0.8,
+            chance: 1.0,
+        },
+        Note {
+            pitch: 0.1,
+            start: 2.0,
+            length: 0.5,
+            velocity: 0.6,
+            chance: 0.5,
+        },
+    ];
+    static LOUD: &[Note] = &[Note {
+        velocity: 2.0,
+        ..TWO[0]
+    }];
+    let slot = slot_of(DataKind::Notes, DataDefault::Notes(TWO));
+    assert_eq!(slot.problem(), None);
+    let SlotData::Notes(played) = SlotData::played_default(&slot) else {
+        panic!("a slot at its default plays its notes");
+    };
+    assert_eq!(played.notes(), TWO);
+    assert_eq!(SlotData::Notes(played).fitted(&slot).unwrap().value, SlotData::Empty);
+    let none = SlotData::Notes(Arc::new(Notes::empty()));
+    assert_eq!(none.fitted(&slot).unwrap().value, none);
+    for wrong in [
+        slot_of(DataKind::Notes, DataDefault::Notes(LOUD)),
+        slot_of(CURVE, DataDefault::Notes(TWO)),
+    ] {
+        assert_eq!(wrong.problem(), Some("a data slot's default must fit the slot"));
+    }
+}
+
 /// A curve with fewer than two points becomes the slot's own default, which is
 /// counted, and nothing sets one.
 #[test]

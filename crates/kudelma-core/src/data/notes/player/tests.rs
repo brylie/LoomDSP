@@ -33,7 +33,7 @@ fn go(player: &mut NotePlayer, clip: &Notes, length: f64, position: f64) -> Stri
 /// Jumps to `position`, and gives back the events there.
 fn jump(player: &mut NotePlayer, clip: &Notes, length: f64, position: f64) -> String {
     let mut events = Vec::new();
-    player.with(clip, length).jump_to(position, |event| {
+    player.with(clip, length).jump_to(position, 0.0, |event| {
         events.push(short(event));
         true
     });
@@ -233,24 +233,246 @@ fn a_clip_can_start_in_the_middle() {
     assert_eq!(go(&mut player, &clip, 4.0, 100.0), "-1 +0 +1 +2 -1 -2");
 }
 
-/// Going back ends what sounds and starts nothing. The player goes on from there,
-/// so the clip is not silent until the old position comes again.
-#[test]
-fn going_back_ends_every_note() {
-    let clip = clip(&[(0.0, 0.0, 1.0), (0.1, 0.5, 2.0)]);
-    let mut player = NotePlayer::new();
-    assert_eq!(go(&mut player, &clip, 4.0, 100.0), "+0");
-    assert_eq!(go(&mut player, &clip, 4.0, 100.5), "+1");
-    assert_eq!(go(&mut player, &clip, 4.0, 0.0), "-0 -1");
-    assert_eq!(go(&mut player, &clip, 4.0, 0.25), "", "the start at 0 was passed");
-    assert_eq!(go(&mut player, &clip, 4.0, 0.5), "+1");
-    assert_eq!(go(&mut player, &clip, 4.0, 2.5), "-1");
-    assert_eq!(go(&mut player, &clip, 4.0, 4.0), "+0");
-    // All the way backward, nothing is struck.
-    for frame in (0..40).rev() {
-        let events = go(&mut player, &clip, 4.0, f64::from(frame) * 0.1);
-        assert!(events.is_empty() || events == "-0", "{events}");
+/// The events of a clip played through `positions`, on the frames that have some.
+fn along(player: &mut NotePlayer, clip: &Notes, length: f64, positions: impl Iterator<Item = f64>) -> Vec<String> {
+    let mut frames = Vec::new();
+    for position in positions {
+        let events = go(player, clip, length, position);
+        if !events.is_empty() {
+            frames.push(format!("{position}: {events}"));
+        }
     }
+    frames
+}
+
+/// Backward, a note starts at its end and ends at its start, over the loop point
+/// and before the first loop too.
+#[test]
+fn a_clip_plays_backward() {
+    let clip = clip(&[(0.0, 0.0, 1.0), (0.1, 1.5, 1.0), (0.2, 1.0, 0.0)]);
+    let mut player = NotePlayer::new();
+    jump(&mut player, &clip, 2.0, 3.0);
+    let back = (-4..12).rev().map(|frame| f64::from(frame) * 0.25);
+    assert_eq!(
+        along(&mut player, &clip, 2.0, back),
+        [
+            "2.75: +0 +2 -2",
+            "2.5: +1",
+            "2: -0",
+            "1.5: -1",
+            "1: +0 +2 -2",
+            "0.5: +1",
+            "0: -0",
+            "-0.5: -1",
+            "-1: +0 +2 -2"
+        ]
+    );
+}
+
+/// A clip played backward has the events of the clip turned round played forward:
+/// each start is an end there.
+#[test]
+fn backward_is_the_mirror_of_forward() {
+    let notes: Vec<(f32, f32, f32)> = (0..24_u16)
+        .map(|index| {
+            let number = f32::from(index);
+            (number * 0.1, (number * 0.75) % 3.0, 0.25 + (number * 0.5) % 2.0)
+        })
+        .collect();
+    let clip = clip(&notes);
+    // Offset from the notes' own times, so no edge falls on a frame.
+    let places: Vec<f64> = (0..200).map(|frame| 0.1 + f64::from(frame) * 0.25).collect();
+    let spans = |places: &mut dyn Iterator<Item = f64>| {
+        let mut player = NotePlayer::new();
+        let mut open = [None; 24];
+        let mut spans = Vec::new();
+        let mut last = None;
+        for place in places {
+            player.with(&clip, 3.0).go_to(place, |event| {
+                match event {
+                    NoteEvent::Start { index, .. } => open[index] = last,
+                    NoteEvent::End { index, .. } => spans.push((index, open[index], Some(place))),
+                }
+                true
+            });
+            last = Some(place);
+        }
+        spans
+    };
+    let key = |a: Option<f64>, b: Option<f64>| (a.map(f64::to_bits), b.map(f64::to_bits));
+    let inner = |spans: Vec<(usize, Option<f64>, Option<f64>)>, turn: bool| {
+        // Those near the two ends of the run are cut by it.
+        let mut spans: Vec<_> = spans
+            .into_iter()
+            .map(|(index, a, b)| if turn { (index, b, a) } else { (index, a, b) })
+            .filter(|(_, a, b)| a.is_some_and(|a| a > 5.0) && b.is_some_and(|b| b < 45.0))
+            .map(|(index, a, b)| (index, key(a, b)))
+            .collect();
+        spans.sort_unstable();
+        spans
+    };
+    let forward = inner(spans(&mut places.iter().copied()), false);
+    assert!(forward.len() > 200, "{}", forward.len());
+    assert_eq!(inner(spans(&mut places.iter().rev().copied()), true), forward);
+}
+
+/// Where the direction turns inside a note, it sounds on: it is not struck again,
+/// and ends at the end that the player comes to.
+#[test]
+fn a_note_sounds_on_where_the_direction_turns() {
+    let clip = clip(&[(0.0, 1.0, 2.0)]);
+    let mut player = NotePlayer::new();
+    let there_and_back = [0.0, 1.0, 2.0, 1.5, 2.5, 1.5, 0.5, 1.5, 2.5, 3.5];
+    assert_eq!(
+        along(&mut player, &clip, 8.0, there_and_back.into_iter()),
+        ["1: +0", "0.5: -0", "1.5: +0", "3.5: -0"]
+    );
+}
+
+/// A turn on the very edge of a note goes back into it, from both sides. A note
+/// with no length is not struck twice there.
+#[test]
+fn a_turn_on_an_edge_goes_back_into_the_note() {
+    let long = clip(&[(0.0, 1.0, 2.0)]);
+    let mut player = NotePlayer::new();
+    let turns = [2.0, 3.0, 2.5, 1.0, 1.5, 4.0];
+    jump(&mut player, &long, 8.0, 2.0);
+    assert_eq!(
+        along(&mut player, &long, 8.0, turns.into_iter()),
+        ["3: -0", "2.5: +0", "1: -0", "1.5: +0", "4: -0"]
+    );
+    let short = clip(&[(0.0, 1.0, 0.0)]);
+    let mut player = NotePlayer::new();
+    let turns = [0.0, 1.0, 0.5, 1.0, 1.5];
+    assert_eq!(
+        along(&mut player, &short, 8.0, turns.into_iter()),
+        ["1: +0 -0", "1: +0 -0"]
+    );
+}
+
+/// A jump into a note plays what is left of it, also over the loop point. One that
+/// started before the place where play began does not sound.
+#[test]
+fn a_jump_starts_a_note_in_its_middle() {
+    let clip = clip(&[(0.0, 0.0, 2.0), (0.1, 3.0, 2.0), (0.2, 1.0, 0.5)]);
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 4.0, 1.25), "+0 +2");
+    assert_eq!(go(&mut player, &clip, 4.0, 1.25), "");
+    assert_eq!(go(&mut player, &clip, 4.0, 1.5), "-2");
+    assert_eq!(go(&mut player, &clip, 4.0, 2.0), "-0");
+    // On its edges it is not inside.
+    assert_eq!(jump(&mut player, &clip, 4.0, 2.0), "");
+    assert_eq!(jump(&mut player, &clip, 4.0, 3.0), "");
+    assert_eq!(go(&mut player, &clip, 4.0, 3.0), "+1");
+    // From the loop before: only where there was one.
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 4.0, 0.5), "+0");
+    assert_eq!(jump(&mut player, &clip, 4.0, 4.5), "+1", "the first note sounds on");
+    assert_eq!(go(&mut player, &clip, 4.0, 5.0), "-1 +2");
+    // Play that began at beat 4 has no note from before it.
+    let mut player = NotePlayer::new();
+    let mut from_four = |position: f64| {
+        let mut events = Vec::new();
+        player.with(&clip, 4.0).jump_to(position, 4.0, |event| {
+            events.push(short(event));
+            true
+        });
+        events.join(" ")
+    };
+    assert_eq!(from_four(4.5), "+0");
+    assert_eq!(from_four(8.5), "+1", "the next loop has one before it");
+    // Backward from the middle, it ends at its start.
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 4.0, 3.5), "+1");
+    assert_eq!(go(&mut player, &clip, 4.0, 3.0), "-1");
+}
+
+/// At the first start, a note held over the loop point is silent, as the loop it
+/// started in was never played. That holds forward, and backward from there. Once
+/// a loop has come before, the same place is inside it.
+#[test]
+fn a_note_from_a_loop_that_never_played_is_silent() {
+    // From beat 7 to beat 1 of the next loop.
+    let clip = clip(&[(0.0, 7.0, 2.0)]);
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 0.5), "");
+    assert_eq!(
+        along(&mut player, &clip, 8.0, [0.5, 1.0, 7.0, 9.0].into_iter()),
+        ["7: +0", "9: -0"]
+    );
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 0.5), "");
+    assert_eq!(along(&mut player, &clip, 8.0, [0.5, 0.25, 0.0].into_iter()), [""; 0]);
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 8.5), "+0");
+}
+
+/// A start inside a note of the same loop plays the rest of it: forward to its
+/// end, and backward to its start.
+#[test]
+fn a_start_inside_a_note_plays_the_rest_of_it() {
+    let clip = clip(&[(0.0, 2.0, 4.0)]);
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 3.0), "+0");
+    assert_eq!(
+        along(&mut player, &clip, 8.0, [3.0, 4.0, 5.0, 6.0].into_iter()),
+        ["6: -0"]
+    );
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 3.0), "+0");
+    assert_eq!(along(&mut player, &clip, 8.0, [3.0, 2.5, 2.0].into_iter()), ["2: -0"]);
+}
+
+/// A pitch that is held on both sides of a jump sounds on, also by another note of
+/// that pitch, and ends where that note does. Of two notes around the place, the
+/// one that started last has the voice.
+#[test]
+fn a_pitch_held_on_both_sides_sounds_on() {
+    let clip = clip(&[(0.0, 0.0, 1.0), (0.1, 0.0, 1.0), (0.0, 2.0, 1.5), (0.0, 2.25, 0.5)]);
+    let mut player = NotePlayer::new();
+    assert_eq!(go(&mut player, &clip, 4.0, 0.0), "+0 +1");
+    assert_eq!(jump(&mut player, &clip, 4.0, 2.5), "-1");
+    assert_eq!(go(&mut player, &clip, 4.0, 2.75), "-3");
+    // Two of one pitch strike it once.
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 4.0, 2.5), "+2");
+    assert_eq!(go(&mut player, &clip, 4.0, 2.75), "-3");
+    // A jump to the start of a note strikes it again.
+    let mut player = NotePlayer::new();
+    assert_eq!(go(&mut player, &clip, 4.0, 0.0), "+0 +1");
+    assert_eq!(jump(&mut player, &clip, 4.0, 4.0), "-0 -1");
+    assert_eq!(go(&mut player, &clip, 4.0, 4.0), "+0 +1");
+}
+
+/// A module that waits before a loop ends notes on time and starts none. The next
+/// step then starts those on the way, once. A stop ends all.
+#[test]
+fn a_loop_can_wait() {
+    let clip = clip(&[(0.0, 0.0, 0.5), (0.1, 3.5, 1.0)]);
+    let ends = |player: &mut NotePlayer, position: f64| {
+        let mut events = Vec::new();
+        player.with(&clip, 4.0).end_to(position, |event| {
+            events.push(short(event));
+            true
+        });
+        events.join(" ")
+    };
+    let mut player = NotePlayer::new();
+    assert_eq!(go(&mut player, &clip, 4.0, 3.5), "+1");
+    assert_eq!(ends(&mut player, 4.0), "");
+    assert_eq!(ends(&mut player, 4.5), "-1");
+    assert_eq!(go(&mut player, &clip, 4.0, 4.5), "+0 -0");
+    // Backward.
+    assert_eq!(go(&mut player, &clip, 4.0, 4.25), "+0 +1");
+    assert_eq!(ends(&mut player, 3.75), "-0");
+    assert_eq!(go(&mut player, &clip, 4.0, 3.75), "");
+    let mut events = Vec::new();
+    player.with(&clip, 4.0).stop(|event| {
+        events.push(short(event));
+        true
+    });
+    assert_eq!(events, ["-1"]);
+    assert_eq!(go(&mut player, &clip, 4.0, 3.75), "");
 }
 
 /// A jump ends what sounds, and the next frame starts the notes from where it
@@ -268,11 +490,15 @@ fn a_jump_starts_at_its_beat() {
     assert_eq!(go(&mut player, &clip, 4.0, 8.0), "+0", "right at the beat");
     assert_eq!(go(&mut player, &clip, 4.0, 8.0), "", "and once");
     // Back.
-    assert_eq!(jump(&mut player, &clip, 4.0, 2.5), "-0");
-    assert_eq!(go(&mut player, &clip, 4.0, 2.500_03), "", "the note at 2 is not new");
+    assert_eq!(jump(&mut player, &clip, 4.0, 2.5), "-0 +1");
+    assert_eq!(
+        go(&mut player, &clip, 4.0, 2.500_03),
+        "",
+        "the note at 2 sounds already"
+    );
     assert_eq!(go(&mut player, &clip, 4.0, 3.0), "+2");
     // A frame before the jump's beat goes back.
-    assert_eq!(jump(&mut player, &clip, 4.0, 6.0), "-2");
+    assert_eq!(jump(&mut player, &clip, 4.0, 6.0), "-1 -2");
     assert_eq!(go(&mut player, &clip, 4.0, 5.9), "");
     assert_eq!(go(&mut player, &clip, 4.0, 6.0), "+1");
     // A copy jumps the same.
@@ -343,8 +569,43 @@ fn a_change_is_heard_on_the_next_frame() {
     // The same clip and loop are not looked through for each block, which can be
     // one frame long.
     assert_eq!(go(&mut player, &slot.clone(), 1.0, 2.0), "");
-    assert_eq!(player.with(&slot, 1.0).player.next, 2.5);
+    assert_eq!(player.with(&slot, 1.0).player.quiet, [1.5, 2.5]);
     assert_eq!(slot, clip(&[(0.0, 0.5, 1.0)]), "what a clip holds is all it is");
+}
+
+/// The stretches that the player does not look through hold no event: a player
+/// that looks through the clip on every frame has the same ones. The way there
+/// turns often, on edges of notes and between them, with steps of all sizes.
+#[test]
+fn a_quiet_stretch_holds_no_event() {
+    let notes: Vec<(f32, f32, f32)> = (0..12_u16)
+        .map(|index| {
+            let number = f32::from(index);
+            (f32::from(index % 7) * 0.1, number * 0.25, f32::from(index % 6) * 0.5)
+        })
+        .collect();
+    let same = clip(&notes);
+    let (mut quick, mut slow) = (NotePlayer::new(), NotePlayer::new());
+    let mut random = kudelma_dsp::random::Rng::new(1352);
+    let mut place = 0.0;
+    let mut count = 0;
+    for step in 0..20_000 {
+        // Steps of an eighth of a beat, so many land on an edge.
+        place += f64::from(random.draw() * 9.0 - 4.5).round() * 0.125;
+        // A clip made anew has a mark of its own, so nothing is remembered.
+        let anew = clip(&notes);
+        let events = if step % 50 == 0 {
+            let events = jump(&mut quick, &same, 3.0, place);
+            assert_eq!(events, jump(&mut slow, &anew, 3.0, place));
+            events
+        } else {
+            let events = go(&mut quick, &same, 3.0, place);
+            assert_eq!(events, go(&mut slow, &anew, 3.0, place), "step {step}, at {place}");
+            events
+        };
+        count += usize::from(!events.is_empty());
+    }
+    assert!(count > 5_000, "{count}");
 }
 
 /// The events are the same when the player is borrowed for each frame, for each
@@ -366,6 +627,8 @@ fn blocks_change_nothing() {
             player = player.clone();
             let mut playing = player.with(&clip, 2.9);
             for &frame in block {
+                // There and back, so both directions and the turns are in it.
+                let frame = 14.0 - (frame - 14.0).abs();
                 playing.go_to(frame, |event| {
                     events.push((frame, short(event)));
                     true
@@ -375,7 +638,7 @@ fn blocks_change_nothing() {
         events
     };
     let events = play(4_000);
-    assert!(events.len() > 400);
+    assert!(events.len() > 300, "{}", events.len());
     for block in [1, 77, 512] {
         assert_eq!(play(block), events, "{block}");
     }

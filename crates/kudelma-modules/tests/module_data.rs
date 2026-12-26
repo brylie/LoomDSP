@@ -633,15 +633,17 @@ const BEAT: usize = 100;
 /// its end, so a clip has 7 notes at most. The output is the same at each block
 /// size.
 fn events(notes: SlotData, beats: usize) -> Vec<(usize, String)> {
+    events_along(notes, beats, |frame| frame as f32 / BEAT as f32)
+}
+
+/// [`events`], with the beat of each frame.
+fn events_along(notes: SlotData, beats: usize, beat: impl Fn(usize) -> f32 + 'static) -> Vec<(usize, String)> {
     if let SlotData::Notes(clip) = &notes {
         assert!(clip.notes().len() <= 7, "an eighth note has the digit of another event");
     }
     let render = Harness::new(&test_modules::SEQUENCE)
         .frames(beats * BEAT + 1)
-        .input(
-            input!(test_modules::SEQUENCE, "beat"),
-            Signal::from_fn(|frame| frame as f32 / BEAT as f32),
-        )
+        .input(input!(test_modules::SEQUENCE, "beat"), Signal::from_fn(beat))
         .data(data!(test_modules::SEQUENCE, "clip"), notes)
         .check_block_sizes();
     let frames = render
@@ -681,6 +683,35 @@ fn a_module_holds_notes_across_the_loop() {
     let expected = [(50, "1"), (450, "91"), (850, "91")];
     assert_eq!(
         events(whole, 9),
+        expected.map(|(frame, text)| (frame, text.to_string()))
+    );
+}
+
+/// A module whose beat falls plays the clip backward: a note starts at its end
+/// and ends at its start. Where the beat turns inside a note, it sounds on.
+#[test]
+fn a_module_plays_notes_backward() {
+    let notes = clip(&[(0.0, 0.5, 1.0), (0.1, 2.0, 1.0)]);
+    // Up to beat 2.5, back to 0, and up again.
+    let beat = |frame: usize| match frame {
+        0..=250 => frame as f32 / BEAT as f32,
+        251..=500 => (500 - frame) as f32 / BEAT as f32,
+        _ => (frame - 500) as f32 / BEAT as f32,
+    };
+    let expected = [
+        (50, "1"),
+        (150, "9"),
+        (200, "2"),
+        // Beat 2, on the way back.
+        (300, "a"),
+        (350, "1"),
+        (450, "9"),
+        (550, "1"),
+        (650, "9"),
+        (700, "2"),
+    ];
+    assert_eq!(
+        events_along(notes, 7, beat),
         expected.map(|(frame, text)| (frame, text.to_string()))
     );
 }
