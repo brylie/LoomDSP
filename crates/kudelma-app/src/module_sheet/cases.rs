@@ -461,7 +461,7 @@ const LANES: &[Case] = &[Case::of(
 .driven()];
 
 /// Chance's cases: a held gate sent each way, in each mode, and the odds
-/// on hover, so the lit branch, its lamp, and "70% A" show
+/// on the focused knob, so the lit branch, its lamp, and "70% A" show
 /// (module-faces.md, The fork form).
 const CHANCE: &[Case] = &[
     Case::of("Held high, sent to A", &[("chance", Number(1.0))]).holding("trigger", 1.0),
@@ -471,7 +471,7 @@ const CHANCE: &[Case] = &[
         &[("chance", Number(0.0)), ("mode", Choice("Latch"))],
     )
     .holding("trigger", 1.0),
-    Case::of("70%, hovered", &[("chance", Number(0.7))]).hovered("chance"),
+    Case::of("70%, the knob focused", &[("chance", Number(0.7))]).control("chance"),
 ];
 
 /// The modules with cases of their own, and their cases.
