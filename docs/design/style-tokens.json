@@ -8274,6 +8274,29 @@
             }
           }
         }
+      },
+      "levels_bands": {
+        "$description": "The heights of two rulers with a band on each (Remap): layout. The lower is high enough for the output's ring to keep clear of a handle that hangs under it.",
+        "0": {
+          "$type": "number",
+          "$value": 0.9,
+          "$description": "The heights of two rulers with a band on each (Remap): layout. The lower is high enough for the output's ring to keep clear of a handle that hangs under it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "1": {
+          "$type": "number",
+          "$value": 0.25,
+          "$description": "The heights of two rulers with a band on each (Remap): layout. The lower is high enough for the output's ring to keep clear of a handle that hangs under it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        }
       }
     },
     "ring": {

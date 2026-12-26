@@ -573,12 +573,8 @@ impl FaceLayout {
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
-        // Named rulers keep a column left of the plot for their names, so a
-        // handle at a low end covers no word.
         if let Archetype::NumberLine { named: true } = face.archetype {
-            let column = number_line::name_column().min(layout.plot.width);
-            layout.plot.x += column;
-            layout.plot.width -= column;
+            layout.plot = number_line::band_plot(layout.plot, layout.well());
         }
         // A plot starts under its face's title band, so no handle sits
         // under the mode or Loop (module-faces.md, The title band).
