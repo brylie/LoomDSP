@@ -32,7 +32,7 @@ impl FaceLayout {
             Archetype::Transfer { ends: true, .. } => transfer::LABEL_BAND,
             Archetype::Split => split::LABEL_BAND,
             Archetype::Slopes => slopes::LABEL_BAND,
-            _ if face.measured => FREQUENCY_BAND,
+            _ if face.frequency_axis() => FREQUENCY_BAND,
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
