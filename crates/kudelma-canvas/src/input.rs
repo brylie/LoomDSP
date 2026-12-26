@@ -64,8 +64,10 @@ mod panel_bars;
 mod panel_edit;
 mod panel_host;
 mod panel_input;
+mod reveal;
 mod select_popup;
 mod spin_keys;
+mod tile_move;
 mod typed_field;
 pub use map::{MapGraph, MapLine, MapLineKind, MapView};
 
@@ -93,6 +95,8 @@ pub use icons::{
     BACK_IN, ICONS_MOVE, IconLine, IconMap, IconStep, IconTile, Side, icons_edge, line_points, tiles_edge,
 };
 pub use panel_edit::{EditEvent, EditGrab, EditItem, EditKind, PanelEdit, outline_dashes, panel_grip, panel_room};
+pub use reveal::GrownTile;
+use reveal::reveal_clear_of;
 // What the widget's text drawing needs from the files below.
 pub(crate) use overlay::learned_label;
 pub(crate) use typed_field::{FIELD_HEIGHT_PX, FIELD_PADDING_PX, FIELD_TEXT_PX, FIELD_WIDTH_PX, typed_reason_bounds};
@@ -228,6 +232,7 @@ pub struct CanvasModel<'a> {
     list_request: (u64, Option<ListRequest>),
     pub(crate) map: Option<MapView<'a>>,
     centre_request: (u64, Option<Point>),
+    grown_request: (u64, Option<GrownTile>),
     pub(crate) still: Option<Still>,
     /// The view a framing uses in place of fitting the whole scene.
     opening: Option<Opening>,
@@ -307,6 +312,7 @@ pub struct DrawKey {
     list_request: (u64, Option<ListRequest>),
     map: Option<(u64, bool, f32)>,
     centre_request: (u64, Option<Point>),
+    grown_request: (u64, Option<GrownTile>),
     still: Option<Still>,
     window_drag_line: bool,
     display_scale: f32,
@@ -653,6 +659,7 @@ impl<'a> CanvasModel<'a> {
             list_request: (0, None),
             map: None,
             centre_request: (0, None),
+            grown_request: (0, None),
             still: None,
             opening: None,
             window_drag_line: false,
@@ -713,6 +720,7 @@ impl<'a> CanvasModel<'a> {
             list_request,
             map,
             centre_request,
+            grown_request,
             still,
             opening: _,
             window_drag_line,
@@ -753,6 +761,7 @@ impl<'a> CanvasModel<'a> {
             list_request: *list_request,
             map: map.map(|map| (map.generation, map.auto, map.text_size)),
             centre_request: *centre_request,
+            grown_request: *grown_request,
             still: *still,
             window_drag_line: *window_drag_line,
             display_scale: *display_scale,
@@ -1386,6 +1395,7 @@ impl<'a> CanvasModel<'a> {
     /// the interaction is replaced or cut off, so a start always has an end.
     /// The edit group ends separately, with [`CanvasModel::end_edit_group`].
     fn end_gestures(&self, state: &mut CanvasInput, out: &mut Reaction) {
+        self.land_tiles(state, out);
         if let Interaction::Expose { moved, .. } = &state.interaction {
             let moved = *moved;
             // Only a drag that has begun has anything to cancel
@@ -1802,6 +1812,7 @@ pub struct CanvasInput {
     map_press: Option<map::MapPress>,
     map_artwork: std::cell::RefCell<Option<map::Artwork>>,
     centre_key: Option<u64>,
+    grown: reveal::Grown,
     typed_key: u64,
     /// The last list request acted on, `None` before the first.
     list_key: Option<u64>,
@@ -1817,6 +1828,8 @@ pub struct CanvasInput {
     /// [`CanvasInput::refit`].
     fitted: Option<Size>,
     interaction: Interaction,
+    /// The tiles a drag moves, once it has moved (`tile_move.rs`).
+    tile_drag: Option<tile_move::TileDrag>,
     /// A release after CursorLeft cannot target the inspector until the
     /// window reports CursorEntered again.
     outside_window: bool,
@@ -2017,10 +2030,7 @@ impl CanvasInput {
         }
         let rect = if panel { part } else { rect };
         let view = Rect::new(Point::ORIGIN, bounds.size());
-        let map = model
-            .map
-            .and_then(|map| map.bounds(model.scene, self.camera, bounds))
-            .map(|map| Rect::new(Point::new(map.x - bounds.x, map.y - bounds.y), map.size()));
+        let map = model.map_in_view(self.camera, bounds);
         if let Some(camera) = reveal_clear_of(self.camera, rect, part, view, map) {
             self.camera = camera;
             self.animation = None;
@@ -2229,14 +2239,15 @@ impl CanvasInput {
         self.focus.popup().is_some()
     }
 
-    /// True while the measuring animation runs: the host gives the canvas
-    /// a [`CanvasInput::animation_frame`] at each display refresh until it
-    /// stops.
+    /// True while the measuring animation runs, or the outline of a tile
+    /// that grew slides: the host gives the canvas a
+    /// [`CanvasInput::animation_frame`] at each display refresh until it stops.
     pub fn animating(&self, model: &CanvasModel<'_>) -> bool {
-        model.animate
+        model.animate || self.grown.slides()
     }
 
-    /// One step of the measuring animation, at an animation frame: moves
+    /// One step of what animates, at an animation frame: the outline of a
+    /// tile that grew slides on. The measuring animation moves
     /// the camera and asks for a frame, and reports nothing, since a frame
     /// runs no update (ui-layer.md, section 9, rule 4). The camera stays
     /// the canvas's while it moves; the lights on screen and the traces'
@@ -2249,6 +2260,9 @@ impl CanvasInput {
             let (start, base) = *self.animation.get_or_insert((moment.now, self.camera));
             let t = (moment.now - start).as_secs_f32();
             self.camera = animated(base, moment.bounds.size(), t);
+            out.redraw();
+        }
+        if self.grown.step(moment.now) {
             out.redraw();
         }
         out
@@ -2614,40 +2628,3 @@ fn animated(base: Camera, size: Size, t: f32) -> Camera {
 
 #[cfg(test)]
 mod tests;
-
-/// Where the camera goes to show `tile` (and its focused `part`) in `view`,
-/// clear of the patch map floating over the canvas's corner, or `None` when
-/// no pan is needed (canvas-accessibility.md, section 6a, rule 42).
-///
-/// The map is a box in the bottom-right corner, so what it leaves free is
-/// not one rectangle. The full view is tried first; if the tile would then
-/// sit under the map, the view above the map and the view left of it are
-/// tried, and the one that pans less while keeping the tile clear wins. A
-/// tile no cut clears takes the cut that pans less.
-fn reveal_clear_of(camera: Camera, tile: Rect, part: Rect, view: Rect, map: Option<Rect>) -> Option<Camera> {
-    let margin = crate::camera::REVEAL_MARGIN;
-    let screen = |camera: Camera| {
-        let start = camera.to_screen(Point::new(tile.x, tile.y));
-        Rect::new(start, Size::new(tile.width * camera.zoom, tile.height * camera.zoom))
-    };
-    let try_view = |view: Rect| {
-        let mut moved = camera;
-        moved.reveal(tile, part, view, margin);
-        moved
-    };
-    let full = try_view(view);
-    let Some(map) = map.filter(|map| screen(full).intersects(*map)) else {
-        return (full != camera).then_some(full);
-    };
-    let above = Rect::new(view.position(), Size::new(view.width, (map.y - view.y).max(0.0)));
-    let left = Rect::new(view.position(), Size::new((map.x - view.x).max(0.0), view.height));
-    let distance = |moved: Camera| moved.origin.distance(camera.origin);
-    let mut cuts = [try_view(above), try_view(left)];
-    cuts.sort_by(|a, b| distance(*a).total_cmp(&distance(*b)));
-    let best = cuts
-        .iter()
-        .copied()
-        .find(|moved| !screen(*moved).intersects(map))
-        .unwrap_or(cuts[0]);
-    (best != camera).then_some(best)
-}

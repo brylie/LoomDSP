@@ -28,7 +28,7 @@ pub(in crate::input) fn stroke(from: Point, to: Point, width: f32, colour: Color
 
 /// A dashed outline `width` wide drawn inside `rect`, along its four edges:
 /// `dash` on and `gap` off, from each corner, each dash a box of its own.
-pub(super) fn dashed(rect: Rect, width: f32, dash: f32, gap: f32, colour: Color) -> Vec<Shape> {
+pub(in crate::input) fn dashed(rect: Rect, width: f32, dash: f32, gap: f32, colour: Color) -> Vec<Shape> {
     let mut dashes = Vec::new();
     if dash <= 0.0 || width <= 0.0 {
         return dashes;

@@ -414,7 +414,7 @@ fn file_extensions(w: &mut Writer, style: &Style, list: &[Token]) {
     w.open("motion");
     w.raw(
         "$description",
-        &string("How faces move and how reduced motion steps (module-faces.md, rule 5 and Reduced motion)."),
+        &string("How faces move, how reduced motion steps (module-faces.md, rule 5 and Reduced motion), and how long a tile that grew takes to slide (free-places.md)."),
     );
     w.raw(
         "face_tick",
@@ -435,6 +435,13 @@ fn file_extensions(w: &mut Writer, style: &Style, list: &[Token]) {
         &format!(
             "{{ \"value\": {}, \"unit\": \"ms\" }}",
             number(crate::limits::SNAPSHOT.as_secs_f32() * 1000.0)
+        ),
+    );
+    w.raw(
+        "tile_slide",
+        &format!(
+            "{{ \"value\": {}, \"unit\": \"ms\" }}",
+            number(crate::limits::TILE_SLIDE.as_secs_f32() * 1000.0)
         ),
     );
     w.raw(

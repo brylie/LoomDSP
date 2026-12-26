@@ -204,6 +204,8 @@ impl App {
                     app.assignments_renumbered(&renamed);
                     app.place_beside(tile, inserted.instance.0);
                     app.commit();
+                    let inside = app.session.hierarchy.path_of(ModuleId(tile));
+                    app.move_to_free_place_in(&inside, inserted.instance.0);
                 }
                 Err(e) => {
                     for id in &inserted.modules {

@@ -224,6 +224,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         edits,
         step_name,
         linked_before,
+        growth,
         gestures,
         value_draft,
         learn,
@@ -320,6 +321,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(!mode_key.contains(&(99, 0, 1)));
     assert_eq!(gestures.chooser(), None);
     assert!(linked_before.is_none());
+    assert_eq!(growth.shown, (0, None));
     assert!(value_draft.is_none());
     assert!(lights.is_empty());
     assert!(face_ranges.is_empty() && band_rings.is_empty());

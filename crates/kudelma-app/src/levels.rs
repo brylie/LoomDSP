@@ -351,7 +351,9 @@ impl App {
             app.session.hierarchy = candidate;
             app.assignments_renumbered(&renamed);
             app.session.selection = BTreeSet::from([made.instance.0]);
-            if app.commit() {
+            let committed = app.commit();
+            app.move_to_free_place(&[made.instance.0], None);
+            if committed {
                 app.alerts.say(format!(
                     "Made {name} from {} {}",
                     made.members.len(),
@@ -448,8 +450,11 @@ impl App {
             app.session.cameras.remove(&inside);
             app.session.hierarchy = candidate;
             app.assignments_renumbered(&renamed);
-            app.session.selection = undone.members.iter().map(|id| id.0).collect();
-            if app.commit() {
+            let members: Vec<u32> = undone.members.iter().map(|id| id.0).collect();
+            app.session.selection = members.iter().copied().collect();
+            let committed = app.commit();
+            app.move_to_free_place(&members, None);
+            if committed {
                 app.alerts.say(format!("Dissolved {}", undone.name));
             }
         });

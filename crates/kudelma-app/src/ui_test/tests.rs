@@ -739,7 +739,7 @@ fn resizing_scope_with_pointer_and_keyboard() {
         .connect_ports(scope, output!(display::SCOPE, "out"), target, input!(math::MUL, "a"))
         .unwrap();
     ui.app_mut().commit();
-    ui.app_mut().session.positions.insert(scope.0, (300.0, 100.0));
+    ui.app_mut().session.positions.insert(scope.0, (300.0, 10_000.0));
     ui.app_mut().refresh();
     ui.app_mut().session.edits.history.clear();
     ui.centre_on(scope.0);

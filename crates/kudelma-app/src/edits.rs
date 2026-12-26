@@ -445,6 +445,11 @@ impl Edits {
         self.touched.insert((module, index));
     }
 
+    /// True when the app set this parameter during the edit in progress.
+    pub(crate) fn touched(&self, module: u32, index: usize) -> bool {
+        self.touched.contains(&(module, index))
+    }
+
     /// Notes that the edit in progress renamed this exposed item.
     pub(crate) fn note_renamed(&mut self, renamed: undo::Renamed) {
         self.renamed.push(renamed);

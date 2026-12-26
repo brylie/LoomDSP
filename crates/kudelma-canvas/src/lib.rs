@@ -41,6 +41,7 @@ mod curve_view;
 mod data_view;
 mod draft;
 mod face;
+mod free_place;
 mod gpu;
 mod grid_attribute;
 mod hover;
@@ -117,6 +118,7 @@ pub use face::{
     HandlePlace, HandleStop, HandleView, LEGEND_COLUMNS, LegendSlot, Lift, axis_hz, axis_position, log_position,
     number_line, octave_lines, phase_ring, rows_for, stand_apart, taps,
 };
+pub use free_place::{free_growth, free_move, free_size, group_bounds, is_free, nearest_free, next_free};
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
 pub use hover::{HOVER_DELAY, HoverTarget, in_patch_file};
@@ -132,12 +134,12 @@ pub use input::{
     BOTH_HINT, BOTH_KEYS_HINT, BrowserPlacement, CHORD_HINT, CURVE_BEND_STEP, CURVE_POINT_STEP, CanvasEvent,
     CanvasFocusPolicy, CanvasInput, CanvasList, CanvasModel, CanvasPointer, CanvasTyped, CanvasView, ControlPart,
     CurveEdit, CurvePart, DEFAULT_ZOOM, Detail, DrawKey, EditEvent, EditGrab, EditGroupView, EditItem, EditKind,
-    FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, HINT_DELAY, KEYS_LEARN_HINT,
-    LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, POINT_GRAB_HINT, POINT_KEYS_HINT,
-    POINT_PINNED_HINT, PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER, SEGMENT_FLAT_HINT,
-    SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT, Steps, Still, StillDrag, TypedEdit, TypedRequest,
-    VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text, cell_field_value, cell_value, cell_value_text, detail,
-    grab_hint, grid_value_step, outline_dashes, panel_grip, panel_room,
+    FocusedCell, FocusedCurve, FrameCache, GATE_HINT, GATE_KEYS_HINT, GRAB_HINT, GridEdit, GrownTile, HINT_DELAY,
+    KEYS_LEARN_HINT, LearnView, ListRequest, MapGraph, MapLine, MapLineKind, MapView, Moment, Opening, POINT_GRAB_HINT,
+    POINT_KEYS_HINT, POINT_PINNED_HINT, PanelEdit, PointerDrag, READABLE_ZOOM, REPEAT_GRAB_HINT, REPEAT_NOT_A_NUMBER,
+    SEGMENT_FLAT_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT, Steps, Still, StillDrag, TypedEdit,
+    TypedRequest, VALUE_HINT, VALUE_KEYS_HINT, ZOOM_STEP, cell_field_text, cell_field_value, cell_value,
+    cell_value_text, detail, grab_hint, grid_value_step, outline_dashes, panel_grip, panel_room,
 };
 pub use input::{CROSSING_GRAB_HINT, CROSSING_HINT, CROSSING_KEYS_HINT, CROSSING_LEARN_HINT};
 pub use reaction::Reaction;

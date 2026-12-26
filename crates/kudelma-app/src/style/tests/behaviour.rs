@@ -50,6 +50,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "where a duplicate lands, in grid units: patch geometry",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/free_place.rs",
+        "HAIR",
+        "how far past a grid line a sum of floats may be and still be on it: patch geometry",
+    ),
+    behaviour(
         "crates/kudelma-app/src/module_sheet.rs",
         "SAMPLE_RATE",
         "the rate a module sheet's test run plays at: a signal",

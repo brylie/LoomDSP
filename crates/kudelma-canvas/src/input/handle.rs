@@ -293,6 +293,7 @@ impl CanvasModel<'_> {
                     self.emit(out, CanvasEvent::Camera(state.camera));
                     out.redraw();
                 }
+                self.show_grown(state, bounds, now, out);
                 let (focus_key, focus_control) = self.focus_request;
                 if reset_waits {
                     // The first key is noted even so, as the one a later
@@ -680,23 +681,9 @@ impl CanvasModel<'_> {
                             self.emit(out, CanvasEvent::ExposeDrag { module, widgets, at });
                         }
                     }
-                    Interaction::Moving {
-                        ids, start, applied, ..
-                    } => {
-                        let total = world - *start;
-                        let snapped = Vector::new((total.x / GRID).round() * GRID, (total.y / GRID).round() * GRID);
-                        if snapped != *applied {
-                            let delta = snapped - *applied;
-                            *applied = snapped;
-                            let ids = ids.clone();
-                            // A drag on a panel alone moves nothing. It still
-                            // cancels the click it started from.
-                            if !self.is_panel() {
-                                self.emit(out, CanvasEvent::Move { ids, delta });
-                            }
-                        }
-                    }
+                    Interaction::Moving { .. } => self.drag_tiles(state, world, out),
                     Interaction::Resizing {
+                        module,
                         start,
                         original,
                         current,
@@ -707,10 +694,11 @@ impl CanvasModel<'_> {
                         let snap = |value: f32, min: f32| {
                             (value / GRID).round().clamp(min / GRID, (64.0_f32).max(min / GRID)) * GRID
                         };
-                        let next = Size::new(
+                        let wished = Size::new(
                             snap(original.width + delta.x, minimum.width),
                             snap(original.height + delta.y, minimum.height),
                         );
+                        let next = self.scene.free_tile_size(*module, wished);
                         if *current != next {
                             *current = next;
                             redraw = true;
@@ -868,6 +856,7 @@ impl CanvasModel<'_> {
                 {
                     return;
                 }
+                self.land_tiles(state, out);
                 let interaction = std::mem::take(&mut state.interaction);
                 let gesture = matches!(
                     interaction,

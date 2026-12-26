@@ -76,9 +76,9 @@ How a user copies modules with their cables and modulation, pastes them into the
 | Over the canvas | With the top-left corner of the group at the pointer, snapped to the grid |
 | Anywhere else in the window | With the top-left corner of the group at the centre of the visible canvas, snapped to the grid |
 
-The modules keep their places relative to each other. *Why the centre:* the same as the toolbar Add button ([module browser](module-browser.md)). The pasted modules are always in view.
+That is the wished place. When another tile is in the way, the group goes whole to the nearest free place ([free places](free-places.md)). The modules keep their places relative to each other. *Why the centre:* the same as the toolbar Add button ([module browser](module-browser.md)). The pasted modules land in view, or as near to it as they fit.
 
-**Duplicate** puts the copy 2 grid units (24 pixels) right of and below the original, at any zoom. *Why:* the copy is visibly separate but stays next to the original. Duplicate again, and the next copy is offset from the last one, because the new copy is selected.
+**Duplicate** wishes for the place 2 grid units right of and below the original, at any zoom. The original is in the way there, so the copy goes on to the nearest free place, beside it. *Why:* the copy is visibly separate but stays next to the original. Duplicate again, and the next copy starts from the last one, because the new copy is selected.
 
 A pasted module with no position (text written by hand) goes in a row starting at the paste point, below the modules that have one. *Why not the patch auto-layout:* it places new modules below the whole patch, far from the pointer.
 
@@ -177,8 +177,8 @@ A write to the system clipboard can fail: another app may hold it, or there may 
 - [x] Copy writes patch text with `version`, the selected modules, their positions and parameters, the inside cables, and the inside assignments, and no MIDI mappings.
 - [x] Copy with nothing selected leaves the clipboard unchanged.
 - [x] Paste of copied text adds the modules with new ids, their parameter values, the inside cables, and the inside assignments in the same order.
-- [x] Paste with the pointer over the canvas puts the group's top-left corner at the pointer, snapped to the grid. With the pointer elsewhere, at the centre of the visible canvas.
-- [x] Duplicate puts the copy 2 grid units right and down, keeps incoming cables and incoming assignments, and drops outgoing ones.
+- [x] Paste with the pointer over the canvas puts the group's top-left corner at the pointer, snapped to the grid, or at the nearest free place. With the pointer elsewhere, at the centre of the visible canvas.
+- [x] Duplicate puts the copy at the free place nearest to 2 grid units right and down, keeps incoming cables and incoming assignments, and drops outgoing ones.
 - [x] Duplicate leaves the original's cables, assignments, and MIDI mappings unchanged.
 - [x] An offline render of a patch after duplicating a module with inside assignments matches a render of the same patch built by hand, bit for bit, at block sizes 1, 77, and 512.
 - [x] After a paste or duplicate, the new modules are selected and nothing else is.
@@ -209,4 +209,4 @@ A write to the system clipboard can fail: another app may hold it, or there may 
 
 ## Open points
 
-1. **Duplicate offset.** 2 grid units is a guess. *Leaning:* keep it a constant and revisit with real use.
+1. **Duplicate offset.** 2 grid units is a guess, and only says on which side the copy goes when places are as near. *Leaning:* keep it a constant and revisit with real use.

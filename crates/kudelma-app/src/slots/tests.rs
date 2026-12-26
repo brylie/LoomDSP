@@ -242,7 +242,12 @@ fn swap_from_the_tile_menu_and_undo_fades_back() {
         slot,
         to: SwapTarget::Module(filter::LADDER.kind()),
     });
-    assert_eq!(app.alerts.status(), "Swapped Filter to Ladder.");
+    // The Ladder's tile is larger, so it makes room (free-places.md).
+    let said = app.alerts.status();
+    assert!(
+        said.starts_with("Swapped Filter to Ladder. Filter grew and moved"),
+        "{said}"
+    );
     let ladder = app
         .session
         .hierarchy

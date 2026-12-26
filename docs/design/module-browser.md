@@ -130,8 +130,8 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 
 ### Adding
 
-- When A, a double-click, or a right-click gives a pointer position, the tile’s top-left corner goes there, snapped to the grid, even when it overlaps another tile.
-- **Toolbar placement (Agreed).** The toolbar supplies no pointer position. Put the tile’s top-left corner on the nearest free grid point to the visible canvas centre where the whole tile fits. Leave one grid step between tiles so the port jacks stay clear. Measure straight-line distance, breaking ties by top then left. If the view is full or too small, use the nearest free grid point even if the tile extends outside the view. This applies to every kind of browser row.
+- When A, a double-click, or a right-click gives a pointer position, the tile’s top-left corner goes there, snapped to the grid, or to the nearest free place when another tile is in the way ([free places](free-places.md)).
+- **Toolbar placement (Agreed).** The toolbar supplies no pointer position. Put the tile’s top-left corner on the [nearest free place](free-places.md#the-rule) to the visible canvas centre where the whole tile fits in the view. If the view is full or too small, use the nearest free grid point even if the tile extends outside the view. This applies to every kind of browser row.
 - The new module becomes the only selection.
 - Adding is one undo step ([undo.md](undo.md)). Undo removes the module.
 - Opening, searching, and closing the browser are not edits and add nothing to the undo history.
@@ -141,7 +141,7 @@ A screen reader finds the browser as a dialog named "Add module": the search fie
 
 1. **`A` opens the browser, with no modifier.** Ctrl+A or Cmd+A still selects all. Tab keeps its [canvas focus behaviour](panels.md#keyboard-without-a-mouse). *Why:* one key that always does the same thing is easier to learn than a key whose meaning depends on the selection, and `A` was free.
 1. **The search field takes keys while the browser is open.** Canvas shortcuts (Delete, Space for Run, F, Tab focus) do not fire while typing. *Why:* typing `f` in a query must not frame the patch, and Backspace must not delete the selected module.
-2. **A pointer-placed module goes where the user opened the browser,** not where auto-layout finds room. *Why:* the user opened it there because that is where they want to patch. A module that appears off screen breaks the flow.
+2. **A pointer-placed module goes as near as it fits to where the user opened the browser,** not where auto-layout finds room. *Why:* the user opened it there because that is where they want to patch. A module that appears off screen breaks the flow, and one on top of another hides it.
 3. **The pointer position is taken when the browser opens,** not when Enter is pressed. *Why:* the pointer may drift onto the list while the user picks a row.
 4. **What the browser shows comes only from the registry's descriptors** (`name`, `id`, `category`, `family`, `description`) for modules, and from the role descriptors, the built-ins' names and descriptions, and the library items' names and marks for the other groups. *Why:* one source of text (ADR-0016). The search also reads the hidden [search words](#search-words), which are not shown. They are in one table, not in the descriptors, so all of them can be read and compared in one place.
 5. **The search code is a plain function with no UI types,** for example `search(registry, query) -> Vec<&ModuleDescriptor>`. *Why:* matching and ranking can then be tested without a window.
@@ -171,9 +171,9 @@ A module is held back when every choice of one of its parameters is ([Choices he
 - [ ] Given a query with no matches, the list is empty and Enter adds nothing. (test)
 - [ ] With the pointer over the canvas, pressing `A` opens the browser at the pointer with the search field focused. (manual)
 - [x] With the pointer outside the canvas, `A` opens the browser and Enter adds the chosen module (`keys_add_connect_edit_and_save_with_the_pointer_outside`).
-- [ ] Typing a query and pressing Enter adds the highlighted module with its top-left at the snapped pointer position, selects it, and closes the browser. (test for placement; manual for the gesture)
+- [ ] Typing a query and pressing Enter adds the highlighted module with its top-left at the snapped pointer position, or at the nearest free place to it, selects it, and closes the browser. (test for placement; manual for the gesture)
 - [ ] Double-click on empty canvas opens the browser there. Double-click on a control still resets the control. (manual)
-- [x] A right-click on empty canvas opens the browser there, and the module added goes at the click, snapped to the grid; a right-drag pans and opens nothing (`right_click_on_empty_canvas_opens_the_browser_there`, `a_right_click_on_empty_canvas_opens_the_browser_and_adds_there`).
+- [x] A right-click on empty canvas opens the browser there, and the module added goes at the free place nearest to the click; a right-drag pans and opens nothing (`right_click_on_empty_canvas_opens_the_browser_there`, `a_right_click_on_empty_canvas_opens_the_browser_and_adds_there`).
 - [ ] The toolbar button opens the browser and adds at the nearest free position to the centre of the visible canvas. (test)
 - [x] Escape and a click outside close the browser and change nothing (`browser::panel::tests::the_menu_key_opens_the_menu_and_escape_closes_it_first`, `a_press_outside_the_menu_closes_it_and_outside_both_closes_both`).
 - [ ] While the browser is open, typing `f`, Space, Backspace, or Delete edits the query and does not act on the canvas. (manual)

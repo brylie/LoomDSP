@@ -936,28 +936,7 @@ impl CanvasModel<'_> {
                     return false;
                 }
                 let Some((module, widget)) = state.focus.control() else {
-                    if self.selection.is_empty() || self.is_panel() {
-                        return false;
-                    }
-                    let step = if modifiers.shift { 10.0 } else { 1.0 } * GRID;
-                    let delta = match named {
-                        Key::Up => Vector::new(0.0, -step),
-                        Key::Right => Vector::new(step, 0.0),
-                        Key::Down => Vector::new(0.0, step),
-                        Key::Left => Vector::new(-step, 0.0),
-                        _ => unreachable!(),
-                    };
-                    self.arrow_step(now, out);
-                    self.emit(
-                        out,
-                        CanvasEvent::Move {
-                            ids: self.selection.iter().copied().collect(),
-                            delta,
-                        },
-                    );
-                    out.redraw();
-                    out.take();
-                    return true;
+                    return self.arrow_move(state, (named, modifiers.shift), now, out);
                 };
                 let kind = self.widget_kind(module, widget);
                 // The shortcut key with an arrow is a closed list's no

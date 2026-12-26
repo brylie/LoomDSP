@@ -547,6 +547,14 @@ fn no_audio_keeps_taking_edits() {
     assert_eq!(stats.leaked.load(std::sync::atomic::Ordering::Relaxed), 0);
 }
 
+/// The free place nearest to `wished` for tile `id`, among the other tiles.
+fn nearest_place(app: &App, id: u32, wished: Point) -> (f32, f32) {
+    let (tile, others): (Vec<_>, Vec<_>) = app.session.scene.modules().iter().partition(|m| m.id == id);
+    let bounds = |tiles: Vec<&kudelma_canvas::ModuleView>| tiles.into_iter().map(|m| m.bounds()).collect::<Vec<_>>();
+    let place = kudelma_canvas::nearest_free(&bounds(tile), &bounds(others), wished, None);
+    (place.x, place.y)
+}
+
 fn open_at(app: &mut App, world: Point) {
     let _ = app.send(Message::Canvas(CanvasEvent::OpenBrowser {
         placement: world.into(),
@@ -582,11 +590,9 @@ fn adding_from_the_browser_is_one_undo_step_at_the_snapped_point() {
     assert_eq!(app.session.controller.graph().nodes().count(), before + 1);
     let id = *app.session.selection.iter().next().expect("the new module is selected");
     assert_eq!(app.session.selection.len(), 1);
-    // The pointer, snapped to the nearest grid corner.
-    assert_eq!(
-        app.session.positions[&id],
-        (13.0 * kudelma_canvas::GRID, 7.0 * kudelma_canvas::GRID)
-    );
+    // The free place nearest to the pointer, snapped to the grid.
+    let wished = Point::new(13.0 * kudelma_canvas::GRID, 7.0 * kudelma_canvas::GRID);
+    assert_eq!(app.session.positions[&id], nearest_place(&app, id, wished));
 
     app.undo();
     assert_eq!(app.session.controller.graph().nodes().count(), before);
@@ -1182,6 +1188,9 @@ fn resize_respects_limits_and_ignores_fixed_panels() {
     let mut app = app();
     let scope = app.session.controller.add_module(&display::SCOPE).unwrap();
     let fixed = app.session.controller.add_module(&math::CONSTANT).unwrap();
+    // Far from the others, so no neighbour limits it.
+    app.session.positions.insert(scope.0, (0.0, 10_000.0));
+    app.session.positions.insert(fixed.0, (0.0, 20_000.0));
     app.commit();
     let min = app.session.scene.module(scope.0).unwrap().minimum_size();
     app.canvas_event(CanvasEvent::Resize {

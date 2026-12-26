@@ -54,10 +54,13 @@ mod faces;
 mod file_commands;
 mod files;
 #[cfg(test)]
+mod free_place_tests;
+#[cfg(test)]
 mod gallery_tests;
 mod gestures;
 mod grid_current;
 mod grid_edits;
+mod growth;
 mod help;
 mod history;
 mod holds;
@@ -2377,6 +2380,7 @@ impl App {
     fn apply_at(&mut self, message: Message, now: Instant) {
         self.alerts.unasked = message.is_background() || self.window_now.repeat;
         self.apply_message(message, now);
+        self.say_growth();
         self.alerts.unasked = false;
     }
 
@@ -2819,8 +2823,7 @@ impl App {
                 .warn(format!("Cannot {}: no module `{}`", probe.verb(), probe.id()));
             return;
         };
-        let tiles: Vec<kudelma_ui_core::Rect> = self.session.scene.modules().iter().map(|m| m.bounds()).collect();
-        let corner = probe_menu::place(descriptor, world, &tiles);
+        let corner = probe_menu::beside(world);
         let source = OutputRef {
             module: ModuleId(output.module),
             port: output.index,
@@ -2858,6 +2861,7 @@ impl App {
             app.session.positions.insert(id.0, (corner.x, corner.y));
             app.session.selection = BTreeSet::from([id.0]);
             app.commit();
+            app.move_to_free_place(&[id.0], None);
         });
         // `record` clears it, but an edit inside a gesture does not record.
         self.session.step_name = None;
@@ -3346,13 +3350,13 @@ impl App {
 /// and the key handling in `kudelma-canvas/src/widget/input.rs` and `panel_input.rs`.
 pub(crate) const HELP: &str = "Double-click or right-click empty canvas to open the module browser there.\n\
 Drag from a port to patch a cable. Drag a connected input to move or remove its cable.\n\
-Drag tiles to move them. Shift-click or drag a box to select several. Cmd/Ctrl+A selects all.\n\
+Drag tiles to move them. They land on the nearest free place, never on another tile, and Escape puts them back. Shift-click or drag a box to select several. Cmd/Ctrl+A selects all.\n\
 Delete or Backspace removes the selection.\n\
 Drag a knob up or down; Shift for fine steps; double-click resets it.\n\
 Tab and Shift-Tab select modules in reading order. Enter focuses the selected module's first control.\n\
 With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle or button.\n\
 On a curve, Enter goes in to its points. Left and Right choose a point or a line, and Enter grabs it. On a point, C turns it smooth or into a corner, and Delete removes it.\n\
-Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it.\n\
+Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it, past any tile in the way.\n\
 While a patch or a library item is being checked, Escape cancels the check. An open menu, a field, or a selection takes Escape first.\n\
 Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\
 F1, or Cmd/Ctrl+/, opens help for the selected module, or this page.\n\

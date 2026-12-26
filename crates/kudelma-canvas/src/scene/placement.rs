@@ -2,8 +2,25 @@
 //! unit right on a row the panel moves so it can centre, and the rectangles
 //! of frames and labels (panels.md, Half a unit).
 
-use super::{GRID, ModuleView, ROW, WidgetView};
+use super::{GRID, ModuleView, ROW, Scene, WidgetView};
 use kudelma_ui_core::{Point, Rect, Size, Vector};
+
+impl Scene {
+    /// The size nearest to `wished` that tile `id` can take where it stands,
+    /// with one grid step left to its neighbours (free-places.md).
+    pub fn free_tile_size(&self, id: u32, wished: Size) -> Size {
+        let Some(tile) = self.module(id) else {
+            return wished;
+        };
+        let others: Vec<Rect> = self
+            .modules()
+            .iter()
+            .filter(|other| other.id != id)
+            .map(ModuleView::bounds)
+            .collect();
+        crate::free_place::free_size(tile.bounds(), wished, &others)
+    }
+}
 
 impl ModuleView {
     /// The room of a number in port row `index`: the outputs' half of the

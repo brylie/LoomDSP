@@ -54,10 +54,11 @@
         "groups": ["canvas.selection", "chrome.focus", "canvas.ring", "canvas.hover_ring"]
       },
       "motion": {
-        "$description": "How faces move and how reduced motion steps (module-faces.md, rule 5 and Reduced motion).",
+        "$description": "How faces move, how reduced motion steps (module-faces.md, rule 5 and Reduced motion), and how long a tile that grew takes to slide (free-places.md).",
         "face_tick": { "value": 33.333, "unit": "ms" },
         "reduced_step": { "value": 250, "unit": "ms" },
         "snapshot": { "value": 1000, "unit": "ms" },
+        "tile_slide": { "value": 200, "unit": "ms" },
         "driven_ring": "With reduced motion, a ring the transport drives steps once per beat, at the first reading after the beat phase wraps."
       },
       "icons": {
@@ -6036,16 +6037,6 @@
         "$type": "number",
         "$value": 3,
         "$description": "How far, in canvas grid cells, the probe menu opens from the port's tile.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "ratio"
-          }
-        }
-      },
-      "probe_step_cells": {
-        "$type": "number",
-        "$value": 2,
-        "$description": "How far, in canvas grid cells, a second probe menu steps from the first.",
         "$extensions": {
           "org.kudelma": {
             "kind": "ratio"
