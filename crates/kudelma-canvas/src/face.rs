@@ -32,6 +32,7 @@ pub mod time_trace;
 pub mod transfer;
 pub mod voices;
 pub mod wave;
+pub use handle::stand_apart;
 
 use crate::trace::Segment;
 use kudelma_style::{DARK, Style};
@@ -504,7 +505,7 @@ pub struct HandlePlace {
 
 /// How a lifted handle stands off its point (module-faces.md, The look of a
 /// handle).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Lift {
     /// Over it, and round to its right side near the plot's top.
     #[default]
@@ -517,6 +518,9 @@ pub enum Lift {
     Above,
     /// Straight under it, always.
     Below,
+    /// Straight under it, two lifts off, where another handle hangs one lift
+    /// below ([`stand_apart`]).
+    BelowTwice,
 }
 
 /// One value a handle can stop at: where the handle stands for it, and the

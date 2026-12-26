@@ -105,6 +105,9 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
     contour.points(&axis, POINTS_PER_STAGE, &mut points);
     // The level handle, which moves only up and down, is a bar.
     let bar = face.handles.iter().position(|handle| handle.level);
+    if let Some(layout) = layout(d, face, params) {
+        kudelma_canvas::stand_apart(&mut handles, bar, &layout);
+    }
     let picture = ContourPicture {
         signal: signal(d),
         bar,
@@ -120,6 +123,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
         place.x.to_bits().hash(&mut hasher);
         place.y.to_bits().hash(&mut hasher);
         place.shown.hash(&mut hasher);
+        place.lifted.hash(&mut hasher);
     }
     FaceValue {
         line: parts.join(" "),
@@ -136,6 +140,18 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
         picture: FacePicture::Contour(picture),
         ..FaceValue::default()
     }
+}
+
+/// Where the face's parts lie at the size its panel gives it, which says
+/// which dots would touch.
+fn layout(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> Option<kudelma_canvas::FaceLayout> {
+    use kudelma_ui_core::{Point, Rect, Size};
+    let widget = d.panel.widgets.iter().find(|widget| widget.face_spec().is_some())?;
+    let (width, height) = d.widget_size(widget);
+    let side = |units: u8| f32::from(units) * kudelma_canvas::GRID;
+    let area = Rect::new(Point::ORIGIN, Size::new(side(width), side(height)));
+    let view = super::view(d, face, width, height, params);
+    Some(kudelma_canvas::FaceLayout::new(area, &view))
 }
 
 /// The signal colour of the module's first output, which the line takes.

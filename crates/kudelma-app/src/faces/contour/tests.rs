@@ -1,5 +1,6 @@
 use super::*;
 use crate::faces::tests::one;
+use kudelma_canvas::Lift;
 use kudelma_modules::env::ENVELOPE;
 
 /// An Envelope's node with its defaults, and then `params` set.
@@ -166,14 +167,43 @@ fn without_voice_values_the_face_shows_voice_1() {
     assert_eq!(live_words(&stages), ["Voice 1: decay."]);
 }
 
-/// A stage of no length gives way: its handle lies on its neighbour's corner,
-/// so a press there must take the stage that has length. At the defaults
-/// that is the delay and the hold (module-faces.md, Handles that meet).
+/// A stage of no length gives way: its corner is its neighbour's, so a press
+/// there takes the stage that has length. At the defaults that is the delay
+/// and the hold, whose dot hangs under the peak (module-faces.md, Handles that
+/// meet).
 #[test]
 fn a_stage_of_no_length_gives_way() {
     let at = |params: &[(&str, f32)]| value(&ENVELOPE, face(), &node(params), None);
     let defaults = at(&[]);
     assert_eq!(defaults.yields, [0, 2], "the delay and the hold");
-    assert_eq!(defaults.handles[1], defaults.handles[2], "the hold is on the peak");
+    let (peak, hold) = (defaults.handles[1], defaults.handles[2]);
+    assert_eq!([hold.x, hold.y], [peak.x, peak.y], "the hold ends at the peak");
+    assert_eq!([peak.lifted, hold.lifted], [None, Some(Lift::Below)]);
     assert_eq!(at(&[("hold", 0.05), ("delay", 0.1)]).yields, [0; 0]);
+}
+
+/// Each stage whose corner would touch an earlier one hangs under it, and one
+/// with room stands on its corner; the sustain's bar never leaves its place
+/// (module-faces.md, Handles that meet).
+#[test]
+fn a_later_stage_hangs_under_the_corner_it_shares() {
+    let lifts = |params: &[(&str, f32)]| {
+        let value = value(&ENVELOPE, face(), &node(params), None);
+        value.handles.iter().map(|handle| handle.lifted).collect::<Vec<_>>()
+    };
+    let (once, twice) = (Some(Lift::Below), Some(Lift::BelowTwice));
+    let hold = ("hold", 0.2);
+    let short = ("decay", 0.0005);
+    let full = ("sustain", 1.0);
+    assert_eq!(lifts(&[hold]), [None; 6], "each corner has room");
+    assert_eq!(
+        lifts(&[hold, short, full]),
+        [None, None, None, once, None, None],
+        "decay under hold"
+    );
+    assert_eq!(
+        lifts(&[short, full]),
+        [None, None, once, twice, None, None],
+        "three on the peak"
+    );
 }

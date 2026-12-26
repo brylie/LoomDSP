@@ -959,9 +959,9 @@ const MIXER: &[Case] = &[
 
 /// The Envelope's modes, a loop, and its handles stacked at the extreme:
 /// every stage before the release as short as it goes and a 10 s
-/// release, so five handles meet at the left edge. Hovered there, the
-/// later handle in shape order wins the tie (module-faces.md, The contour
-/// form, Handles that meet).
+/// release, so five handles meet at the left edge. A later stage's dot hangs
+/// under the corner it shares (module-faces.md, The contour form, Handles
+/// that meet).
 const ENVELOPE: &[Case] = &[
     Case::of("Mode AD", &[("mode", Choice("AD"))]),
     Case::of("Mode AR", &[("mode", Choice("AR"))]),
@@ -978,7 +978,7 @@ const ENVELOPE: &[Case] = &[
         ],
     ),
     Case::of(
-        "Stacked, hovered: the later handle wins",
+        "Stacked, the decay hovered",
         &[
             ("delay", Number(0.0)),
             ("attack", Number(0.0005)),
@@ -988,6 +988,24 @@ const ENVELOPE: &[Case] = &[
         ],
     )
     .hovered("decay"),
+    Case::of("Hold 0 ms, hovered under the attack", &[("hold", Number(0.0))]).hovered("hold"),
+    Case::of("Hold 200 ms, back on its corner", &[("hold", Number(0.2))]),
+    Case::of(
+        "Attack and decay as short as they go",
+        &[("attack", Number(0.0005)), ("decay", Number(0.0005))],
+    ),
+    Case::of(
+        "Decay under hold: sustain 1",
+        &[
+            ("hold", Number(0.1)),
+            ("decay", Number(0.0005)),
+            ("sustain", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "Attack, hold, and decay on one point: sustain 1",
+        &[("decay", Number(0.0005)), ("sustain", Number(1.0))],
+    ),
     Case::of("Playing", &[]).driven(),
     Case::of(
         "Attack 100 ms, armed for MIDI learn and focused",
