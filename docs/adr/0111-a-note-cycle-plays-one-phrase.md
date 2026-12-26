@@ -5,7 +5,8 @@
 - **Related requirements:** FR-LIB-19 to FR-LIB-22, FR-LIB-24
 - **Related decisions:** [ADR-0002](0002-graph-execution-and-feedback.md) (feedback), [ADR-0081](0081-a-module-does-its-job-once.md) (a module does its job once), [ADR-0082](0082-chord-makes-one-chord.md) (Chord makes one chord)
 - **Supersedes:** [ADR-0012](0012-arrangement-from-phase-driven-primitives.md) in part: "that read the clock's bar phase", for notes. A Note Cycle runs its own phase, in time with the song. This also adds a second module, for phrases that take turns. Everything else in it still holds.
-- **Supersedes:** [ADR-0079](0079-data-editors-live-in-an-editor-host-with-two-placements.md) in part: "Automation builds it, on this contract." The first editor that needs the dock builds it. Everything else in it still holds.
+- **Supersedes:** [ADR-0079](0079-data-editors-live-in-an-editor-host-with-two-placements.md) in part: "Automation's lanes build this placement (ADR-0077)." and "Automation builds it, on this contract." The first editor that needs the dock builds it. Everything else in it still holds.
+- **Refines:** [ADR-0077](0077-a-modules-lanes-over-song-time-edited-in-a-bottom-dock.md). The same dock also shows the notes of one module, in place of the lanes.
 - **Specification:** [Note Cycle](../design/note-cycle.md), [Phrase Sequencer](../design/phrase-sequencer.md), [note editor](../design/note-editor.md), [Arrangement](../design/arrangement.md)
 
 ## Context

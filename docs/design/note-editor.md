@@ -14,6 +14,8 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 - **Double-click the tile's face,** press its corner mark, or press Ctrl+Enter (Cmd+Return on a Mac) on it, as for the larger view of a curve.
 - **There is one dock, and it shows one thing at a time.** A list at the left end of its title bar chooses it: each Note Cycle and Phrase Sequencer by its name, and Automation, for the [lanes](automation-lanes.md). *Why one:* two docks would leave no room for the patch.
 - **Selecting another tile does not change what the dock shows,** so you keep your place.
+- **Which tile it shows is saved with the patch's view,** with the dock's height and open state, and is not an undo step.
+- **The first time the region cycle reaches it,** focus goes to the first note, or to the empty note area.
 - **When the tile it shows is deleted,** the dock closes, and the focus goes to the canvas. Undo brings the tile back, and not the dock.
 - **The dock's name** for its region is the tile's: "Notes of Phrase Sequencer".
 - **One editor for both modules.** For a Phrase Sequencer it shows the letters too. The one you edit has a white line under it, and need not be the one that plays.

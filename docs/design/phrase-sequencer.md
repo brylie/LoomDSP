@@ -30,7 +30,8 @@ A module that holds up to eight note phrases, A to H, and plays one at a time. T
 |---|---|
 | Inputs | `bar_phase` (default bar phase), `play` (gate, default high), `reset` (trigger, default the Transport's reset), `next` (trigger), `previous` (trigger), `random` (trigger), `select` (phase, takes no part with no cable) |
 | Outputs | `pitch`, `gate`, `velocity` (bundles, [polyphony](polyphony.md)), `start` (trigger), `done` (trigger) |
-| Parameters | A length in bars for each phrase. `change_at`: Loop end (default), Bar, Beat, Now. `keep_place`: off (default), on. `stop_after`: Never (default), Rounds, Bars. `stop_count`: a whole number, shown for Rounds and Bars. `voices`: 1 to 16, default 8. In the inspector: `mode`, shown at 1 voice: Legato (default), Retrigger ([polyphony](polyphony.md#allocation), rule 20), and `seed` |
+| ID | `core.seq.phrases` |
+| Parameters | `phrases`: how many there are, 1 to 8, default 1. `length_a` to `length_h`: 1 to 64 whole bars, default 2. `change_at`: Loop end (default), Bar, Beat, Now. `keep_place`: off (default), on. `stop_after`: Never (default), Rounds, Bars. `stop_count`: 1 to 256, default 4, shown for Rounds and Bars. `voices`: 1 to 16, default 8. In the inspector: `mode`, shown at 1 voice: Legato (default), Retrigger ([polyphony](polyphony.md#allocation), rule 20), and `seed` |
 | Data | One clip of notes for each phrase, A to H |
 
 With more notes than voices, the oldest gives way. *Why no Quietest:* it needs the loudness of each voice on an input of its own, and the tile has seven inputs already.
@@ -41,7 +42,8 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
 
 - **The face** is the notes of the phrase that plays, over its whole length, with the "now" line in white and the sounding notes in the lit green. It fits its height to the notes and names the highest and the lowest. Double-click, the corner mark, or Ctrl+Enter (Cmd+Return on a Mac) opens the [editor](note-editor.md).
 - **Under the face:** previous, next, the letters A to H, and "+". The letter that plays is filled green. The marked one has a dashed green ring, and the words at the right say when: "B in 2 bars". A press on a letter marks it.
-- **"+"** adds a phrase, as a copy of the one being edited. *Why:* a variation is the usual next step.
+- **"+"** adds a phrase, as a copy of the one being edited. *Why:* a variation is the usual next step. With eight phrases it is not available. A new Phrase Sequencer holds one phrase of two bars, as a Note Cycle does.
+- **Remove phrase** is in the menu of each letter, as one undo step. The phrases after it move up one letter. If it was marked, nothing is marked. If it was playing, the phrase that takes its letter plays on from the same place, as after a jump, or the last one if it had the last letter. The only phrase cannot be removed.
 - **Copy phrase and Paste phrase** are in the menu of the face and of each letter. They take the notes and the length together, also to and from a Note Cycle. Paste replaces the phrase, as one undo step.
 - **The bottom row:** Length (Number), Change at (list), Keep place (switch), Stop after (list), Voices (Number). With Rounds or Bars, a Number stands beside Stop after, and with Never the list takes its place. Length is the length of the phrase being edited.
 - **24 grid units wide,** so the row fits.
@@ -221,5 +223,4 @@ Two Phrase Sequencers can play the same voices through a [Note Join](note-join.m
 
 - **The tile's Length** is that of the phrase being edited, because a value that changes by itself is hard to set.
 - **Chance** is drawn once for a note each time the place comes to it, from the seed. A Reset starts the draws again.
-- **A length** is a whole number of bars, 1 to 64.
 - **A block that starts off the beat** keeps one frame of delay for each hand-over: about 2 ms in 100, at 48 kHz. A start by hand goes through a Clock Quantise first, as in [arrangement](arrangement.md#rules), rule 4.

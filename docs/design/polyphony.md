@@ -147,6 +147,8 @@ What the player sees.
 
     *Why one parameter:* a player sees one control, Mode, and only the choices that mean something at the current count. *Why `level` is an input:* the engine does not know which signal is a voice's loudness; the player does.
 
+    **Note Cycle, Phrase Sequencer, and Note Join have no `level` input and no Quietest.** With more notes than voices, the oldest gives way. *Why:* their tiles have many inputs already, and a Voice Assigner after them gives Quietest.
+
 21. **A stolen or retriggered voice's gate is low on the note's frame and high from the next frame.** A note on a free voice raises its gate on its own frame. *Why:* a trigger input counts rising edges, so a restart needs one low sample, and that sample cannot be put into the past. The one-sample delay is deterministic and the same at every block size.
 
 22. **A note already sounding takes its own voices again.** A note-on for a note that is held retriggers its voices rather than taking others. A note is identified by its pitch, and on Note input by its pitch and MIDI channel, so two MPE member channels can play one pitch on two voices with their own expression and note-offs. On Voice assigner a note is identified by the input voice it arrives on (see [Voice assigner](#voice-assigner-mt-voice-04)), because a gate on one input voice carries one note at a time. With unison (Voice assigner), one note holds several voices: all are taken together, retriggered together, and released together. *Why:* a keyboard cannot play one key twice at once, and a source that re-sends a note means "again", not "also".
@@ -161,7 +163,7 @@ What the player sees.
 
 27. **Timing is at the sample.** A note that arrives for frame `i` changes the gate at frame `i`, whatever the block size. Note input already lands MIDI events on their frame. A stored clip reads its notes along a phase, so a note that starts between two samples starts on the first sample at or after its time. *Why:* hard rule 2. A gate on its sample is the whole of the note model's timing; there is no event queue to drain.
 
-28. **Per-voice expression (FR-VOICE-04).** A source gives each voice a pitch (0.1 per octave, with bend added), a gate, a velocity (0 to 1), a pressure (0 to 1), and a timbre (0 to 1, the slide dimension). With MPE (FR-MIDI-03), each note's channel carries its own bend, pressure, and timbre, and they reach that voice only. Without MPE, channel bend and channel pressure reach every voice on the channel, and polyphonic key pressure reaches its note's voice. *Why these five:* they are the per-note dimensions MIDI 1.0 and MPE carry. Release velocity is out of scope.
+28. **Per-voice expression (FR-VOICE-04).** A source gives each voice a pitch (0.1 per octave, with bend added), a gate, a velocity (0 to 1), a pressure (0 to 1), and a timbre (0 to 1, the slide dimension). With MPE (FR-MIDI-03), each note's channel carries its own bend, pressure, and timbre, and they reach that voice only. Without MPE, channel bend and channel pressure reach every voice on the channel, and polyphonic key pressure reaches its note's voice. *Why these five:* they are the per-note dimensions MIDI 1.0 and MPE carry. Release velocity is out of scope. The sources of stored notes, Note Cycle and Phrase Sequencer, give the first three only, because a stored note has no pressure or timbre. Note Join carries the same three.
 
 ### Cost
 
@@ -768,7 +770,7 @@ Cost:
 - **Event cables.** Decided against in ADR-0038. A later ADR can add them beside bundles.
 - **SIMD across voices** (NFR-PERF-03). A later engine optimisation; the rules here do not change for it.
 - **Release velocity**, and per-note expression stored in clips (a later addition to [notes](module-data.md#notes)).
-- **The M3 sources:** the note cycle (MT-ARR-01), Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. Each gets its ports and parameters in its own spec, on these rules; the note effects are in [Note effects and players](note-effects.md). Chord and the chord sequencer have theirs in [P2 modules](p2-modules.md#chord-sequencer-mt-seq-07).
+- **The M3 sources:** the note cycle (MT-ARR-01), Strum, Arpeggiator, and the other note effects. They are followed above only to check the model. The note cycle has [its own specification](note-cycle.md). Each gets its ports and parameters in its own spec, on these rules; the note effects are in [Note effects and players](note-effects.md). Chord and the chord sequencer have theirs in [P2 modules](p2-modules.md#chord-sequencer-mt-seq-07).
 - **Recording notes** (OQ-15) and **launching cycles** ([arrangement](arrangement.md)).
 - **MIDI out** beyond the sketch above ([#510](https://github.com/brylie/LoomDSP/issues/510)).
 - **Retuning MIDI notes to the tuning** ([scale and tuning](scale-and-tuning.md#out-of-scope)).

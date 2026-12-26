@@ -5,7 +5,7 @@ A module that puts the notes of two sources on one set of voices.
 - **Kind:** living specification.
 - **Status:** Agreed. Not built.
 - **Decision behind it:** None (builds on [ADR-0038](../adr/0038-notes-travel-as-per-voice-signals.md)).
-- **Use cases and requirements:** UC2, UC10; FR-VOICE-02.
+- **Use cases and requirements:** UC2, UC10. It has no requirement of its own.
 - **Related:** [polyphony](polyphony.md), [Phrase Sequencer](phrase-sequencer.md).
 
 ## Goal
@@ -16,6 +16,7 @@ A module that puts the notes of two sources on one set of voices.
 
 | | |
 |---|---|
+| ID | `core.note.join` |
 | Inputs | `pitch1`, `gate1`, `velocity1`, `pitch2`, `gate2`, `velocity2` (bundles; pitch and gate default 0, velocity defaults 1) |
 | Outputs | `pitch`, `gate`, `velocity` (bundles) |
 | Parameters | `voices`: 1 to 16, default 8. In the inspector: `mode`, shown at 1 voice: Legato (default), Retrigger |
@@ -49,5 +50,5 @@ A module that puts the notes of two sources on one set of voices.
 
 ## Out of scope
 
-- Pressure and timbre. *Why:* they would make ten inputs, and stored notes have neither.
+- Pressure and timbre. *Why:* they would make ten inputs, and stored notes have neither. The keyboard's own pressure and timbre do not pass through.
 - More than two sides. A second Note Join adds a third.

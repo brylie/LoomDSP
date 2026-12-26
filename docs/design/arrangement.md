@@ -139,7 +139,7 @@ flowchart LR
     parts -- enable --> selB
 ```
 
-The Note Cycles need no cable from the clock: each runs its own phase, in time with the song (rule 1). An Audio Cycle in the same place reads the bar phase. When a cycle's last loop ends, its Play falls one frame after its End, and a Note Cycle waits that frame before it starts a new loop ([Note Cycle](note-cycle.md#rules), rule 5), so no first note is struck twice.
+The Note Cycles need no cable from the clock: each runs its own phase, in time with the song (rule 1). An Audio Cycle in the same place reads the bar phase. When a cycle's last loop ends, its Play falls a few frames after its End. A Note Cycle waits 0.2 ms before it starts a new loop ([Note Cycle](note-cycle.md#rules), rule 5), so no first note is struck twice.
 
 For phrases that take turns on one synth, a [Phrase Sequencer](phrase-sequencer.md) does the work of a part in one tile. The example uses separate cycles, because each can then have a synth of its own.
 

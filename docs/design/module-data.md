@@ -750,4 +750,4 @@ Recording:
 - A single-file bundle (zip) for patches with audio. Leaning: an "export as zip" command later, if players ask.
 - Converting data between kinds or between parts.
 - Editing audio (cut, fade, normalise). The waveform widget only sets markers.
-- The module that reads notes, and its editor: the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)). The Chord Sequencer and its picker are in [P2 modules](p2-modules.md#chord-sequencer-mt-seq-07).
+- The modules that read notes, and their editor: [Note Cycle](note-cycle.md), [Phrase Sequencer](phrase-sequencer.md), and the [note editor](note-editor.md). The Chord Sequencer and its picker are in [P2 modules](p2-modules.md#chord-sequencer-mt-seq-07).

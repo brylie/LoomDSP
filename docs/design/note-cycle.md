@@ -20,7 +20,8 @@ A module that plays one phrase of notes, by itself, from a trigger, or along a p
 |---|---|
 | Inputs | `phase` (default own phase), `play` (gate, default high), `reset` (trigger, default the Transport's reset) |
 | Outputs | `pitch`, `gate`, `velocity` (bundles), `end` (trigger) |
-| Parameters | `length`: 1 to 64 bars. `loop`: on (default), off. `voices`: 1 to 16, default 8. In the inspector: `mode`, shown at 1 voice: Legato (default), Retrigger, and `seed`, for the chances |
+| ID | `core.seq.note-cycle` |
+| Parameters | `length`: 1 to 64 whole bars, default 2. `loop`: on (default), off. `voices`: 1 to 16, default 8. In the inspector: `mode`, shown at 1 voice: Legato (default), Retrigger, and `seed`, for the chances |
 | Data | One clip of [notes](module-data.md#notes) |
 
 ## The tile
@@ -62,10 +63,10 @@ A module that plays one phrase of notes, by itself, from a trigger, or along a p
 
 5. **End fires each time the phrase comes to its end while it plays,** and also when a cable wraps, either way. *Why only while playing:* [arrangement](arrangement.md#rules), rule 3.
 
-   **With a cable in Play, a new loop starts its notes one frame after the line,** if Play is still high then. Notes of the old loop end on time.
+   **With a cable in Play, a new loop waits 0.2 ms after the line** (10 frames at 48 kHz) before it starts its notes, and starts them if Play is still high then. A note that begins inside the wait starts at its end. Notes of the old loop end on time.
 
-   - *Why:* logic that hears End answers one frame late (ADR-0002). Without the wait, a cycle whose turn is over would strike its first note again for one frame.
-   - *The cost:* one frame at each loop start. It does not add up, because the anchor is the line. With no cable in Play, nothing waits.
+   - *Why:* logic that hears End answers one frame late for each feedback delay on its way (ADR-0002), and a song made of parts can have more than one. Without the wait, a cycle whose turn is over would strike its first note again. The [Phrase Sequencer](phrase-sequencer.md#what-plays-next) waits as long, for a cable in Select.
+   - *The cost:* 0.2 ms at each loop start. It does not add up, because the anchor is the line. A rise of Play does not wait. With no cable in Play, nothing waits.
 
 6. **To join the song in the middle of the phrase,** patch a Phase Span into Phase. Play then only opens and closes the notes. See [arrangement](arrangement.md#rules), rule 2.
 
