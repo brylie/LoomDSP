@@ -35,7 +35,7 @@ pub use face::{
     ContourPart, ContourStage, DrawnCycle, FaceDraw, FaceKind, FaceSpec, FanDraw, Followed, Handle, LampCells, LampLit,
     LampWords, LampsDraw, LevelForm, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar,
     NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine,
-    PitchLineDraw, PitchLineInput, RUNNERS, ResponsePeaks, ResponseTurns, RingForm, Ruler, RulerUnit,
+    PitchLineDraw, PitchLineInput, RUNNERS, ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, Ruler, RulerUnit,
     STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SplitDots, SplitsDraw, StateDraw, StatePlace, StateShape,
     StateView, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom,
     TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells,

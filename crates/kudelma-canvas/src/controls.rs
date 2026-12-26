@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) mod dashes;
 mod face_live;
+mod live_curves;
 mod meter;
 mod range_cell;
 mod sounding;
@@ -368,6 +369,12 @@ pub struct PanelValues {
     /// the knob's value to the value the module uses, as places on the
     /// face's axis (module-faces.md, The band). A live value.
     bands: HashMap<(u32, usize), Vec<Band>>,
+    /// Each response curve's live curves, the values in use now, as places on
+    /// its graph (module-faces.md, The live curve).
+    live_curves: HashMap<(u32, usize), Vec<Vec<[f32; 2]>>>,
+    /// Each response curve's live marks: the frequencies in use now, as places
+    /// across its graph, on a face that draws several outputs.
+    live_marks: HashMap<(u32, usize), Vec<f32>>,
     /// Each face's description: its settings and live values, which move
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
@@ -452,6 +459,8 @@ impl PanelValues {
             values: HashMap::new(),
             held_sides: HashMap::new(),
             bands: HashMap::new(),
+            live_curves: HashMap::new(),
+            live_marks: HashMap::new(),
             face_texts: HashMap::new(),
             spoken: HashMap::new(),
             line_live: HashMap::new(),
@@ -1406,6 +1415,7 @@ impl ControlGeometry {
                         };
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
                         crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
+                        lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {

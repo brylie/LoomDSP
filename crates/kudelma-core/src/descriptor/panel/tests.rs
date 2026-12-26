@@ -720,6 +720,7 @@ static FACE: FaceSpec = FaceSpec {
         every_response: false,
         peaks: None,
         turns: None,
+        whole: None,
         line: None,
     },
 };
@@ -866,6 +867,7 @@ fn the_registry_refuses_each_bad_face() {
             every_response: false,
             peaks: None,
             turns: None,
+            whole: None,
             line: None,
         },
         ..FACE
@@ -885,6 +887,7 @@ fn the_registry_refuses_each_bad_face() {
             every_response: false,
             peaks: None,
             turns: None,
+            whole: None,
             line: None,
         },
         ..FACE

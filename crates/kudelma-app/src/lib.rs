@@ -1671,6 +1671,7 @@ impl App {
             &self.session.lights,
         );
         self.refresh_sounding();
+        self.refresh_live_curves();
         self.follow_larger_list();
         self.session.data_widgets.fill_pickers(
             &mut self.session.values,

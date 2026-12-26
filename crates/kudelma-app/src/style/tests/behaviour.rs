@@ -388,6 +388,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "SEEN",
         "how far a live shape must be from the knobs' shape to be drawn: a number tolerance",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces/live_curve.rs",
+        "MOVED_DB",
+        "how far in dB a live curve must be from the solid one to be drawn: a level, not a size",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/live_curve.rs",
+        "MARK_APART",
+        "how far a live mark must be from the knob's place to be drawn: when it shows, not a size",
+    ),
     // #76: arranging a panel.
     behaviour(
         "crates/kudelma-canvas/src/input/panel_edit/marks.rs",

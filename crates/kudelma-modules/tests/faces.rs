@@ -1,5 +1,5 @@
 //! The module side of the response curve faces (module-faces.md): the
-//! `cutoff` display value the band reads, and each face's magnitude against
+//! `cutoff` display value the live curve and the band read, and each face's magnitude against
 //! the sound.
 
 use crate::common;
@@ -95,6 +95,30 @@ fn a_filter_publishes_the_cutoff_it_uses() {
             seen.push(value.to_bits());
         }
         assert!(seen.windows(2).all(|w| w[0] == w[1]), "{id}: {seen:?}");
+    }
+}
+
+/// Comb Filter publishes the feedback its last sample used, the knob's plus
+/// the input's, held at the ends of its range, at every block size
+/// (module-faces.md, The live curve; hard rule 2).
+#[test]
+fn the_comb_publishes_the_feedback_it_uses() {
+    for (added, used) in [(-1.0, -0.1), (0.05, 0.95), (1.0, 1.0)] {
+        for block in [1, 77, 512] {
+            let mut parts =
+                kudelma_core::create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+            let c = &mut parts.controller;
+            let comb = c.add_module(&COMB).unwrap();
+            let constant = c.add_module(&math::CONSTANT).unwrap();
+            c.set(constant, param!(math::CONSTANT, "value"), added).unwrap();
+            c.connect_ports(constant, output!(math::CONSTANT, "out"), comb, input!(COMB, "feedback"))
+                .unwrap();
+            c.commit().unwrap();
+            let index = display_index(&parts, comb, kudelma_core::display!(COMB, "feedback"));
+            render(&mut parts, 4_001, block, &[]);
+            let value = parts.controller.display(comb, index).expect("a display value");
+            assert!((value - used).abs() < 1e-3, "{added} at block {block}: {value}");
+        }
     }
 }
 

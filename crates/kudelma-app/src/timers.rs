@@ -343,6 +343,8 @@ impl App {
                     &self.session.hierarchy,
                     crate::scene::LiveScope::of(shown.as_deref()),
                 )))
+            // A live curve that settled and waits to go.
+            || self.session.held_curves.waiting()
             // A tempo change the faces' cap held back, such as the MIDI
             // clock's last, with no ramp after it to draw it.
             || crate::scene::face_tempo_behind(

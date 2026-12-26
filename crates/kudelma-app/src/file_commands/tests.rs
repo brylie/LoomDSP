@@ -254,6 +254,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         face_ranges,
         voice_cells,
         band_rings,
+        held_curves,
         // Positions of one engine, forgotten with it.
         held_positions: _,
         wave_captures,
@@ -318,6 +319,7 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(lights.is_empty());
     assert!(face_ranges.is_empty() && band_rings.is_empty());
     assert!(voice_cells.is_empty(), "the old patch's voices are gone");
+    assert!(held_curves.is_empty(), "no live curve is held over");
     assert!(!run_driven && !one_module, "neither driven nor one module");
     assert!(meter_levels.is_empty());
     assert!(wave_captures.is_empty());

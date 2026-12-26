@@ -704,9 +704,9 @@ fn a_faces_words_are_a_live_value() {
 }
 
 /// End to end: with a cable into Multimode Filter's cutoff input, the engine's
-/// reading reaches the band and the description; with an assignment on
-/// EQ's mid frequency, the modulated value does; and with neither, there
-/// is no band (module-faces.md, The band).
+/// reading reaches the band and the description, with motion reduced; with
+/// an assignment on EQ's mid frequency, the modulated value does; and with
+/// neither, there is no band (module-faces.md, The band).
 #[test]
 fn a_band_follows_a_cable_and_an_assignment() {
     use crate::Message;
@@ -719,6 +719,9 @@ fn a_band_follows_a_cable_and_an_assignment() {
     let eq = c.add_module(&eq::EQ).unwrap();
     let lfo = c.add_module(&lfo::LFO).unwrap();
     app.commit();
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        crate::preferences::ReducedMotion::On,
+    )));
     let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![svf.0, eq.0])));
     app.process(4_800);
     let _ = app.send(Message::Lights(app.watched_lights().expect("the face's read").read()));
@@ -1036,38 +1039,6 @@ fn each_face_says_its_line() {
         line(crossover)
     );
     assert_eq!(line(spectrum), "Spectrum response curve. Silent.");
-}
-
-/// A face that reads no display value, EQ's, has its band moved by an
-/// assignment on each live frame, with no light reading and no full
-/// refresh (module-faces.md, The band).
-#[test]
-fn an_assignment_moves_a_faces_band_on_each_live_frame() {
-    use crate::Message;
-    use kudelma_canvas::CanvasEvent;
-    let mut app = crate::tests::app();
-    let c = &mut app.session.controller;
-    let eq = c.add_module(&eq::EQ).unwrap();
-    let lfo = c.add_module(&lfo::LFO).unwrap();
-    c.set(lfo, param!(lfo::LFO, "rate"), 2.0).unwrap();
-    c.assign(lfo, output!(lfo::LFO, "out"), eq, param!(eq::EQ, "mid_freq"), 0.5)
-        .unwrap();
-    app.commit();
-    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![eq.0])));
-    let mut bands = Vec::new();
-    for _ in 0..8 {
-        app.process(2_400);
-        let _ = app.send(Message::LiveFrame);
-        bands.push(app.session.values.band(eq.0, 0, "mid_freq"));
-    }
-    assert!(bands.iter().all(Option::is_some), "a band on every frame: {bands:?}");
-    assert!(bands.windows(2).any(|pair| pair[0] != pair[1]), "it follows the LFO");
-    // Its moving end is the frequency the assignment gives, in Hz, not the
-    // knob position `Controller::modulated` reads.
-    let node = app.session.controller.graph().node(eq).unwrap();
-    let hz = modulated_hz(&app.session.controller, eq, node, eq_param(&app, eq, "mid_freq")).unwrap();
-    let [_, to] = bands.last().copied().flatten().unwrap();
-    assert!((to - axis_position(hz)).abs() < 1e-3, "{to} against {hz} Hz");
 }
 
 /// With reduced motion on, a modulated knob's live dot and a face's band

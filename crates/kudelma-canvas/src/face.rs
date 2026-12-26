@@ -1265,13 +1265,6 @@ fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
             Rect::new(area.position(), Size::new(area.width, area.height + below))
         }
     };
-    let shape = Shape::new(
-        well,
-        style.faces.well.radius,
-        style.surfaces.face_well,
-        Color::TRANSPARENT,
-        0.0,
-    );
     Some(sunk_well(well, style))
 }
 
@@ -1433,10 +1426,72 @@ fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Styl
     // under it is.
     let touches = style.faces.curve.width * 0.5 / layout.plot.height;
     cut(
-        &curve_points(layout, curve, touches).collect::<Vec<_>>(),
+        &curve_points(layout, &curve.points, touches).collect::<Vec<_>>(),
         line_style(curve.output, style),
         width,
     )
+}
+
+/// The live curves of a response curve, the values in use now, dashed over
+/// its solid ones in the assignment colour, as every live shape is
+/// (module-faces.md, The live curve). Each is cut where it leaves the graph,
+/// as a solid curve is.
+pub(crate) fn live_curve_lines(layout: &FaceLayout, curves: &[Vec<[f32; 2]>], style: &Style) -> Vec<Segment> {
+    if !layout.fits {
+        return Vec::new();
+    }
+    let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
+    let touches = width * 0.5 / layout.plot.height;
+    let mut lines = Vec::new();
+    for curve in curves {
+        let pieces: Vec<_> = curve_points(layout, curve, touches).collect();
+        for run in pieces.chunk_by(|a, b| a.2 == b.2).filter(|run| run[0].2) {
+            let points: Vec<Point> = [run[0].0].into_iter().chain(run.iter().map(|piece| piece.1)).collect();
+            lines.extend(
+                crate::controls::live_dashes(&points, style)
+                    .into_iter()
+                    .map(|(from, to)| {
+                        Segment::with_width(from, to, colour, layout.area, width, style.canvas.trace.min_px)
+                    }),
+            );
+        }
+    }
+    lines
+}
+
+/// What the response curve `(module, widget)` draws at the values in use now:
+/// its live curves, and its live marks (module-faces.md, The live curve).
+/// Nothing on a face of another kind.
+pub(crate) fn live_lines(
+    layout: &FaceLayout,
+    values: &crate::controls::PanelValues,
+    (module, widget): (u32, usize),
+    style: &Style,
+) -> Vec<Segment> {
+    let picture = values.get(module, widget).and_then(|value| value.face.as_ref());
+    if picture.is_none_or(|value| value.picture != FacePicture::Response) {
+        return Vec::new();
+    }
+    let mut lines = live_curve_lines(layout, values.live_curves(module, widget), style);
+    lines.extend(live_mark_lines(layout, values.live_marks(module, widget), style));
+    lines
+}
+
+/// The live marks of a response curve: a solid line over the graph's height
+/// at each frequency in use now, in the assignment colour (module-faces.md,
+/// The live curve). A mark is solid, for the knob's cutoff line is dotted.
+pub(crate) fn live_mark_lines(layout: &FaceLayout, marks: &[f32], style: &Style) -> Vec<Segment> {
+    if !layout.fits {
+        return Vec::new();
+    }
+    let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
+    marks
+        .iter()
+        .map(|&x| {
+            let (from, to) = (layout.at(x, 0.0), layout.at(x, 1.0));
+            Segment::with_width(from, to, colour, layout.area, width, style.canvas.trace.min_px)
+        })
+        .collect()
 }
 
 /// Each piece of a curve's line, as world points, and whether it is drawn.
@@ -1448,10 +1503,10 @@ fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Styl
 /// not drawn still has its width, so a dash pattern keeps its place.
 fn curve_points<'a>(
     layout: &'a FaceLayout,
-    curve: &'a FaceCurve,
+    points: &'a [[f32; 2]],
     touches: f32,
 ) -> impl Iterator<Item = (Point, Point, bool)> + 'a {
-    curve.points.windows(2).flat_map(move |pair| {
+    points.windows(2).flat_map(move |pair| {
         let ([x0, y0], [x1, y1]) = (pair[0], pair[1]);
         let height = move |t: f32| y0 + (y1 - y0) * t;
         let at = move |t: f32| layout.at(x0 + (x1 - x0) * t, height(t));

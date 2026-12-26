@@ -188,6 +188,7 @@ static FACE: FaceSpec = FaceSpec {
         every_response: false,
         peaks: Some(peak_places),
         turns: None,
+        whole: Some(levels),
         line: Some(spoken_line),
     },
 };
@@ -392,6 +393,17 @@ fn magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f
     let (shapes, trim) = settled(params, sample_rate);
     let sum: f32 = shapes.iter().map(|shape| shape.gain_db(at_hz, sample_rate)).sum();
     sum + trim
+}
+
+/// [`magnitude`] at every place in `at_hz`, with the peaks and the trim, which
+/// take most of the work, found once.
+fn levels(params: &[f32], response: usize, at_hz: &[f32], sample_rate: f32) -> Vec<f32> {
+    if response != 0 {
+        return vec![f32::NAN; at_hz.len()];
+    }
+    let (shapes, trim) = settled(params, sample_rate);
+    let sum = |&hz: &f32| -> f32 { shapes.iter().map(|shape| shape.gain_db(hz, sample_rate)).sum() };
+    at_hz.iter().map(|hz| sum(hz) + trim).collect()
 }
 
 /// The peaks and the trim at the knobs' values, with every fade settled:

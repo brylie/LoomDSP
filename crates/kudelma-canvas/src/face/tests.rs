@@ -442,7 +442,7 @@ fn drawn_heights(points: &[f32]) -> Vec<[(f32, f32); 2]> {
             1.0 - (p.y - layout.plot.y) / layout.plot.height,
         )
     };
-    curve_points(&layout, &curve, HALF_A_STROKE)
+    curve_points(&layout, &curve.points, HALF_A_STROKE)
         .filter(|(.., drawn)| *drawn)
         .map(|(from, to, _)| [place(from), place(to)])
         .collect()
@@ -568,7 +568,7 @@ fn a_dash_pattern_counts_the_width_of_a_part_outside() {
         points: FaceCurve::even(&[0.5, 1.5, 0.5]),
         ..FaceCurve::default()
     };
-    let pieces: Vec<_> = curve_points(&layout, &curve, HALF_A_STROKE).collect();
+    let pieces: Vec<_> = curve_points(&layout, &curve.points, HALF_A_STROKE).collect();
     let outside: f32 = pieces
         .iter()
         .filter(|(.., drawn)| !drawn)
@@ -979,6 +979,52 @@ fn a_crowded_column_is_filled_between_its_levels() {
         assert!((height - tall * plot.height).abs() < 1e-3, "{shape:?}");
         assert_eq!(shape.fill(), kudelma_ui::paint::packed(DARK.face_teeth()));
     }
+}
+
+/// A live curve is dashed in the assignment colour, inside the graph's
+/// height: a part past the axis is not drawn. With no curves there is
+/// nothing (module-faces.md, The live curve).
+#[test]
+fn a_live_curve_is_dashed_and_cut_at_the_edge() {
+    let style = &kudelma_style::DARK;
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
+    let curve = vec![[0.0, 0.5], [0.5, 0.5], [1.0, -1.0]];
+    let lines = live_curve_lines(&layout, std::slice::from_ref(&curve), style);
+    assert!(lines.len() > 5, "dashes, not one line: {}", lines.len());
+    let width = style.canvas.controls.live_shape_line;
+    let as_drawn = Segment::with_width(
+        Point::ORIGIN,
+        Point::ORIGIN,
+        style.roles.assignment,
+        layout.area,
+        width,
+        1.0,
+    );
+    // The line leaves the graph a third of the way along its second half.
+    let right = layout.at(0.5 + 0.5 / 3.0, 0.0);
+    for line in &lines {
+        assert_eq!((line.colour(), line.width()), (as_drawn.colour(), width));
+        let (_, to) = line.ends();
+        assert!(
+            to.x <= right.x + 0.5 && to.y <= right.y + 1.0,
+            "{to:?} against {right:?}"
+        );
+    }
+    assert!(live_curve_lines(&layout, &[], style).is_empty());
+}
+
+/// A live mark is one solid line over the graph's height, in the assignment
+/// colour.
+#[test]
+fn a_live_mark_is_one_solid_line() {
+    let style = &kudelma_style::DARK;
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
+    let lines = live_mark_lines(&layout, &[0.25, 0.5], style);
+    assert_eq!(lines.len(), 2, "one piece each, no dashes");
+    for (line, x) in lines.iter().zip([0.25, 0.5]) {
+        assert_eq!(line.ends(), (layout.at(x, 0.0), layout.at(x, 1.0)));
+    }
+    assert!(live_mark_lines(&layout, &[], style).is_empty());
 }
 
 /// A measured face writes 100, 1k, and 10k under its plot, each at its own
