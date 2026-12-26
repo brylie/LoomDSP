@@ -2,8 +2,8 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
-    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FacePortMeter, FaceRing, FaceRows,
-    FaceSplits, FaceStack, FaceState, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FacePortMeter, FaceRing,
+    FaceRows, FaceSplits, FaceStack, FaceState, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -182,6 +182,12 @@ pub(crate) const FACES: Faces = Faces {
     fork: FaceFork {
         line: 3.0,
         idle: hex(0x777D88),
+    },
+    // Two rows of 28 less a 6 gap between cells (module designer, Chord
+    // Parts, 2026-12-25).
+    parts: FaceParts {
+        width: 44.0,
+        height: 50.0,
     },
     // With the light it is 98 wide, so on Audio Out's tile it fills the half
     // of the row that has no port, less the edge.

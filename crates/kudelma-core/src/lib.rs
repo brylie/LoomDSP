@@ -240,7 +240,7 @@ pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};
 pub use descriptor::{DrawnCycle, WaveCapture, WaveCycle, WaveStack, WaveformDraw};
 pub use descriptor::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use descriptor::{FanDraw, VoiceFan};
-pub use descriptor::{Followed, VoiceCell, VoiceCells, VoicesDraw};
+pub use descriptor::{Followed, MAX_PARTS, PartCells, PartsDraw, VoiceCell, VoiceCells, VoicesDraw};
 pub use descriptor::{ForkDraw, LampCells, LampLit, LampWords, LampsDraw};
 pub use descriptor::{ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage};
 pub use descriptor::{InputLabels, Unplugged};

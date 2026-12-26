@@ -46,6 +46,7 @@ impl ModuleDescriptor {
                     return Err("voice cells have no handles: the voices come from inputs".to_string());
                 }
             }
+            FaceDraw::Parts(draw) => self.check_parts_draw(face, draw)?,
             FaceDraw::Chain { words, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(

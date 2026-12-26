@@ -151,6 +151,7 @@ pub(crate) fn band_terms(
         | FaceDraw::Lamps(_)
         | FaceDraw::Fork(_)
         | FaceDraw::Voices(_)
+        | FaceDraw::Parts(_)
         | FaceDraw::Fan(_)
         | FaceDraw::Transfer(_)
         | FaceDraw::Waveform(_)

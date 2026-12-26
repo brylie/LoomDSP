@@ -238,6 +238,30 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// Each held note's name, centred in its part's cell, dark on the
+    /// pitch colour (module-faces.md, The part cells).
+    pub(super) fn paint_part_names(
+        &self,
+        live: &crate::face::parts::PartsLive,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = self.style.faces.parts.width * zoom;
+        for (name, middle, colour) in crate::face::parts::names(layout, live, self.style) {
+            painter.text(&one_line(
+                name,
+                label_px,
+                room,
+                Align::Center,
+                to_screen(middle),
+                colour,
+                clip,
+            ));
+        }
+    }
+
     /// The number of the voice in each lamp that carries one
     /// (module-faces.md, Voice numbers in the lamps).
     pub(super) fn paint_lamp_voices(

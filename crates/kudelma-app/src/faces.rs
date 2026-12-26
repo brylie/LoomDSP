@@ -27,6 +27,7 @@ pub(crate) mod lamps;
 mod live_curve;
 pub(crate) mod notes;
 pub(crate) mod number_line;
+pub(crate) mod parts;
 pub(crate) mod phase_ring;
 pub(crate) mod pitch_line;
 mod ring;
@@ -154,6 +155,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
         // One row: what goes to the output (module-faces.md, The voice cells).
         FaceDraw::Voices(_) => (kudelma_canvas::Archetype::Voices, 1),
+        FaceDraw::Parts(draw) => (parts::archetype(&draw), 0),
         // One row: how many voices, and the amount (module-faces.md, The voice
         // fan).
         FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
@@ -603,6 +605,7 @@ pub(crate) fn value(
         }
         // Its voices live in the read-out, as a chain's notes do.
         FaceDraw::Voices(_) => return voice_cells::value(name(d, face, &node.params), 0),
+        FaceDraw::Parts(_) => return parts::value(name(d, face, &node.params)),
         // With no controller here, it has no cable; the panel's live fill reads
         // how many voices there are.
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
@@ -1047,6 +1050,9 @@ pub(crate) struct FaceReadings {
     /// What each face of voice cells shows, by module, as the light thread
     /// last woke it: with its rings (module-faces.md, The voice cells).
     pub(crate) voices: std::collections::BTreeMap<u32, voice_cells::Shown>,
+    /// What each face of part cells shows, by module, as the light thread
+    /// last woke it (module-faces.md, The part cells).
+    pub(crate) parts: std::collections::BTreeMap<u32, parts::Shown>,
 }
 
 impl FaceReadings {

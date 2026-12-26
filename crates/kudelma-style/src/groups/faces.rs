@@ -74,6 +74,8 @@ crate::group! {
         lamp: (FaceLamp),
         /// A fork's path (module-faces.md, The fork form).
         fork: (FaceFork),
+        /// The part cells (module-faces.md, The part cells).
+        parts: (FaceParts),
         /// The meter in a port row (module-faces.md, The meter in a port
         /// row).
         port_meter: (FacePortMeter),
@@ -507,6 +509,18 @@ crate::group! {
     pub struct FaceLamp {
         /// A cell's side: a square beside its jack.
         cell: Size,
+    }
+}
+
+crate::group! {
+    /// The part cells (module-faces.md, The part cells): a cell beside
+    /// each part's two outputs, filled `roles.pitch` while it holds a note,
+    /// with the note's name in `faces.voices.text`.
+    pub struct FaceParts {
+        /// A cell's width: room for the widest name, "C#−1".
+        width: Size,
+        /// A cell's height: two port rows less the room between two cells.
+        height: Size,
     }
 }
 

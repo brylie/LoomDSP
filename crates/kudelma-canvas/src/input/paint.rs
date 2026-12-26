@@ -675,6 +675,14 @@ impl CanvasModel<'_> {
                         .or_else(|| values.voices_live(module.id, widget));
                     self.paint_voice_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                // Each held note's name, inside its part's cell
+                // (module-faces.md, The part cells).
+                crate::face::FacePicture::Parts(_) => {
+                    let live = state.faces.parts((module.id, widget));
+                    if let Some(live) = live.or_else(|| values.parts_live(module.id, widget)) {
+                        self.paint_part_names(live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    }
+                }
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Rows(_)

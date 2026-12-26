@@ -104,6 +104,32 @@ impl CanvasModel<'_> {
         shapes
     }
 
+    /// The live fills of voice cells or part cells: what the frame budget
+    /// let them draw, or the newest.
+    fn cell_marks(
+        &self,
+        state: &CanvasInput,
+        key: (u32, usize),
+        layout: &crate::face::FaceLayout,
+        picture: &crate::face::FacePicture,
+        values: &crate::controls::PanelValues,
+    ) -> Vec<Shape> {
+        match picture {
+            crate::face::FacePicture::Voices(picture) => state
+                .faces
+                .voices(key)
+                .or_else(|| values.voices_live(key.0, key.1))
+                .map(|live| crate::face::voices::marks(layout, picture, live, self.style)),
+            crate::face::FacePicture::Parts(_) => state
+                .faces
+                .parts(key)
+                .or_else(|| values.parts_live(key.0, key.1))
+                .map(|live| crate::face::parts::marks(layout, live, self.style)),
+            _ => None,
+        }
+        .unwrap_or_default()
+    }
+
     /// A face's live marks for this frame: what the frame budget let it
     /// draw, or with nothing held, as at the Reduced step or with reduced
     /// motion, the newest. None for a face that draws none (module-faces.md,
@@ -174,14 +200,8 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::fork::lit_marks(layout, &value.picture, live, self.style));
                 }
             }
-            (crate::face::FacePicture::Voices(picture), Some(values)) => {
-                if let Some(live) = state
-                    .faces
-                    .voices((module, widget))
-                    .or_else(|| values.voices_live(module, widget))
-                {
-                    shapes.extend(crate::face::voices::marks(layout, picture, live, self.style));
-                }
+            (crate::face::FacePicture::Voices(_) | crate::face::FacePicture::Parts(_), Some(values)) => {
+                shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
             }
             // A waveform's dot, and a sweep's, is a contour's one dot, drawn the same way.
             (
@@ -253,6 +273,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Lamps(_)
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::Voices(_)
+                | crate::face::FacePicture::Parts(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Wave(_)
