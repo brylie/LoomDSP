@@ -38,10 +38,10 @@ Patch(
                 PatchModule(id: 9, kind: "core.struct.output@1", label: Some("recording"), position: Some((1760.0, 240.0))),
             ],
             cables: [
-                PatchCable(from: (2, "out"), to: (11, "in1")),
-                PatchCable(from: (10, "gate"), to: (11, "in2")),
+                PatchCable(from: (2, "out"), to: (11, "a")),
+                PatchCable(from: (10, "gate"), to: (11, "b")),
                 PatchCable(from: (11, "out"), to: (3, "a")),
-                PatchCable(from: (3, "out"), to: (12, "in1")),
+                PatchCable(from: (3, "out"), to: (12, "a")),
                 PatchCable(from: (12, "out"), to: (4, "gate")),
                 PatchCable(from: (1, "out"), to: (5, "in")),
                 PatchCable(from: (4, "out"), to: (5, "level")),

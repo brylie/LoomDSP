@@ -9,6 +9,7 @@ fn port(label: &str) -> PortView {
         shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
+        unused: false,
     }
 }
 
@@ -687,4 +688,42 @@ fn a_caption_box_follows_its_alignment_and_its_stand_in() {
         (learned.width - text_width("Learned name", LABEL_SIZE)).abs() < 1e-4,
         "{learned:?} is the stand-in's width"
     );
+}
+
+/// A readout with a status line draws its caption, its text, and its status
+/// each on a row of its own in a cell of three rows, as Send's "Name" does,
+/// and no caption in a cell of two (panel-widgets.md, Readout, Status line).
+#[test]
+fn a_status_readout_has_a_row_for_its_caption() {
+    let lines = |rows: u8| {
+        let kind = WidgetViewKind::Readout {
+            lines: 0,
+            width: 12,
+            height: 3,
+            status: true,
+            strip: false,
+        };
+        let mut name = widget(kind, 0, 0, "Name");
+        name.given_size = Some((12, rows));
+        let mut tile = module();
+        tile.panel = PanelView {
+            width: 12,
+            height: rows,
+            widgets: vec![name],
+            ..PanelView::default()
+        };
+        let top = tile.widget_bounds(0).unwrap().y;
+        let line = |wanted: TextKind| {
+            let items = items(&tile);
+            let item = items
+                .iter()
+                .find(|item| item.kind == wanted && !item.content.is_empty());
+            item.map(|item| (item.anchor.y - top) / GRID)
+        };
+        [TextKind::Caption(0), TextKind::Value(0), TextKind::Status(0)].map(line)
+    };
+    let lift = kudelma_style::DARK.canvas.controls.box_text_lift / GRID;
+    let caption = 0.5 - kudelma_style::DARK.canvas.controls.box_caption_lift / GRID;
+    assert_eq!(lines(3), [Some(caption), Some(1.5 - lift), Some(2.5)]);
+    assert_eq!(lines(2), [None, Some(0.5 - lift), Some(1.5)]);
 }

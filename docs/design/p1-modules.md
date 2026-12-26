@@ -69,23 +69,25 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 |---|---|
 | Inputs | `a` (default 0), `b` (default 0) |
 | Output | `gate` |
-| Parameters | `mode`: 0 Above (default), 1 Below, 2 Equal, 3 Window, 4 Rises, 5 Falls. `hysteresis`: 0 to 1, default 0. `width`: 0 to 10, default 0.1, with control ranges 0 to 0.1, 0 to 1 (the default), and 0 to 10, shown in Window only |
-| Panel | Its [time trace](module-faces.md#the-time-trace) across the top, then a select list for `mode`, a knob for `hysteresis`, and a knob for `width` |
+| Parameters | `mode`: 0 Above (default), 1 Below, 2 Equal, 3 Window, 4 Rises, 5 Falls. `hysteresis`: 0 to 1, default 0. `width`: 0 to 10, default 0.1, with control ranges 0 to 0.1, 0 to 1 (the default), and 0 to 10, shown in Window only. `threshold`: −10 to 10, default 0, signed, with control ranges −0.1 to 0.1, −1 to 1 (the default), and −10 to 10 |
+| Panel | Its [time trace](module-faces.md#the-time-trace) across the top, then a select list for `mode`, and knobs for `threshold`, `hysteresis`, and `width` |
 
 | Mode | `gate` |
 |---|---|
-| Above | High while `a` is above `b`. |
-| Below | High while `a` is below `b`. |
-| Equal | High while `a` is within 0.00001 of `b`. |
-| Window | High while `a` is within `width` of `b`: `b` is the centre, and `width` is the half-width. |
-| Rises | One pulse, one sample long, on the frame where `a` crosses above `b`. |
-| Falls | One pulse, one sample long, on the frame where `a` crosses below `b`. |
+| Above | High while `a` is above the level. |
+| Below | High while `a` is below the level. |
+| Equal | High while `a` is within 0.00001 of the level. |
+| Window | High while `a` is within `width` of the level: the level is the centre, and `width` is the half-width. |
+| Rises | One pulse, one sample long, on the frame where `a` crosses above the level. |
+| Falls | One pulse, one sample long, on the frame where `a` crosses below the level. |
 
-- **Four tests run on every frame, in every mode:** Above, Below, Equal, and Window. Each keeps its own state with its own hysteresis. The level modes output their own test. Rises fires on the frame where the Above test goes high, and Falls on the frame where the Below test goes high, so both fire at `b` and are ready again once `a` is back across the band. *Why:* a mode switch then never looks like an edge, and a noisy crossing gives one pulse, not a burst.
-- **Hysteresis** widens a test once it is high, so a noisy signal near the threshold does not chatter. Above stays high until `a` falls `hysteresis` below `b`; Below until `a` rises that far above `b`. Equal and Window stay high until `a` is more than their band plus `hysteresis` from `b`, on either side.
+- **The level is `b` plus `threshold`.** Every mode compares `a` with it, so all six speak of one level. With no cable in `b`, the level is `threshold` alone, as `b`'s normal is 0. *Why:* `b` stays a true normal ([ADR-0043](../adr/0043-unpatched-means-normalled.md), rule 2), so a cable plugged into `b` or pulled from it fades in a straight line over 5 ms ([live patching](live-patching.md#rules), rule 9). A straight line crosses `a` only when `a` lies between the old level and the new one, so a plug or a pull never fires a pulse that the levels do not call for. A knob plus a cable is also how a cutoff or a pitch works.
+- **`threshold` is not smoothed,** as `hysteresis` and `width` are not, and is read each frame. *Why:* a gliding level moves a crossing later than the knob says.
+- **Four tests run on every frame, in every mode:** Above, Below, Equal, and Window. Each keeps its own state with its own hysteresis. The level modes output their own test. Rises fires on the frame where the Above test goes high, and Falls on the frame where the Below test goes high, so both fire at the level and are ready again once `a` is back across the band. *Why:* a mode switch then never looks like an edge, and a noisy crossing gives one pulse, not a burst.
+- **Hysteresis** widens a test once it is high, so a noisy signal near the threshold does not chatter. Above stays high until `a` falls `hysteresis` below the level; Below until `a` rises that far above it. Equal and Window stay high until `a` is more than their band plus `hysteresis` from the level, on either side.
 - **Equal** has a fixed band of 0.00001 (a tenth of a millivolt at 1.0 = 10 V). *Why:* it is far below a cent of pitch (0.1 / 1200, about 0.00008), and far above the rounding of an `f32` up to about 10, so a step read back from a Counter's phase equals the value typed into a knob. Above about 128, the steps of an `f32` are wider than the band, so Equal there is exact equality.
 - **Window's** `width`: a width below 0.00001 counts as 0.00001, so a window is never narrower than Equal. Its knob is linear, with range switches for fine and wide windows ([control ranges](control-ranges.md)).
-- **After a reset, the first frame sets all four tests and fires nothing.** *Why:* a Compare patched in while `a` is already above `b` must not fire a stray pulse. This differs from `signal::EdgeDetector`, which fires when its input is high on its first frame.
+- **After a reset, the first frame sets all four tests and fires nothing.** *Why:* a Compare patched in while `a` is already above the level must not fire a stray pulse. This differs from `signal::EdgeDetector`, which fires when its input is high on its first frame.
 - A modulated `mode` is rounded to the nearest choice and held inside 0 to 5. An assignment's depth is a share of the whole range, so it reaches all six choices.
 - The output keeps the name `gate` in every mode, and its description names both behaviours.
 - Out of scope: a soft threshold that a signal below it sometimes passes. It is an idea in the [catalogue](../product/module-catalogue.md), not part of this module.
@@ -95,15 +97,17 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 
 | | |
 |---|---|
-| Inputs | `in1` to `in4` (gates, default 0) |
+| Inputs | `a` and `b`, labelled A and B (gates, default 0) |
 | Output | `out` |
 | Parameters | `mode`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
-| Panel | A select list for `mode`, a toggle |
+| Displays | `inputs`, a Gate mask of A and B (A in bit 0); `out`, a Gate |
+| Panel | A select list for `mode`, a toggle; a lamp column beside A and B, and a gate lamp beside Out ([module faces](module-faces.md#the-lamp-column)) |
 
-- **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* an And of two wires must not need four cables. `PortIo::is_connected` reports cables only, which is the point here.
+- **Two inputs** (Agreed: Brylie, 2026-12-24). No library patch or help example joined more than two. To join more gates, chain modules, with `invert` only on the last.
+- **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* one input alone must work, for Not. `PortIo::is_connected` reports cables only, which is the point here.
 - With no connected input, the result before `invert` is low.
-- Xor of more than two inputs is true when an odd number are high.
-- **Not** is one connected input with `invert` on, in Or. Nand, Nor, and Xnor are the three ops with `invert` on.
+- **One input alone** is that input, in every mode: And, Or, and Xor of one gate are the gate. **Not** is one connected input with `invert` on. Nand, Nor, and Xnor are the three ops with `invert` on.
+- **Lamps.** The `inputs` display lights the cell of each connected input that was high at any frame since the last read; an input with no cable never lights, and its cell has no slot. The `out` display lights Out's lamp the same way.
 
 ### Memory `core.logic.memory`
 
@@ -403,6 +407,9 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 - [ ] Phase Wrap and Fold give the values in the rules for −0.25, 0, 0.25, 1, 1.25, and 2, and 0 for NaN and infinity.
 - [ ] Compare hysteresis does not chatter on a signal with noise smaller than the band. Logic ignores unconnected inputs. Memory edges land on the same frame at block sizes 1, 77, and 512, and reset wins a tie.
 - [x] Compare's Equal, Window, Rises, and Falls each follow a modulated `mode`; Rises and Falls fire once per crossing of a noisy ramp, at `b`; a mode switch with steady inputs and the first frame after a reset fire nothing; Equal holds a Counter's step 0.7 equal to a typed 0.7. Tests: `compare_follows_a_modulated_mode_to_equal`, `..._to_window`, `..._to_rises_and_falls`, `rises_and_falls_fire_once_per_noisy_crossing_at_b`, `a_mode_switch_with_steady_inputs_fires_nothing`, `the_first_frame_after_a_reset_fires_nothing`, `equal_holds_a_counters_step_equal_to_a_typed_value`; references `compare_window`, `compare_rises`, `compare_falls` at block sizes 1, 77, and 512.
+- [x] Compare's `threshold`: with nothing in `b`, each of the six modes compares `a` with `threshold`, at −0.5, 0, and 0.5; with a cable in `b`, the level is `b` plus `threshold`; a modulated `threshold` gives the same output at block sizes 1, 77, and 512. Tests: `compare_threshold::with_no_cable_each_mode_compares_a_with_threshold`, `with_a_cable_the_level_is_b_plus_threshold`, `threshold_is_read_each_frame`, `a_modulated_threshold_moves_the_level`.
+- [x] With `threshold` at 0.5 and `a` steady at 0.3, plugging a constant 0.6 into `b`, or pulling it, keeps Above low through the 5 ms fade, and Rises and Falls never fire, at block sizes 1, 77, and 512. Test: `compare_threshold::plugging_or_pulling_b_fires_nothing`.
+- [x] At `threshold` 0, every Compare test and the references `compare_window`, `compare_rises`, and `compare_falls` are unchanged. Tests: the Compare tests in `modulated_choices` and `reference/logic_set`, unedited, and the three references, whose files this change does not touch.
 - [x] Remap maps its defaults from −1 to 1 onto 0 to 1; crossed ends invert; a zero-width input range gives `out_low`; a smoothed `in_low` sliding across `in_high`, and a width too small for a normal `f32`, give only finite output from a finite input; a non-finite input follows the rules above. Tests: `the_defaults_turn_bipolar_into_unipolar`, `crossed_ends_invert`, `a_zero_width_input_range_gives_out_low`, `in_low_sliding_across_in_high_gives_only_finite_output`, `a_subnormal_width_gives_only_finite_values`, `an_overflow_holds_at_the_largest_finite_value`, `a_non_finite_input_follows_ieee_rules`; reference `remap`.
 - [x] Stereo Mixer: a mono input at the centre is −3 dB on each side and all on one side at each end, with its power held; a stereo input passes at unity at the centre and loses only its far side; levels, mutes, and the sum match the Mixer; the output is the same at block sizes 1, 77, and 512; a change of width glides with the cable fade on both sides, and a patch that opens on a stereo cable starts as a balance; a pan move glides over 5 ms from its frame with the power held on every frame; "L 40" and "Left 40" both type in; a screen reader names the controls "Pan 1" and "Mute 1". Tests: `stereo_mixer::a_mono_input_is_panned_with_the_constant_power_law`, `a_stereo_input_is_balanced`, `levels_mutes_and_the_sum_match_the_mixer`, `block_sizes_give_the_same_output`, `a_change_of_width_glides_over_the_cable_fade`, `a_pan_types_in_as_a_letter_or_a_word`, `live_changes::a_pan_glides_from_its_frame_at_constant_power`, `a11y::tests::the_stereo_mixers_pans_and_mutes_name_their_strip`; reference `stereo_mixer`.
 - [x] Mixer solo: for each of the 16 mute and solo states of two strips the output matches the rule, and each is the same at block sizes 1, 77, and 512; a solo fades over 5 ms as a mute does; the Stereo Mixer solos on both sides. Tests: `mixer_solo::each_of_the_16_states_matches_the_rule`, `each_state_is_the_same_at_every_block_size`, `a_solo_fades_like_a_mute`, `the_stereo_mixer_solos_on_both_sides`, `mute_wins_and_solo_silences_the_rest`; reference `mixer_solo`.
@@ -433,4 +440,4 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 ## Open points
 
 - The Envelope `curve` and the new decay shape change how `adsr` sounds. Review the reference renders by ear in the pull request that builds it.
-- Four inputs for Mixer and Logic is a tile-size choice. If four proves too few, add a second module rather than a variable port count (ports are static).
+- Four inputs for Mixer is a tile-size choice. If four proves too few, add a second module rather than a variable port count (ports are static).

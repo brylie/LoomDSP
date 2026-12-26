@@ -1,6 +1,6 @@
 use super::*;
-use kudelma_core::param;
-use kudelma_modules::logic::{FROM_BITS, STATE_MACHINE, STEP_SELECT, TO_BITS};
+use kudelma_core::{output, param};
+use kudelma_modules::logic::{FROM_BITS, LOGIC, STATE_MACHINE, STEP_SELECT, TO_BITS};
 use kudelma_modules::note::NOTE_VALUES;
 use kudelma_modules::route::{DISTRIBUTOR, SELECTOR};
 
@@ -77,7 +77,7 @@ fn the_cells_follow_the_count_and_the_rows_do_not() {
         let c = &mut app.session.controller;
         c.set(id, param!(STEP_SELECT, "steps"), steps).unwrap();
         let node = app.session.controller.graph().node(id).unwrap();
-        let FacePicture::Lamps(picture) = value(&STEP_SELECT, face, node).picture else {
+        let FacePicture::Lamps(picture) = value(&STEP_SELECT, face, node, &|_| true).picture else {
             panic!("a lamp picture");
         };
         assert_eq!(picture.cells, steps as usize);
@@ -133,7 +133,7 @@ fn the_still_words_name_the_mode_and_the_count() {
     let (app, id, _) = with_face(&SELECTOR);
     let node = app.session.controller.graph().node(id).unwrap();
     let face = SELECTOR.face().unwrap().1;
-    let value = value(&SELECTOR, face, node);
+    let value = value(&SELECTOR, face, node, &|_| true);
     assert_eq!(value.line, "Selector lamp column, Step mode. 4 inputs.");
 }
 
@@ -165,7 +165,7 @@ fn a_high_bit_past_the_count_still_lights() {
     c.set(id, param!(TO_BITS, "bits"), 3.0).unwrap();
     let node = app.session.controller.graph().node(id).unwrap();
     let face = TO_BITS.face().unwrap().1;
-    let FacePicture::Lamps(picture) = value(&TO_BITS, face, node).picture else {
+    let FacePicture::Lamps(picture) = value(&TO_BITS, face, node, &|_| true).picture else {
         panic!("a lamp picture");
     };
     assert_eq!((picture.cells, picture.rows), (3, 8));
@@ -201,7 +201,7 @@ fn the_key_column_has_twelve_keys_and_no_count() {
     let (app, id, _) = with_face(&NOTE_VALUES);
     let node = app.session.controller.graph().node(id).unwrap();
     let face = NOTE_VALUES.face().unwrap().1;
-    let value = value(&NOTE_VALUES, face, node);
+    let value = value(&NOTE_VALUES, face, node, &|_| true);
     let FacePicture::Lamps(picture) = value.picture else {
         panic!("a lamp picture");
     };
@@ -237,7 +237,7 @@ fn bits_to_number_stands_beside_its_inputs() {
     assert!(!draw.outputs);
     let node = app.session.controller.graph().node(id).unwrap();
     assert_eq!(
-        value(&FROM_BITS, face, node).line,
+        value(&FROM_BITS, face, node, &|_| true).line,
         "Bits to Number lamp column. 8 bits."
     );
     let (_, words) = live_and_words(&app, id, widget, &[5.0]);
@@ -252,7 +252,7 @@ fn state_machine_lights_its_state() {
     let node = app.session.controller.graph().node(id).unwrap();
     let face = STATE_MACHINE.face().unwrap().1;
     assert_eq!(
-        value(&STATE_MACHINE, face, node).line,
+        value(&STATE_MACHINE, face, node, &|_| true).line,
         "State Machine lamp column. 4 states."
     );
     let (live, words) = live_and_words(&app, id, widget, &[2.0]);
@@ -325,4 +325,223 @@ fn with_reduced_motion_the_lamps_step_every_250_ms() {
     for ms in reduced.iter().skip(1) {
         assert!(ms % 250 < 33, "only at a step, at {ms} ms: {reduced:?}");
     }
+}
+
+/// Logic's cells take each gate's own light: one at full while its gate is
+/// high, one part lit while it fades. The words name only the gates high
+/// now (module-faces.md, The lamp column, A gate mask).
+#[test]
+fn logic_lights_each_gate_and_names_only_the_high_ones() {
+    let (app, id, widget) = with_face(&LOGIC);
+    let read = |a: f32, b: f32| {
+        let node = app.session.controller.graph().node(id).unwrap();
+        let face = node.descriptor.panel.widgets[widget].face_spec().unwrap();
+        let mut readings = FaceReadings::default();
+        readings.reads.insert((id.0, widget, GATE_READS), a);
+        readings.reads.insert((id.0, widget, GATE_READS + 1), b);
+        let live = live(id, widget, face, node, &readings);
+        let words = live_words(node.descriptor, face, &live);
+        (live.fills.iter().take(2).copied().collect::<Vec<_>>(), words)
+    };
+    assert_eq!(read(1.0, 1.0), (vec![1.0, 1.0], "A and B high.".to_string()));
+    assert_eq!(read(0.0, 1.0), (vec![0.0, 1.0], "B high.".to_string()));
+    // A fades after it falls: lit in part, and not named.
+    assert_eq!(read(0.5, 0.0), (vec![0.5, 0.0], "No input high.".to_string()));
+}
+
+/// Voice Split's lamps carry the number of the voice on each output, for every
+/// First and every cable, and an output past the last voice carries none
+/// (module-faces.md, Voice numbers in the lamps).
+#[test]
+fn voice_splits_lamps_number_the_voices() {
+    use kudelma_modules::voice::SPLIT;
+    let (app, id, widget) = with_face(&SPLIT);
+    for voices in [1, 4, 8, 16_u8] {
+        for first in 1..=16_u8 {
+            let (live, _) = live_and_words(&app, id, widget, &[f32::from(first), f32::from(voices)]);
+            for output in 0..8_u8 {
+                let voice = first + output;
+                let want = if voice <= voices { voice } else { 0 };
+                let cell = usize::from(output);
+                assert_eq!(live.numbers[cell], want, "First {first} of {voices}, output {output}");
+                assert_eq!(live.fills[cell] > 0.0, want > 0);
+            }
+        }
+    }
+}
+
+/// What Voice Split's lamps say for several outputs, for two, for one, and for
+/// none, and for one voice.
+#[test]
+fn voice_splits_lamps_say_which_output_carries_what() {
+    use kudelma_modules::voice::SPLIT;
+    let (app, id, widget) = with_face(&SPLIT);
+    for (first, voices, want) in [
+        (3.0, 6.0, "6 voices in. Outputs 1 to 4 carry voices 3 to 6."),
+        (3.0, 4.0, "4 voices in. Outputs 1 and 2 carry voices 3 and 4."),
+        (4.0, 4.0, "4 voices in. Output 1 carries voice 4."),
+        (5.0, 4.0, "4 voices in. No output carries a voice."),
+        (1.0, 1.0, "1 voice in. Output 1 carries voice 1."),
+    ] {
+        assert_eq!(live_and_words(&app, id, widget, &[first, voices]).1, want);
+    }
+    let node = app.session.controller.graph().node(id).unwrap();
+    let face = SPLIT.face().unwrap().1;
+    assert_eq!(value(&SPLIT, face, node, &|_| true).line, "Voice Split lamp column.");
+}
+
+/// The numbers follow the cable's voices and an assignment on First, from the
+/// engine to the tile.
+#[test]
+fn voice_splits_lamps_follow_the_cable_and_first() {
+    use kudelma_core::{input, output};
+    use kudelma_modules::level::CONSTANT;
+    use kudelma_modules::voice::{ASSIGN, SPLIT};
+    let (mut app, id, widget) = with_face(&SPLIT);
+    let source = app.session.controller.add_module(&ASSIGN).unwrap();
+    let controller = &mut app.session.controller;
+    controller.set(source, param!(ASSIGN, "voices"), 4.0).unwrap();
+    controller
+        .connect_ports(source, output!(ASSIGN, "gate"), id, input!(SPLIT, "in"))
+        .unwrap();
+    controller.set(id, param!(SPLIT, "first"), 3.0).unwrap();
+    app.commit();
+    let _ = app.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(
+        vec![id.0],
+    )));
+    let said = |app: &mut crate::App| {
+        app.process(9_600);
+        let read = app.watched_lights().expect("the face reads its displays").read();
+        let _ = app.send(crate::Message::Lights(read));
+        app.session
+            .values
+            .face_text(id.0, widget)
+            .unwrap_or_default()
+            .to_string()
+    };
+    let words = said(&mut app);
+    assert!(
+        words.contains("4 voices in. Outputs 1 and 2 carry voices 3 and 4."),
+        "{words}"
+    );
+    app.session
+        .controller
+        .set(source, param!(ASSIGN, "voices"), 8.0)
+        .unwrap();
+    app.commit();
+    let words = said(&mut app);
+    assert!(
+        words.contains("8 voices in. Outputs 1 to 6 carry voices 3 to 8."),
+        "{words}"
+    );
+    // An assignment that adds 2 of First's 15 steps.
+    let controller = &mut app.session.controller;
+    let level = controller.add_module(&CONSTANT).unwrap();
+    controller.set(level, param!(CONSTANT, "level"), 1.0).unwrap();
+    controller
+        .assign(level, output!(CONSTANT, "out"), id, param!(SPLIT, "first"), 2.0 / 15.0)
+        .unwrap();
+    app.commit();
+    let words = said(&mut app);
+    assert!(
+        words.contains("8 voices in. Outputs 1 to 4 carry voices 5 to 8."),
+        "{words}"
+    );
+}
+
+/// The ports past the set count are not in use, and the words name the count
+/// as the player set it. The ports in the count, and every port outside the
+/// column, have no words (module-faces.md, Past the count).
+#[test]
+fn a_port_past_the_count_says_that_it_is_not_in_use() {
+    for (descriptor, outputs, count, words) in [
+        (&SELECTOR, false, param!(SELECTOR, "count"), "Not in use: Count is 3"),
+        (
+            &DISTRIBUTOR,
+            true,
+            param!(DISTRIBUTOR, "count"),
+            "Not in use: Count is 3",
+        ),
+        (
+            &STATE_MACHINE,
+            true,
+            param!(STATE_MACHINE, "states"),
+            "Not in use: States is 3. Stays low",
+        ),
+    ] {
+        let (mut app, id, _) = with_face(descriptor);
+        app.session.controller.set(id, count, 3.0).unwrap();
+        app.commit();
+        let graph = app.session.controller.graph();
+        let view = app.session.scene.module(id.0).unwrap();
+        for (output, ports, of) in [
+            (false, &view.inputs, descriptor.inputs.len()),
+            (true, &view.outputs, descriptor.outputs.len()),
+        ] {
+            assert_eq!(ports.len(), of);
+            for (index, port) in ports.iter().enumerate() {
+                let unused = output == outputs && (3..8).contains(&index);
+                let said = port_use(graph, id, output, index).map(|port_use| port_use.words);
+                assert_eq!(said.as_deref(), unused.then_some(words), "{descriptor} {}", port.label);
+                assert_eq!(port.unused, unused, "{descriptor} {}", port.label);
+                let hover = port.hover.connection.as_deref().unwrap();
+                assert_eq!(hover.ends_with(&format!(". {words}.")), unused, "{hover}");
+            }
+        }
+    }
+}
+
+/// The marks follow the count at once, however it is set.
+#[test]
+fn a_new_count_marks_other_ports() {
+    let (mut app, id, _) = with_face(&SELECTOR);
+    app.commit();
+    let unused = |app: &crate::App| {
+        let view = app.session.scene.module(id.0).unwrap();
+        view.inputs.iter().filter(|port| port.unused).count()
+    };
+    assert_eq!(unused(&app), 4, "Count starts at 4");
+    let count = kudelma_core::param_index!(SELECTOR, "count");
+    app.edit(|app| app.set_param(id.0, count, 6.0));
+    app.refresh_values();
+    assert_eq!(unused(&app), 2);
+    app.undo();
+    app.refresh_values();
+    assert_eq!(unused(&app), 4);
+}
+
+/// While an assignment that is on moves the count, a port past the set one
+/// may be in use, so none is marked. Each port that a lower count leaves out
+/// says when it is in use. Turned off, the assignment moves nothing, and the
+/// marks are back.
+#[test]
+fn a_moved_count_calls_no_port_unused() {
+    let (mut app, id, _) = with_face(&SELECTOR);
+    let lfo = app.session.controller.add_module(&kudelma_modules::lfo::LFO).unwrap();
+    let assigned = app
+        .session
+        .controller
+        .assign(
+            lfo,
+            output!(kudelma_modules::lfo::LFO, "out"),
+            id,
+            param!(SELECTOR, "count"),
+            0.5,
+        )
+        .unwrap();
+    app.commit();
+    let marks = |app: &crate::App| {
+        let view = app.session.scene.module(id.0).unwrap();
+        let graph = app.session.controller.graph();
+        let words = [1, 4, 7].map(|port| port_use(graph, id, false, port).map(|port_use| port_use.words));
+        (view.inputs.iter().filter(|port| port.unused).count(), words)
+    };
+    let says = |words: [&str; 2]| [None, Some(words[0].to_string()), Some(words[1].to_string())];
+    assert_eq!(
+        marks(&app),
+        (0, says(["In use while Count is 5 or more", "In use while Count is 8"]))
+    );
+    app.session.controller.set_assignment_enabled(assigned, false).unwrap();
+    app.commit();
+    assert_eq!(marks(&app), (4, says(["Not in use: Count is 4"; 2])));
 }

@@ -125,6 +125,20 @@ pub fn note_text_in(pitch: f32, names: &[&str; 12]) -> String {
     }
 }
 
+/// [`note_text`], with the cents left out up to 5 cents from the note: "G4"
+/// at 4 cents above it, "G4 +12¢" at 12. For a note of a tuning, where so
+/// small a difference says nothing about which note plays.
+pub fn near_note_text(pitch: f32) -> String {
+    const CENTS_SHOWN: f64 = 5.0;
+    let cents = (f64::from(pitch) * 12_000.0).round();
+    let nearest = (cents / 100.0).round() * 100.0;
+    if (cents - nearest).abs() > CENTS_SHOWN {
+        note_text(pitch)
+    } else {
+        note_text((nearest / 12_000.0) as f32)
+    }
+}
+
 /// A typed note name as semitones from middle C: "C4" is 0, "e4" is 4,
 /// "C#3" and "Db3" are -11. A sharp is `#` or `♯`, a flat `b` or `♭`, and
 /// the octave may be below 0, as "C-1". `None` for anything else.

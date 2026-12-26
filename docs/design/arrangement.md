@@ -178,9 +178,9 @@ A built-in abstraction that fades a signal, usually the whole patch before Audio
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Fade button | `core.control.button` | Momentary | gate into Cue or press `in2` |
-| Cue or press | `core.logic.logic` | Or | Patch input `cue` into `in1`; out into Faded out `a` |
-| Faded out | `core.logic.memory` | Toggle | out into Faded in `in1` |
+| Fade button | `core.control.button` | Momentary | gate into Cue or press `b` |
+| Cue or press | `core.logic.logic` | Or | Patch input `cue` into `a`; out into Faded out `a` |
+| Faded out | `core.logic.memory` | Toggle | out into Faded in `a` |
 | Faded in | `core.logic.logic` | Or, Invert on | out into Fade level `gate` |
 | Fade level | `core.mod.envelope` | AR, attack 4 s, release 8 s | into Fader `level` and Sounding `a` |
 | Fader | `core.level.amplifier` | Exponential | Patch input `in` into `in`; out into Patch output `out` |

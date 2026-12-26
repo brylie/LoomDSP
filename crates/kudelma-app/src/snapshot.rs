@@ -693,6 +693,7 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             | TextKind::Option(..)
             | TextKind::Value(..)
             | TextKind::Status(..)
+            | TextKind::Line(..)
             | TextKind::LaneNumber(..)
             | TextKind::Joiner(..) => None,
         };

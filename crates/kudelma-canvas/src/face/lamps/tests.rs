@@ -51,6 +51,8 @@ fn each_cell_is_centred_on_its_row() {
         rows: 8,
         cells: 8,
         keys: false,
+        bare: 0,
+        voices: false,
     };
     let cells = cells(&layout(8), &picture, &DARK);
     assert_eq!(cells.len(), 8);
@@ -76,6 +78,8 @@ fn no_cell_past_the_count() {
             rows: 8,
             cells: 8,
             keys: false,
+            bare: 0,
+            voices: false,
         },
         &DARK,
     );
@@ -85,6 +89,8 @@ fn no_cell_past_the_count() {
             rows: 8,
             cells: 4,
             keys: false,
+            bare: 0,
+            voices: false,
         },
         &DARK,
     );
@@ -102,6 +108,8 @@ fn the_still_picture_is_one_slot_per_cell() {
             rows: 8,
             cells: 3,
             keys: false,
+            bare: 0,
+            voices: false,
         },
         &DARK,
         &mut shapes,
@@ -117,6 +125,8 @@ fn lit_cells_fill_in_the_light_colour() {
         rows: 8,
         cells: 4,
         keys: false,
+        bare: 0,
+        voices: false,
     };
     let mut live = LampsLive::default();
     live.fills[1] = 1.0;
@@ -143,6 +153,8 @@ fn a_fill_past_the_count_draws_its_cell_in_its_row() {
             rows: 8,
             cells: 4,
             keys: false,
+            bare: 0,
+            voices: false,
         },
         &live,
     );
@@ -152,6 +164,8 @@ fn a_fill_past_the_count_draws_its_cell_in_its_row() {
             rows: 8,
             cells: 8,
             keys: false,
+            bare: 0,
+            voices: false,
         },
         &DARK,
     );
@@ -165,6 +179,8 @@ fn a_fill_past_the_count_draws_its_cell_in_its_row() {
             rows: 8,
             cells: 4,
             keys: false,
+            bare: 0,
+            voices: false,
         },
         &DARK,
         &mut slots,
@@ -182,6 +198,8 @@ const KEYS: LampPicture = LampPicture {
     rows: 12,
     cells: 12,
     keys: true,
+    bare: 0,
+    voices: false,
 };
 
 /// A key is `faces.keys.width` wide and a cell high, centred on its row,
@@ -245,6 +263,8 @@ fn square_cells_have_no_names() {
         rows: 8,
         cells: 8,
         keys: false,
+        bare: 0,
+        voices: false,
     };
     assert!(key_names(&layout(8), &picture, None, &DARK).is_empty());
 }
@@ -267,4 +287,42 @@ fn a_port_lamp_is_a_slot_and_its_fill() {
         lit[1].rect(),
         [middle.x - cell / 2.0, middle.y - cell / 2.0, cell, cell]
     );
+}
+
+/// A cell that carries a voice is filled in a held voice's colour and holds
+/// the voice's number, dark on it. The others stay slots with no number, and a
+/// column of lights has none (module-faces.md, Voice numbers in the lamps).
+#[test]
+fn a_cell_with_a_voice_shows_its_number() {
+    let picture = LampPicture {
+        rows: 8,
+        cells: 8,
+        keys: false,
+        bare: 0,
+        voices: true,
+    };
+    let mut live = LampsLive::default();
+    for (cell, voice) in [(0, 3), (1, 14)] {
+        live.fills[cell] = 1.0;
+        live.numbers[cell] = voice;
+    }
+    let shapes = marks_of(&picture, &live);
+    assert_eq!(shapes.len(), 2);
+    assert!(shapes.iter().all(|shape| shape.fill() == packed(DARK.roles.gate)));
+    let cells = cells(&layout(8), &picture, &DARK);
+    let text = DARK.faces.voices.text;
+    assert_eq!(
+        voice_numbers(&layout(8), &picture, Some(&live), &DARK),
+        [
+            ("3".to_string(), cells[0].center(), text),
+            ("14".to_string(), cells[1].center(), text)
+        ]
+    );
+    let size = crate::tile_text::LABEL_SIZE;
+    assert!(crate::text_width("16", size) <= DARK.faces.lamp.cell, "two digits fit");
+    let lights = LampPicture {
+        voices: false,
+        ..picture
+    };
+    assert!(voice_numbers(&layout(8), &lights, Some(&live), &DARK).is_empty());
 }

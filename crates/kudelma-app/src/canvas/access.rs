@@ -808,16 +808,7 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
                 None => access,
             }
         }
-        // A readout's text is its value, and it has no label of its own: an
-        // adapter gives a label node's label in place of its value
-        // (`accesskit_macos` 0.27.2, `label_is_exposed_in_value`), so the
-        // value says both, as "Cents: 12.5 cents" (rule 17).
-        // Its status line follows, so both are heard: "Name: drums. No
-        // Send with this name" (panel-widgets.md, Readout).
-        WidgetViewKind::Readout { .. } if !widget.status.is_empty() => {
-            return Access::label(format!("{}: {}. {}", detail.name, widget.text, widget.status));
-        }
-        WidgetViewKind::Readout { .. } => return Access::label(format!("{}: {}", detail.name, widget.text)),
+        WidgetViewKind::Readout { .. } => return Access::label(readout::words(widget, &detail.name)),
         // A ring is a picture of its cycle, whose value says the step out
         // of the length: "step 5 of 12" (panel-widgets.md, Ring).
         WidgetViewKind::Ring { .. } => {
@@ -1686,7 +1677,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
                 .map_or(detail.name.clone(), |spec| spec.label.to_string());
             let access = slider(name, &detail.kind, detail.main.as_ref(), widget.position);
             match &detail.main {
-                Some(spec) => access.description(crate::param::format(spec, spec.denormalize(widget.position))),
+                Some(spec) => access.description(crate::param::words(spec, spec.denormalize(widget.position))),
                 None => access,
             }
         }
@@ -1772,6 +1763,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
 mod axis;
 mod crossings;
 mod level;
+mod readout;
 
 #[cfg(test)]
 mod tests;

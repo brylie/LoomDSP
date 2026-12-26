@@ -97,6 +97,11 @@ pub enum PathLook {
     /// What the input is measured against, or a range's end: dashed in the
     /// Modulation tint (G24).
     Threshold,
+    /// A level that is only its set value, as Compare's Threshold with no
+    /// cable in B: a solid thin line in the dim text colour. It is not
+    /// dashed, as dashes are for live values, and not orange, as it has no
+    /// handle.
+    SetLevel,
     /// A band's edge: a thinner, shorter dash in the tint.
     Edge,
     /// A window or a hold zone, filled in the tint.

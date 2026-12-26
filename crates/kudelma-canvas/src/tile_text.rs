@@ -60,6 +60,10 @@ pub enum TextKind {
     /// The status line under the readout at this widget index. Its text
     /// lives in the panel values, as a box's does.
     Status(usize),
+    /// A line, from 0, in the well of the readout at this widget index. Its
+    /// text lives in the panel values, as a box's does (panel-widgets.md,
+    /// Lines in a well).
+    Line(usize, usize),
     /// The mark between the joined box at this widget index and the box
     /// to its right, such as "/" in "4 / 4" (panel-widgets.md, Joined
     /// boxes).
@@ -351,17 +355,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 width,
             });
         }
-        if let WidgetViewKind::Readout { status: true, .. } = widget.kind {
-            // The status line, centred in the row under the box.
-            f(TextItem {
-                kind: TextKind::Status(index),
-                content: Cow::Borrowed(VALUE_STAND_IN),
-                anchor: Point::new(rect.center_x(), rect.y + rect.height - GRID * 0.5),
-                align: Align::Center,
-                size: LABEL_SIZE,
-                width: rect.width,
-            });
-        }
+        readout_texts(index, widget, rect, style, &mut f);
         if let WidgetViewKind::Grid(view) = &widget.kind {
             // Each lane's name, in the column left of its cells or in the
             // middle of its rings, cut with "…" to fit: the app gives the
@@ -601,6 +595,43 @@ fn room_in_ring(inner: Rect, radius: f32, (top, bottom): (f32, f32)) -> f32 {
     inner.width - 2.0 * corner
 }
 
+/// The texts of a readout besides its value: its lines, a row each, in the
+/// middle of their well, and its status line, centred in the row under its box
+/// (panel-widgets.md, Readout). No other widget has any.
+fn readout_texts<'a>(
+    index: usize,
+    widget: &crate::WidgetView,
+    rect: Rect,
+    style: &Style,
+    f: &mut impl FnMut(TextItem<'a>),
+) {
+    let WidgetViewKind::Readout { lines, status, .. } = widget.kind else {
+        return;
+    };
+    let pad = style.faces.well.padding;
+    let top = rect.center_y() - f32::from(lines) * 0.5 * GRID;
+    for line in 0..usize::from(lines) {
+        f(TextItem {
+            kind: TextKind::Line(index, line),
+            content: Cow::Borrowed(VALUE_STAND_IN),
+            anchor: Point::new(rect.x + pad, top + (line as f32 + 0.5) * GRID),
+            align: Align::Left,
+            size: READOUT_SIZE,
+            width: rect.width - 2.0 * pad,
+        });
+    }
+    if status {
+        f(TextItem {
+            kind: TextKind::Status(index),
+            content: Cow::Borrowed(VALUE_STAND_IN),
+            anchor: Point::new(rect.center_x(), rect.y + rect.height - GRID * 0.5),
+            align: Align::Center,
+            size: LABEL_SIZE,
+            width: rect.width,
+        });
+    }
+}
+
 /// The room a choice's icon takes before its word in a select list: the icon,
 /// `icons.row` across, and the header's gap.
 pub(crate) fn list_icon_room(style: &Style) -> f32 {
@@ -649,6 +680,8 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
                 box_rect.width - controls.box_text.iter().sum::<f32>() - wider - icon,
             ))
         }
+        // Its lines have places of their own.
+        WidgetViewKind::Readout { lines: 1.., .. } => None,
         WidgetViewKind::Readout { status, .. } => {
             let box_rect = readout_box(rect, *status, style);
             let at = box_rect.center();
@@ -780,6 +813,7 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } | WidgetViewKind::Number { .. } => {
                 control_box(rect, widget.kind.name_side(), style)
             }
+            WidgetViewKind::Readout { lines: 1.., .. } => rect,
             WidgetViewKind::Readout { status, .. } => readout_box(rect, *status, style),
             _ => rect,
         };
@@ -829,8 +863,8 @@ const EVEN_SHIFT: f32 = DARK.chrome.space.tight;
 fn unnamed(widget: &crate::WidgetView, rect: Rect) -> bool {
     match widget.kind {
         WidgetViewKind::Shape { .. } | WidgetViewKind::Curve(_) | WidgetViewKind::XyPad { .. } => true,
-        // Its own text says what it is, and its status line what it lacks.
-        WidgetViewKind::Readout { status: true, .. } => true,
+        // Its own lines of text say what it is.
+        WidgetViewKind::Readout { lines: 1.., .. } => true,
         WidgetViewKind::Number { .. }
         | WidgetViewKind::Select { .. }
         | WidgetViewKind::TwoWay { .. }

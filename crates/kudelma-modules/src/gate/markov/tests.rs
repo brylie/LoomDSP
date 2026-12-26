@@ -318,7 +318,10 @@ fn the_readout_says_what_it_plays() {
         "Hymn, minor · degree 1, A3 · learned 12 moves, not saved"
     );
     assert_eq!(read(&[0.0, 0.0, 1.0, 3.0], 4.0), "Even · 1 learned move set aside");
-    assert_eq!(note_name(cents(712.0)), "G4 +12¢");
+    assert_eq!(
+        read(&[5.0, cents(688.0), 0.0, 1.0], 0.0),
+        "Folk, major · degree 5, G4 \u{2212}12¢"
+    );
 }
 
 /// One frame at a time plays the same as one block.

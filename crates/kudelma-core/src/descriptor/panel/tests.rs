@@ -1111,6 +1111,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             empty: None,
             status: None,
             strip: false,
+            lines: 0,
         },
         WidgetKind::Meter,
         WidgetKind::Scope,
@@ -1552,6 +1553,7 @@ fn a_joined_box_needs_its_partner_beside_it() {
     }
 }
 
+mod band_reads;
 mod line_faces;
 mod shared_axis;
 mod taps_faces;

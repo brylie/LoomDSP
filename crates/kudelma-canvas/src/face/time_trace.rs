@@ -24,7 +24,7 @@ fn crowds(edge: &crate::trace::TracePath, paths: &[crate::trace::TracePath], hei
     };
     paths
         .iter()
-        .filter(|path| path.look == PathLook::Threshold)
+        .filter(|path| matches!(path.look, PathLook::Threshold | PathLook::SetLevel))
         .flat_map(|path| path.points.iter().filter(|p| (p[0] - x).abs() < 1e-6))
         .any(|p| (p[1] - y).abs() * height * 0.5 < clear)
 }
@@ -73,7 +73,7 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
         PathLook::Faint(_) => 4,
         PathLook::Edge => 5,
         PathLook::Bright(_) => 6,
-        PathLook::Threshold => 7,
+        PathLook::Threshold | PathLook::SetLevel => 7,
     };
     let mut paths: Vec<_> = trace.paths.iter().collect();
     paths.sort_by_key(|path| order(&path.look));
@@ -145,6 +145,9 @@ pub fn geometry(area: Rect, trace: &Trace, style: &Style, segments: &mut Vec<Seg
                         .into_iter()
                         .map(|(a, b)| Segment::with_width(a, b, tint, plot, width, min_px)),
                 );
+            }
+            PathLook::SetLevel => {
+                segments.extend(line(&path.points, &at, style.surfaces.text_dim, plot, t.input, min_px));
             }
             PathLook::Faint(signal) => {
                 segments.extend(line(

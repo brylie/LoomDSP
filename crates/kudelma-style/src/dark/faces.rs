@@ -1,9 +1,9 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceHandle, FaceKeys, FaceLamp,
-    FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceRing, FaceState, FaceTaps, FaceTrace, FaceWell,
-    Faces,
+    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
+    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FaceRing, FaceState,
+    FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -165,6 +165,39 @@ pub(crate) const FACES: Faces = Faces {
         ring_clear: 2.0,
     },
     lamp: FaceLamp { cell: 20.0 },
+    // The idle path is a knob's track grey, `surfaces.tile_edge`: 3.3:1 on
+    // the tile, so the two ways read before any event (WCAG 2.2, SC 1.4.11).
+    fork: FaceFork {
+        line: 3.0,
+        idle: hex(0x777D88),
+    },
+    // Two rows of 28 less a 6 gap between cells (module designer, Chord
+    // Parts, 2026-12-25).
+    parts: FaceParts {
+        width: 44.0,
+        height: 50.0,
+    },
+    voices: FaceVoices {
+        cell: 20.0,
+        gap: 4.0,
+        row_gap: 8.0,
+        edge: 1.5,
+        bar: 3.0,
+        bar_gap: 1.5,
+        ring: 2.0,
+        pad: 6.0,
+        text: hex(0x15171B),
+    },
+    fan: FaceFan {
+        level: 0.62,
+        line: 2.0,
+        zero: 14.0,
+        tick: 18.0,
+        band: 6.0,
+        dot: 10.0,
+        edge: 1.0,
+        apart: 12.0,
+    },
     // The natural is the tile mixed 30% toward text: lit against it is
     // 3.4:1, it against the sharp 3.2:1, and light text on it 4.8:1.
     keys: FaceKeys {
@@ -215,6 +248,8 @@ pub(crate) const FACES: Faces = Faces {
         waveform: [165.0, 60.0],
         notes: [165.0, 60.0],
         bar: [120.0, 64.0],
+        voices: [200.0, 98.0],
+        fan: [200.0, 98.0],
         time_trace: [165.0, 75.0],
         time_trace_lane: [165.0, 90.0],
         state_space: 96.0,

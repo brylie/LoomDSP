@@ -31,7 +31,9 @@ pub(crate) fn partners(copies: &[(u32, u32)], slot: usize) -> impl Iterator<Item
 ///   panel (`docs/design/panels.md`). It keeps running
 ///   unconnected, so its lights tell the truth. MIDI Note is one, so it
 ///   follows every note on and off even with no cable, and a cable added
-///   later never finds a stuck note.
+///   later never finds a stuck note;
+/// - a module whose face draws its read-out (telemetry.md, Module
+///   read-outs), for the same reason.
 ///
 /// Walks backwards from the roots, so the cost is linear in modules and
 /// edges.
@@ -52,6 +54,7 @@ pub(super) fn reaches_a_root(
         matches!(descriptor.role, ModuleRole::AudioOutput)
             || shown(v)
             || !descriptor.displays.is_empty()
+            || descriptor.readout_words() > 0
             || descriptor
                 .panel
                 .widgets

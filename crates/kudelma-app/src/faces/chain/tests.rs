@@ -2,7 +2,8 @@
 
 use super::*;
 
-/// Notes are named by their nearest semitone, with cents only past 5.
+/// Notes are named by their nearest semitone, with cents only past 5, and
+/// with the true minus sign in the cents and in a low octave.
 #[test]
 fn notes_are_named_by_their_nearest_semitone() {
     assert_eq!(note_name(0), "C4");
@@ -10,7 +11,9 @@ fn notes_are_named_by_their_nearest_semitone() {
     assert_eq!(note_name(704), "G4");
     assert_eq!(note_name(712), "G4 +12¢");
     assert_eq!(note_name(-100), "B3");
-    assert_eq!(note_name(1250), "C#5 -50¢");
+    assert_eq!(note_name(1240), "C5 +40¢");
+    assert_eq!(note_name(1260), "C#5 \u{2212}40¢");
+    assert_eq!(note_name(-6000), "C\u{2212}1");
 }
 
 /// An empty register says so, and a module before its first step waits.

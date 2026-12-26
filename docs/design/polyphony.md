@@ -44,6 +44,7 @@ What the player sees.
 | Sets Voices from 8 to 4 while playing | Voices 1 to 4 keep sounding. Notes on voices 5 to 8 stop at the swap. |
 | Sets Voices to 1 | The module is a mono source again, with last-note priority, and the **Mode** control shows Legato and Retrigger instead of the stealing rules. |
 | Opens the inspector on a polyphonic module | The module has one set of controls, as a stereo module does. Displays and lights show voice 1. |
+| Looks at a Voice merge | A cell for each voice says which are held, and a bar under a cell says that Out carries it ([module faces](module-faces.md#the-voice-cells)). |
 
 ## Rules
 
@@ -75,7 +76,7 @@ What the player sees.
 
 8. **Widths are found with the stereo work queue, to a fixed point.** Start with every module at one voice, queue every module with a `Voices` or `FixedVoices` output, and apply rules 4 and 5 outward until nothing changes. A module's voice count only grows, so each module is queued at most 16 times in theory and once in practice. *Why:* [stereo](stereo.md), rule 8, for the same reason: inside a feedback loop the widths depend on each other.
 
-9. **Audio Out sums the voices** of a bundle on each side, before the output safety stage. Probes, scopes, meters, lights, displays, and modulation live values read voice 1, as they read stereo copy 0 ([stereo](stereo.md), rule 16). The one exception is a face that shows every voice: it watches one display value from each voice ([telemetry](telemetry.md#voice-values), Agreed, Brylie 2026-12-18). Hover text on a port names the width (`8 voices`, `8 voices, stereo`). *Why sum:* a chord played into the output should be a chord. The mean would make one note of eight 18 dB quiet. *Why voice 1:* the module has one panel, and voice 1 always exists.
+9. **Audio Out sums the voices** of a bundle on each side, before the output safety stage. Probes, scopes, meters, lights, displays, and modulation live values read voice 1, as they read stereo copy 0 ([stereo](stereo.md), rule 16). The one exception is a face that shows every voice. In a module with a copy for each voice, it watches one display value from each ([telemetry](telemetry.md#voice-values), Agreed, Brylie 2026-12-18). A module that sees every voice itself, such as Voice merge, reads them all out ([telemetry](telemetry.md#module-read-outs)). Hover text on a port names the width (`8 voices`, `8 voices, stereo`). *Why sum:* a chord played into the output should be a chord. The mean would make one note of eight 18 dB quiet. *Why voice 1:* the module has one panel, and voice 1 always exists.
 
 10. **Unit delays and inserted delays take the width of the cable they break,** with state per voice and side, carried across swaps by key, voice, and side ([stereo](stereo.md), rule 9).
 
@@ -331,7 +332,7 @@ The `hand_off` parameter, labelled **Hand-off**, is a choice of **Legato** (the 
 | Inputs | `in` (any type, `Channels::Voices`) |
 | Outputs | `out1` to `out8` (one voice each) |
 | Parameters | `first`: 1 to 16, default 1 |
-| Panel | `first` as a number. |
+| Panel | `first` as a number, and [its voices' numbers in lamps](module-faces.md#voice-numbers-in-the-lamps) beside the outputs. |
 
 - `out1` is voice `first`, `out2` is voice `first + 1`, and so on. An output past the bundle's last voice holds the input's default. *Why eight outputs:* a tile with sixteen ports is unusable; a second Split with `first` at 9 reaches the rest.
 - The catalogue's "copies one signal to every voice" needs no module (rule 6). "Sets a fixed value per voice" is Voice spread.
@@ -341,7 +342,8 @@ How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/
 - **Port types.** `in`: `SignalType::Audio`, `Channels::Voices`, default 0. `out1` to `out8`: `SignalType::Audio`, `Channels::PerChannel`, one voice each. Their stereo sides follow rule 5: a bundle-aware module's `PerChannel` outputs take their sides from its first `Voices` input, here `in`. So a stereo bundle gives stereo outputs, with no stereo copies. The module loops each output's sides over `output_width(OUT).sides`.
 - **`first`** is a whole-number parameter (`ParamSpec::integer`), 1 to 16, default 1. It does not shape the graph: the outputs are one voice each whatever it is set to. So it can be modulated, as other whole-number parameters can ([modulation](modulation.md), rule 5: the engine rounds after the clamp). The module reads it per frame with `Param::map_or`, so a modulated `first` moves the outputs on the sample, with no smoothing and no crossfade. A whole-number parameter reports no glide ([modulation](modulation.md), rule 9), so `param_glide` is the trait default. *Why it switches:* it picks which voices reach the outputs, a choice rather than a level.
 - **Each frame:** `outK` reads the zero-based voice `first - 1 + (K - 1)`, computed with saturating arithmetic (`saturating_sub`, `saturating_add`), so a bad value cannot wrap. Before any `voice_input` call, the module compares that voice with `input_width(IN).voices`. At or past it, the output writes the port's declared default, never a literal (ADR-0043), and `voice_input` is not called. *Why the check comes first:* `PortIo::voice_input` fans a one-voice cable out to every voice, as rule 6 does for copies, so calling it for voice 2 of a mono cable would return voice 1. With the check, a one-voice `in` is one voice: `out1` carries it when `first` is 1, and the other outputs hold the default. An unpatched `in` reads its port default, zeros, as one voice, so every output is 0. `first` at 2 on a mono cable gives the default on every output, and `first` at 16 on a 16-voice bundle gives voice 16 on `out1` and the default on `out2` to `out8`. *Why not feed every output:* a split's outputs name voices, and a mono cable has only voice 1.
-- No state, so `copy_state_from` and `reset` are the trait defaults.
+- It publishes the first voice it used on the last sample as the `first` display, and the number of voices on the cable into `in` as the `voices` display, for its face.
+- No state that the sound needs, so `copy_state_from` and `reset` are the trait defaults.
 
 ### Voice spread (MT-VOICE-03)
 
@@ -352,7 +354,7 @@ How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/
 | Inputs | `in` (any type, `PerChannel`, default 0) |
 | Outputs | `out` |
 | Parameters | `amount`: -10 to 10, default 0.0003. `mode`: Even, Series, Random (default). `drift`: 0 to 100%, default 30%. `seed` ([M2 modules](p2-modules.md), rule 1) |
-| Panel | A select list for `mode`, and knobs for `amount` and `drift`. `drift` is shown only in Random, and the row closes up without it. `seed` in the inspector only, shown only in Random. |
+| Panel | [The voice fan](module-faces.md#the-voice-fan), a select list for `mode`, and knobs for `amount` and `drift`. `drift` is shown only in Random, and the row closes up without it. `seed` in the inspector only, shown only in Random. |
 
 - The module runs once per voice (rule 4) and reads its voice `i`, from 1 to `V`, and the count `V` (rule 17).
 - **Even:** `out = in + amount × offset`, with offsets evenly spaced from -1 to 1 (voice 1 at -1, voice V at +1, one voice at 0 when V is odd). This is the stack's spread formula ([sub-patches](sub-patches.md#modes), TR-04). **Series:** `out = in + amount × (i - 1) / (V - 1)`, from 0 up to `amount`. **Random:** `out = in + amount × r_i`, where `r_i` is a draw from -1 to 1 from the seed and the voice index.
@@ -365,7 +367,7 @@ How it is built (technical design, 2026-11-14, [#675](https://github.com/brylie/
 
 - **Port types.** `in`: `SignalType::Modulation`, `Channels::PerChannel`, default 0. `out`: `SignalType::Modulation`, `Channels::PerChannel`. *Why Modulation:* the module adds an offset to any signal, as Scale does.
 - **`amount`** is smoothed over 5 ms (`.smooth(0.005)`, a `kudelma_rt::Smoothed`) and implements `param_glide`, as Scale's `offset` does. Its [control ranges](control-ranges.md) are -0.01 to 0.01, -0.1 to 0.1, -1 to 1, and -10 to 10, and a new Voice spread starts on -0.01 to 0.01, at 0.0003 in Random mode. *Why the finer range:* a detune of 10 cents is about 0.00083, which is 0.4% of a -0.1 to 0.1 knob; on -0.01 to 0.01 a 1% arrow-key step is 2.4 cents, and the Shift fine steps go further: Shift with an arrow key moves 0.1% (0.24 cents), and Shift-drag is 10 times finer than a drag ([panels](panels.md)). *Why it starts at 0.0003, Random, on -0.01 to 0.01:* at 0 the module does nothing, so adding it teaches nothing. 0.0003 is about ±3.6 cents on a pitch cable, the gentle detune of a polysynth's voices, and too small to hear on other cables. On -0.01 to 0.01 the knob shows it as "+0.0003", a little off the middle, and the range is ±120 cents, so a Spread just added to a pitch path stays safe. The smoother ticks every frame in every mode, so a glide takes the same time at any block size.
-- **`mode`** has three choices, Even (default), Series, and Random, shown as a select list. The module turns its value into a `Mode` with a `match` that has a fallback arm, and never uses it as an array index, so a value out of range cannot panic.
+- **`mode`** has three choices, Even, Series, and Random (default), shown as a select list. The module turns its value into a `Mode` with a `match` that has a fallback arm, and never uses it as an array index, so a value out of range cannot panic.
 - **Offsets,** for voice `i` of `V` (`ProcessContext::voice` and `voice_count`). When V is 1, every mode gives 0. Otherwise:
   - Even: `kudelma_dsp::blend::spread_offset(i - 1, V)`, the function the stack's spread uses, so the two agree bit for bit.
   - Series: `(i - 1) / (V - 1)`.
@@ -495,6 +497,29 @@ How it is tested (technical design, 2026-11-15, [#676](https://github.com/brylie
 - **App and screen reader** (`crates/kudelma-app/src/polysynth_tests.rs` style, with the `Ui` harness): the assigner's tile shows `unison` at 8 voices in Oldest, hides it at 1 voice in Legato, and shows it at 8 voices with a stored Legato; a screen reader finds its Mode, Voices, and Unison controls and the Gate light by name. While `unison` is hidden, the tile's Unison control is not in the tree and Tab skips it, while the inspector row is named "Unison, Not used in Legato" ([panels](panels.md), rule 5). At 1 voice with a stored Oldest, that row is named "Unison, Not used in Legato" too.
 - **Lists the build extends:** `crates/kudelma-modules/src/tests/lists/voice.rs` adds `("core.voice.assign", "mode")` to its choice widgets, `voices` and `unison` to its number widgets, and `&["gate"]` to its display list.
 - **Help page** `docs/modules/core.voice.assign.md` from `mise run help-pages`.
+
+### Chord Parts (MT-VOICE-05)
+
+`core.voice.parts`: sorts the notes of a bundle by pitch, lowest first, and gives each its own output. It reads a bundle as Voice split does, but by pitch, not by voice number. "Parts" is the arranger's word for the lines of a chord.
+
+| | |
+|---|---|
+| Inputs | `pitch` (pitch, `Channels::Voices`, default 0), `gate` (gate, `Channels::Voices`, default 1) |
+| Outputs | `part4`, `part4_gate`, `part3`, `part3_gate`, `part2`, `part2_gate`, `bass`, `bass_gate`: pitch and gate, one voice each |
+| Parameters | none |
+| Panel | The parts face, one cell a part, beside its two jacks. |
+
+- **A voice counts while its `gate` is above 0.** With no cable in `gate`, every voice counts. A stereo gate counts by the larger of its two sides, as Voice merge reads it. *Why:* Chord's `gate` output goes there, and a keyboard's gate drops the notes that are not held.
+- **The counted voices are sorted by pitch,** lowest first: the lowest is `bass`, the next `part2`, and so on. Two equal pitches keep the order of their voices, so a doubled note never swaps parts. A pitch that is not a finite number is no note. A stereo pitch is ranked by the mean of its sides, and each output keeps both sides.
+- **Each part's gate** is the gate of its note's voice, so a velocity on the gate passes through.
+- **A part with no note** keeps its last pitch, and its gate is 0. Before its first note it holds `pitch`'s default, 0. *Why keep the pitch:* an envelope's release then ends on the note it had, not on a jump to middle C.
+- **More notes than parts:** the lowest four are given out, and the rest are not. The top note of a big chord is Voice merge's Highest.
+- **Each frame is sorted on its own,** so a note that changes rank on a frame moves its part on that frame. The sort of at most 16 voices uses a fixed store and allocates nothing.
+- **Four parts,** matching Chord's width and four-part writing. *Why not a setting:* the outputs would then change with it.
+- **The outputs are declared from the top part down,** as the tile draws them, so Tab and a screen reader follow the picture. The bass is at the bottom, where it is in pitch.
+- **State:** the four last pitches, handed over on a schedule swap. `reset` returns them to 0.
+
+**The face** is the part cells, a form of the Voice lanes archetype ([module faces](module-faces.md#the-part-cells)): beside each part's two outputs, a cell filled in pitch orange with the note's name while the part holds a note, and the sunk slot while it does not. It reads the module's read-out: the notes held in all, and for each part whether it holds a note, its pitch, and its count of notes. The tile is 15 units wide, so every output's full label fits beside its cell.
 
 ## Chords
 
@@ -714,6 +739,9 @@ Voice modules:
 - [x] Voice spread Drift: at 0 every offset is bit for bit the fixed one; in Even and Series every offset at Drift 100% is bit for bit the one at 0 (`even_and_series_hold_their_places_at_every_drift`); a mode change while Random wanders steps only on its frame (`a_mode_change_steps_only_on_its_frame`); at Amount 0 the output is the input at any Drift, and with one voice bit for bit; each offset stays within its place plus or minus Drift and moves; two voices wander differently and a seed repeats its wander at every block size; the wander never steps; both sides of a stereo voice agree (`voice_spread.rs`: `the_offset_wanders_within_the_drift`, `each_voice_wanders_its_own_seeded_path`, `the_wander_never_steps`, `no_amount_or_one_voice_passes_the_input_at_every_drift`, `both_sides_of_a_voice_agree`).
 - [x] Voice split: a modulated `first` moves the outputs on the sample; a stereo bundle gives stereo outputs (test).
 - [x] Voice split: a mono cable gives `out1` only, `first` at 2 on a mono cable gives the default on every output, and `first` at 16 on a 16-voice bundle gives voice 16 on `out1` (test).
+- [x] Chord Parts: C4, E4, G4 and Bb4 on voices 4, 2, 1 and 3 come out with C4 on `bass` and Bb4 on `part4` (test).
+- [x] Chord Parts: a voice with its gate at 0 is left out and the parts above move down; a part with no note keeps its last pitch with its gate at 0; equal pitches keep their voice order; a NaN pitch is no note (test).
+- [x] Chord Parts: a note that crosses another moves its part on that frame, and the output is the same at block sizes 1, 77 and 512 (test).
 - [x] Voice spread: given one 8-voice source fed into both inputs of Stereo Join, so each voice is stereo with equal sides, into Voice spread in Random mode, which then runs as one copy per side of each voice, and then Voice split, then for each voice `out - in` is the same on the left and right sides, is not zero, and differs from the other voices' (engine test, ADR-0045).
 - [x] Voice assigner: a mono gate and pitch into 8 voices gives overlapping release tails on distinct voices (reference test).
 - [x] Voice merge `gate`: in Last, Lowest, and Highest it follows the chosen voice's gate, stays high with no retrigger when the choice moves between held voices, and is low when every voice is low; in Sum and Average it is the largest gate value; with `gate` unconnected it is 1 in every mode; a one-voice bundle passes its gate through (reference tests at block sizes 1, 77, and 512).

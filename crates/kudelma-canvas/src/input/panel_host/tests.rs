@@ -45,6 +45,7 @@ fn tile() -> ModuleView {
         shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
+        unused: false,
     };
     ModuleView {
         size: Some((60, 60)),

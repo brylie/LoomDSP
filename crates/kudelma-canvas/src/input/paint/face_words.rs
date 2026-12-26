@@ -72,6 +72,34 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A voice fan's words: each voice's number under its dot, and the readout
+    /// (module-faces.md, The voice fan).
+    pub(super) fn paint_fan_words(
+        &self,
+        picture: &crate::face::fan::FanPicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (text, anchor, side) in crate::face::fan::labels(layout, picture) {
+            let align = match side {
+                crate::face::taps::Side::Start => Align::Left,
+                crate::face::taps::Side::Centre => Align::Center,
+                crate::face::taps::Side::End => Align::Right,
+            };
+            painter.text(&one_line(
+                &text,
+                label_px,
+                layout.area.width * zoom,
+                align,
+                to_screen(anchor),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
     /// A phase ring's words: in its middle at the readout's size, and the
     /// rest dim (module-faces.md, The phase ring as built).
     pub(super) fn paint_ring_words(
@@ -161,6 +189,86 @@ impl CanvasModel<'_> {
                 Align::Center,
                 to_screen(middle),
                 colour,
+                clip,
+            ));
+        }
+    }
+
+    /// Each held note's name, centred in its part's cell, dark on the
+    /// pitch colour (module-faces.md, The part cells).
+    pub(super) fn paint_part_names(
+        &self,
+        live: &crate::face::parts::PartsLive,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = self.style.faces.parts.width * zoom;
+        for (name, middle, colour) in crate::face::parts::names(layout, live, self.style) {
+            painter.text(&one_line(
+                name,
+                label_px,
+                room,
+                Align::Center,
+                to_screen(middle),
+                colour,
+                clip,
+            ));
+        }
+    }
+
+    /// The number of the voice in each lamp that carries one
+    /// (module-faces.md, Voice numbers in the lamps).
+    pub(super) fn paint_lamp_voices(
+        &self,
+        picture: &crate::face::lamps::LampPicture,
+        live: Option<&crate::face::lamps::LampsLive>,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = self.style.faces.lamp.cell * zoom;
+        for (number, middle, colour) in crate::face::lamps::voice_numbers(layout, picture, live, self.style) {
+            painter.text(&one_line(
+                &number,
+                label_px,
+                room,
+                Align::Center,
+                to_screen(middle),
+                colour,
+                clip,
+            ));
+        }
+    }
+
+    /// The voice cells' words: each voice's number in its cell, and what
+    /// goes to the output at the bottom right (module-faces.md, The voice
+    /// cells).
+    pub(super) fn paint_voice_words(
+        &self,
+        picture: &crate::face::voices::VoicesPicture,
+        live: Option<&crate::face::voices::VoicesLive>,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let room = layout.plot.width * zoom;
+        for (number, at, centred, colour) in crate::face::voices::numbers(layout, picture, live, self.style) {
+            let align = if centred { Align::Center } else { Align::Left };
+            painter.text(&one_line(&number, label_px, room, align, to_screen(at), colour, clip));
+        }
+        if let (Some(live), Some(row)) = (live, layout.readouts) {
+            let right = Point::new(layout.plot.x + layout.plot.width, row.center_y());
+            painter.text(&one_line(
+                &live.words,
+                label_px,
+                room,
+                Align::Right,
+                to_screen(right),
+                self.style.surfaces.text_dim,
                 clip,
             ));
         }

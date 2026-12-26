@@ -91,7 +91,7 @@ A Send and a Receive with the same name pass a signal as a cable would, with no 
 | Outputs | none | `out` (audio, any signal) |
 | Parameters | none | none |
 | Data | `name`: a Text slot of at most 32 characters. A new Send's name is `send` | `name`: a Text slot of at most 32 characters. A new Receive's name is `send` |
-| Panel | A readout of the name, 12 units wide and captioned "Name", with its status line in the row under it and a unit of room on each side (12 by 2) | The same |
+| Panel | A readout of the name, 12 units wide and captioned "Name", with its status line in the row under it and a unit of room on each side (12 by 3: a row for the caption, the name, and the status). *Why the caption:* a new Send reads "Send ... send", and nothing else says that the second one is a name you can change | The same |
 
 ### Rules
 

@@ -112,6 +112,40 @@ impl PanelValues {
         true
     }
 
+    /// Sets what a face of voice cells shows. Gives whether it changed. No
+    /// generation moves: the overlay and the paint list draw it on every
+    /// frame.
+    pub fn set_voices_live(&mut self, module: u32, widget: usize, live: crate::VoicesLive) -> bool {
+        if self.voices_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.voices_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// Sets what a face of part cells shows. Gives whether it changed. No
+    /// generation moves: the overlay and the paint list draw it on every
+    /// frame.
+    pub fn set_parts_live(&mut self, module: u32, widget: usize, live: crate::PartsLive) -> bool {
+        if self.parts_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.parts_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a face of part cells shows, if it has read anything.
+    pub fn parts_live(&self, module: u32, widget: usize) -> Option<&crate::PartsLive> {
+        self.parts_live.get(&(module, widget))
+    }
+
+    /// What a face of voice cells shows, if it has read anything.
+    pub fn voices_live(&self, module: u32, widget: usize) -> Option<&crate::VoicesLive> {
+        self.voices_live.get(&(module, widget))
+    }
+
     /// Where a taps face's running edge is, if it has read anything.
     pub fn taps_live(&self, module: u32, widget: usize) -> Option<&crate::TapsLive> {
         self.taps_live.get(&(module, widget))
@@ -173,7 +207,10 @@ impl PanelValues {
             FacePicture::Body(_) => self.body_live.get(&key).map(Newest::Body),
             FacePicture::Contour(_) | FacePicture::Wave(_) => self.contour_live.get(&key).map(Newest::Contour),
             FacePicture::Bar(_) => self.bar_live.get(&key).map(Newest::Bar),
-            FacePicture::Lamps(_) => self.lamps_live.get(&key).map(Newest::Lamps),
+            // A fork's two ways light as two lamps do.
+            FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
+            FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
+            FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Response
@@ -181,6 +218,7 @@ impl PanelValues {
             | FacePicture::Chain(_)
             | FacePicture::ChordKeys(_)
             | FacePicture::Notes(_)
+            | FacePicture::Fan(_)
             | FacePicture::StateSpace(_) => {
                 return None;
             }

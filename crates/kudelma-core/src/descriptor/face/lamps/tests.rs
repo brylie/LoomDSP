@@ -224,3 +224,162 @@ fn a_covered_or_doubled_port_has_no_lamp() {
     assert!(check_widgets(&COVERED).is_err_and(|e| e.contains("covers")));
     assert!(check_widgets(&TWICE).is_err_and(|e| e.contains("one lamp")));
 }
+
+/// A mask of the two outputs' gates, and one of a single gate.
+static GATES: [DisplaySpec; 2] = [
+    DisplaySpec {
+        name: "both",
+        label: "Both",
+        description: "Each output's gate.",
+        kind: DisplayKind::Gate,
+        range: DisplayRange::gates(2),
+        text: None,
+    },
+    DisplaySpec {
+        name: "one",
+        label: "One",
+        description: "One gate.",
+        kind: DisplayKind::Gate,
+        range: DisplayRange::UNIT,
+        text: None,
+    },
+];
+
+/// Checks a module with these widgets and the gate displays.
+fn check_gates(displays: &'static [DisplaySpec], widgets: &'static [Widget]) -> Result<(), String> {
+    ModuleDescriptor {
+        displays,
+        params: &[],
+        panel: Panel::new(4, 4, widgets),
+        ..NAMED
+    }
+    .check_panel()
+}
+
+/// A column of a fixed two ports, lit by gate mask `lit`, which `reads`
+/// names.
+const fn gate_face(lit: &'static str, reads: &'static [&'static str]) -> FaceSpec {
+    FaceSpec {
+        kind: FaceKind::Lamps,
+        handles: &[],
+        reads,
+        mode: None,
+        draws: FaceDraw::Lamps(LampsDraw {
+            cells: LampCells::Ports(2),
+            lit: LampLit::Mask(lit),
+            words: LampWords::Code,
+            ..DRAW
+        }),
+    }
+}
+
+/// A gate mask's range says how many gates it holds: 0 to 2ⁿ − 1, and a
+/// single gate's is the unit range (telemetry.md, Gate values, rule 7).
+#[test]
+fn a_gate_range_gives_its_gate_count() {
+    assert_eq!(
+        DisplayRange::gates(1),
+        DisplayRange {
+            format: crate::DisplayFormat::Number { decimals: 0 },
+            ..DisplayRange::UNIT
+        }
+    );
+    assert_eq!(DisplayRange::UNIT.gate_count(), Some(1));
+    assert_eq!(DisplayRange::gates(2).gate_count(), Some(2));
+    assert_eq!(DisplayRange::gates(16).max, 65_535.0);
+    assert_eq!(DisplayRange::gates(16).gate_count(), Some(16));
+    for (min, max) in [(0.0, 2.0), (0.0, 0.0), (1.0, 3.0), (0.0, 1.5), (0.0, 131_071.0)] {
+        let range = DisplayRange {
+            min,
+            max,
+            ..DisplayRange::UNIT
+        };
+        assert_eq!(range.gate_count(), None, "{min} to {max}");
+    }
+}
+
+/// The registry refuses a gate display whose range no mask has.
+#[test]
+fn a_gate_display_has_a_mask_range() {
+    static BAD: [DisplaySpec; 1] = [DisplaySpec {
+        range: DisplayRange {
+            min: 0.0,
+            max: 2.0,
+            unit: "",
+            format: crate::DisplayFormat::Number { decimals: 0 },
+        },
+        ..GATES[0]
+    }];
+    assert_eq!(check_gates(&GATES, &[]), Ok(()));
+    let error = check_gates(&BAD, &[]).unwrap_err();
+    assert!(
+        error.contains("display `both`: a gate's range is 0 to 2ⁿ − 1"),
+        "{error}"
+    );
+}
+
+/// A column of two cells lit by a mask of two gates passes; lit by a
+/// single gate it reads a bit nobody publishes, so it is refused.
+#[test]
+fn a_lamp_column_reads_no_gate_past_its_mask() {
+    static BOTH: FaceSpec = gate_face("both", &["both"]);
+    static ONE: FaceSpec = gate_face("one", &["one"]);
+    static BOTH_PANEL: [Widget; 1] = [Widget::face(0, 0, 0, 0, &BOTH)];
+    static ONE_PANEL: [Widget; 1] = [Widget::face(0, 0, 0, 0, &ONE)];
+    assert_eq!(check_gates(&GATES, &BOTH_PANEL), Ok(()));
+    let error = check_gates(&GATES, &ONE_PANEL).unwrap_err();
+    assert!(
+        error.contains("a lamp column of 2 cells reads `one`, which holds fewer gates"),
+        "{error}"
+    );
+}
+
+/// A light says one gate's "on" or "off", so it may not stand for a mask
+/// of two; one gate is fine.
+#[test]
+fn only_a_face_reads_more_than_one_gate() {
+    static ONE: [Widget; 1] = [Widget::light(0, 0, "one")];
+    static BOTH: [Widget; 1] = [Widget::light(0, 0, "both")];
+    assert_eq!(check_gates(&GATES, &ONE), Ok(()));
+    let error = check_gates(&GATES, &BOTH).unwrap_err();
+    assert!(
+        error.contains("panel widget `both`: only a face reads more than one gate"),
+        "{error}"
+    );
+}
+
+/// A column of voices takes its light and its words as voices too, and reads
+/// both of its displays.
+#[test]
+fn a_column_of_voices_is_voices_throughout() {
+    const VOICES: LampsDraw = LampsDraw {
+        cells: LampCells::Voices(2),
+        lit: LampLit::Voices {
+            first: "picked",
+            count: "picked",
+        },
+        words: LampWords::Voices,
+        ..DRAW
+    };
+    assert_eq!(VOICES.reads().count(), 2);
+    let checked = |draw: LampsDraw| {
+        let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
+            draws: FaceDraw::Lamps(draw),
+            ..face(&["picked"], &[])
+        }));
+        check(face, 0, &TWO)
+    };
+    assert_eq!(checked(VOICES), Ok(()));
+    let error = checked(LampsDraw {
+        words: LampWords::Code,
+        ..VOICES
+    })
+    .unwrap_err();
+    assert!(error.contains("column of voices"), "{error}");
+    let error = checked(LampsDraw {
+        cells: LampCells::Voices(3),
+        ..VOICES
+    })
+    .unwrap_err();
+    assert!(error.contains("a port for each cell"), "{error}");
+}

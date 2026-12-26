@@ -14,33 +14,35 @@ impl ModuleDescriptor {
             FaceDraw::Transfer(_) => self.check_transfer_draw(face)?,
             FaceDraw::Bar(_) => self.check_bar_draw(face)?,
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
+            FaceDraw::Fork(_) => self.check_fork_draw(face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::StateSpace(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
             FaceDraw::Contour(_) => self.check_contour_draw(face)?,
             FaceDraw::Notes(_) => self.check_notes_draw(face)?,
-            FaceDraw::Body {
-                glow,
-                swing,
-                rings,
-                rattle,
-                moves,
-                ..
-            } => {
-                for name in [Some(swing), Some(rings), rattle, moves].into_iter().flatten() {
-                    if !face.reads.contains(&name) {
-                        return Err(format!("a body face draws `{name}`, so it must read it"));
-                    }
+            FaceDraw::Body { .. } => self.check_body_draw(face)?,
+            FaceDraw::Fan(draw) => {
+                if self.param_index(draw.amount).is_none() {
+                    return Err(format!("a voice fan spreads by `{}`: no such parameter", draw.amount));
                 }
-                if let Some(glow) = glow
-                    && self.param_index(glow).is_none()
-                {
-                    return Err(format!("the body glows with `{glow}`: no such parameter"));
-                }
-                if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some() || h.level) {
-                    return Err("a body face has one handle at most, along the body".to_string());
+                let one = matches!(face.handles, [h] if h.along == draw.amount && h.across.is_none() && !h.level);
+                if !one {
+                    return Err(format!("a voice fan has one handle, on `{}`", draw.amount));
                 }
             }
+            FaceDraw::Voices(draw) => {
+                if draw.words == 0 || draw.words > crate::MAX_READOUT {
+                    return Err(format!(
+                        "voice cells read 1 to {} words, not {}",
+                        crate::MAX_READOUT,
+                        draw.words
+                    ));
+                }
+                if !face.handles.is_empty() {
+                    return Err("voice cells have no handles: the voices come from inputs".to_string());
+                }
+            }
+            FaceDraw::Parts(draw) => self.check_parts_draw(face, draw)?,
             FaceDraw::Chain { words, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(
@@ -138,6 +140,37 @@ impl ModuleDescriptor {
         Ok(())
     }
 
+    /// Checks a body face: it reads what it draws, its glow is a parameter,
+    /// and it has one handle at most, along the body (module-faces.md, The
+    /// body form).
+    fn check_body_draw(&self, face: &FaceSpec) -> Result<(), String> {
+        let FaceDraw::Body {
+            glow,
+            swing,
+            rings,
+            rattle,
+            moves,
+            ..
+        } = face.draws
+        else {
+            return Ok(());
+        };
+        for name in [Some(swing), Some(rings), rattle, moves].into_iter().flatten() {
+            if !face.reads.contains(&name) {
+                return Err(format!("a body face draws `{name}`, so it must read it"));
+            }
+        }
+        if let Some(glow) = glow
+            && self.param_index(glow).is_none()
+        {
+            return Err(format!("the body glows with `{glow}`: no such parameter"));
+        }
+        if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some() || h.level) {
+            return Err("a body face has one handle at most, along the body".to_string());
+        }
+        Ok(())
+    }
+
     /// Checks a taps face: its time axis, the displays it reads, and its handles.
     fn check_taps_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Taps { axis, edge, .. } = face.draws else {
@@ -197,6 +230,13 @@ impl ModuleDescriptor {
             return Err(format!(
                 "handle on `{}`: a note picture's handle moves along time only",
                 handle.along
+            ));
+        }
+        if draw.readout > crate::MAX_READOUT {
+            return Err(format!(
+                "a note picture reads at most {} words, not {}",
+                crate::MAX_READOUT,
+                draw.readout
             ));
         }
         if let Some(slot) = draw.own_scale

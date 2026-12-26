@@ -136,6 +136,26 @@ pub struct PortView {
     /// default is one. `Some` shows the clock mark (panels.md, Clock mark on
     /// transport inputs). The app sets it from the descriptor and the cables.
     pub follows_transport: Option<TransportSignal>,
+    /// True while the module does not use this port as it is set, as an
+    /// output past its count: its label is dim, and so is its jack while it
+    /// has no cable. It still takes one. The app says why in the hover text
+    /// (module-faces.md, Past the count).
+    pub unused: bool,
+}
+
+impl PortView {
+    /// A port in use, with no badge and no clock mark.
+    pub fn new(label: String, hover: HoverText, signal: SignalRole, shape: PortShape) -> Self {
+        Self {
+            label,
+            hover,
+            signal,
+            shape,
+            badge: 0,
+            follows_transport: None,
+            unused: false,
+        }
+    }
 }
 
 /// The label and hover text of one value of a widget that binds two. Each
@@ -288,6 +308,9 @@ pub enum WidgetViewKind {
         /// True to draw its value, 0 to 1, as a strip along the box's
         /// bottom edge (panel-widgets.md, Readout, Strip).
         strip: bool,
+        /// How many lines of text stand in a well, or 0 for one line in no
+        /// well (panel-widgets.md, Readout, Lines in a well).
+        lines: u8,
     },
     /// A level meter: an RMS bar and a peak line. The bar starts from `zero`,
     /// from 0 at the bottom to 1 at the top. Above 0, the meter shows a display
@@ -887,17 +910,25 @@ impl ModuleView {
     /// The row of a port, in world units: its side's half of the tile's
     /// row, from the tile's edge, where its jack sits, to the tile's middle
     /// (visual-system.md, Jacks, The port row's marks). It is the port's
-    /// pointer target at every zoom.
+    /// pointer target at every zoom. On a tile with a fork it stops at the
+    /// fork's edge ([`ModuleView::fork_edge`]).
     pub fn port_row(&self, output: bool, index: usize) -> Rect {
         let half = self.side_width(output);
-        let x = if output {
-            self.position.x + self.width() - half
+        let (mut start, mut end) = if output {
+            (self.position.x + self.width() - half, self.position.x + self.width())
         } else {
-            self.position.x
+            (self.position.x, self.position.x + half)
         };
+        if let Some(edge) = self.fork_edge(output, index) {
+            if output {
+                start = start.max(edge);
+            } else {
+                end = end.min(edge);
+            }
+        }
         Rect::new(
-            Point::new(x, self.port_y(output, index) - ROW * 0.5),
-            Size::new(half, ROW),
+            Point::new(start, self.port_y(output, index) - ROW * 0.5),
+            Size::new((end - start).max(0.0), ROW),
         )
     }
 
@@ -1063,22 +1094,20 @@ impl ModuleView {
     /// inside the row's focus ring (G5). An input's label moves on by the
     /// clock mark's room when it shows one.
     pub fn label_start(&self, output: bool, index: usize) -> f32 {
-        let port = if output {
-            self.outputs.get(index)
-        } else {
-            self.inputs.get(index)
-        };
-        let Some(port) = port else {
+        let ports = if output { &self.outputs } else { &self.inputs };
+        if index >= ports.len() {
             return 0.0;
-        };
-        let mark = if !output && port.follows_transport.is_some() {
-            DARK.canvas.clock_mark.space
-        } else {
-            0.0
-        };
-        self.lamp_label_start()
-            .filter(|_| output)
-            .unwrap_or(DARK.label_start(port.shape) + mark)
+        }
+        let plain = self.plain_label_start(output, index);
+        if output {
+            return self.lamp_label_start().unwrap_or(plain);
+        }
+        if self.named_lamps(false) {
+            // Past the column's cells, for every input label, so they keep
+            // one edge (module-faces.md, The lamp column, Names).
+            return plain + DARK.port_lamp_room();
+        }
+        plain
     }
 
     /// Room for a port's label, in world units: from its start to the
@@ -1096,7 +1125,7 @@ impl ModuleView {
 
     /// The middle of port row `index`: ports sit in their rows, and a
     /// resized tile's extra height goes to its displays.
-    fn port_y(&self, output: bool, index: usize) -> f32 {
+    pub(crate) fn port_y(&self, output: bool, index: usize) -> f32 {
         if let Some(bands) = self.panel.bands.as_ref().filter(|b| output && !b.symbols.is_empty()) {
             let (band, place) = (index / bands.symbols.len(), index % bands.symbols.len());
             return self.panel_origin().y + bands.band_top(band) + ROW * (place as f32 + 0.5);

@@ -865,8 +865,8 @@ impl Harness {
     /// `block` frames, with the inputs, MIDI, and transport of those frames.
     /// Writes the same frames of `outputs`. With `seen`, it takes the
     /// module's display values after each block, as the engine does, and
-    /// keeps the highest each one published in `seen[0]` and the last in
-    /// `seen[1]`.
+    /// keeps in `seen[0]` the highest each one published, or for a gate
+    /// mask every gate high in any block, and in `seen[1]` the last.
     fn run_span(
         &self,
         module: &mut dyn Module,
@@ -1009,8 +1009,9 @@ impl Harness {
             if let Some([highest, last]) = seen.as_deref_mut() {
                 let published = &mut last[..];
                 module.displays(published);
-                for (highest, &value) in highest.iter_mut().zip(published.iter()) {
-                    *highest = highest.max(value);
+                let kinds = self.descriptor.displays.iter().map(|spec| spec.kind);
+                for ((highest, &value), kind) in highest.iter_mut().zip(published.iter()).zip(kinds) {
+                    *highest = render::join_seen(kind, *highest, value);
                 }
             }
             start = end;

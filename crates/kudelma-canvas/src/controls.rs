@@ -87,6 +87,11 @@ pub struct WidgetValue {
     /// The value as text, with its unit, shown while a knob is dragged or
     /// focused.
     pub text: String,
+    /// A control's value in the words its hover text says, when they say
+    /// more than `text`: a share of a way, "70% A" (module-faces.md, The
+    /// fork form). `None` for every other value, whose hover text has no
+    /// value line.
+    pub words: Option<String>,
     /// Meter: the number `text` says, when it says exactly one. `None` for
     /// other widgets. The canvas draws nothing from it: it is for what
     /// reports the value as a number, such as a screen reader.
@@ -398,6 +403,10 @@ pub struct PanelValues {
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
+    /// What each face of voice cells shows now, by module and widget.
+    voices_live: HashMap<(u32, usize), crate::VoicesLive>,
+    /// What each face of part cells shows now, by module and widget.
+    parts_live: HashMap<(u32, usize), crate::PartsLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -460,6 +469,8 @@ impl PanelValues {
             transfer_live: HashMap::new(),
             bar_live: HashMap::new(),
             lamps_live: HashMap::new(),
+            voices_live: HashMap::new(),
+            parts_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             grid_sounding: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
@@ -1164,15 +1175,8 @@ impl ControlGeometry {
                         let live = values.get(module.id, index).and_then(|v| v.live);
                         shapes.extend(reach_marks(&widget.kind, rect, modulation, live, style));
                     }
-                    // Text alone: a box round it would look like a number to
-                    // drag.
-                    WidgetViewKind::Readout { strip, .. } => {
-                        if *strip {
-                            let track = readout_track(rect, style);
-                            let slot = style.surfaces.slot;
-                            shapes.push(Shape::new(track, track.height / 2.0, slot, slot, 0.0));
-                            shapes.extend(readout_strip(rect, position, style));
-                        }
+                    WidgetViewKind::Readout { strip, lines, .. } => {
+                        shapes.extend(readout_shapes(rect, (*strip, *lines), position, style));
                     }
                     WidgetViewKind::Select { .. } => {
                         let side = widget.kind.name_side();
@@ -2760,6 +2764,22 @@ fn readout_track(rect: Rect, style: &Style) -> Rect {
     )
 }
 
+/// What a readout draws besides its text: the well behind its lines, or its
+/// strip. Text alone has no box, which would look like a number to drag
+/// (panel-widgets.md, Readout).
+fn readout_shapes(rect: Rect, (strip, lines): (bool, u8), position: f32, style: &Style) -> Vec<Shape> {
+    if lines > 0 {
+        return vec![crate::face::sunk_well(rect, style)];
+    }
+    if !strip {
+        return Vec::new();
+    }
+    let (track, slot) = (readout_track(rect, style), style.surfaces.slot);
+    let mut shapes = vec![Shape::new(track, track.height / 2.0, slot, slot, 0.0)];
+    shapes.extend(readout_strip(rect, position, style));
+    shapes
+}
+
 /// A readout's strip (panel-widgets.md, Readout, Strip): `place`, 0 to 1,
 /// as a bar in the phase colour along the inside of the box's bottom edge,
 /// from the left. At 0 it draws nothing, so a cycle with no place to show
@@ -2824,19 +2844,19 @@ pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
     widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
 }
 
-/// A readout's box: as a number box's, in the widget's first two rows. A
-/// status line takes the row under it (panel-widgets.md, Readout).
+/// A readout's box: as a number box's, under its caption. A status line
+/// takes the row under it (panel-widgets.md, Readout).
 pub(crate) fn readout_box(rect: Rect, status: bool, style: &Style) -> Rect {
-    let rows = if status {
-        Rect::new(rect.position(), Size::new(rect.width, rect.height - GRID))
-    } else {
-        rect
-    };
     if status {
-        // With a status line it has no name above it, so it stands alone.
+        // The rows between the caption's, if any, and the status line's.
+        let caption = if rect.height < 2.5 * GRID { 0.0 } else { GRID };
+        let rows = Rect::new(
+            Point::new(rect.x, rect.y + caption),
+            Size::new(rect.width, rect.height - caption - GRID),
+        );
         return control_box(rows, NameSide::Above, style);
     }
-    number_box(rows, style)
+    number_box(rect, style)
 }
 
 /// A readout's box in its cell.

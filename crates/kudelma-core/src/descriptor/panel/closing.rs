@@ -2,7 +2,8 @@
 //! `docs/design/panels.md`, Panel layout, principle 5), and the size that
 //! leaves it.
 
-use super::{ModuleDescriptor, Widget};
+use super::{ModuleDescriptor, Widget, WidgetKind};
+use crate::descriptor::FaceDraw;
 
 /// What one widget covers along one side of a panel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -20,6 +21,14 @@ impl PanelSpan {
     fn covers(&self, line: u8) -> bool {
         self.start <= line && line - self.start < self.len
     }
+}
+
+/// True for a lamp column on the outputs whose ports keep their names.
+fn named_lamps(widget: &Widget) -> bool {
+    let WidgetKind::Face { face, .. } = widget.kind else {
+        return false;
+    };
+    matches!(face.draws, FaceDraw::Lamps(lamps) if lamps.outputs && lamps.names)
 }
 
 /// The grid lines, rows or columns, a panel `count` lines long loses: those
@@ -45,13 +54,14 @@ impl ModuleDescriptor {
 
     /// True when a light shown for these parameter values stands beside an
     /// output's jack, which widens an output column beside the panel
-    /// (module-faces.md, A lamp beside one jack). A hidden lamp counts for
-    /// nothing, as the canvas draws no lamp cell for it. Values that are
-    /// missing count as the defaults.
+    /// (module-faces.md, A lamp beside one jack). So does a lamp column on
+    /// the outputs whose ports keep their names, since those stand inward of
+    /// its cells. A hidden lamp counts for nothing, as the canvas draws no
+    /// lamp cell for it. Values that are missing count as the defaults.
     pub fn has_port_lamp(&self, values: &[f32]) -> bool {
         let widgets = self.panel.widgets.iter();
         widgets
-            .filter(|w| w.beside.is_some())
+            .filter(|w| w.beside.is_some() || named_lamps(w))
             .any(|w| self.is_widget_shown(w, values))
     }
 

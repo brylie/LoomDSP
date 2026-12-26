@@ -34,8 +34,9 @@ impl Render {
     }
 
     /// The highest value display `key` published after any block of the
-    /// render: for a trigger or a gate, 1.0 if it fired or was high at any
-    /// frame. Panics if the key is of another module type.
+    /// render: for a trigger, 1.0 if it fired; for a gate mask, every gate
+    /// that was high at any frame. Panics if the key is of another module
+    /// type.
     #[track_caller]
     pub fn display_seen(&self, key: kudelma_core::DisplayKey) -> f32 {
         assert!(
@@ -54,7 +55,8 @@ impl Render {
     }
 
     /// The value display `key` published after the render's last block:
-    /// for a trigger or a gate, 1.0 if it fired or was high in that block.
+    /// for a trigger, 1.0 if it fired; for a gate mask, the gates high at
+    /// any frame of that block.
     /// Panics as [`Render::display_seen`] does.
     #[track_caller]
     pub fn display_last(&self, key: kudelma_core::DisplayKey) -> f32 {
@@ -118,5 +120,19 @@ impl Render {
                 );
             }
         }
+    }
+}
+
+/// Joins display value `value` into `highest`, what a render keeps of every
+/// block: for a gate mask, every gate high in either, by its bits, as the
+/// larger of masks 1 and 2 would lose gate 0; for any other kind, the
+/// larger value.
+pub(crate) fn join_seen(kind: kudelma_core::DisplayKind, highest: f32, value: f32) -> f32 {
+    if kind == kudelma_core::DisplayKind::Gate {
+        // Both are whole numbers from 0 to 65535 (the display table's rule),
+        // so the casts are exact.
+        ((highest as u32) | (value as u32)) as f32
+    } else {
+        highest.max(value)
     }
 }

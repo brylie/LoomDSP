@@ -42,6 +42,7 @@ fn port() -> PortView {
         shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
+        unused: false,
     }
 }
 
@@ -843,4 +844,49 @@ fn more_contrast_never_hides_an_unknown_tiles_dashes() {
         0.0,
         "no solid outline on an unknown tile"
     );
+}
+
+/// A port that its module does not use as it is set draws its own shape,
+/// hollow, in dim text. With a cable it is filled in its signal's colour, as
+/// any patched jack is (visual-system.md, Jacks).
+#[test]
+fn an_unused_jack_is_dim_until_it_has_a_cable() {
+    let style = &kudelma_style::DARK;
+    let mut unused = port();
+    unused.signal = kudelma_style::SignalRole::Modulation;
+    unused.shape = PortShape::Diamond;
+    unused.unused = true;
+    let module = |id, x| ModuleView {
+        size: None,
+        unknown: false,
+        voices: 1,
+        id,
+        title: String::new(),
+        hover: crate::scene::HoverText::default(),
+        icon: None,
+        choice_icon: None,
+        position: Point::new(x, 0.0),
+        inputs: vec![unused.clone()],
+        outputs: vec![port()],
+        panel: crate::scene::PanelView::default(),
+    };
+    let cable = CableView {
+        from: (2, 0),
+        to: (1, 0),
+        signal: kudelma_style::SignalRole::Modulation,
+        width: crate::CableWidth::Mono,
+        delayed: false,
+    };
+    for (cables, colour, patched) in [
+        (vec![], style.surfaces.text_dim, false),
+        (vec![cable], style.signal(kudelma_style::SignalRole::Modulation), true),
+    ] {
+        let scene = Scene::new(vec![module(1, 0.0), module(2, 300.0)], cables);
+        let geometry = Geometry::build(&scene, style);
+        let centre = scene.module(1).unwrap().input_position(0);
+        for part in jack(centre, PortShape::Diamond, colour, patched, style) {
+            let same = |shape: &Shape| bytemuck::bytes_of(shape) == bytemuck::bytes_of(&part);
+            assert!(geometry.shapes.iter().any(same), "patched: {patched}");
+        }
+    }
 }

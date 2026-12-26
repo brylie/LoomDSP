@@ -24,18 +24,18 @@ Divides a phase into equal steps, with one gate for each. Exactly one gate is hi
 |---|---|---|---|
 | **Gate 1** (`gate1`) | gate | unipolar | High while the phase is on step 1. |
 | **Gate 2** (`gate2`) | gate | unipolar | High while the phase is on step 2. |
-| **Gate 3** (`gate3`) | gate | unipolar | High while the phase is on step 3. In use while Steps is 3 or more; low otherwise. |
-| **Gate 4** (`gate4`) | gate | unipolar | High while the phase is on step 4. In use while Steps is 4 or more; low otherwise. |
-| **Gate 5** (`gate5`) | gate | unipolar | High while the phase is on step 5. In use while Steps is 5 or more; low otherwise. |
-| **Gate 6** (`gate6`) | gate | unipolar | High while the phase is on step 6. In use while Steps is 6 or more; low otherwise. |
-| **Gate 7** (`gate7`) | gate | unipolar | High while the phase is on step 7. In use while Steps is 7 or more; low otherwise. |
-| **Gate 8** (`gate8`) | gate | unipolar | High while the phase is on step 8. In use while Steps is 8 or more; low otherwise. |
+| **Gate 3** (`gate3`) | gate | unipolar | High while the phase is on step 3. |
+| **Gate 4** (`gate4`) | gate | unipolar | High while the phase is on step 4. |
+| **Gate 5** (`gate5`) | gate | unipolar | High while the phase is on step 5. |
+| **Gate 6** (`gate6`) | gate | unipolar | High while the phase is on step 6. |
+| **Gate 7** (`gate7`) | gate | unipolar | High while the phase is on step 7. |
+| **Gate 8** (`gate8`) | gate | unipolar | High while the phase is on step 8. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Steps** (`steps`) | 2 to 8, whole numbers | 4 | How many steps the cycle has. |
+| **Steps** (`steps`) | 2 to 8, whole numbers | 4 | How many steps the cycle has. A gate past this stays low. |
 
 ## Panel
 
@@ -88,8 +88,8 @@ Patch(
     cables: [
         PatchCable(from: (1, "trigger"), to: (2, "trigger")),
         PatchCable(from: (2, "phase"), to: (3, "phase")),
-        PatchCable(from: (3, "gate1"), to: (4, "in1")),
-        PatchCable(from: (3, "gate3"), to: (4, "in2")),
+        PatchCable(from: (3, "gate1"), to: (4, "a")),
+        PatchCable(from: (3, "gate3"), to: (4, "b")),
         PatchCable(from: (4, "out"), to: (5, "gate")),
         PatchCable(from: (6, "out"), to: (7, "in")),
         PatchCable(from: (5, "out"), to: (7, "level")),

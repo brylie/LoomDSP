@@ -1836,6 +1836,9 @@ impl App {
                     } else {
                         connects.push('.');
                     }
+                    if let Some(port_use) = crate::faces::lamps::port_use(graph, ModuleId(id), output, port) {
+                        connects.push_str(&format!(" {}.", port_use.words));
+                    }
                     PortRow {
                         direction: if output { "Output" } else { "Input" },
                         label: p.label,

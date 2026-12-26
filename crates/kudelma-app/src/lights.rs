@@ -26,6 +26,8 @@
 //! light that stays (`docs/design/panels.md`, Redraw, A pan or zoom does not
 //! disturb a light).
 
+pub mod readouts;
+
 use crate::faces::BandRing;
 use crate::motion::{STEP, Stepped};
 use crate::watcher::{Outlet, Watched};
@@ -125,13 +127,16 @@ pub struct Sent {
     /// Each face's lowest and highest reading over the last second, while
     /// motion is reduced.
     pub ranges: Vec<(Light, [f32; 2])>,
+    /// The modules whose read-out the app should look at, and why
+    /// (telemetry.md, Module read-outs).
+    pub readouts: Vec<(u32, readouts::Wake)>,
 }
 
 impl From<Vec<(Light, f32)>> for Sent {
     fn from(values: Vec<(Light, f32)>) -> Self {
         Self {
             values,
-            ranges: Vec::new(),
+            ..Self::default()
         }
     }
 }
@@ -150,20 +155,31 @@ impl std::ops::Deref for Sent {
 pub struct OnScreen {
     pub reader: DisplayReader,
     pub lights: Vec<Entry>,
+    /// The modules on screen whose face draws a read-out.
+    pub readouts: Vec<readouts::Entry>,
 }
 
 impl OnScreen {
     /// Reads every light once, as stored, with no thread: for `--frames`. A
     /// trigger light reads 1.0 if it fired since the last read, with no fade,
-    /// so a trigger that fired during the run shows lit.
+    /// so a trigger that fired during the run shows lit. Each read-out has
+    /// moved, so a note that started since the last read shows as new.
     pub fn read(&self) -> Sent {
         let readings = read_all(&self.reader, &self.lights);
-        self.lights
+        let lights: Vec<_> = self
+            .lights
             .iter()
             .zip(readings)
             .map(|(entry, value)| (entry.light, value))
-            .collect::<Vec<_>>()
-            .into()
+            .collect();
+        Sent {
+            readouts: self
+                .readouts
+                .iter()
+                .map(|entry| (entry.module, readouts::Wake::Moved))
+                .collect(),
+            ..lights.into()
+        }
     }
 }
 
@@ -190,6 +206,8 @@ pub struct Watch {
     pub reader: DisplayReader,
     /// The lights on screen, as the app last set them.
     pub list: Watched<Vec<Entry>>,
+    /// The read-outs on screen, set with the lights.
+    pub readouts: Watched<Vec<readouts::Entry>>,
     /// Counts the engines the app has built. A new engine numbers its modules
     /// from 1 again, so the same lights can read a different table.
     pub generation: u64,
@@ -339,6 +357,7 @@ impl Tracker {
             snapshot: Sent {
                 values: lights.iter().map(|entry| entry.light).zip(values).collect(),
                 ranges,
+                readouts: Vec::new(),
             },
             steps,
         })
@@ -585,6 +604,7 @@ pub fn changed(
 /// and a dropped handle ends the thread at once.
 pub fn run(watch: &Watch, tx: Outlet<Sent>) {
     let mut tracker = Tracker::default();
+    let mut read_outs = readouts::Readouts::default();
     // Nothing seen yet, so the first wait returns at once.
     let mut seen = None;
     loop {
@@ -595,9 +615,20 @@ pub fn run(watch: &Watch, tx: Outlet<Sent>) {
         let (lights, version) = watch.list.get();
         seen = Some(version);
         let readings = read_all(&watch.reader, &lights);
-        if let Some(change) = tracker.read(&lights, &readings, Instant::now()) {
-            match tx.try_send(change.snapshot.clone()) {
-                Ok(()) => tracker.sent(&change),
+        let now = Instant::now();
+        let change = tracker.read(&lights, &readings, now);
+        let (on_screen, _) = watch.readouts.get();
+        let due = read_outs.due(&on_screen, now);
+        if change.is_some() || !due.is_empty() {
+            let mut sent = change.as_ref().map(|c| c.snapshot.clone()).unwrap_or_default();
+            sent.readouts = due.iter().map(|due| (due.module, due.wake)).collect();
+            match tx.try_send(sent) {
+                Ok(()) => {
+                    if let Some(change) = &change {
+                        tracker.sent(change);
+                    }
+                    read_outs.sent(&on_screen, &due, now);
+                }
                 // The UI has not taken the last one yet: try again next
                 // time, with fresh values.
                 Err(e) if e.is_full() => {}

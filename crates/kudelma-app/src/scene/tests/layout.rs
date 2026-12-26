@@ -497,9 +497,18 @@ fn the_caption_of_a_box_stands_over_it() {
 fn every_row_is_centred() {
     let mut off = Vec::new();
     for d in kudelma_modules::ALL {
-        for widget in d.panel.widgets {
+        // A widget with no size stands on its port rows, not on the grid,
+        // as part cells do (module-faces.md, The part cells).
+        let on_grid = |w: &&kudelma_core::Widget| d.widget_size(w) != (0, 0);
+        for widget in d.panel.widgets.iter().filter(on_grid) {
             let y = row_of(&d.panel, widget);
-            let row: Vec<_> = d.panel.widgets.iter().filter(|w| row_of(&d.panel, w) == y).collect();
+            let row: Vec<_> = d
+                .panel
+                .widgets
+                .iter()
+                .filter(on_grid)
+                .filter(|w| row_of(&d.panel, w) == y)
+                .collect();
             let bottom = row.iter().map(|w| w.y + d.widget_size(w).1).max().unwrap();
             let lowest = row.iter().map(|w| w.y).min().unwrap();
             let headings = d.panel.labels.iter().filter(|l| (lowest..bottom).contains(&l.y));
@@ -680,7 +689,12 @@ fn every_pointer_target_is_at_least_24_px() {
                 let lamps = matches!(
                     &m.panel.widgets[i].kind,
                     kudelma_canvas::WidgetViewKind::Face(face)
-                        if matches!(face.archetype, kudelma_canvas::Archetype::Lamps { .. })
+                        if matches!(
+                            face.archetype,
+                            kudelma_canvas::Archetype::Lamps { .. }
+                                | kudelma_canvas::Archetype::Fork { .. }
+                                | kudelma_canvas::Archetype::Parts { .. }
+                        )
                 ) || matches!(
                     m.panel.widgets[i].kind,
                     kudelma_canvas::WidgetViewKind::Light { beside: Some(_), .. }

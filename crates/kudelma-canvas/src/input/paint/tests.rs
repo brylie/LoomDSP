@@ -63,6 +63,7 @@ fn scene_with_ports_at(widgets: Vec<WidgetView>, hover: HoverText, position: Poi
         shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
+        unused: false,
     };
     Scene::new(
         vec![ModuleView {
@@ -1402,3 +1403,39 @@ fn a_lit_buttons_letter_moves_down_with_its_body() {
 }
 
 mod list_tests;
+
+/// A port that its module does not use as it is set has a dim label, and the
+/// other ports keep theirs. Under the pointer it is as bright as any other
+/// (module-faces.md, Past the count).
+#[test]
+fn an_unused_ports_label_is_dim() {
+    let port = |label: &str, unused| PortView {
+        label: label.into(),
+        hover: HoverText::default(),
+        signal: kudelma_style::SignalRole::Audio,
+        shape: PortShape::Circle,
+        badge: 0,
+        follows_transport: None,
+        unused,
+    };
+    let mut tile = scene(Vec::new()).module(1).unwrap().clone();
+    tile.inputs = vec![port("In 1", false), port("In 2", true)];
+    let scene = Scene::new(vec![tile], Vec::new());
+    let selected = BTreeSet::new();
+    let model = CanvasModel::new(&scene, &selected);
+    let colour = |input: &CanvasInput, label: &str| {
+        let pieces = painted(&model, input).painted;
+        let run = pieces.into_iter().find_map(|piece| match piece {
+            Painted::Text { text, run } if text == label => Some(run),
+            _ => None,
+        });
+        run.expect("the label").colour
+    };
+    let style = &kudelma_style::DARK;
+    let mut input = still(&model, Still::default());
+    assert_eq!(colour(&input, "In 1"), style.canvas.port_label);
+    assert_eq!(colour(&input, "In 2"), style.surfaces.text_dim);
+    let jack = scene.module(1).unwrap().input_position(1);
+    send(&model, &mut input, Event::Pointer(PointerEvent::Moved), jack);
+    assert_eq!(colour(&input, "In 2"), style.surfaces.text);
+}

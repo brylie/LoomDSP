@@ -15,6 +15,7 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod frequency_marks;
 mod modulated_count;
 mod readouts;
 mod snapshot_age;
@@ -76,8 +77,8 @@ fn svf_draws_its_patched_responses_and_says_them() {
     let none = value(d, face, node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(none.curves.len(), 1);
     assert_eq!(none.curves[0].name, "Low-pass");
-    let two = value(d, face, node, 48_000.0, TEMPO, &|output| {
-        matches!(output, "low_pass" | "band_pass")
+    let two = value(d, face, node, 48_000.0, TEMPO, &|port| {
+        matches!(port, Port::Out("low_pass" | "band_pass"))
     });
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Low-pass", "Band-pass"]);
@@ -513,7 +514,9 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
     // A key is wider than a cell, so the name "C#" fits inside it.
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    let mut faces = [0; 15];
+    // A part cell fits its part's two rows, as a pair of rows stands.
+    const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
+    let mut faces = [0; 19];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -523,6 +526,18 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         // column).
         if face.kind == kudelma_core::FaceKind::Lamps {
             faces[11] += 1;
+            continue;
+        }
+        // So does a fork, between its ports' labels (module-faces.md, The
+        // fork form).
+        if face.kind == kudelma_core::FaceKind::Fork {
+            faces[17] += 1;
+            continue;
+        }
+        // And part cells, beside their parts' rows (module-faces.md, The
+        // part cells).
+        if face.kind == kudelma_core::FaceKind::Parts {
+            faces[18] += 1;
             continue;
         }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
@@ -549,7 +564,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Taps if view.readout_rows > 0 => (kudelma_style::DARK.faces.min.taps_readouts, 3),
             kudelma_core::FaceKind::Taps => (kudelma_style::DARK.faces.min.taps, 3),
             kudelma_core::FaceKind::Chain => (kudelma_style::DARK.faces.min.chain, 4),
-            kudelma_core::FaceKind::ChordKeys => (kudelma_style::DARK.faces.min.chord_keys, 14),
+            kudelma_core::FaceKind::ChordKeys => (kudelma_style::DARK.faces.min.chord_keys, 16),
             kudelma_core::FaceKind::Body => (kudelma_style::DARK.faces.min.body, 5),
             kudelma_core::FaceKind::Contour => (kudelma_style::DARK.faces.min.contour, 6),
             kudelma_core::FaceKind::Bar => (kudelma_style::DARK.faces.min.bar, 7),
@@ -561,6 +576,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Transfer => (kudelma_style::DARK.faces.min.contour, 10),
             kudelma_core::FaceKind::Notes => (kudelma_style::DARK.faces.min.notes, 12),
             kudelma_core::FaceKind::StateSpace => ([kudelma_style::DARK.faces.min.state_space; 2], 13),
+            kudelma_core::FaceKind::Voices => (kudelma_style::DARK.faces.min.voices, 14),
+            kudelma_core::FaceKind::Fan => (kudelma_style::DARK.faces.min.fan, 15),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -594,12 +611,19 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(
-        faces[11], 7,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Notes to Gates"
+        faces[11], 9,
+        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
-    assert_eq!(faces[12], 4, "Strum, Note Hold, Note Repeat, and Note Variation");
+    assert_eq!(
+        faces[12], 5,
+        "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
+    );
     assert_eq!(faces[13], 1, "the Attractor");
-    assert_eq!(faces[14], 1, "Chord");
+    assert_eq!(faces[14], 1, "Voice Merge");
+    assert_eq!(faces[15], 1, "Voice Spread");
+    assert_eq!(faces[16], 1, "Chord");
+    assert_eq!(faces[17], 1, "Chance");
+    assert_eq!(faces[18], 1, "Chord Parts");
     // Both faces are 5 rows, so the Simple Delay's readouts fit under its
     // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,
@@ -832,12 +856,12 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
     let (mut controller, svf) = one(&filter::SVF);
     let node = controller.graph().node(svf).unwrap();
     let d = node.descriptor;
-    let none = |_: &str| false;
+    let none = |_: Port<'_>| false;
     let key = value_key(d, node, 48_000.0, &none);
     assert_eq!(value_key(d, node, 48_000.0, &none), key, "nothing changed");
     assert_ne!(value_key(d, node, 44_100.0, &none), key, "the rate");
     assert_ne!(
-        value_key(d, node, 48_000.0, &|o: &str| o == "band_pass"),
+        value_key(d, node, 48_000.0, &|port| port == Port::Out("band_pass")),
         key,
         "a patched output"
     );

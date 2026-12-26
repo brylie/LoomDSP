@@ -266,6 +266,10 @@ pub(crate) enum Newest<'a> {
     Bar(&'a crate::BarLive),
     /// How lit a lamp column's cells are, drawn in the overlay.
     Lamps(&'a crate::LampsLive),
+    /// What each voice does, drawn in the overlay.
+    Voices(&'a crate::VoicesLive),
+    /// What each part holds, drawn in the overlay.
+    Parts(&'a crate::PartsLive),
     /// Where a taps face's running edge is, drawn in the overlay.
     Taps(&'a crate::TapsLive),
     /// Where a transfer face's input lands, drawn in the overlay.
@@ -290,6 +294,10 @@ pub(crate) enum Picture {
     Bar(crate::BarLive),
     /// How lit a lamp column's cells are.
     Lamps(crate::LampsLive),
+    /// What each voice does.
+    Voices(crate::VoicesLive),
+    /// What each part holds.
+    Parts(crate::PartsLive),
     /// Where a taps face's running edge is.
     Taps(crate::TapsLive),
     /// Where a transfer face's input lands.
@@ -315,6 +323,8 @@ impl Newest<'_> {
             Self::Contour(contour) => Picture::Contour(*contour),
             Self::Bar(bar) => Picture::Bar(*bar),
             Self::Lamps(lamps) => Picture::Lamps(*lamps),
+            Self::Voices(voices) => Picture::Voices(voices.clone()),
+            Self::Parts(parts) => Picture::Parts(parts.clone()),
             Self::Taps(taps) => Picture::Taps(*taps),
             Self::Transfer(transfer) => Picture::Transfer(*transfer),
         }
@@ -330,6 +340,8 @@ impl Newest<'_> {
             (Self::Contour(a), Picture::Contour(b)) => a == b,
             (Self::Bar(a), Picture::Bar(b)) => a == b,
             (Self::Lamps(a), Picture::Lamps(b)) => a == b,
+            (Self::Voices(a), Picture::Voices(b)) => a == b,
+            (Self::Parts(a), Picture::Parts(b)) => a == b,
             (Self::Taps(a), Picture::Taps(b)) => a == b,
             (Self::Transfer(a), Picture::Transfer(b)) => a == b,
             _ => false,
@@ -351,6 +363,10 @@ impl Newest<'_> {
             Self::Bar(_) => 34,
             // One fill for each cell lit: a column has at most twelve.
             Self::Lamps(_) => crate::MAX_LAMPS as u32,
+            // A fill, a bar, and a ring for each voice at most.
+            Self::Voices(_) => 3 * crate::MAX_VOICE_CELLS as u32,
+            // A fill for each part at most.
+            Self::Parts(_) => crate::MAX_PART_CELLS as u32,
         }
     }
 
@@ -436,6 +452,22 @@ impl MovingFaces {
     pub fn lamps(&self, face: (u32, usize)) -> Option<&crate::LampsLive> {
         match self.drawn.get(&face) {
             Some((Picture::Lamps(lamps), _)) => Some(lamps),
+            _ => None,
+        }
+    }
+
+    /// What `face`'s part cells show, when the budget holds it.
+    pub fn parts(&self, face: (u32, usize)) -> Option<&crate::PartsLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Parts(parts), _)) => Some(parts),
+            _ => None,
+        }
+    }
+
+    /// What `face`'s voice cells show, when the budget holds it.
+    pub fn voices(&self, face: (u32, usize)) -> Option<&crate::VoicesLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Voices(voices), _)) => Some(voices),
             _ => None,
         }
     }

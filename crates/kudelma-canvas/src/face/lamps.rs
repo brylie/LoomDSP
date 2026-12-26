@@ -36,6 +36,14 @@ pub struct LampPicture {
     /// black for a sharp, each with its note name inside
     /// (module-faces.md, The lamp column, Keys).
     pub keys: bool,
+    /// Rows among the cells in use that have no slot, bit k for row k: an
+    /// input with no cable, which the module ignores, so an empty slot
+    /// would say "low" untruly. Logic (module-faces.md, The lamp column).
+    pub bare: u16,
+    /// True for a column whose lit cells carry a voice, and not a light:
+    /// they take the voice cells' colours (module-faces.md, Voice numbers in
+    /// the lamps).
+    pub voices: bool,
 }
 
 /// How lit each cell is now, which the overlay draws. A copy, so the frame
@@ -48,6 +56,11 @@ pub struct LampsLive {
     /// The cell in use now, which a fade moves toward; `None` while none
     /// is.
     pub now: Option<usize>,
+    /// The number of the voice in each cell, from 1, or 0 for none, in a
+    /// column of voices.
+    pub numbers: [u8; MAX_LAMPS],
+    /// How many voices come in, in a column of voices.
+    pub voices: u8,
 }
 
 impl LampsLive {
@@ -100,7 +113,8 @@ fn radius(style: &Style) -> f32 {
 /// column, a natural's key as a flat mid grey and a sharp's as the slot.
 pub(crate) fn build(layout: &FaceLayout, picture: &LampPicture, style: &Style, shapes: &mut Vec<Shape>) {
     let r = radius(style);
-    shapes.extend(cells(layout, picture, style).into_iter().enumerate().map(|(i, cell)| {
+    let cells = cells(layout, picture, style).into_iter().enumerate();
+    shapes.extend(cells.filter(|(i, _)| picture.bare & (1 << i) == 0).map(|(i, cell)| {
         if picture.keys && !is_sharp(i) {
             Shape::new(cell, r, style.faces.keys.natural, Color::TRANSPARENT, 0.0)
         } else {
@@ -138,18 +152,45 @@ pub fn key_names(
         .collect()
 }
 
+/// The number of the voice in each cell that carries one, centred in it, with
+/// its colour, dark on the lit cell. None for a column of another kind.
+pub fn voice_numbers(
+    layout: &FaceLayout,
+    picture: &LampPicture,
+    live: Option<&LampsLive>,
+    style: &Style,
+) -> Vec<(String, Point, Color)> {
+    let Some(live) = live.filter(|_| picture.voices) else {
+        return Vec::new();
+    };
+    cells(layout, picture, style)
+        .into_iter()
+        .zip(live.numbers)
+        .filter(|(_, number)| *number > 0)
+        .map(|(cell, number)| (number.to_string(), cell.center(), style.faces.voices.text))
+        .collect()
+}
+
 /// The live marks: each lit cell filled in the light colour by how lit it
 /// is, over its slot. No white and no outline: a lamp takes the light
 /// colours (module-faces.md, rule 4). A port past the count that is lit,
 /// as when modulation raises the count, gets its lit cell in its row with
-/// no slot under it, so the column never hides a port in use.
+/// no slot under it, so the column never hides a port in use. A cell with a
+/// voice takes a held voice's colour instead, since it says no gate is high.
 pub(crate) fn marks(layout: &FaceLayout, picture: &LampPicture, live: &LampsLive, style: &Style) -> Vec<Shape> {
     let r = radius(style);
     places(layout, picture, picture.rows, style)
         .into_iter()
         .zip(live.fills)
         .filter(|(_, fill)| *fill > 0.0)
-        .map(|(cell, fill)| Shape::new(cell, r, style.lamp_fill(fill.min(1.0)), Color::TRANSPARENT, 0.0))
+        .map(|(cell, fill)| {
+            let colour = if picture.voices {
+                style.roles.gate
+            } else {
+                style.lamp_fill(fill.min(1.0))
+            };
+            Shape::new(cell, r, colour, Color::TRANSPARENT, 0.0)
+        })
         .collect()
 }
 
@@ -177,7 +218,7 @@ impl ModuleView {
     /// The width of the output column beside the panel, in grid units, or
     /// `None` for a panel under the ports; a lamp beside a jack widens it.
     pub(crate) fn beside_columns(&self) -> Option<u8> {
-        crate::scene::beside_columns(self.panel.beside_ports, self.port_lamps().next().is_some())
+        crate::scene::beside_columns(self.panel.beside_ports, self.first_lamp().is_some())
     }
 
     /// The outputs with a lamp beside their jack.
@@ -188,20 +229,50 @@ impl ModuleView {
         })
     }
 
+    /// The first output with a lamp between its jack and its name: a lamp
+    /// beside one jack, or a cell of a lamp column whose ports keep their
+    /// names.
+    fn first_lamp(&self) -> Option<usize> {
+        let named = || match self.lamp_archetype() {
+            Some((true, first, _, _, true)) => Some(first),
+            _ => None,
+        };
+        self.port_lamps().next().or_else(named)
+    }
+
     /// Where a lamp beside an output's jack starts, from the jack's centre:
     /// where that port's label would start without it. `None` when no output
-    /// has one. A lamp column on the outputs stands on the same line.
+    /// has one before its name. A lamp column on the outputs stands on the
+    /// same line.
     pub(crate) fn lamp_line(&self) -> Option<f32> {
-        let port = self.outputs.get(self.port_lamps().next()?)?;
+        let port = self.outputs.get(self.first_lamp()?)?;
         Some(kudelma_style::DARK.label_start(port.shape))
     }
 
-    /// Where every output label starts when an output has a lamp beside its
-    /// jack: past the lamp's cell and the gap after it, the same for every
+    /// Where every output label starts when an output has a lamp before its
+    /// name: past the lamp's cell and the gap after it, the same for every
     /// output, so the labels keep one edge and read as a list
     /// (module-faces.md, A lamp beside one jack).
     pub(crate) fn lamp_label_start(&self) -> Option<f32> {
-        Some(self.lamp_line()? + kudelma_style::DARK.port_lamp_room())
+        let style = &kudelma_style::DARK;
+        let room = match self.parts_first() {
+            Some(_) => style.faces.parts.width + style.chrome.space.gap,
+            None => style.port_lamp_room(),
+        };
+        Some(self.lamp_line()? + room)
+    }
+
+    /// The top part's pitch output, on a tile with part cells: they stand
+    /// where a lamp column on the outputs would, two rows a part
+    /// (module-faces.md, The part cells).
+    pub(crate) fn parts_first(&self) -> Option<usize> {
+        self.panel.widgets.iter().find_map(|widget| match &widget.kind {
+            WidgetViewKind::Face(face) => match face.archetype {
+                Archetype::Parts { first } => Some(usize::from(first)),
+                _ => None,
+            },
+            _ => None,
+        })
     }
 
     /// The place of the lamp beside output `index`'s jack, where the label
@@ -231,9 +302,35 @@ impl ModuleView {
             .map(|(outputs, first, rows, ..)| (outputs, first, rows))
     }
 
+    /// Where port `index`'s label would start with no lamp beside it.
+    pub(crate) fn plain_label_start(&self, output: bool, index: usize) -> f32 {
+        let ports = if output { &self.outputs } else { &self.inputs };
+        let Some(port) = ports.get(index) else {
+            return 0.0;
+        };
+        let mark = if !output && port.follows_transport.is_some() {
+            kudelma_style::DARK.canvas.clock_mark.space
+        } else {
+            0.0
+        };
+        kudelma_style::DARK.label_start(port.shape) + mark
+    }
+
+    /// True when the tile has a lamp column on side `output` whose ports
+    /// draw their names beside the cells (module-faces.md, The lamp column,
+    /// Names).
+    pub(crate) fn named_lamps(&self, output: bool) -> bool {
+        self.lamp_archetype()
+            .is_some_and(|(side, .., names)| side == output && names)
+    }
+
     /// The tile's lamp column, with whether its cells are keys and whether
     /// its ports draw their names.
     fn lamp_archetype(&self) -> Option<(bool, usize, usize, bool, bool)> {
+        if let Some(first) = self.parts_first() {
+            // Part cells stand as a named column on the outputs does.
+            return Some((true, first, crate::MAX_PART_CELLS * crate::PART_ROWS, false, true));
+        }
         self.panel.widgets.iter().find_map(|widget| match &widget.kind {
             WidgetViewKind::Face(face) => match face.archetype {
                 Archetype::Lamps {
@@ -263,7 +360,12 @@ impl ModuleView {
     /// other widget, which the panel grid places.
     pub(crate) fn lamp_widget_bounds(&self, kind: &WidgetViewKind) -> Option<Option<Rect>> {
         match kind {
-            WidgetViewKind::Face(face) if matches!(face.archetype, Archetype::Lamps { .. }) => Some(self.lamp_bounds()),
+            WidgetViewKind::Face(face)
+                if matches!(face.archetype, Archetype::Lamps { .. } | Archetype::Parts { .. }) =>
+            {
+                Some(self.lamp_bounds())
+            }
+            WidgetViewKind::Face(face) if matches!(face.archetype, Archetype::Fork { .. }) => Some(self.fork_bounds()),
             WidgetViewKind::Light { beside: Some(port), .. } => Some(Some(self.port_lamp_bounds(*port))),
             _ => None,
         }
@@ -277,11 +379,14 @@ impl ModuleView {
     pub(crate) fn lamp_bounds(&self) -> Option<Rect> {
         let (output, first, rows, keys, _) = self.lamp_archetype()?;
         let top = self.port_row(output, first);
-        let side = cell_width(keys, &kudelma_style::DARK);
+        let side = match self.parts_first() {
+            Some(_) => kudelma_style::DARK.faces.parts.width,
+            None => cell_width(keys, &kudelma_style::DARK),
+        };
         let start = self
             .lamp_line()
             .filter(|_| output)
-            .unwrap_or_else(|| self.label_start(output, first));
+            .unwrap_or_else(|| self.plain_label_start(output, first));
         let x = if output {
             self.output_position(first).x - start - side
         } else {

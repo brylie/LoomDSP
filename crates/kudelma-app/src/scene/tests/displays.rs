@@ -656,3 +656,52 @@ fn every_face_handle_has_a_title_of_its_own() {
     }
     assert_eq!(envelope, ["Delay", "Attack", "Hold", "Decay", "Sustain", "Release"]);
 }
+
+/// Voice Split's names stand left of its lamps, whole, so a lit 3 on the
+/// first output cannot read as "Out 3", and its two lines of words are whole
+/// for every First and every number of voices (module-faces.md, Voice
+/// numbers in the lamps).
+#[test]
+fn voice_splits_names_and_words_are_whole() {
+    let split = &kudelma_modules::voice::SPLIT;
+    let tile = tile_of(split, &[]);
+    let column = tile
+        .panel
+        .widgets
+        .iter()
+        .position(|widget| matches!(widget.kind, WidgetViewKind::Face(_)))
+        .and_then(|index| tile.widget_bounds(index))
+        .unwrap();
+    let mut said = Vec::new();
+    let mut lines = 0;
+    kudelma_canvas::for_each_tile_text(&tile, &kudelma_style::DARK, |item| match item.kind {
+        kudelma_canvas::TextKind::Port(port) if port.output => {
+            assert!(item.anchor.x <= column.x, "the name is left of its lamp");
+            said.push(item.content.to_string());
+        }
+        kudelma_canvas::TextKind::Line(index, line) => {
+            let kudelma_core::WidgetKind::Readout { text: Some(text), .. } = split.panel.widgets[index].kind else {
+                return;
+            };
+            lines += 1;
+            for (first, voices) in (1..=16).flat_map(|first| (1..=16).map(move |voices| (first, voices))) {
+                let words = text(&kudelma_core::PanelRead {
+                    displays: &[first as f32, voices as f32],
+                    params: &[first as f32],
+                    tempo: 120.0,
+                    quarters_per_bar: 4.0,
+                    inputs_cabled: 0,
+                    data: &[],
+                    link: None,
+                });
+                let words = words.lines().nth(line).unwrap();
+                let wide = kudelma_canvas::text_width(words, item.size);
+                assert!(wide <= item.width, "{words:?} is {wide} px in {}", item.width);
+            }
+        }
+        _ => {}
+    });
+    let want: Vec<String> = (1..=8).map(|output| format!("Out {output}")).collect();
+    assert_eq!(said, want);
+    assert_eq!(lines, 2);
+}

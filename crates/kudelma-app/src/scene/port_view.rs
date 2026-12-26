@@ -22,6 +22,7 @@ pub(super) fn port_view(spec: &PortSpec, d: &ModuleDescriptor, params: &[f32], w
         shape: signal_shape(spec.signal),
         badge: 0,
         follows_transport: None,
+        unused: false,
     }
 }
 

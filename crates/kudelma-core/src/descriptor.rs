@@ -32,17 +32,18 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour, ContourAxis,
-    ContourDraw, ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, Handle, LampCells, LampLit, LampWords,
-    LampsDraw, LevelForm, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture,
-    NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput,
-    RUNNERS, ResponsePeaks, ResponseTurns, RingForm, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm,
-    StateDraw, StatePlace, StateShape, StateView, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems,
-    TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw,
-    TransferForm, WaveCapture, WaveformDraw, no_marks,
+    ContourDraw, ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, FanDraw, Followed, ForkDraw, Handle,
+    LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_TRACE_LINES, Magnitude,
+    MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput,
+    PartCells, PartOf, PartsDraw, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, RUNNERS, ResponsePeaks,
+    ResponseTurns, RingForm, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, StateDraw, StatePlace,
+    StateShape, StateView, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw,
+    TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell,
+    VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveformDraw, no_marks,
 };
 pub use format::{
-    CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, note_text, note_text_in, number_text, percent_points,
-    percent_text, shown_number,
+    CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
+    percent_points, percent_text, shown_number,
 };
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
@@ -315,7 +316,11 @@ impl ModuleDescriptor {
             .widgets
             .iter()
             .find_map(|widget| match widget.face_spec()?.draws {
-                FaceDraw::Chain { words, .. } | FaceDraw::ChordKeys { words, .. } => Some(words),
+                FaceDraw::Chain { words, .. }
+                | FaceDraw::ChordKeys { words, .. }
+                | FaceDraw::Voices(crate::VoicesDraw { words, .. })
+                | FaceDraw::Parts(crate::PartsDraw { words, .. }) => Some(words),
+                FaceDraw::Notes(draw) => Some(draw.readout),
                 _ => None,
             })
             .unwrap_or(0)

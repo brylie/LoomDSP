@@ -419,6 +419,10 @@ impl crate::App {
                                 false,
                             );
                         }
+                        let owner = ModuleId(tile.id);
+                        if let Some(port_use) = crate::faces::lamps::port_use(graph, owner, output, index) {
+                            description.push_str(&format!(". {}", port_use.words));
+                        }
                         let controls = structure
                             .cables
                             .iter()

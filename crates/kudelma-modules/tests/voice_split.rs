@@ -56,18 +56,26 @@ fn assert_carries(out: &[f32], k: usize, voice: Option<usize>) {
 }
 
 /// `out1` to `out8` are the voices from `first` on, and an output past the
-/// last voice holds the default.
+/// last voice holds the default. The function that numbers the face's lamps
+/// names the same voices.
 #[test]
 fn outputs_are_the_voices_from_first_on() {
-    for (count, first) in [(8, 1), (8, 3), (12, 5), (3, 1), (16, 9)] {
+    let cables = [1, 4, 8, 16];
+    for (count, first) in cables
+        .into_iter()
+        .flat_map(|count| (1..=16).map(move |first| (count, first)))
+    {
         let render = Harness::new(&SPLIT)
-            .frames(FRAMES)
+            .frames(FRAMES / 4)
             .param(param!(SPLIT, "first"), first as f32)
             .bundle_input(input!(SPLIT, "in"), bundle(count))
             .check_block_sizes();
         for (k, name) in OUTS.iter().enumerate() {
             let voice = first - 1 + k;
-            assert_carries(render.output(*name), k, (voice < count).then_some(voice));
+            let carried = (voice < count).then_some(voice);
+            assert_carries(render.output(*name), k, carried);
+            let shown = kudelma_modules::voice::split_voice(first, count, k);
+            assert_eq!(shown, carried.map(|voice| voice + 1));
         }
     }
 }
@@ -164,8 +172,8 @@ fn a_stereo_bundle_gives_stereo_outputs() {
     }
 }
 
-/// Voice split has no state of its own, so a copy plays the same from the
-/// frame it is made.
+/// A copy plays the same from the frame it is made, and shows the same
+/// voices before its first block.
 #[test]
 fn a_copy_plays_the_same() {
     let harness = Harness::new(&SPLIT)

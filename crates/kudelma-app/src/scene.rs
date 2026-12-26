@@ -28,6 +28,7 @@ mod face_fill;
 mod live_positions;
 mod live_shape;
 mod port_view;
+mod second_value;
 mod sounding;
 use driven::{driven_run, driven_tiles};
 use face_fill::{fill_any_face, fill_face};
@@ -147,6 +148,11 @@ fn describe_connections(modules: &mut [ModuleView], cables: &[CableView], graph:
                         true,
                     ),
                     None => line.push('.'),
+                }
+                let port_use = crate::faces::lamps::port_use(graph, ModuleId(module.id), output, index);
+                port.unused = port_use.as_ref().is_some_and(|port_use| port_use.unused);
+                if let Some(port_use) = port_use {
+                    line.push_str(&format!(" {}.", port_use.words));
                 }
                 port.hover.connection = Some(line);
             }
@@ -281,12 +287,14 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     height,
                     status,
                     strip,
+                    lines,
                     ..
                 } => WidgetViewKind::Readout {
                     width,
                     height,
                     status: status.is_some(),
                     strip,
+                    lines,
                 },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
@@ -931,6 +939,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
                 key.push((id.0, mode, value.round() as i64));
             }
         }
+        // The count of a lamp column says which of its ports are in use.
+        if let Some((count, now)) = crate::faces::lamps::set_count(controller.graph(), id) {
+            key.push((id.0, count, now.map_or(-1, |now| now as i64)));
+        }
         for w in d.panel.widgets {
             // A button's caption says its mode.
             if let WidgetKind::Button { mode, .. } = w.kind
@@ -1169,7 +1181,8 @@ fn update_live_shapes(
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
-                if let Some(points) = face_fill::modulated(face, node, controller, live) {
+                let side = face_fill::fan_side(values, id, index);
+                if let Some(points) = face_fill::modulated(face, node, controller, live, side) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 continue;
@@ -1221,6 +1234,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1356,6 +1370,10 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Contour(_)
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
+                    | kudelma_core::FaceDraw::Fork(_)
+                    | kudelma_core::FaceDraw::Voices(_)
+                    | kudelma_core::FaceDraw::Parts(_)
+                    | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
@@ -1400,10 +1418,12 @@ pub fn modulated_faces<'g>(
         .flat_map(move |(id, node)| {
             let d = node.descriptor;
             d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
-                // A note picture has no band: its live line shows what moves.
-                let face = w
-                    .face_spec()
-                    .filter(|face| face.reads.is_empty() && !matches!(face.draws, kudelma_core::FaceDraw::Notes(_)))?;
+                // A note picture and a voice fan have no band: a live line
+                // shows what moves.
+                let face = w.face_spec().filter(|face| {
+                    use kudelma_core::FaceDraw::{Fan, Notes};
+                    face.reads.is_empty() && !matches!(face.draws, Notes(_) | Fan(_))
+                })?;
                 let moved: Vec<usize> = face
                     .handles
                     .iter()
@@ -1526,6 +1546,8 @@ pub fn update_tempo_faces(
             continue;
         };
         if let kudelma_core::FaceDraw::Notes(_) = face.draws {
+            // A picture whose time follows the tempo reads no read-out.
+            let playing = crate::faces::notes::Playing::default();
             let face = (id, node, index, face);
             face_fill::fill_notes(
                 values,
@@ -1533,7 +1555,7 @@ pub fn update_tempo_faces(
                 hierarchy,
                 face,
                 tempo,
-                (None, ramped_from.is_some()),
+                (None, ramped_from.is_some(), playing),
             );
             continue;
         }
@@ -1645,27 +1667,8 @@ pub fn update_panel_values_dragging(
                         let live = (w.kind.shows_reach() && all.iter().any(|r| r.enabled))
                             .then(|| source.position(controller, id, p))
                             .flatten();
-                        // The second value of an XY pad or a range, worked out
-                        // the same way from its own parameter.
-                        let second = w.second().and_then(|name| d.param_index(name)).and_then(|q| {
-                            let spec = node.spec(q)?;
-                            let all = reaches.get(&(id, q)).map_or(&[][..], Vec::as_slice);
-                            let assigned = match &dragged {
-                                Some((key, reach)) if *key == (id, q) => std::slice::from_ref(reach),
-                                _ => all,
-                            };
-                            let value = node.params[q];
-                            Some(PartValue {
-                                position: control_position(w.kind, &spec, value),
-                                text: crate::param::format(&spec, value),
-                                modulation: crate::modulation::mark(w.kind, &spec, value, assigned),
-                                live: all
-                                    .iter()
-                                    .any(|r| r.enabled)
-                                    .then(|| source.position(controller, id, q))
-                                    .flatten(),
-                            })
-                        });
+                        let second =
+                            second_value::second_value(controller, (id, node, w), (&reaches, dragged.as_ref()), source);
                         // While a cable drives the Transport's run input, the
                         // Run toggle shows the state it sets (clock.md).
                         let value = if controller.follows_midi_clock()
@@ -1685,6 +1688,8 @@ pub fn update_panel_values_dragging(
                             peak: 0.0,
                             right: None,
                             text: both_values_text(w.kind, crate::param::format(spec, value), second.as_ref()),
+                            // A share of a way says the way on hover, "70% A".
+                            words: spec.options.way.map(|_| crate::param::words(spec, value)),
                             modulation: crate::modulation::mark(w.kind, spec, value, assigned),
                             live,
                             ghost: None,
@@ -2590,13 +2595,10 @@ pub fn build_with_clock(
                 })
                 .collect();
             if let Some(unknown) = &node.unknown {
-                let port = |name: &str| PortView {
-                    label: name.to_string(),
-                    hover: HoverText::new(name, "Not known to this version of Kudelma", name),
-                    signal: signal_role(SignalType::Modulation),
-                    shape: PortShape::Circle,
-                    badge: 0,
-                    follows_transport: None,
+                let port = |name: &str| {
+                    let hover = HoverText::new(name, "Not known to this version of Kudelma", name);
+                    let signal = signal_role(SignalType::Modulation);
+                    PortView::new(name.to_string(), hover, signal, PortShape::Circle)
                 };
                 inputs = unknown.inputs.iter().map(|name| port(name)).collect();
                 outputs = unknown
@@ -2694,13 +2696,10 @@ pub fn build_with_clock(
     // written; the tile, its hover text, and a screen reader show it with a
     // capital first letter, as every module's port label is (sub-patches.md,
     // Ports, rule 3).
-    let tile_port = |name: &str, signal: SignalType, description: &str| PortView {
-        label: crate::chord_words::capitalised(name),
-        hover: HoverText::new(&crate::chord_words::capitalised(name), description, name),
-        signal: signal_role(signal),
-        shape: signal_shape(signal),
-        badge: 0,
-        follows_transport: None,
+    let tile_port = |name: &str, signal: SignalType, description: &str| {
+        let label = crate::chord_words::capitalised(name);
+        let hover = HoverText::new(&label, description, name);
+        PortView::new(label, hover, signal_role(signal), signal_shape(signal))
     };
     let flat_source = |end: &End| {
         let (module, name) = behind.source(level, end)?;
@@ -2840,6 +2839,7 @@ pub fn build_with_clock(
                             .unwrap_or(0)
                     },
                     follows_transport: None,
+                    unused: false,
                 };
                 let panel = match (part, part_node) {
                     (Some(part), Some(node)) => {

@@ -70,6 +70,14 @@ crate::group! {
         levels: (FaceLevels),
         /// A lamp column's cells (module-faces.md, The lamp column).
         lamp: (FaceLamp),
+        /// A fork's path (module-faces.md, The fork form).
+        fork: (FaceFork),
+        /// The part cells (module-faces.md, The part cells).
+        parts: (FaceParts),
+        /// The voice cells (module-faces.md, The voice cells).
+        voices: (FaceVoices),
+        /// The voice fan (module-faces.md, The voice fan).
+        fan: (FaceFan),
         /// A key column's keys (module-faces.md, The lamp column, Keys).
         keys: (FaceKeys),
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
@@ -477,6 +485,80 @@ crate::group! {
 }
 
 crate::group! {
+    /// The part cells (module-faces.md, The part cells): a cell beside
+    /// each part's two outputs, filled `roles.pitch` while it holds a note,
+    /// with the note's name in `faces.voices.text`.
+    pub struct FaceParts {
+        /// A cell's width: room for the widest name, "C#−1".
+        width: Size,
+        /// A cell's height: two port rows less the room between two cells.
+        height: Size,
+    }
+}
+
+crate::group! {
+    /// A fork's path (module-faces.md, The fork form). The way taken is
+    /// `roles.light_on` from the fork to its end, as a lamp is.
+    pub struct FaceFork {
+        /// Both branches' width, the same, so at phone size they read as
+        /// two ways, not as odds.
+        line: Size,
+        /// The path while dark: the grey of a knob's track.
+        idle: Colour,
+    }
+}
+
+crate::group! {
+    /// The voice fan (module-faces.md, The voice fan). The fan, its lines, and
+    /// its dots are `roles.modulation`.
+    pub struct FaceFan {
+        /// The axis's height in the plot, from its bottom, as a share.
+        level: Ratio,
+        /// The width of the fan and the upright marks.
+        line: Size,
+        /// The height of the mark at 0.
+        zero: Size,
+        /// The height of the tick at the amount.
+        tick: Size,
+        /// The height of the band behind a dot, as far as the voice wanders.
+        band: Size,
+        /// A dot's side.
+        dot: Size,
+        /// The width of the ring in the well's colour round a dot, so dots
+        /// that meet stay apart.
+        edge: Size,
+        /// The least room between the middles of two numbers.
+        apart: Size,
+    }
+}
+
+crate::group! {
+    /// The voice cells (module-faces.md, The voice cells). A held voice is
+    /// `roles.gate`, one let go its outline, and one not used yet
+    /// `surfaces.slot`; the ring on a new note is `faces.now`.
+    pub struct FaceVoices {
+        /// A cell's height.
+        cell: Size,
+        /// The room between two cells in a row.
+        gap: Size,
+        /// The room between two rows, which holds the bars.
+        row_gap: Size,
+        /// The width of a released voice's outline.
+        edge: Size,
+        /// The height of the bar under a voice that goes to the output.
+        bar: Size,
+        /// The room between a cell and its bar.
+        bar_gap: Size,
+        /// The width of the ring round a new note's cell, all outside it.
+        ring: Size,
+        /// The room before a number at the left of its cell.
+        pad: Size,
+        /// A held voice's number, dark on the gate colour.
+        text: Colour,
+    }
+}
+
+crate::group! {
     /// A key column's keys (module-faces.md, The lamp column, Keys): a
     /// lamp cell drawn as a key, white for a natural note and black for a
     /// sharp, `surfaces.slot` as an unlit cell is, with the note's name
@@ -636,6 +718,10 @@ crate::group! {
         notes: [Size; 2],
         /// A bar face: width and height.
         bar: [Size; 2],
+        /// The voice cells: width and height.
+        voices: [Size; 2],
+        /// The voice fan: width and height.
+        fan: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a
         /// little larger than a response curve.
         time_trace: [Size; 2],

@@ -110,21 +110,18 @@ fn a_new_owner_does_not_see_an_old_gate() {
     assert_eq!(table.read(0, 7, 0, Cell::Gate), 0.0, "the old owner reads nothing");
 }
 
-/// A gate value is only ever 0.0 or 1.0, whatever the module wrote, read
-/// either way: the reader's path and the engine's `latest`.
+/// A gate value reads back as the mask that was published, read either
+/// way: the reader's path and the engine's `latest`. A new owner sees none
+/// of it.
 #[test]
-fn a_gate_value_is_only_ever_zero_or_one() {
+fn a_gate_value_reads_back_as_its_mask() {
     let table = gate_table();
-    let writes = [1.0, 0.0, 0.5, -2.0, f32::NAN, 7.0, f32::INFINITY, 0.0, 0.0];
-    for (n, &value) in writes.iter().enumerate() {
-        table.write(0, &[value]);
-        let latest = table.latest(0, 0);
-        assert!(latest == 0.0 || latest == 1.0, "latest after write {n}: {latest}");
-        if n % 2 == 0 {
-            let read = table.read(0, 7, 0, Cell::Gate);
-            assert!(read == 0.0 || read == 1.0, "read after write {n}: {read}");
-        }
+    for mask in [1.0, 0.0, 5.0, 65_535.0, 0.0] {
+        table.write(0, &[mask]);
+        assert_eq!(table.latest(0, 0), mask, "latest");
+        assert_eq!(table.read_now(0, 7, 0), mask, "now");
     }
+    table.write(0, &[6.0]);
     table.claim(0, 9, Latches::of([DisplayKind::Gate]));
     assert_eq!(table.read(0, 9, 0, Cell::Gate), 0.0);
 }
@@ -157,13 +154,97 @@ fn reading_a_gate_now_leaves_the_latch() {
     assert_eq!(table.read_now(0, 8, 0), 0.0, "another owner reads nothing");
 }
 
-/// A NaN published to a gate is low, as the write's comment says.
+/// Only a whole number from 0 to 65535 is a gate mask; anything else, NaN
+/// included, publishes 0 (telemetry.md, Gate values).
 #[test]
-fn a_nan_gate_is_low() {
+fn only_a_whole_number_to_65535_is_a_mask() {
+    for good in [0.0, 1.0, 3.0, 65_535.0] {
+        assert_eq!(gate_mask(good), Some(good as u32), "{good}");
+    }
+    for bad in [
+        0.5,
+        -1.0,
+        -f32::MIN_POSITIVE,
+        f32::NAN,
+        f32::INFINITY,
+        65_536.0,
+        70_000.0,
+    ] {
+        assert_eq!(gate_mask(bad), None, "{bad}");
+    }
+}
+
+/// A module that publishes a gate value that is no mask stops a debug
+/// build, so the bug shows in its tests.
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "a gate value is a mask")]
+fn a_value_that_is_no_mask_stops_a_debug_build() {
+    gate_table().write(0, &[0.5]);
+}
+
+/// Two gates in one value: a held gate and a short one. Each lights on its
+/// own, and a read takes only the latches, so the held one stays lit.
+#[test]
+fn each_gate_of_a_mask_latches_on_its_own() {
     let table = gate_table();
-    table.write(0, &[f32::NAN]);
-    assert_eq!(table.read(0, 7, 0, Cell::Gate), 0.0);
+    // Gate 0 held; gate 1 high for one block, then low, before any read.
+    table.write(0, &[3.0]);
     table.write(0, &[1.0]);
-    table.write(0, &[f32::NAN]);
-    assert_eq!(table.read_now(0, 7, 0), 0.0, "a NaN lowers a high gate");
+    assert_eq!(table.read(0, 7, 0, Cell::Gate), 3.0, "both, the short one by its latch");
+    assert_eq!(table.read(0, 7, 0, Cell::Gate), 1.0, "only the held one");
+    assert_eq!(table.read_now(0, 7, 0), 1.0);
+    // Gate 1 rises while gate 0 falls.
+    table.write(0, &[2.0]);
+    assert_eq!(table.read_now(0, 7, 0), 2.0);
+    assert_eq!(
+        table.read(0, 7, 0, Cell::Gate),
+        2.0,
+        "gate 0 was read high, so it is dark now"
+    );
+    // Gate 1 still high, then low before the next read: its latch shows it.
+    table.write(0, &[0.0]);
+    assert_eq!(table.read_now(0, 7, 0), 0.0, "low now");
+    assert_eq!(
+        table.read(0, 7, 0, Cell::Gate),
+        0.0,
+        "read high already, so nothing new"
+    );
+    table.write(0, &[2.0]);
+    table.write(0, &[0.0]);
+    assert_eq!(table.read(0, 7, 0, Cell::Gate), 2.0, "gate 1's latch");
+    assert_eq!(table.read(0, 7, 0, Cell::Gate), 0.0);
+}
+
+/// All sixteen gates fit, and the highest one latches as the lowest does.
+#[test]
+fn the_sixteenth_gate_latches() {
+    let table = gate_table();
+    table.write(0, &[65_535.0]);
+    table.write(0, &[0.0]);
+    assert_eq!(table.read(0, 7, 0, Cell::Gate), 65_535.0);
+    table.write(0, &[32_768.0]);
+    table.write(0, &[0.0]);
+    assert_eq!(table.read(0, 7, 0, Cell::Gate), 32_768.0);
+    assert_eq!(table.read(0, 7, 0, Cell::Gate), 0.0);
+}
+
+/// Each gate of a mask read on its own takes only its own latch, so two
+/// lights of one display each see their own short gate.
+#[test]
+fn each_gate_read_alone_takes_only_its_own_latch() {
+    let table = gate_table();
+    table.write(0, &[3.0]);
+    table.write(0, &[0.0]);
+    assert_eq!(table.read_gate(0, 7, 0, 0), 1.0, "gate 0's latch");
+    assert_eq!(table.read_gate(0, 7, 0, 0), 0.0, "taken");
+    assert_eq!(table.read_gate(0, 7, 0, 1), 1.0, "gate 1's latch is still there");
+    assert_eq!(table.read_gate(0, 7, 0, 1), 0.0);
+    // A held gate stays lit through its own reads.
+    table.write(0, &[2.0]);
+    assert_eq!(table.read_gate(0, 7, 0, 1), 1.0);
+    assert_eq!(table.read_gate(0, 7, 0, 1), 1.0);
+    assert_eq!(table.read_gate(0, 7, 0, 0), 0.0);
+    // Another owner reads nothing.
+    assert_eq!(table.read_gate(0, 9, 0, 1), 0.0);
 }

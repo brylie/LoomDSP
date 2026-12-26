@@ -575,9 +575,14 @@ fn the_number_of_cells_follows_the_modes() {
         let shown = shown_choices(module).len();
         // A Keys widget has a cell with keys held and latched.
         let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
+        // A fork focuses each input after the first, as every row ends at its path.
+        let fork = module
+            .face()
+            .filter(|(_, face)| face.kind == kudelma_core::FaceKind::Fork)
+            .map_or(0, |_| module.inputs.len().saturating_sub(1));
         assert_eq!(
             sheet.cells.len(),
-            20 + 3 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys - left_out,
+            20 + 3 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys + fork - left_out,
             "{}",
             module.id
         );
@@ -1039,8 +1044,10 @@ fn each_case_holds_what_it_names() {
         zoom: None,
         companions: &[],
         driven: false,
+        voices: None,
         in_major: false,
         level_db: None,
+        chord: None,
     };
     assert!(
         bogus(cases::Case {
@@ -1100,8 +1107,10 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             zoom: None,
             companions: &[],
             driven: false,
+            voices: None,
             in_major: false,
             level_db: None,
+            chord: None,
         };
         let patch = with_case(module, &case).expect("the case builds");
         let mut app = open(patch, ReducedMotion::Off).expect("the patch opens");

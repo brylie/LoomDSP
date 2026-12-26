@@ -5,9 +5,11 @@ use lists::ROWS_OFF_CENTRE;
 
 mod closing_up;
 mod displays;
+mod fork_layout;
 mod labels_and_types;
 mod layout;
 mod live_values;
+mod parts_layout;
 
 /// Builds a descriptor's panel at its declared parameter defaults.
 fn panel_view(d: &ModuleDescriptor) -> PanelView {

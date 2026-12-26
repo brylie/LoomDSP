@@ -62,6 +62,32 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// The live fills of voice cells or part cells: what the frame budget
+    /// let them draw, or the newest.
+    fn cell_marks(
+        &self,
+        state: &CanvasInput,
+        key: (u32, usize),
+        layout: &crate::face::FaceLayout,
+        picture: &crate::face::FacePicture,
+        values: &crate::controls::PanelValues,
+    ) -> Vec<Shape> {
+        match picture {
+            crate::face::FacePicture::Voices(picture) => state
+                .faces
+                .voices(key)
+                .or_else(|| values.voices_live(key.0, key.1))
+                .map(|live| crate::face::voices::marks(layout, picture, live, self.style)),
+            crate::face::FacePicture::Parts(_) => state
+                .faces
+                .parts(key)
+                .or_else(|| values.parts_live(key.0, key.1))
+                .map(|live| crate::face::parts::marks(layout, live, self.style)),
+            _ => None,
+        }
+        .unwrap_or_default()
+    }
+
     /// A face's live marks for this frame: what the frame budget let it
     /// draw, or with nothing held, as at the Reduced step or with reduced
     /// motion, the newest. None for a face that draws none (module-faces.md,
@@ -124,14 +150,18 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
-            (crate::face::FacePicture::Lamps(picture), Some(values)) => {
+            // A fork lights its ways from the lamps' live store.
+            (crate::face::FacePicture::Lamps(_) | crate::face::FacePicture::Fork(_), Some(values)) => {
                 if let Some(live) = state
                     .faces
                     .lamps((module, widget))
                     .or_else(|| values.lamps_live(module, widget))
                 {
-                    shapes.extend(crate::face::lamps::marks(layout, picture, live, self.style));
+                    shapes.extend(crate::face::fork::lit_marks(layout, &value.picture, live, self.style));
                 }
+            }
+            (crate::face::FacePicture::Voices(_) | crate::face::FacePicture::Parts(_), Some(values)) => {
+                shapes.extend(self.cell_marks(state, (module, widget), layout, &value.picture, values));
             }
             // A waveform's dot is a contour's one dot, drawn the same way.
             (crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_), Some(values)) => {
@@ -174,6 +204,7 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Notes(_)
+                | crate::face::FacePicture::Fan(_)
                 | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Chain(_)
                 | crate::face::FacePicture::ChordKeys(_),
@@ -186,6 +217,9 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Contour(_)
                 | crate::face::FacePicture::Bar(_)
                 | crate::face::FacePicture::Lamps(_)
+                | crate::face::FacePicture::Fork(_)
+                | crate::face::FacePicture::Voices(_)
+                | crate::face::FacePicture::Parts(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Wave(_),
@@ -973,7 +1007,11 @@ impl CanvasModel<'_> {
             let module = self.scene.module(port.module)?;
             let view = self.scene.port(port)?;
             let jack = self.scene.port_position(port)?;
-            let far = module.bounds().center_x();
+            // The box ends at the tile's middle, or at the fork's edge, so
+            // it never runs over the path (module-faces.md, The fork form).
+            let far = module
+                .fork_edge(port.output, port.index)
+                .unwrap_or_else(|| module.bounds().center_x());
             // The box is layout, from the one definition, as the label it
             // rings is: the two cannot drift apart under another style.
             let row_box = kudelma_style::DARK.row_box(view.shape, jack, far, crate::scene::ROW, px);

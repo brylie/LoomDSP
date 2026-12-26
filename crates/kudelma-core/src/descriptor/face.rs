@@ -5,20 +5,28 @@
 //! face as a panel widget.
 
 mod contour;
+mod fan;
+mod fork;
 mod lamps;
 mod notes;
+mod parts;
 mod pitch_line;
 mod state;
 mod trace;
+mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
+pub use fan::{FanDraw, VoiceFan};
+pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
-pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput};
+pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
+pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use state::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
 };
+pub use voices::{Followed, VoiceCell, VoiceCells, VoicesDraw};
 
 /// Which of the face archetypes a face is. The others join as they are
 /// built.
@@ -58,6 +66,20 @@ pub enum FaceKind {
     /// port of a routed group, lit for the one in use (module-faces.md,
     /// The lamp column).
     Lamps,
+    /// The Event lanes archetype in its fork form: the two ways an event
+    /// can go, as a path that forks, with the way taken lit
+    /// (module-faces.md, The fork form).
+    Fork,
+    /// The Event lanes archetype in its voice form: a cell for each voice a
+    /// module sees (module-faces.md, The voice cells).
+    Voices,
+    /// The Voice lanes archetype in its part form: a cell for each part of
+    /// a chord, from the bass up, with the note it holds
+    /// (module-faces.md, The part cells).
+    Parts,
+    /// The Voice lanes archetype in its fan form: a dot for each voice, at the
+    /// offset it gets (module-faces.md, The voice fan).
+    Fan,
     /// The Transfer curve archetype in its level form: the input level
     /// across, the output level up, and a dot where the input lands
     /// (module-faces.md, The level form).
@@ -93,6 +115,10 @@ impl FaceKind {
             Self::Contour => "contour",
             Self::Bar => "bar",
             Self::Lamps => "lamp column",
+            Self::Fork => "fork",
+            Self::Voices => "voice cells",
+            Self::Parts => "part cells",
+            Self::Fan => "voice fan",
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
@@ -736,6 +762,19 @@ pub enum FaceDraw {
     /// A lamp beside each port of a routed group, lit for the one in use
     /// (module-faces.md, The lamp column).
     Lamps(LampsDraw),
+    /// The two ways an event can go, as a path that forks from an input's
+    /// row to two outputs' rows, with the way taken lit (module-faces.md,
+    /// The fork form).
+    Fork(ForkDraw),
+    /// A cell for each voice the module sees: which are held, and which go
+    /// to its output (module-faces.md, The voice cells).
+    Voices(VoicesDraw),
+    /// A cell for each part of a chord, beside its two outputs, with the
+    /// note it holds (module-faces.md, The part cells).
+    Parts(PartsDraw),
+    /// A dot for each voice, at the offset the module adds to it
+    /// (module-faces.md, The voice fan).
+    Fan(FanDraw),
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer(TransferDraw),
@@ -1185,6 +1224,10 @@ impl PartialEq for FaceDraw {
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
+            (Self::Fork(a), Self::Fork(b)) => a == b,
+            (Self::Voices(a), Self::Voices(b)) => a.words == b.words,
+            (Self::Parts(a), Self::Parts(b)) => a.words == b.words && a.first == b.first,
+            (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
             (Self::Transfer(a), Self::Transfer(b)) => {
                 a.range == b.range && a.form.reads() == b.form.reads() && a.band == b.band
             }
@@ -1213,6 +1256,10 @@ impl PartialEq for FaceDraw {
                 | Self::Contour(_)
                 | Self::Bar(_)
                 | Self::Lamps(_)
+                | Self::Fork(_)
+                | Self::Voices(_)
+                | Self::Parts(_)
+                | Self::Fan(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::TimeTrace(_)
@@ -1244,6 +1291,10 @@ impl FaceDraw {
             | Self::Body { .. }
             | Self::Bar(_)
             | Self::Lamps(_)
+            | Self::Fork(_)
+            | Self::Voices(_)
+            | Self::Parts(_)
+            | Self::Fan(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Notes(_)
@@ -1267,6 +1318,10 @@ impl FaceSpec {
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
+            | FaceDraw::Fork(_)
+            | FaceDraw::Voices(_)
+            | FaceDraw::Parts(_)
+            | FaceDraw::Fan(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
@@ -1313,6 +1368,10 @@ impl FaceSpec {
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
+            | FaceDraw::Fork(_)
+            | FaceDraw::Voices(_)
+            | FaceDraw::Parts(_)
+            | FaceDraw::Fan(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)

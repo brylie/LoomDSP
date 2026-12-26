@@ -13,6 +13,11 @@ use kudelma_dsp::voice::{Note, NoteId};
 /// How many gaps Roll's span holds.
 const ROLL_GAPS: f64 = 4.0;
 
+/// The most copies Roll draws. More than this many touch each other on any
+/// face, so past it the picture takes every second one, or third, and looks
+/// the same. Only a drag that holds a long axis gets there.
+const MOST_COPIES: f64 = 128.0;
+
 /// The note and its copies. Echo and Bounce play every repeat after a short
 /// key. Roll plays while the key is down, so its key stays down for the whole
 /// span, and its copies go on.
@@ -42,15 +47,19 @@ pub fn repeat_picture(input: &NotesInput<'_>) -> NotePicture {
     });
     if pattern == Pattern::Roll {
         let span = input.span((settings.gap * ROLL_GAPS).round() as u64);
-        let copies = (1..)
+        let end = input.keys_end(span);
+        let every = (end as f64 / settings.gap / MOST_COPIES).ceil().max(1.0) as u64;
+        let copies = (0..)
+            .map(|place| 1 + place * every)
             .map(|number| (number, roll_start(settings.gap, number)))
-            .take_while(|&(_, start)| start < span)
+            .take_while(|&(_, start)| start < end)
             .map(|(number, start)| bar(copy(number, false), start, settings.length));
         return NotePicture {
             handle,
-            notes_in: vec![bar(note, 0, span)],
+            notes_in: vec![bar(note, 0, end)],
             notes_out: std::iter::once(bar(note, 0, settings.length)).chain(copies).collect(),
             run: None,
+            steps: None,
             span,
             goes_on: true,
         };
@@ -67,6 +76,7 @@ pub fn repeat_picture(input: &NotesInput<'_>) -> NotePicture {
         notes_in: vec![bar(note, 0, key)],
         notes_out,
         run: None,
+        steps: None,
         span: input.span(last),
         goes_on: false,
     }
@@ -138,6 +148,7 @@ pub(super) static REPEAT_FACE: FaceSpec = FaceSpec {
         choice_place: Some(note_place),
         own_scale: Some("scale"),
         rows: false,
+        readout: 0,
         lifted: true,
     }),
 };

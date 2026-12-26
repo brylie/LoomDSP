@@ -452,7 +452,10 @@ impl CanvasModel<'_> {
                     let text = shown.text.as_str();
                     match shown.beyond {
                         Some(beyond) => Some(Cow::from(beyond.sentence(text))),
-                        None => (!view.is_control()).then_some(Cow::from(text)),
+                        // A control shows its value on itself, so its hover
+                        // text says it only when its words add to it.
+                        None if view.is_control() => shown.words.as_deref().map(Cow::from),
+                        None => Some(Cow::from(text)),
                     }
                 });
                 Some((view.hover_title(), &view.hover, value, module.widget_bounds(widget)?))
