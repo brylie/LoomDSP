@@ -12,7 +12,7 @@ const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), 
     }),
 ])"#;
 
-/// Sources of many voices for [`cases::Case::voices`]: one slow square
+/// Sources of many voices for [`super::cases::Case::voices`]: one slow square
 /// wave for each voice, spread over its cycle, so a voice may be held, let
 /// go, or not started yet when the run ends. Its first module, MIDI Note,
 /// sets the count.

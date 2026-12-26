@@ -2,7 +2,7 @@
 //! there are, which are held, how often each has started, its pitch, and
 //! which one the module follows (module-faces.md, The voice cells).
 //!
-//! The audio thread keeps a [`VoiceRows`] and writes it as words when it
+//! The audio thread keeps a `VoiceRows` and writes it as words when it
 //! changed. The control thread reads the words back as [`VoiceCells`].
 
 use kudelma_core::{Followed, VoiceCell, VoiceCells, VoicesDraw};
