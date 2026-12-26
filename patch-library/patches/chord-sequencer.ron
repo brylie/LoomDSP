@@ -1,14 +1,14 @@
 // This patch plays on its own. If the transport is stopped, turn on Run.
-// The built-in Chord sequencer (MT-SEQ-07) plays C, A minor, F, and G7, one
-// chord a bar, into the 8-voice synth of polysynth.ron
-// (docs/design/polyphony.md, "A chord sequencer into the same synth").
-// Each chord keeps the notes it shares with the one before, so those
-// voices hold and only the new notes start their envelopes. Its
-// definition is the same as crates/kudelma-app/library/Chord sequencer.ron,
-// which a test checks.
+// A Chord Sequencer (MT-SEQ-07) plays C, A minor, F, and G7, one chord a
+// bar, into the 8-voice synth of polysynth.ron (docs/design/polyphony.md,
+// "A chord sequencer into the same synth"). The chords are written in root
+// position, and Voice leading picks each one's inversion, so every chord
+// keeps the notes it shares with the one before: those voices hold and only
+// the new notes start their envelopes. The step from G7 back to C starts
+// the row again from C.
 //
-// Open the Chord sequencer to see its Chord module. Try its Inversion and
-// Spread knobs, or set Voices to 2 to hear the oldest notes stolen.
+// Turn Voice leading off to hear the chords as written, or set Voices to 2
+// to hear the oldest notes stolen.
 //
 // The synth plays 3 or 4 notes at a time, so the Amplifier's gain is 0.2,
 // twice the polysynth's: 4 voices x Multimode Filter peak gain 1.04 x 0.2 = 0.83, under
@@ -17,57 +17,32 @@ Patch(
     version: 1,
     metadata: Metadata(
         name: "Chord sequencer",
-        description: "The built-in Chord sequencer plays C, A minor, F, and G7, one chord a bar, into an eight-voice saw synth.",
+        description: "A Chord Sequencer plays C, A minor, F, and G7, one chord a bar, voice-led, into an eight-voice saw synth.",
         authors: ["Kudelma contributors"],
-        tags: ["chords", "sequencer", "polyphonic", "built-in"],
+        tags: ["chords", "sequencer", "polyphonic", "voice-leading"],
         license: "CC0-1.0",
         self_playing: true,
     ),
-    subpatches: {
-        "chord sequencer": SubPatch(
-            metadata: Metadata(
-                name: "Chord sequencer",
-                description: "Plays C, A minor, F and G7 over four bars, each chord keeping the notes it shares with the one before, while the transport runs.",
-                authors: ["Kudelma contributors"],
-                license: "CC0-1.0",
-            ),
-            modules: [
-                PatchModule(id: 1, kind: "core.note.chord@1", params: {"steps": 8.0, "division": 2.0}, data: {
-                    "chords": Pattern(lanes: [Chords(chords: {
-                        0: Chord(root: Name("C"), shape: "major", inversion: 2),
-                        2: Chord(root: Name("A"), shape: "minor"),
-                        4: Chord(root: Name("F"), shape: "major", inversion: 1),
-                        6: Chord(root: Name("G"), shape: "7"),
-                    })]),
-                }, position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("pitch"), position: Some((460.0, 0.0))),
-                PatchModule(id: 3, kind: "core.struct.output@1", label: Some("gate"), position: Some((460.0, 140.0))),
-                PatchModule(id: 4, kind: "core.struct.output@1", label: Some("velocity"), position: Some((460.0, 280.0))),
-                PatchModule(id: 5, kind: "core.struct.output@1", label: Some("pressure"), position: Some((460.0, 420.0))),
-                PatchModule(id: 6, kind: "core.struct.output@1", label: Some("timbre"), position: Some((460.0, 560.0))),
-            ],
-            cables: [
-                PatchCable(from: (1, "pitch"), to: (2, "in")),
-                PatchCable(from: (1, "gate"), to: (3, "in")),
-                PatchCable(from: (1, "velocity"), to: (4, "in")),
-                PatchCable(from: (1, "pressure"), to: (5, "in")),
-                PatchCable(from: (1, "timbre"), to: (6, "in")),
-            ],
-        ),
-    },
     modules: [
-        PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("chord sequencer"), position: Some((0.0, 0.0))),
-        PatchModule(id: 2, kind: "core.voice.spread@1", params: {"amount": 0.0003, "mode": "Random", "drift": 0.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((300.0, 0.0))),
-        PatchModule(id: 3, kind: "core.phase.generator@1", position: Some((640.0, 0.0))),
-        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((1040.0, 0.0))),
-        PatchModule(id: 5, kind: "core.mod.lfo@1", params: {"rate": 0.25}, position: Some((640.0, 440.0))),
-        PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.05}, ranges: {"depth": (-0.1, 0.1)}, position: Some((1040.0, 440.0))),
-        PatchModule(id: 7, kind: "core.filter.multimode@2", params: {"cutoff": 1200.0, "resonance": 0.109482}, position: Some((1360.0, 0.0))),
-        PatchModule(id: 8, kind: "core.mod.envelope@1", params: {"attack": 0.25, "decay": 0.6, "sustain": 0.8, "release": 1.2, "curve": 0.0}, position: Some((1360.0, 440.0))),
-        PatchModule(id: 9, kind: "core.level.amplifier@1", params: {"gain": 0.2}, position: Some((1800.0, 0.0))),
-        PatchModule(id: 10, kind: "core.voice.merge@1", position: Some((2100.0, 0.0))),
-        PatchModule(id: 11, kind: "core.io.audio-out@1", position: Some((2440.0, 0.0))),
-        PatchModule(id: 12, kind: "core.clock.transport@1", position: Some((0.0, 440.0))),
+        PatchModule(id: 1, kind: "core.seq.chords@1", params: {"steps": 8.0, "division": 2.0}, data: {
+            "chords": Pattern(lanes: [Chords(chords: {
+                0: Chord(root: Name("C"), shape: "major"),
+                2: Chord(root: Name("A"), shape: "minor"),
+                4: Chord(root: Name("F"), shape: "major"),
+                6: Chord(root: Name("G"), shape: "7"),
+            })]),
+        }, position: Some((0.0, 0.0))),
+        PatchModule(id: 2, kind: "core.voice.spread@1", params: {"amount": 0.0003, "mode": "Random", "drift": 0.0}, ranges: {"amount": (-0.01, 0.01)}, position: Some((540.0, 0.0))),
+        PatchModule(id: 3, kind: "core.phase.generator@1", position: Some((880.0, 0.0))),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((1320.0, 0.0))),
+        PatchModule(id: 5, kind: "core.mod.lfo@1", params: {"rate": 0.25}, position: Some((880.0, 440.0))),
+        PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.05}, ranges: {"depth": (-0.1, 0.1)}, position: Some((1320.0, 440.0))),
+        PatchModule(id: 7, kind: "core.filter.multimode@2", params: {"cutoff": 1200.0, "resonance": 0.109482}, position: Some((1640.0, 0.0))),
+        PatchModule(id: 8, kind: "core.mod.envelope@1", params: {"attack": 0.25, "decay": 0.6, "sustain": 0.8, "release": 1.2, "curve": 0.0}, position: Some((1640.0, 440.0))),
+        PatchModule(id: 9, kind: "core.level.amplifier@1", params: {"gain": 0.2}, position: Some((2080.0, 0.0))),
+        PatchModule(id: 10, kind: "core.voice.merge@1", position: Some((2380.0, 0.0))),
+        PatchModule(id: 11, kind: "core.io.audio-out@1", position: Some((2720.0, 0.0))),
+        PatchModule(id: 12, kind: "core.clock.transport@1", position: Some((0.0, 640.0))),
     ],
     cables: [
         PatchCable(from: (1, "pitch"), to: (2, "in")),

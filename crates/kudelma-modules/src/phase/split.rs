@@ -4,8 +4,9 @@
 use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use super::ring_face;
 use kudelma_core::{
-    Channels, FaceSpec, Handle, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault,
-    PortIo, PortSpec, ProcessContext, RingForm, SignalType, Widget, input_index, output_index, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Handle, Module, ModuleDescriptor,
+    ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType,
+    Widget, input_index, output_index, param_index,
 };
 use kudelma_dsp::phase::{fraction, wrap};
 
@@ -109,6 +110,7 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| {
         Box::new(PhaseSplit {
             parts: 4,
+            parts_now: 4,
             start: CycleStart::default(),
         })
     }),
@@ -123,20 +125,39 @@ pub static SPLIT: ModuleDescriptor = ModuleDescriptor {
         ],
     )
     .beside_ports(),
-    displays: &[FIRED],
+    displays: &[
+        DisplaySpec {
+            name: "parts_now",
+            label: "Parts now",
+            description: "How many parts the cycle has now, with modulation counted.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 2.0,
+                max: PARTS_MAX as f32,
+                unit: "",
+                format: DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
+        FIRED,
+    ],
     data: &[],
     roles: &[],
 };
 
 /// Phase Split's face: the phase input round one ring of parts, with a
 /// handle for Parts at the end of the first.
-static SPLIT_FACE: FaceSpec = ring_face(
-    &[Handle::along("parts")],
-    RingForm::Split {
-        input: "phase",
-        part: part_at,
-    },
-);
+static SPLIT_FACE: FaceSpec = FaceSpec {
+    reads: &["parts_now"],
+    ..ring_face(
+        &[Handle::along("parts")],
+        RingForm::Split {
+            input: "phase",
+            parts_now: "parts_now",
+            part: part_at,
+        },
+    )
+};
 
 /// The parts at the module's parameters, and the part `phase` is in: what
 /// the face lights, by the function the outputs use.
@@ -167,6 +188,8 @@ fn parts(value: f32) -> usize {
 #[derive(Clone)]
 struct PhaseSplit {
     parts: usize,
+    /// The parts at the last frame, with modulation counted, for the face.
+    parts_now: usize,
     start: CycleStart,
 }
 
@@ -197,6 +220,7 @@ impl Module for PhaseSplit {
         let [part_phase, part, mut rest @ .., trigger_out] = outputs;
         for i in 0..phase.len() {
             let parts = parts_mod.map_or(i, self.parts, parts);
+            self.parts_now = parts;
             let (k, within) = split(phase[i], parts);
             part_phase[i] = within;
             part[i] = fraction(k as u64, parts as u64);
@@ -208,7 +232,8 @@ impl Module for PhaseSplit {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.start.shown();
+        values[0] = self.parts_now as f32;
+        values[1] = self.start.shown();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

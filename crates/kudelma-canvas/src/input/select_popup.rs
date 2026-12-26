@@ -424,3 +424,6 @@ impl SelectPopup {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

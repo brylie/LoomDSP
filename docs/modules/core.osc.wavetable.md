@@ -66,7 +66,7 @@ Patch(
         PatchModule(id: 1, kind: "core.osc.wavetable@1", params: {"octave": -1, "position": 0.5}, data: {
             "table": Buffer(builtin: "harmonics"),
         }),
-        PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"sync": "Synced", "cycles": 2, "shape": "Triangle"}),
+        PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"rate_mode": "Notes", "cycles": 2, "shape": "Triangle"}),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
     cables: [

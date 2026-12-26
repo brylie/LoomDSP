@@ -43,7 +43,7 @@ fn meters_and_lights_show_labels_and_descriptions() {
     let out = &logic::MEMORY.outputs[0];
     assert_eq!(lamp.hover, HoverText::new("Out", out.description, "out").titled("Out"));
     // A light on the panel keeps its caption and its display's words.
-    let gate = &panel_view(&note::CHORD)
+    let gate = &panel_view(&note::CHORD_SEQUENCER)
         .widgets
         .into_iter()
         .find(|widget| matches!(widget.kind, WidgetViewKind::Light { beside: None, .. }))
@@ -119,7 +119,7 @@ fn lights_and_meters_say_their_value() {
     // A control has no value line here: its text is the parameter value.
     assert_eq!(display_text(divide, &divide.panel.widgets[0], 0.5, None), "");
     // A light whose value has names says the name (panels.md, Lights).
-    let chord = &note::CHORD;
+    let chord = &note::CHORD_SEQUENCER;
     let gate = chord.panel.widgets.iter().find(|widget| widget.binds("gate")).unwrap();
     let words: Vec<String> = [-2.0, -1.0, 0.0, 1.0]
         .into_iter()

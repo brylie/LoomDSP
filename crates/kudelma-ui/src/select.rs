@@ -19,7 +19,7 @@
 //!   it, or its options change.
 
 use crate::access::{Access, Action, Role, States, Value};
-use crate::element::{Element, Length, Padding, Placement, ScrollStyle, ShadowStyle};
+use crate::element::{Element, IconLook, Length, Padding, Placement, ScrollStyle, ShadowStyle};
 use crate::glyph::Glyph;
 use crate::widget::{Cx, Effect, KeyPress};
 use kudelma_ui_core::{Color, Key, Modifiers, Point, Rect, TextStyle, UiId};
@@ -104,6 +104,19 @@ pub struct Select {
     /// What each option stands for, told to the app in place of its row, or
     /// empty for the row itself ([`Select::standing_for`]).
     pub(crate) places: Arc<[usize]>,
+    /// An icon before each option's label, or none ([`Select::icons`]).
+    pub(crate) icons: Option<OptionIcons>,
+}
+
+/// The icons before the options' labels ([`Select::icons`]).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct OptionIcons {
+    /// One icon for each option.
+    looks: Arc<[IconLook]>,
+    /// The side of each, in logical pixels.
+    size: f32,
+    /// The room between an icon and its label.
+    gap: f32,
 }
 
 /// The lines under the options' labels in an open list ([`Select::notes`]).
@@ -142,7 +155,44 @@ impl Select {
             prompt: None,
             separator: None,
             places: Arc::new([]),
+            icons: None,
         }
+    }
+
+    /// Draws an icon before each option's label, one for each, `size` across
+    /// and `gap` from the label, in the select and in its open list. The
+    /// highlighted option's takes its label's colour. The label says what an
+    /// icon shows, so an icon is no node and has no words.
+    #[must_use]
+    pub fn icons(mut self, looks: Vec<IconLook>, size: f32, gap: f32) -> Self {
+        debug_assert_eq!(looks.len(), self.options.len(), "each option has its icon");
+        self.icons = Some(OptionIcons {
+            looks: looks.into(),
+            size,
+            gap,
+        });
+        self
+    }
+
+    /// `label` with the icon of the option at `index` before it, if the
+    /// options have icons. A `lit` one has the label's colour.
+    fn with_icon(&self, index: Option<usize>, label: Element, lit: bool) -> Element {
+        let icon = self
+            .icons
+            .as_ref()
+            .and_then(|icons| Some((icons, *icons.looks.get(index?)?)));
+        let Some((icons, mut look)) = icon else {
+            return label;
+        };
+        if lit {
+            look.colour = self.style.colour;
+        }
+        let line = self.style.text.size * self.style.text.line_height;
+        let icon = Element::column([Element::icon(look, icons.size)]).padding(Padding {
+            top: ((line - icons.size) / 2.0).max(0.0),
+            ..Padding::default()
+        });
+        Element::row([icon, label]).spacing(icons.gap)
     }
 
     /// Tells the app `places[row]` when row `row` is chosen, in place of the
@@ -555,7 +605,8 @@ fn row(open: &Open, index: usize, label: &str) -> Element {
         ..Padding::default()
     });
     let highlighted = index == open.highlight;
-    let mut words = vec![Element::text(label, style.text).colour(style.colour)];
+    let label = Element::text(label, style.text).colour(style.colour);
+    let mut words = vec![open.select.with_icon(Some(index), label, highlighted)];
     let note = open.select.note(index);
     if let (Some(line), Some(notes)) = (note, open.select.notes.as_ref()) {
         words.push(Element::text(line, notes.text).colour(notes.colour));
@@ -602,7 +653,10 @@ pub(crate) fn select_children(select: &Select) -> Vec<Element> {
     let style = &select.style;
     let label = match (&select.prompt, select.chosen) {
         (Some((prompt, colour)), None) => Element::text(prompt.clone(), style.text).colour(*colour),
-        _ => Element::text(select.label(), style.text).colour(style.colour),
+        _ => {
+            let label = Element::text(select.label(), style.text).colour(style.colour);
+            select.with_icon(select.chosen, label, false)
+        }
     }
     .width(Length::FILL);
     let lift = ((style.text.size * style.text.line_height - style.mark_size) / 2.0).max(0.0);

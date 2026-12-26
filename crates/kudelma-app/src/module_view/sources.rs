@@ -11,7 +11,7 @@ use kudelma_modules::{
     display, gate,
     lfo::LFO,
     math, midi,
-    note::CHORD,
+    note::CHORD_SEQUENCER,
     osc, phys,
     pitch::SCALE,
     rand::RANDOM,
@@ -60,7 +60,7 @@ const CONTROLLER: u8 = 1;
 /// The lane a driven Chord plays: four chords, one a step, so each step
 /// moves its notes and its outputs.
 const CHORD_LANE: &str = r#"Patch(version: 1, metadata: Metadata(name: "Chord lane"), modules: [
-    PatchModule(id: 1, kind: "core.note.chord@1", data: {"chords": Pattern(lanes: [Chords(chords: {
+    PatchModule(id: 1, kind: "core.seq.chords@1", data: {"chords": Pattern(lanes: [Chords(chords: {
         0: Chord(root: Name("C"), shape: "major"),
         1: Chord(root: Name("A"), shape: "minor"),
         2: Chord(root: Name("F"), shape: "major"),
@@ -92,7 +92,7 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
             .params
             .insert(name.to_owned(), descriptor.saved(name, value));
     }
-    if descriptor.id == CHORD.id {
+    if descriptor.id == CHORD_SEQUENCER.id {
         let mut lane = Patch::from_ron(CHORD_LANE).expect("the driven Chord's lane reads");
         bench.patch.modules[0].data = lane.modules.remove(0).data;
     } else if descriptor.id == LANES.id {
@@ -236,7 +236,7 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         input.name != "trigger"
     } else if descriptor.id == START_RESET.id {
         true
-    } else if descriptor.id == CHORD.id {
+    } else if descriptor.id == CHORD_SEQUENCER.id {
         !matches!(input.name, "reset" | "velocity")
     } else {
         input.name != "reset"

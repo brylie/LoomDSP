@@ -15,8 +15,8 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(pitch::SCALE, "root6"),
     param!(pitch::SCALE, "root7"),
     param!(pitch::SCALE, "root8"),
-    // Its scale setting is in the inspector, as Chord's is (p2-modules.md,
-    // Chord, Panel).
+    // Its scale setting is in the inspector, as the Chord Sequencer's is
+    // (p2-modules.md, Chord Sequencer, Panel).
     param!(pitch::MATH, "scale"),
 ];
 

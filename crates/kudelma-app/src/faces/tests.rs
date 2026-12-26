@@ -15,6 +15,7 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod modulated_count;
 mod readouts;
 mod snapshot_age;
 

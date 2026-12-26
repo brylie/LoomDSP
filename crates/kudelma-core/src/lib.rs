@@ -227,7 +227,6 @@ pub use descriptor::decibel_text;
 pub use descriptor::example_in;
 pub use descriptor::number_text;
 pub use descriptor::percent_points;
-pub use descriptor::seconds_text;
 pub use descriptor::wavetable_default_length;
 pub use descriptor::wavetable_frames;
 pub use descriptor::wavetable_length_choices;
@@ -252,6 +251,7 @@ pub use descriptor::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, 
 pub use descriptor::{TraceMark, TraceMarks, TraceRange, no_marks};
 pub use descriptor::{WaveCapture, WaveformDraw};
 pub use descriptor::{minus_signs, near_note_text, note_text, percent_text, shown_number};
+pub use descriptor::{read_long_time, seconds_text};
 pub use display::BlockFlag;
 pub use display::DisplayReader;
 pub use display::DisplaySource;

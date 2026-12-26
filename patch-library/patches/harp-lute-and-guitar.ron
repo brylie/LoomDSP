@@ -28,7 +28,7 @@ Patch(
         PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 7.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 520.0))),
-        PatchModule(id: 3, kind: "core.note.chord@1", label: Some("Four chords"), params: {"octave": -1.0, "voices": 4.0}, data: {
+        PatchModule(id: 3, kind: "core.seq.chords@1", label: Some("Four chords"), params: {"voice_leading": "Off", "octave": -1.0, "voices": 4.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3"),
@@ -37,7 +37,7 @@ Patch(
             })]),
         }, position: Some((520.0, 680.0))),
         PatchModule(id: 4, kind: "core.clock.clock@2", label: Some("Strum on each half"), params: {"note": "1/2", "width": 0.9}, position: Some((0.0, 1020.0))),
-        PatchModule(id: 5, kind: "core.note.chord@1", label: Some("The same, struck again"), params: {"octave": -1.0, "voices": 4.0}, data: {
+        PatchModule(id: 5, kind: "core.seq.chords@1", label: Some("The same, struck again"), params: {"voice_leading": "Off", "octave": -1.0, "voices": 4.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3"),

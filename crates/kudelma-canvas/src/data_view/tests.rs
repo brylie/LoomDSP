@@ -61,6 +61,7 @@ fn tile(id: u32, x: f32, grid: GridView) -> ModuleView {
         id,
         title: "Steps".into(),
         hover: HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![],

@@ -74,7 +74,7 @@ fn the_notes_come_from_the_voice_reads() {
 fn the_oscillator_says_its_notes_and_stands_still() {
     let (widget, face) = face(&OSCILLATOR);
     let node = node(&OSCILLATOR, &[]);
-    let value = value(&OSCILLATOR, face, &node, "C4, E4, G4", None);
+    let value = value(&OSCILLATOR, face, &node, ("C4, E4, G4", ""), None);
     assert!(value.line.ends_with("C4, E4, G4."), "{}", value.line);
     let FacePicture::Wave(picture) = &value.picture else {
         panic!("not a wave picture");
@@ -89,7 +89,7 @@ fn the_oscillator_says_its_notes_and_stands_still() {
 #[test]
 fn the_picture_is_one_cycle() {
     let (_, face) = face(&OSCILLATOR);
-    let value = value(&OSCILLATOR, face, &node(&OSCILLATOR, &[]), "", None);
+    let value = value(&OSCILLATOR, face, &node(&OSCILLATOR, &[]), ("", ""), None);
     let points = &value.curves[0].points;
     assert_eq!(points.len(), POINTS + 1);
     let top = points.iter().max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
@@ -106,7 +106,7 @@ fn the_pulse_width_is_a_sideways_handle() {
         &OSCILLATOR,
         face,
         &node(&OSCILLATOR, &[("shape", 3.0), ("width", 0.3)]),
-        "",
+        ("", ""),
         None,
     );
     assert!((value.handles[0].x - 0.3).abs() < 1e-6);
@@ -125,7 +125,7 @@ fn the_pulse_width_is_a_sideways_handle() {
 fn the_lfo_handles_stand_on_offset_amount_and_skew() {
     let (_, face) = face(&LFO);
     let node = node(&LFO, &[("amount", 0.5), ("offset", 0.25), ("skew", 0.5)]);
-    let value = value(&LFO, face, &node, "", None);
+    let value = value(&LFO, face, &node, ("", ""), None);
     let [offset, amount, skew] = [&value.handles[0], &value.handles[1], &value.handles[2]];
     assert_eq!(offset.x, 0.0);
     assert!((offset.y - 0.625).abs() < 1e-6, "{offset:?}");
@@ -164,7 +164,7 @@ fn a_captured_cycle_replaces_the_drawn_one() {
     let (widget, face) = face(&LFO);
     let node = node(&LFO, &[]);
     let captured: Vec<[f32; 2]> = (0..=4).map(|i| [i as f32 / 4.0, 0.5]).collect();
-    let value = value(&LFO, face, &node, "", Some(&captured));
+    let value = value(&LFO, face, &node, ("", ""), Some(&captured));
     assert_eq!(value.curves[0].points, captured);
     let mut readings = FaceReadings::default();
     readings.reads.insert((1, widget, 0), 0.25);
@@ -178,46 +178,54 @@ fn a_captured_cycle_replaces_the_drawn_one() {
 fn the_lines_say_the_settings_then_the_notes() {
     let (_, lfo) = face(&LFO);
     assert_eq!(
-        value(&LFO, lfo, &node(&LFO, &[]), "", None).line,
+        value(&LFO, lfo, &node(&LFO, &[]), ("", ""), None).line,
         "LFO waveform, Sine shape. Rate 1.00 Hz, amount +1.00, offset +0.00, skew +0%."
     );
     let (_, sine) = face(&OSCILLATOR);
     assert_eq!(
-        value(&OSCILLATOR, sine, &node(&OSCILLATOR, &[]), "C4, E4, G4", None).line,
+        value(&OSCILLATOR, sine, &node(&OSCILLATOR, &[]), ("C4, E4, G4", ""), None).line,
         "Oscillator waveform, Sine shape. C4, E4, G4."
     );
 }
 
-/// An LFO's face on screen reads its phase as a light drawn at its
+/// A waveform face on screen reads its phase as a light drawn at its
 /// brightness, not as a readout, so with reduced motion its dot steps every
 /// 250 ms as such a light does (module-faces.md, The Waveform face,
 /// Reduced motion).
 #[test]
-fn the_lfo_dot_is_read_as_a_stepping_light() {
+fn a_waveforms_dot_is_read_as_a_stepping_light() {
     use crate::Message;
     use kudelma_canvas::CanvasEvent;
-    let mut app = crate::tests::app();
-    let lfo = app.session.controller.add_module(&LFO).unwrap();
-    app.commit();
-    let (widget, _) = face(&LFO);
-    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![lfo.0])));
-    app.process(480);
-    let watch = app.watched_lights().expect("the face's read is on screen");
-    let dot: Vec<_> = watch
-        .lights
-        .iter()
-        .filter(|entry| entry.light == (lfo.0, widget, 0))
-        .collect();
-    assert_eq!(dot.len(), 1, "the phase read");
-    assert!(dot[0].readout.is_none(), "drawn as a light, which reduced motion steps");
-    let _ = app.send(Message::Lights(watch.read()));
-    let live = app
-        .session
-        .values
-        .contour_live(lfo.0, widget)
-        .copied()
-        .unwrap_or_default();
-    assert!(live.dots[0].is_some(), "the dot rides the wave");
+    for descriptor in [&LFO, &kudelma_modules::phase::MIRROR] {
+        let mut app = crate::tests::app();
+        let id = app.session.controller.add_module(descriptor).unwrap();
+        app.commit();
+        let (widget, face) = face(descriptor);
+        let phase = face.reads.iter().position(|&read| read == "phase_now");
+        let phase = phase.expect("the dot's phase");
+        let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![id.0])));
+        app.process(480);
+        let watch = app.watched_lights().expect("the face's read is on screen");
+        let dot: Vec<_> = watch
+            .lights
+            .iter()
+            .filter(|entry| entry.light == (id.0, widget, phase))
+            .collect();
+        let name = descriptor.name;
+        assert_eq!(dot.len(), 1, "{name}: the phase read");
+        assert!(
+            dot[0].readout.is_none(),
+            "{name}: drawn as a light, which reduced motion steps"
+        );
+        let _ = app.send(Message::Lights(watch.read()));
+        let live = app
+            .session
+            .values
+            .contour_live(id.0, widget)
+            .copied()
+            .unwrap_or_default();
+        assert!(live.dots[0].is_some(), "{name}: the dot rides the line");
+    }
 }
 
 /// On a ramp the dot and a captured cycle move with the face's start: the
@@ -231,31 +239,66 @@ fn on_a_ramp_the_dot_and_the_capture_start_at_the_jump() {
     let dot = live(ModuleId(1), widget, face, &node, &readings, None).dots[0].expect("a dot");
     assert!((dot[0] - 0.5).abs() < 1e-6 && (dot[1] - 0.5).abs() < 1e-3, "{dot:?}");
     let captured: Vec<[f32; 2]> = (0..=4).map(|i| [i as f32 / 4.0, i as f32 / 4.0]).collect();
-    let drawn = value(&LFO, face, &node, "", Some(&captured)).curves[0].points.clone();
+    let drawn = value(&LFO, face, &node, ("", ""), Some(&captured)).curves[0]
+        .points
+        .clone();
     assert_eq!(drawn.first(), Some(&[0.0, 0.5]), "phase 0.5 at the left");
     assert!(drawn.windows(2).all(|p| p[0][0] <= p[1][0]), "left to right: {drawn:?}");
 }
 
-/// The Wavetable shape draws no line, no dot, and no Skew handle until a
-/// cycle is captured: a flat line would say it sends 0.
+/// The Wavetable shape draws its table at once, with its dot and its Skew
+/// handle, and captures nothing: a cycle that lasts days would leave the
+/// face empty.
 #[test]
-fn a_wavetable_draws_nothing_before_its_first_cycle() {
+fn a_wavetable_draws_at_once() {
     let (widget, face) = face(&LFO);
-    let node = node(&LFO, &[("shape", 5.0)]);
-    let drawn = value(&LFO, face, &node, "", None);
-    assert!(drawn.curves[0].points.is_empty());
-    assert!(!drawn.handles[2].shown, "no Skew handle on an empty plot");
-    assert!(
-        drawn.handles[0].shown && drawn.handles[1].shown,
-        "Offset and Amount stay"
-    );
+    let node = node(&LFO, &[("shape", 5.0), ("rate_mode", 1.0), ("time", 604_800.0)]);
+    let drawn = value(&LFO, face, &node, ("", ""), None);
+    // Basic's first frame is a sine.
+    let points = &drawn.curves[0].points;
+    assert!((points[POINTS / 4][1] - 1.0).abs() < 1e-3, "{:?}", points[POINTS / 4]);
+    assert!(drawn.handles.iter().all(|handle| handle.shown));
     let mut readings = FaceReadings::default();
     readings.reads.insert((1, widget, 0), 0.25);
-    assert!(live(ModuleId(1), widget, face, &node, &readings, None).dots[0].is_none());
+    let dot = live(ModuleId(1), widget, face, &node, &readings, None).dots[0].expect("a dot");
+    assert!((dot[1] - 1.0).abs() < 1e-3, "{dot:?}");
+    let mut app = crate::tests::app();
+    let lfo = app.session.controller.add_module(&LFO).unwrap();
+    let shape = LFO.param_index("shape").unwrap();
+    app.session.controller.set_param(lfo, shape, 5.0).unwrap();
+    assert!(crate::wave_capture::wave_sources(&app.session.controller, &[lfo.0]).is_empty());
 }
 
-/// On the Wavetable shape with nothing patched, the LFO captures its own
-/// cycle: the description names the table and does not say it follows the
+/// In Time the face writes how far into the wave it is, once the phase is
+/// read, and the whole line says it. The description, which the reader gets
+/// on focus, leaves it out, since it moves by itself.
+#[test]
+fn a_wave_in_time_says_where_it_is() {
+    let mut app = crate::tests::app();
+    let lfo = app.session.controller.add_module(&LFO).unwrap();
+    for (name, value) in [("rate_mode", 1.0), ("time", 10_800.0)] {
+        let index = LFO.param_index(name).unwrap();
+        app.session.controller.set_param(lfo, index, value).unwrap();
+    }
+    app.commit();
+    let (widget, face) = face(&LFO);
+    let controller = &app.session.controller;
+    let node = controller.graph().node(lfo).unwrap();
+    let mut readings = FaceReadings::default();
+    let of = (lfo, node, widget, face);
+    assert_eq!(place(controller, of, &readings), "", "before the first reading");
+    readings.reads.insert((lfo.0, widget, 0), 0.401);
+    let words = place(controller, of, &readings);
+    assert_eq!(words, "1 h 12 min into 3 h");
+    let drawn = value(&LFO, face, node, ("", &words), None);
+    let FacePicture::Wave(picture) = &drawn.picture else {
+        panic!("not a wave picture");
+    };
+    assert_eq!(picture.place, words);
+    assert!(!drawn.line.contains("into"), "{}", drawn.line);
+}
+
+/// On the Wavetable shape with nothing patched, the description names the table and does not say it follows the
 /// Phase input, and the S line names the table too (module-faces.md, The
 /// Waveform face, The captured cycle; wavetables.md, The panel).
 #[test]
@@ -266,8 +309,6 @@ fn an_unpatched_wavetable_names_its_table_and_follows_no_input() {
     app.session.controller.set_param(lfo, shape, 5.0).unwrap();
     app.commit();
     let (widget, _) = face(&LFO);
-    let cycle: Vec<[f32; 2]> = (0..=4).map(|i| [i as f32 / 4.0, 0.5]).collect();
-    app.session.wave_captures.insert((lfo.0, widget), cycle);
     app.refresh_values();
     let text = app
         .session
@@ -281,6 +322,41 @@ fn an_unpatched_wavetable_names_its_table_and_follows_no_input() {
     assert!(text.contains("Basic"), "the table's name: {text}");
 }
 
+/// The face has a row of words in Time and on the Wavetable shape only, so
+/// the plot has the well's height at the defaults (module-faces.md, The row
+/// of words).
+#[test]
+fn the_lfo_has_a_row_only_while_it_has_words() {
+    let (_, face) = face(&LFO);
+    let rows = |params: &[(&str, f32)]| crate::faces::view(&LFO, face, 19, 6, &node(&LFO, params).params).readout_rows;
+    assert_eq!(rows(&[]), 0, "Hertz, Sine");
+    assert_eq!(rows(&[("rate_mode", 2.0)]), 0, "Notes");
+    assert_eq!(rows(&[("rate_mode", 1.0)]), 1, "Time");
+    assert_eq!(rows(&[("shape", 5.0)]), 1, "Wavetable");
+}
+
+/// The longest place and the longest table name stand in one row with room
+/// between them, at the label size and at each half size text is drawn in.
+#[test]
+fn the_longest_words_fit_in_the_row() {
+    let places = ["23 h 58 min into 23 h 59 min", "Place from the Phase input"];
+    let names = [
+        "Basic · triangle → ramp",
+        "Harmonics · 62 → 63",
+        "Pulse width · 62 → 63",
+    ];
+    let padding = kudelma_style::DARK.faces.well.padding;
+    let row = 19.0 * kudelma_canvas::GRID - 2.0 * padding;
+    let label = kudelma_style::DARK.canvas.text.label;
+    for zoom in [kudelma_canvas::READABLE_ZOOM, 0.82, 1.0, 1.5, 2.0] {
+        let size = (label * zoom * 2.0).round() / 2.0;
+        for (place, name) in places.iter().flat_map(|place| names.map(|name| (place, name))) {
+            let used = (kudelma_canvas::text_width(place, size) + kudelma_canvas::text_width(name, size)) / zoom;
+            assert!(used + 2.0 * padding <= row, "{name} at {zoom}: {used} of {row}");
+        }
+    }
+}
+
 /// Phase Mirror's whole line says the phase in and out as the module reads
 /// them, after its Turn; the LFO's, a cycle, says neither.
 #[test]
@@ -288,7 +364,7 @@ fn phase_mirror_says_its_phase_in_and_out() {
     use kudelma_modules::phase::MIRROR;
     let (widget, mirror) = face(&MIRROR);
     assert_eq!(
-        value(&MIRROR, mirror, &node(&MIRROR, &[]), "", None).line,
+        value(&MIRROR, mirror, &node(&MIRROR, &[]), ("", ""), None).line,
         "Phase Mirror waveform. Turn 50%."
     );
     let mut readings = FaceReadings::default();

@@ -292,3 +292,41 @@ fn clock_divide_shows_the_pulse_that_goes_through() {
     let (many, _) = set(&mut app, 24.0, 1.0);
     assert!(many.handles[0].shown && !many.handles[1].shown);
 }
+
+/// The pulse the face lights is the pulse the module lets through, with
+/// Offset below the last pulse, on it, and past it (module-faces.md,
+/// Counting pulses).
+#[test]
+fn clock_divide_fires_on_the_pulse_its_face_lights() {
+    use kudelma_core::{input, output};
+    use kudelma_modules::logic::DIVIDE;
+    /// Frames from one clock to the next.
+    const GAP: usize = 10;
+    let (division, offset) = (param!(DIVIDE, "division"), param!(DIVIDE, "offset"));
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module(&DIVIDE).unwrap();
+    let (_, face) = DIVIDE.face().unwrap();
+    for (n, later) in [(4, 1), (4, 3), (4, 4), (4, 9), (1, 5)] {
+        let c = &mut app.session.controller;
+        c.set(id, division, n as f32).unwrap();
+        c.set(id, offset, later as f32).unwrap();
+        let FacePicture::Bar(picture) = value(&DIVIDE, face, c.graph().node(id).unwrap()).picture else {
+            panic!("a bar picture");
+        };
+        let clock = kudelma_test::Signal::from_fn(|frame| if frame % GAP == 0 { 1.0 } else { 0.0 });
+        let render = kudelma_test::Harness::new(&DIVIDE)
+            .frames(3 * n * GAP)
+            .param(division, n as f32)
+            .param(offset, later as f32)
+            .input(input!(DIVIDE, "clock"), clock)
+            .check_block_sizes();
+        let out = render.output(output!(DIVIDE, "trigger"));
+        let pulses: Vec<usize> = (0..out.len()).filter(|&i| out[i] > 0.5).map(|i| i / GAP % n).collect();
+        assert_eq!(pulses.len(), 3, "Division {n}, Offset {later}");
+        assert!(
+            pulses.iter().all(|&pulse| Some(pulse) == picture.fires),
+            "Division {n}, Offset {later}: fires on {pulses:?}, lights {:?}",
+            picture.fires
+        );
+    }
+}

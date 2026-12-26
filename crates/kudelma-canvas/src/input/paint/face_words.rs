@@ -7,10 +7,9 @@ use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
-    /// A waveform face's words: its voices' notes at the right of the row
-    /// under the picture, dim, or, for a face with no row, as the LFO's,
-    /// its own words at its top left, clear of the Amount handle at the top
-    /// right (module-faces.md, The Waveform face).
+    /// A waveform face's words, dim, in the row under the picture: where a
+    /// slow cycle is now at the left, and its voices' notes or its table at
+    /// the right (module-faces.md, The Waveform face, The row of words).
     pub(super) fn paint_wave_words(
         &self,
         picture: &crate::face::wave::WavePicture,
@@ -19,31 +18,29 @@ impl CanvasModel<'_> {
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn TextPainter,
     ) {
-        if picture.notes.is_empty() {
-            return;
+        let Some(row) = layout.readouts else { return };
+        let mut run = |text: &str, align: Align| {
+            let x = if align == Align::Right {
+                row.x + row.width
+            } else {
+                row.x
+            };
+            painter.text(&one_line(
+                text,
+                label_px,
+                row.width * zoom,
+                align,
+                to_screen(Point::new(x, row.center_y())),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        };
+        if !picture.place.is_empty() {
+            run(&picture.place, Align::Left);
         }
-        let (row, align) = match layout.readouts {
-            Some(row) => (row, Align::Right),
-            None => {
-                let plot = layout.plot;
-                let size = kudelma_ui_core::Size::new(plot.width, kudelma_style::tile::GRID);
-                (Rect::new(Point::new(plot.x, plot.y), size), Align::Left)
-            }
-        };
-        let x = if align == Align::Right {
-            row.x + row.width
-        } else {
-            row.x
-        };
-        painter.text(&one_line(
-            &picture.notes,
-            label_px,
-            row.width * zoom,
-            align,
-            to_screen(Point::new(x, row.center_y())),
-            self.style.surfaces.text_dim,
-            clip,
-        ));
+        if !picture.notes.is_empty() {
+            run(&picture.notes, Align::Right);
+        }
     }
 
     /// A note picture's words: what it shows at the left of the row under
@@ -156,6 +153,9 @@ impl CanvasModel<'_> {
             self.style.surfaces.text,
             clip,
         ));
+        if beat.is_empty() {
+            return;
+        }
         painter.text(&one_line(
             &beat,
             // At the badge's size, as the label's is quantised.

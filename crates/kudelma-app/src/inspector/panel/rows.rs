@@ -100,9 +100,14 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     let name = Element::text(m.name.clone(), style::HEADING_TEXT)
         .colour(looks.text)
         .width(Length::FILL);
-    // The family icon before the name, decorative: the name says the
-    // module, and its description the family (round G, G27).
-    let icon = style::icon_look(m.icon, style::ICON_COLOUR).map(|look| Element::icon(look, style::ICON_HEADER));
+    // The family icon before the name, or the choice_icon of the header,
+    // decorative: the name says the module, and its description the family
+    // (round G, G27; ADR-0110).
+    let look = match m.choice_icon {
+        Some(drawing) => Some(style::drawing_look(drawing, style::ICON_COLOUR)),
+        None => style::icon_look(m.icon, style::ICON_COLOUR),
+    };
+    let icon = look.map(|look| Element::icon(look, style::ICON_HEADER));
     let mut parts = vec![
         Element::row(icon.into_iter().chain([name, help_button(&m.name, looks)]))
             .spacing(style::SPACE_SMALL)
@@ -493,6 +498,9 @@ pub(super) fn param_row(
             }
             if let Some(reason) = p.field.as_ref().and_then(|field| field.error.as_deref()) {
                 parts.push(warning(reason, looks.danger).key("field_error"));
+            }
+            if p.to_now {
+                parts.push(set_to_now(label));
             }
             if p.mapping.is_some() {
                 parts.push(midi(module, p, label, None, looks));
@@ -914,6 +922,14 @@ fn range_select(range: &RangeRow, looks: Looks) -> Element {
 
 /// The Range select's first option: the parameter's full range.
 pub(crate) const FULL: &str = "Full";
+
+/// A row's **Set to now** button (`<row>/now`), which copies where the thing
+/// is now into the parameter (p1-modules.md, LFO). The words on it come first
+/// in its name (WCAG 2.2, SC 2.5.3).
+fn set_to_now(label: &str) -> Element {
+    let name = format!("Set to now, {label}");
+    button("now", "Set to now", &name, ButtonRole::Secondary)
+}
 
 /// A row's MIDI part (`<row>/midi`): the mapping line, with Learn in learn
 /// mode, the control it is mapped to otherwise, and Options and × while it

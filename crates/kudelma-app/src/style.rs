@@ -913,19 +913,27 @@ pub const ICON_BUTTON: f32 = DARK.icons.button;
 /// A family icon in a header, 16 px: a tile's and the inspector's title
 /// (`icons.header`).
 pub const ICON_HEADER: f32 = DARK.icons.header;
+/// The room between a choice's icon and its word in a list: the room between
+/// a tile's header icon and its name (`canvas.header_icon_gap`).
+pub const ICON_GAP: f32 = DARK.canvas.header_icon_gap;
 /// The family icons' one colour (`icons.colour`).
 pub const ICON_COLOUR: kudelma_ui_core::Color = DARK.icons.colour;
 
 /// The icon named `name` (`icons.<name>`) as an icon element's look, in
 /// `colour`, with the icons' stroke. `None` for a name with no drawing.
 pub fn icon_look(name: &str, colour: kudelma_ui_core::Color) -> Option<kudelma_ui::IconLook> {
-    let (stroke, fill) = DARK.icon(name)?;
-    Some(kudelma_ui::IconLook {
+    Some(drawing_look(DARK.icon(name)?, colour))
+}
+
+/// A drawing as an icon element's look, in `colour`, with the icons' stroke:
+/// a choice's icon, which has no name of its own.
+pub fn drawing_look((stroke, fill): kudelma_style::Icon, colour: kudelma_ui_core::Color) -> kudelma_ui::IconLook {
+    kudelma_ui::IconLook {
         icon: kudelma_ui::paint::VectorIcon { stroke, fill },
         grid: kudelma_style::Icons::GRID,
         stroke: DARK.icons.stroke,
         colour,
-    })
+    }
 }
 
 #[cfg(test)]

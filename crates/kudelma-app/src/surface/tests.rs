@@ -900,7 +900,7 @@ fn a_drawn_widget_is_as_large_as_its_place() {
     ] {
         let spec = spec().choices(&["a", "b", "c", "d"]);
         let view = WidgetView {
-            kind: view_kind(kind, Some(&spec)),
+            kind: view_kind(kind, "", Some(&spec)),
             x: 0,
             y: 0,
             label: String::new(),

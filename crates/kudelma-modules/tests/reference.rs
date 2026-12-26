@@ -492,7 +492,7 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &voice::SPLIT,
     &voice::SPREAD,
     &voice::ASSIGN,
-    &note::CHORD,
+    &note::CHORD_SEQUENCER,
     &note::FILTER,
     &note::VARIATION,
     &note::STRUM,

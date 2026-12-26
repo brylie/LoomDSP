@@ -20,7 +20,7 @@ from pathlib import Path
 # The left edge of each column and the top edge of each row, in canvas units, as
 # the included patches are laid out: as close as their tiles allow. Each is a
 # whole number of steps of the canvas grid, which is 20 units.
-COLUMNS = [0, 420, 860, 1300, 1620, 1960, 2360, 2680, 3080, 3600, 3920, 4240, 4600, 5120, 5580, 5900, 6200]
+COLUMNS = [0, 460, 900, 1340, 1660, 2000, 2440, 2760, 3200, 3720, 4040, 4360, 4720, 5240, 5700, 6020, 6320]
 ROWS = [0, 560, 1220, 1840, 2460, 3140, 3560, 4000, 4540]
 
 HEADER = """\

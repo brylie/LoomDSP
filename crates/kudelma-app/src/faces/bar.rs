@@ -202,13 +202,16 @@ fn steps_live(step: Option<f32>, steps: usize) -> BarLive {
 
 /// The spoken line's live part: "Bar 12, beat 3 of 4." or, stopped,
 /// "Stopped at bar 12, beat 3 of 4." (module-faces.md, The bar form); for a
-/// count, "Step 3." (Counting steps), and for pulses "Pulse 3 of 4." or
-/// "Waiting for a clock." The still words say which one goes through.
+/// count, "Step 3." (Counting steps), and for pulses "Pulse 3 of 4.",
+/// "Pulse 7." past the set count, or "Waiting for a clock." The still words say which one goes through.
 pub(crate) fn live_words(face: &FaceSpec, live: &BarLive, beats: usize) -> String {
     let beat = live.beat + 1;
     if matches!(face.draws, FaceDraw::Bar(BarDraw::Steps { fires: Some(_), .. })) {
         return match live.step {
             0 => "Waiting for a clock.".to_string(),
+            // Past the set count, as when modulation raises it, "of 4" is not
+            // true, so the pulse stands alone.
+            step if step > beats => format!("Pulse {step}."),
             step => format!("Pulse {step} of {beats}."),
         };
     }

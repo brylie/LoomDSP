@@ -152,9 +152,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
-        // One row for the voices' notes, on a face that writes them
+        // One row for its words, while the face writes any
         // (module-faces.md, The Waveform face).
-        FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from(draw.notes.is_some())),
+        FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from((draw.row)(values))),
         // One row: what the picture shows, and how long it is
         // (module-faces.md, The note picture).
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
@@ -528,7 +528,7 @@ pub(crate) fn value(
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
-        FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
+        FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).
@@ -1419,9 +1419,13 @@ impl crate::App {
             FaceDraw::Waveform(_) => {
                 let readings = self.face_readings();
                 let words = wave::words(controller, (id, node, widget, face), &readings);
-                let line = wave::value(d, face, node, &words, None).line;
-                let now = wave::now_words(id, widget, face, &readings);
-                return Some(line + now.map(|now| format!(" {now}")).as_deref().unwrap_or_default());
+                let mut line = vec![wave::value(d, face, node, (&words, ""), None).line];
+                let place = wave::place(controller, (id, node, widget, face), &readings);
+                if !place.is_empty() {
+                    line.push(format!("{place}."));
+                }
+                line.extend(wave::now_words(id, widget, face, &readings));
+                return Some(line.join(" "));
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());

@@ -126,7 +126,7 @@ fn the_cells_are_the_pattern() {
     assert!(data.lanes[3][1].on && !data.lanes[3][0].on, "the chord");
     // The chord lane carries its chords in words, for the hover text; the
     // other lanes carry none. A lane with no length plays every cell.
-    assert_eq!(data.chords[3][1].as_deref(), Some("C major, module setting"));
+    assert_eq!(data.chords[3][1].as_deref(), Some("C major, auto"));
     assert_eq!(
         data.chords[3][0].as_deref(),
         Some("continues C major"),

@@ -109,10 +109,9 @@ pub(crate) fn canvas_nodes(
         // The family word is in the name, since the header's icon is
         // decorative: "Multimode Filter, Filters and effects" (visual-system.md, Family
         // icons).
-        let name = match tile.family {
-            Some(family) => format!("{}, {family}", tile.title),
-            None => tile.title.clone(),
-        };
+        let icon = icons.and_then(|map| map.icon(tile.id));
+        let title = icon.map_or_else(|| tile.title.clone(), |icon| icon.with_choice(&tile.title));
+        let name = tile.family.map_or(title.clone(), |family| format!("{title}, {family}"));
         let mut node = Access::new(Role::Group, name)
             // Click selects the tile's module, so the inspector follows.
             .action(Action::Click)
