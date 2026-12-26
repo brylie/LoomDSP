@@ -71,6 +71,7 @@ static BAR_FACE: FaceSpec = FaceSpec {
         rings: "rings",
         rattle: None,
         moves: None,
+        hardness: None,
         words: |_| BodyWords::Time("Rings"),
         tones: None,
     },
@@ -108,6 +109,7 @@ static BELL_FACE: FaceSpec = FaceSpec {
         rings: "rings",
         rattle: None,
         moves: None,
+        hardness: None,
         words: |_| BodyWords::Time("Rings"),
         tones: Some(BodyTones {
             tones: bell_tones,

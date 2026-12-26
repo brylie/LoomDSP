@@ -38,8 +38,10 @@ impl ModuleDescriptor {
                 {
                     return Err(format!("the body glows with `{glow}`: no such parameter"));
                 }
-                if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some() || h.level) {
-                    return Err("a body face has one handle at most, along the body".to_string());
+                // One handle, on one axis: along the body, or a level, as a
+                // hi-hat's top plate (module-faces.md, The body form).
+                if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some()) {
+                    return Err("a body face has one handle at most, on one axis".to_string());
                 }
             }
             FaceDraw::Fan(draw) => {

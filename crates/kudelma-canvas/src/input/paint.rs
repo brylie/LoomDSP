@@ -454,7 +454,20 @@ impl CanvasModel<'_> {
                 }
                 // A body face's ring time, a live value, then its readout, as a
                 // response curve's (module-faces.md, The body form).
-                crate::face::FacePicture::Body(_) => {
+                crate::face::FacePicture::Body(picture) => {
+                    // A section's names, one a row (bowed-string.md, Face).
+                    for (name, at, colour) in crate::face::body::section::names(&layout, picture.shape, self.style) {
+                        let width = inner.width * zoom;
+                        painter.text(&one_line(
+                            name,
+                            label_px,
+                            width,
+                            Align::Left,
+                            to_screen(at),
+                            colour,
+                            clip,
+                        ));
+                    }
                     let corner = values.body_live(module.id, widget).map_or("", |live| &live.corner);
                     painter.text(&one_line(
                         corner,

@@ -3,8 +3,8 @@
 //! [`kudelma_dsp::bowed::section`]; this module adds ports, parameters, and guards.
 
 use kudelma_core::{
-    BodyWords, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
+    BodyShape, BodyWords, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortIo, ProcessContext, Widget, param_index,
 };
 use kudelma_dsp::bowed::section::{SEEDS, Section, Settings};
 
@@ -33,20 +33,47 @@ fn words(params: &[f32]) -> BodyWords {
     }
 }
 
-/// The string, and a bow across it for each player (bowed-string.md, Face).
+/// The face's rows from the top, by each instrument's lowest note: the
+/// choices of Instrument, Erhu, Violin, Viola, Viola da gamba, Cello and Double
+/// bass (bowed-string.md, Face).
+const ROWS: [usize; 6] = [5, 0, 1, 4, 2, 3];
+
+/// The rows' names, as the choices of Instrument name them.
+static ROW_NAMES: [&str; 6] = ["Erhu", "Violin", "Viola", "Viola da gamba", "Cello", "Double bass"];
+
+/// The six strings, the one in use drawn whole with a bow across it for each
+/// player.
+fn shape(params: &[f32]) -> BodyShape {
+    let BodyShape::Bowed { bows, weight, turns } = bowing::shape(params, count_of(params[StringSection::PLAYERS]))
+    else {
+        return BodyShape::Bar;
+    };
+    let instrument = params[bowing::INSTRUMENT].round() as usize;
+    BodyShape::Section {
+        rows: &ROW_NAMES,
+        chosen: ROWS.iter().position(|&choice| choice == instrument).unwrap_or(0) as u8,
+        bows,
+        weight,
+        turns,
+    }
+}
+
+/// The strings, and a bow across the one in use for each player
+/// (bowed-string.md, Face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
     handles: &[Handle::along("position")],
     reads: &["swing", "lasts", "bow_used"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {
-        shape: |params| bowing::shape(params, count_of(params[StringSection::PLAYERS])),
+        shape,
         place: |params| params[bowing::POSITION],
         glow: None,
         swing: "swing",
         rings: "lasts",
         rattle: None,
         moves: Some("bow_used"),
+        hardness: None,
         words,
         tones: None,
     },
@@ -141,25 +168,26 @@ pub static STRING_SECTION: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(StringSection::new(config))),
     panel: Panel::new(
         22,
-        15,
+        16,
         &[
-            Widget::face(0, 0, 22, 6, &FACE),
-            Widget::select(0, 6, "instrument").wide(8),
-            Widget::select(8, 6, "technique").wide(8),
-            Widget::select(16, 6, "bow_length"),
-            Widget::knob(2, 9, "speed"),
-            Widget::knob(5, 9, "weight"),
-            Widget::knob(8, 9, "position"),
-            Widget::knob(11, 9, "hair"),
-            Widget::knob(14, 9, "body"),
-            Widget::knob(17, 9, "mute"),
-            Widget::select(0, 12, "players").wide(4),
-            Widget::knob(5, 12, "difference"),
+            // One unit higher than a Bowed String's, so the six rows have room.
+            Widget::face(0, 0, 22, 7, &FACE),
+            Widget::select(0, 7, "instrument").wide(8),
+            Widget::select(8, 7, "technique").wide(8),
+            Widget::select(16, 7, "bow_length"),
+            Widget::knob(2, 10, "speed"),
+            Widget::knob(5, 10, "weight"),
+            Widget::knob(8, 10, "position"),
+            Widget::knob(11, 10, "hair"),
+            Widget::knob(14, 10, "body"),
+            Widget::knob(17, 10, "mute"),
+            Widget::select(0, 13, "players").wide(4),
+            Widget::knob(5, 13, "difference"),
             // Its value has a long unit, so it stands inside the row.
-            Widget::knob(8, 12, "vibrato"),
-            Widget::knob(11, 12, "wander"),
-            Widget::knob(14, 12, "lean"),
-            Widget::number(17, 12, "seed").wide(5),
+            Widget::knob(8, 13, "vibrato"),
+            Widget::knob(11, 13, "wander"),
+            Widget::knob(14, 13, "lean"),
+            Widget::number(17, 13, "seed").wide(5),
         ],
     ),
     displays: &DISPLAYS,

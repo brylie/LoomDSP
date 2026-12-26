@@ -36,7 +36,7 @@ fn tube() -> BellsPicture {
 fn layout() -> FaceLayout {
     let face = crate::face::FaceView {
         bars_below: 0,
-        archetype: Archetype::Body,
+        archetype: Archetype::Body { round: false },
         width: 17,
         height: 6,
         handles: Vec::new(),

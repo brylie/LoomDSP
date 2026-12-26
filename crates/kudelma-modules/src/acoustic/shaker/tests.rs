@@ -182,7 +182,8 @@ fn the_displays_tell_the_playing() {
     assert!((0.2..=1.0).contains(&read(&*maracas)[0]), "{:?}", read(&*maracas));
 }
 
-/// The face draws more beads for more Beads.
+/// The face draws more beads for more Beads, and a larger shell for more
+/// Size: evenly, from 55% of the largest at the lowest.
 #[test]
 fn the_face_draws_the_controls() {
     let at = |changes: &[(usize, f32)]| {
@@ -193,7 +194,16 @@ fn the_face_draws_the_controls() {
         shape(&params)
     };
     for (beads, drawn) in [(0.0, 8), (0.5, 24), (1.0, 40)] {
-        assert_eq!(at(&[(Shaker::BEADS, beads)]), BodyShape::Shell { beads: drawn });
+        assert_eq!(
+            at(&[(Shaker::BEADS, beads)]),
+            BodyShape::Shell { beads: drawn, size: 73 }
+        );
+    }
+    for (size, drawn) in [(0.6, 55), (1.0, 73), (1.6, 100)] {
+        let BodyShape::Shell { size: shown, .. } = at(&[(Shaker::SIZE, size)]) else {
+            panic!("a shell");
+        };
+        assert_eq!(shown, drawn, "Size {size}");
     }
 }
 

@@ -6,7 +6,7 @@ use crate::face::Archetype;
 /// A body face's layout, 200 by 100 px with one row of readouts.
 fn layout() -> FaceLayout {
     let face = crate::face::FaceView {
-        archetype: Archetype::Body,
+        archetype: Archetype::Body { round: false },
         width: 16,
         height: 7,
         handles: Vec::new(),
@@ -43,13 +43,13 @@ fn drawn(shape: BodyShape, swing: f32, full: bool) -> Vec<Shape> {
     )
 }
 
-/// Every body that swings. A hand moves the others.
-const SHAPES: [BodyShape; 7] = [
+/// Every body that swings in a band. A hand moves the others, and a
+/// plucked string bends in its place (`tests/plucked.rs`).
+const SHAPES: [BodyShape; 6] = [
     BodyShape::Bar,
     BodyShape::Tube,
     BodyShape::Bowl,
     BodyShape::Tine,
-    BodyShape::String,
     BodyShape::Skin { wires: false },
     BodyShape::Skin { wires: true },
 ];
@@ -108,82 +108,6 @@ fn a_handle_stands_at_its_share_of_the_body() {
     assert_eq!(x(2.0), layout.plot.x + layout.plot.width);
 }
 
-/// On a skin the handle goes from the rim at 0 to the middle at a half, and the
-/// rings spread from it, each inside the next, up to the rim.
-#[test]
-fn rings_spread_from_the_place_a_skin_is_struck() {
-    let layout = layout();
-    let shape = BodyShape::Skin { wires: false };
-    let rim = stations(layout.plot, shape, 0.1);
-    let at = |share| layout.handle_centre(handle_place(shape, share, true));
-    let near = |a: Point, b: Point| (a.x - b.x).hypot(a.y - b.y) < 0.01;
-    assert!(near(at(0.0), rim[0].at));
-    assert!(near(
-        at(0.5),
-        Point::new((rim[0].at.x + rim[PIECES / 2].at.x) * 0.5, rim[0].at.y)
-    ));
-    let struck = at(0.2);
-    let wide = |by| {
-        let ring = spread(&rim, struck, by);
-        ring[PIECES / 2].x - ring[0].x
-    };
-    assert!(wide(0.2) > 0.0 && wide(0.6) > wide(0.2));
-    for (point, station) in spread(&rim, struck, 1.0).into_iter().zip(&rim) {
-        assert!(near(point, station.at));
-    }
-    for by in [0.1, 0.5, 0.9] {
-        for point in spread(&rim, struck, by) {
-            let [x, y, across, down] = SKIN;
-            let (dx, dy) = (
-                (point.x - layout.plot.x) / layout.plot.width - x,
-                (point.y - layout.plot.y) / layout.plot.height - y,
-            );
-            assert!((dx / across).hypot(dy / down) < 1.0 + 1e-3, "{by}: {point:?}");
-        }
-    }
-}
-
-/// Only a skin with wires draws them, and they grow with the rattle without
-/// meeting each other.
-#[test]
-fn wires_show_their_rattle() {
-    let layout = layout();
-    let count = |wires, rattle| {
-        let value = FaceValue {
-            picture: FacePicture::Body(BodyPicture {
-                shape: BodyShape::Skin { wires },
-                ..BodyPicture::default()
-            }),
-            ..FaceValue::default()
-        };
-        marks(
-            &layout,
-            &value,
-            &BodyLive {
-                swing: 0.5,
-                rattle,
-                ..BodyLive::default()
-            },
-            true,
-            &kudelma_style::DARK,
-        )
-        .len()
-    };
-    assert_eq!(count(true, 0.0), count(false, 0.0));
-    assert_eq!(count(true, 1.0), count(true, 0.0) + WIRES.len());
-    let rest = |wires| {
-        let mut shapes = Vec::new();
-        let picture = BodyPicture {
-            place: 0.1,
-            shape: BodyShape::Skin { wires },
-            ..BodyPicture::default()
-        };
-        build(&layout, &picture, true, &kudelma_style::DARK, &mut shapes);
-        shapes.len()
-    };
-    assert_eq!(rest(true), rest(false) + WIRES.len());
-}
-
 /// Only a string has a body behind it, which is fuller with a larger share, and
 /// which the overlay does not draw again.
 #[test]
@@ -236,7 +160,10 @@ fn played(shape: BodyShape, place: f32, swing: f32) -> Vec<Shape> {
 fn what_a_hand_moves_goes_with_it() {
     let layout = layout();
     let plot = layout.plot;
-    for shape in [BodyShape::Shell { beads: 8 }, BodyShape::Shell { beads: 40 }] {
+    for shape in [
+        BodyShape::Shell { beads: 8, size: 55 },
+        BodyShape::Shell { beads: 40, size: 100 },
+    ] {
         assert!(!drawn(shape, 0.0, true).is_empty(), "{shape:?} is gone at rest");
         assert!(!drawn(shape, 0.0, false).is_empty(), "{shape:?} is gone when small");
         let middle = |place: f32| centre(&played(shape, place, 0.0)[0]).x;
@@ -257,8 +184,8 @@ fn what_a_hand_moves_goes_with_it() {
 /// leave the shell.
 #[test]
 fn beads_fly_inside_the_shell() {
-    let rect = shell(layout().plot, 0.5);
-    let radius = kudelma_style::DARK.faces.body.line;
+    let rect = shell(layout().plot, 0.5, 100);
+    let radius = kudelma_style::DARK.faces.body.bead;
     let mean = |swing| beads(rect, 40, swing, radius).map(|bead| bead.y).sum::<f32>() / 40.0;
     assert!(mean(0.0) > rect.y + rect.height * 0.7);
     assert!(mean(1.0) < mean(0.5) && mean(0.5) < mean(0.0));
@@ -372,3 +299,9 @@ fn a_string_opens_from_its_bridge() {
     );
     assert!(top < layout().plot.height * 0.4);
 }
+
+mod plates;
+mod plucked;
+mod section;
+mod shell;
+mod skin;

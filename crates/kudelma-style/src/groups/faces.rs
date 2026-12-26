@@ -402,6 +402,12 @@ crate::group! {
         line: Stroke,
         /// A cord's dot: its radius.
         hold: Size,
+        /// A shaken shell's bead: its radius, one size at every Size, so a
+        /// larger shell has more room round its beads.
+        bead: Size,
+        /// A string section's strings: the thickness of the highest and of
+        /// the lowest, with the ones between in steps.
+        strings: [Size; 2],
         /// How strongly the mallet ring shows for the softest mallet, as a
         /// share of `surfaces.text_dim`: 3:1 or more on the well, so every
         /// state of the ring reads. The hardest shows it whole.

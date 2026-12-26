@@ -122,7 +122,7 @@ pub(crate) fn lifted(point: Point, plot: Rect, way: Lift) -> Point {
 }
 
 /// Handle `index`'s shape at `place`: a short bar for one that moves one way
-/// on a contour or a wave, else a dot.
+/// on a contour, a wave, or a hi-hat's top plate, else a dot.
 pub(crate) fn outline(
     layout: &FaceLayout,
     value: &FaceValue,
@@ -133,6 +133,9 @@ pub(crate) fn outline(
     let [long, short] = style.faces.handle.bar;
     let size = match &value.picture {
         FacePicture::Contour(picture) if picture.bar == Some(index) => [long, short],
+        FacePicture::Body(picture) if matches!(picture.shape, crate::face::body::BodyShape::Plates { .. }) => {
+            [long, short]
+        }
         FacePicture::Wave(picture) => match picture.marks.get(index).copied().unwrap_or_default() {
             WaveMark::Level => [long, short],
             WaveMark::Sideways => [short, long],

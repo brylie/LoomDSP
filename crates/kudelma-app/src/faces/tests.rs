@@ -584,8 +584,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[3], 4, "the Delay, the Simple Delay, the Diffuser, and the Reverb");
     assert_eq!(faces[4], 1, "Melody Chain");
     assert_eq!(
-        faces[5], 7,
-        "Bars, Bells, Bowed String, Drum, Plucked String, Shaker, and String Section"
+        faces[5], 8,
+        "Bars, Bells, Bowed String, Cymbal, Drum, Plucked String, Shaker, and String Section"
     );
     assert_eq!(faces[6], 1, "the Envelope");
     assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");

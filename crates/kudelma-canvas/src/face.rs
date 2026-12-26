@@ -94,7 +94,11 @@ pub enum Archetype {
     Chain,
     /// What rings, how far it swings, and where it is struck
     /// (module-faces.md, The body form).
-    Body,
+    Body {
+        /// True for a drum's round skin, whose handle the layout places on
+        /// the circle, which the plot's shape sizes.
+        round: bool,
+    },
     /// The shape a gate starts, with handles on its corners
     /// (module-faces.md, The contour form).
     Contour {
@@ -172,7 +176,7 @@ impl Archetype {
             Self::PhaseRing(_) => [DARK.faces.min.phase_ring_one; 2],
             Self::Taps { .. } => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
-            Self::Body => DARK.faces.min.body,
+            Self::Body { .. } => DARK.faces.min.body,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
             Self::Voices => DARK.faces.min.voices,
@@ -197,7 +201,7 @@ impl Archetype {
             | Self::NumberLine
             | Self::PhaseRing(_)
             | Self::Chain
-            | Self::Body
+            | Self::Body { .. }
             | Self::Bar
             | Self::Lamps { .. }
             | Self::Voices
@@ -697,7 +701,7 @@ impl FaceLayout {
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
             | Archetype::Chain
-            | Archetype::Body
+            | Archetype::Body { .. }
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform
@@ -795,6 +799,7 @@ impl FaceLayout {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps { .. } => taps::handle_centre(self, place),
             Archetype::Waveform => wave::handle_centre(self, place),
+            Archetype::Body { round: true } => body::handle_centre(self, place),
             Archetype::Notes => notes::handle_point(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
@@ -806,10 +811,36 @@ impl FaceLayout {
             | Archetype::Splits
             | Archetype::NumberLine
             | Archetype::Chain
-            | Archetype::Body
+            | Archetype::Body { round: false }
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
+    }
+
+    /// Where `x`, a place across the world, stands along the axis that a
+    /// handle's `x` is read on: a share of the plot's width, or on a round
+    /// skin of the skin's width from its left rim. The inverse of
+    /// [`Self::handle_point`] across, so a handle with a track stays under
+    /// the pointer.
+    pub fn handle_share(&self, x: f32) -> f32 {
+        self.handle_share_along(x)
+    }
+
+    /// Where `y`, a height in the world, stands along the axis that an
+    /// upright handle's `y` is read on: a share of the plot's height from
+    /// its bottom. The inverse of [`Self::at`] up, so an upright handle with
+    /// a track stays under the pointer, as a hi-hat's top plate does.
+    pub fn handle_share_up(&self, y: f32) -> f32 {
+        (self.plot.y + self.plot.height - y) / self.plot.height.max(f32::EPSILON)
+    }
+
+    /// [`Self::handle_share`]'s working.
+    fn handle_share_along(&self, x: f32) -> f32 {
+        let (from, width) = match self.archetype {
+            Archetype::Body { round: true } => body::handle_span(self),
+            _ => (self.plot.x, self.plot.width),
+        };
+        (x - from) / width.max(f32::EPSILON)
     }
 
     /// Slot `index` of the legend: two to a row, by rows, in output order.
@@ -1370,9 +1401,12 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
     // on its curve, a wave's on its cycle, a note picture's on its bars, a
-    // bell's Beats on its beat line (module-faces.md, The bells form), and a
+    // bell's Beats on its beat line (module-faces.md, The bells form), a
+    // shell's Size on its edge, a hi-hat's Pedal on its top plate, and a
     // split picture and a lifted one have their own line.
-    let bell = matches!(&value.picture, FacePicture::Body(picture) if picture.bells.is_some());
+    let bell = matches!(&value.picture, FacePicture::Body(picture)
+        if picture.bells.is_some()
+            || matches!(picture.shape, body::BodyShape::Shell { .. } | body::BodyShape::Plates { .. }));
     let lined = !matches!(
         value.picture,
         FacePicture::Contour(_)
@@ -1589,7 +1623,12 @@ fn capsule(from: Point, to: Point, width: f32, colour: Color) -> Shape {
 /// frequency (G9). It ties the handle to its frequency when the handle sits
 /// off the curve.
 fn cutoff_line(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
-    let x = layout.at(place.x, 0.0).x;
+    // A round skin places its handle on its circle.
+    let x = if layout.archetype == (Archetype::Body { round: true }) {
+        layout.handle_point(place).x
+    } else {
+        layout.at(place.x, 0.0).x
+    };
     let [dash, gap] = style.faces.cutoff_line.dash;
     let width = style.faces.cutoff_line.width;
     let (top, bottom) = (layout.area.y + WELL_PADDING, layout.plot.y + layout.plot.height);

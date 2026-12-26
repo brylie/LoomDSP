@@ -41,7 +41,8 @@ pub(super) struct ChoiceDrag {
 }
 
 /// A drag of a handle that has a track: it keeps where the handle and the
-/// pointer were across the plot at the press, as shares of its width, so
+/// pointer were along the handles' axis at the press, as shares of it
+/// ([`FaceLayout::handle_share`]), so
 /// the handle moves as far as the pointer does and a press alone changes
 /// nothing (module-faces.md, The bells form, The handle).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -57,6 +58,9 @@ pub(super) struct TrackDrag {
     /// The knob twin's position at the press, which a drag back to the
     /// press's place sets again, bit for bit.
     value: f32,
+    /// Whether the track runs up the plot, as an upright handle's does,
+    /// rather than across it.
+    upright: bool,
 }
 
 /// The position `track` gives at `at` across the plot, between its two
@@ -463,9 +467,14 @@ impl CanvasModel<'_> {
             Some(TrackDrag {
                 widget,
                 handle,
-                from: place.x,
-                pointer: (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON),
+                from: if upright { place.y } else { place.x },
+                pointer: if upright {
+                    layout.handle_share_up(world.y)
+                } else {
+                    layout.handle_share(world.x)
+                },
                 value: self.part_position(module, twin, part),
+                upright,
             })
         });
         self.begin(
@@ -596,7 +605,8 @@ impl CanvasModel<'_> {
         pointer: Point,
         out: &mut Reaction,
     ) {
-        let Some((twin, part, position)) = axes[0].as_mut() else {
+        // An upright handle's one axis is its second.
+        let Some((twin, part, position)) = axes.iter_mut().find_map(Option::as_mut) else {
             return;
         };
         if !self.twin_shown(module, *twin) {
@@ -608,7 +618,11 @@ impl CanvasModel<'_> {
         let Some(track) = value.tracks.get(drag.handle) else {
             return;
         };
-        let now = (pointer.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON);
+        let now = if drag.upright {
+            layout.handle_share_up(pointer.y)
+        } else {
+            layout.handle_share(pointer.x)
+        };
         // At the press's place, by a move straight up or down or a drag
         // back, the value is the press's: the track is read between its
         // places, so that place may read a hair off it.

@@ -123,6 +123,47 @@ fn handles_that_meet_take_the_nearest_centre_and_the_later_on_a_tie() {
     assert_eq!(hit(Point::new(a.x - 10.0, a.y)), Some(0));
 }
 
+/// A falling handle, as the Cymbal's top plate, follows the pointer both
+/// ways, but its arrows keep its knob twin's: Up raises the value and Down
+/// lowers it, so the plate goes down on Up (module-faces.md, The body form,
+/// Two plates).
+#[test]
+fn a_falling_handle_follows_the_pointer_and_its_arrows_follow_the_knob() {
+    let scene = Scene::new(vec![face_module(vec![level_handle()])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    let mut face = values.get(1, 0).unwrap().clone();
+    face.face.as_mut().unwrap().falls = vec![true];
+    values.set(1, 0, face);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let at = CanvasInput::default().camera.to_screen(layout.handle_centre(MIDDLE));
+    for (by, rises) in [(-40.0, false), (40.0, true)] {
+        let mut state = CanvasInput::default();
+        let moved = drag_from(&canvas, &mut state, at, Point::new(at.x, at.y + by));
+        assert_eq!(moved.len(), 1, "{moved:?}");
+        assert_eq!(moved[0].1 > MIDDLE.y, rises, "a drag by {by} px: {moved:?}");
+    }
+    let knob = WidgetViewKind::Knob { steps: 0 };
+    for (pressed, up) in [(Key::Up, true), (Key::Down, false)] {
+        let mut state = CanvasInput {
+            focus: FocusState::at(1, 0, true, FocusMode::Browse),
+            ..CanvasInput::default()
+        };
+        let events = drive(
+            &canvas,
+            &mut state,
+            &key(pressed, Modifiers::NONE, None, false),
+            at,
+            Instant::now(),
+        );
+        let expected = arrow_step(&knob, ControlPart::Main, MIDDLE.y, 0.0, up, false)
+            .unwrap()
+            .0;
+        assert_eq!(set(&events), [(1, expected)], "{pressed:?}");
+    }
+}
+
 /// On a handle the face says falls, as the Wave Shaper's Bias, the arrows keep
 /// the slider pattern: Right and Up raise the value and Left and Down
 /// lower it, even though the handle then moves left (module-faces.md, The

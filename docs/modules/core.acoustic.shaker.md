@@ -41,7 +41,7 @@ Many small hits, calculated as you play: maracas, shaker, and sleigh bells. A mo
 
 16 by 12 grid units.
 
-- Body face
+- Body face, with handles on **Size** (`size`)
 - Select: **Instrument** (`instrument`)
 - Number: **Seed** (`seed`)
 - Knob: **Size** (`size`)
@@ -66,7 +66,7 @@ A stroke of the gate sounds at once. A player starts the hand a moment early, so
 
 The **Shaker** is fine grains in a metal tube. They are not followed one by one. They share one energy, which dies away, and each hit comes at a random moment and is as strong as the energy that is left.
 
-The face shows the shell where the hand is, with its beads. They fly as high as their energy. The picture has fewer beads than the sound.
+The face shows the shell where the hand is, with its beads. They fly as high as their energy. The picture has fewer beads than the sound. The shell is larger when **Size** is higher. Drag the dot at its right edge, left or right, to set Size: the shell stops in the middle while you drag, so its edge stays under the pointer.
 
 ## Accents and groove
 

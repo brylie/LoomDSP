@@ -54,7 +54,7 @@ Plucked String, `core.acoustic.plucked-string`, in the category Acoustic.
 
 ### Face
 
-The string from bridge to nut, with a dot where it is plucked, which is Position. The words at the top right are how long it rings, with Ring and Damp counted in. The string swings as wide as it sounds, and the body behind it glows with the share that Body gives it. The drawing is the [body form](module-faces.md#the-body-form).
+The string from bridge to nut, with a dot where it is plucked, which is Position, and a ring round the dot for Hardness: wide and faint for a soft pluck, small and bright for a hard one. The words at the top right are how long it rings, with Ring and Damp counted in. The string bends at the dot, as deep as it sounds, and is straight at rest. The body behind it glows with the share that Body gives it. The readout is Position alone. The drawing is the [body form](module-faces.md#the-body-form).
 
 ## Recipe
 

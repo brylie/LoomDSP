@@ -119,6 +119,12 @@ The bow crosses the string at Position, and the handle there moves Position alon
 
 A section shows one thin bow for each player, side by side round Position. They all move as the first player's does. *Why not each on its own:* the face shows how many play and when the bows turn. How far the players are apart is heard.
 
+A section's face tells its six instruments apart. It shows all six strings, one above another, by their lowest note from the top: Erhu, Violin, Viola, Viola da gamba, Cello, Double bass. Their names stand in one column at the left, in the small text, the chosen one in `surfaces.text` and the others in `surfaces.text_dim`. Every string starts at one bridge, just right of the names, and they grow longer and thicker down the column, in order of size, not to scale: the shortest is 55% as long as the longest, so it still holds a bow, and they are from 1.5 to 4 px thick. The shortest is at the top, so it ends before the words at the top right. The other five are still lines in `surfaces.text_dim`, so they never read as a signal.
+
+The chosen string is drawn whole, from its bridge to its nut, in a row twice as high as the others. A row is a seventh of the plot's height and the chosen one two sevenths. It carries what one string shows above: the bows at Position, the swing band, and Position's handle. Position is a share of each string's own length, so the handle stands farther right on a longer string. It has no body behind it: in a row that low it would only be clutter. The readout is Position's, "Position 30%", and the words at the top right stay.
+
+The section's face is 7 units high, one more than a Bowed String's, so the six rows have room.
+
 With Technique at Pizzicato there is no bow, and the band has its corner at Position, like the handle. The hand itself plucks 2.5 times as far from the bridge, and never farther than 45% of the string: from Position 18% up it stays there. *Why not draw it there:* the corner would leave the handle that moves it, and the third of the string that is drawn is too short for the highest positions. Speed, Weight, Hair, and Bow length do nothing then.
 
 The words at the top right are the one thing a player most needs to know. The first of these that is true is shown:

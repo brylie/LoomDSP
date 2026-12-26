@@ -49,7 +49,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 
 ## Panel
 
-22 by 15 grid units.
+22 by 16 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
@@ -80,6 +80,8 @@ Pick a **Technique** first:
 - **Martelé, Staccato, and Spiccato** are short. Each stroke is played to its end, however short the key is down.
 - **Harmonic and High harmonic** sound one and two octaves up, and softer.
 - **Pizzicato** is plucked, so Speed, Weight, Hair, and Bow length do nothing. Position still changes the tone.
+
+The face shows all six instruments' strings, one above another, with their names at the left: the higher the instrument, the higher its row. The one in use is drawn whole in a taller row, with one bow for each player. The bows all move as the first player's does, though in the sound each has a bow of its own.
 
 **Octave**, in the inspector, moves the note by whole octaves, as a cello line one octave under a violin's. The bow plays notes from 30 Hz to 4,410 Hz, and a note Octave pushes past either end plays that end.
 
