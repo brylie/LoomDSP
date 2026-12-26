@@ -513,7 +513,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
     // A key is wider than a cell, so the name "C#" fits inside it.
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    let mut faces = [0; 17];
+    let mut faces = [0; 18];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -563,6 +563,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Voices => (kudelma_style::DARK.faces.min.voices, 14),
             kudelma_core::FaceKind::Fan => (kudelma_style::DARK.faces.min.fan, 15),
             kudelma_core::FaceKind::Splits => (kudelma_style::DARK.faces.min.splits, 16),
+            kudelma_core::FaceKind::Rows => (kudelma_style::DARK.faces.min.rows, 17),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -610,6 +611,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[14], 1, "Voice Merge");
     assert_eq!(faces[15], 1, "Voice Spread");
     assert_eq!(faces[16], 1, "the Chaotic Source");
+    assert_eq!(faces[17], 1, "Growing Pattern");
     // Both faces are 5 rows, so the Simple Delay's readouts fit under its
     // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,

@@ -142,6 +142,37 @@ pub(super) fn fill_chain(
     }
 }
 
+/// A rows face's rows from its module's read-out, and the step that plays,
+/// which is live (module-faces.md, The rows form).
+pub(super) fn fill_rows(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
+    (draw, readings): (&kudelma_core::RowsDraw, &crate::faces::FaceReadings),
+) {
+    let state = crate::faces::rows::state_now(controller, id, draw);
+    let face_value = crate::faces::rows::value(node.descriptor, face, node, &state);
+    let live = crate::faces::rows::live(id, index, face, readings);
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.push(crate::faces::rows::live_words(&live));
+    if crate::faces::voices(controller, id) > 1 {
+        description.push(crate::faces::VOICE_ONE.to_string());
+    }
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_bar_live(tile, index, live);
+    }
+}
+
 /// The voice cells' picture, words, and live marks, from their module's
 /// read-out (module-faces.md, The voice cells). The light thread says when
 /// to read it, and the voices are kept with their rings; before it has, as
@@ -922,6 +953,11 @@ pub(super) fn fill_any_face(
                 readings,
                 (reaches, &mut *source),
             );
+            return;
+        }
+        kudelma_core::FaceDraw::Rows(draw) => {
+            let from = (id, node, index, face);
+            fill_rows(values, controller, hierarchy, from, (&draw, readings));
             return;
         }
         kudelma_core::FaceDraw::Bar(_) => {

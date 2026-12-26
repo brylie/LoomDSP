@@ -143,6 +143,12 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
+            (crate::face::FacePicture::Rows(picture), Some(values)) => {
+                let live = state.faces.bar((module, widget));
+                if let Some(live) = live.or_else(|| values.bar_live(module, widget)) {
+                    shapes.extend(crate::face::rows::mark(layout, picture, live.step, self.style));
+                }
+            }
             (crate::face::FacePicture::Lamps(picture), Some(values)) => {
                 if let Some(live) = state
                     .faces
@@ -214,6 +220,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Body(_)
                 | crate::face::FacePicture::Contour(_)
                 | crate::face::FacePicture::Bar(_)
+                | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Lamps(_)
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Taps(_)
@@ -706,6 +713,7 @@ impl CanvasModel<'_> {
                     p.canvas.part_focus_ring,
                 ));
             }
+            overlay.shapes.extend(self.case_ring(state, (module, widget), rect, px));
             // The focused key: a ring inset inside it, against its fill,
             // and a bar in the focus colour on the tile under it. At the
             // middle zoom step only the widget's ring shows

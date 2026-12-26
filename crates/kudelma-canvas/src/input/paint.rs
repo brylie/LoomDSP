@@ -665,6 +665,7 @@ impl CanvasModel<'_> {
                 }
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_) => {}
             }

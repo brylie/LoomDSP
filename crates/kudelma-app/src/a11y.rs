@@ -55,6 +55,7 @@ fn widget_key(
     let grid = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Grid { .. }));
     let curve = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Curve { .. }));
     let keys = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Keys { .. }));
+    let cases = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Cases);
     let show = described.is_some_and(|w| w.shows_grid().is_some());
     let chord = described.and_then(|w| w.picks_chord());
     if let Some((_, field)) = chord {
@@ -67,6 +68,8 @@ fn widget_key(
         tree::WidgetKey::Curve
     } else if keys {
         tree::WidgetKey::Keys
+    } else if cases {
+        tree::WidgetKey::Cases
     } else if show {
         tree::WidgetKey::Show
     } else if !control {

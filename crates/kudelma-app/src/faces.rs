@@ -28,6 +28,7 @@ pub(crate) mod phase_ring;
 pub(crate) mod pitch_line;
 mod ring;
 pub(crate) mod splits;
+pub(crate) mod rows;
 pub(crate) mod state_space;
 pub(crate) mod taps;
 mod teeth;
@@ -132,6 +133,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             let round = matches!(shape(values), kudelma_core::BodyShape::Skin { .. });
             (kudelma_canvas::Archetype::Body { round }, u8::from(struck))
         }
+        // No readouts: its rows say it all (module-faces.md, The rows form).
+        FaceDraw::Rows(draw) => (kudelma_canvas::Archetype::Rows { band: draw.band }, 0),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
             (kudelma_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
@@ -557,6 +560,8 @@ pub(crate) fn value(
         // how many voices there are.
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
         FaceDraw::Body { .. } => return body::value(d, face, node),
+        // Its rows live in the read-out, as a chain's notes do.
+        FaceDraw::Rows(_) => return rows::value(d, face, node, &kudelma_core::RowsState::default()),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
@@ -1360,6 +1365,7 @@ impl crate::App {
             .is_some_and(|face| match face.draws {
                 FaceDraw::PhaseRing { .. }
                 | FaceDraw::Body { .. }
+                | FaceDraw::Rows(_)
                 | FaceDraw::Contour(_)
                 | FaceDraw::Bar(_)
                 | FaceDraw::Lamps(_)
@@ -1579,6 +1585,10 @@ impl crate::App {
             }
             FaceDraw::Waveform(_) => {
                 return Some(wave::line(controller, (id, node, widget, face), &self.face_readings()));
+            }
+            FaceDraw::Rows(draw) => {
+                let readings = self.face_readings();
+                return Some(rows::whole_line(controller, (id, node, widget, face), &draw, &readings));
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());

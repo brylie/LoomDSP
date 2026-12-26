@@ -4,11 +4,11 @@
 //! Values live apart from the [`Scene`]. Changing one rebuilds only the
 //! controls' instances, never the tiles, ports, or cables (ADR-0010).
 
-use crate::crossings;
 use crate::gpu::Arc as ArcShape;
 use crate::input::ControlPart;
 use crate::scene::{GRID, NameSide, SHAPE_ROWS, Scene, SymbolLines, WidgetView, WidgetViewKind};
 use crate::trace::Segment;
+use crate::{cases, crossings};
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -1393,6 +1393,7 @@ impl ControlGeometry {
                     // A curve's picture is in that buffer too.
                     WidgetViewKind::Note { .. } | WidgetViewKind::Grid(_) | WidgetViewKind::Curve(_) => {}
                     WidgetViewKind::Crossings(view) => shapes.extend(crossings::shapes(rect, view, value, style)),
+                    WidgetViewKind::Cases => shapes.extend(cases::shapes(rect, position, steps.of(module.id), style)),
                     WidgetViewKind::Keys => {
                         let keys = values.get(module.id, index).and_then(|v| v.keys.as_ref());
                         shapes.extend(keys_shapes(rect, keys, style));
@@ -2120,7 +2121,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         WidgetViewKind::Button => (button_body(rect, style).expand(round.gap), round.radius),
         // Round the whole keyboard; the focused key has its own ring and
         // bar inside (panel-widgets.md, Keys).
-        WidgetViewKind::Keys => (rect.expand(plain.gap), plain.radius),
+        WidgetViewKind::Keys | WidgetViewKind::Cases => (rect.expand(plain.gap), plain.radius),
         // Displays and notes never take focus.
         WidgetViewKind::Light { .. }
         | WidgetViewKind::Ring { .. }

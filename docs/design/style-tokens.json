@@ -2731,6 +2731,66 @@
           }
         }
       },
+      "case_square": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The side of a rule square (panel-widgets.md, Rule squares).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "case_cell": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The side of one cell of a case, over its square.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "case_cell_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Between two cells of a case.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "case_gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "Between a case's cells and its square.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "case_foot": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "Under a square, to the widget's edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "case_side": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room at each side of the rule squares, which lines their cases up with the rows under them.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
       "key_black": {
         "$description": "A black key's width and height: a 24 px target.",
         "0": {
@@ -8684,6 +8744,59 @@
         }
       }
     },
+    "rows": {
+      "$description": "A rows face's steps (module-faces.md, The rows form).",
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room between two steps, and between two rows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "tight_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The room between two steps where the usual gap would take a quarter of a step, as at 32 steps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A step's corner radius.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "young": {
+        "$type": "number",
+        "$value": 0.65,
+        "$description": "How much of its colour the row just before the newest keeps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "old": {
+        "$type": "number",
+        "$value": 0.3,
+        "$description": "The same for the oldest row.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      }
+    },
     "body": {
       "$description": "A body face's line, swing, and holds (module-faces.md, The body form).",
       "band": {
@@ -9904,6 +10017,29 @@
           "$type": "dimension",
           "$value": { "value": 85.25, "unit": "px" },
           "$description": "A body face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "rows": {
+        "$description": "A rows face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "A rows face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 96, "unit": "px" },
+          "$description": "A rows face: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

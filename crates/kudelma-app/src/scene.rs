@@ -378,6 +378,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // C key says where the keys are, and a crossing grid's
                 // headings and cells name its parts (panel-widgets.md).
                 ("", HoverText::default())
+            } else if w.kind == WidgetKind::Cases {
+                // No caption: the number for the same parameter has it. Each
+                // square says its own case.
+                ("", HoverText::default())
             } else if w.is_control() {
                 let param = d.params.iter().find(|p| p.name == w.bind());
                 param.map_or((w.bind(), HoverText::default()), |p| {
@@ -1396,6 +1400,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Taps { .. }
                     | kudelma_core::FaceDraw::Chain { .. }
                     | kudelma_core::FaceDraw::Body { .. }
+                    | kudelma_core::FaceDraw::Rows(_)
                     | kudelma_core::FaceDraw::Contour(_)
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)

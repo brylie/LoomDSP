@@ -67,6 +67,9 @@ pub(super) struct Case {
     /// source of so many gates, some held, some let go, and some not
     /// started yet, and is played.
     pub(super) voices: Option<f32>,
+    /// How many seconds it plays, for a picture that takes longer to build
+    /// than the sheet's own run; `None` keeps that run.
+    pub(super) seconds: Option<f32>,
     /// True to put a Scale and Tuning module playing C major in the
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
@@ -96,6 +99,7 @@ impl Case {
             companions: &[],
             driven: false,
             voices: None,
+            seconds: None,
             in_major: false,
             level_db: None,
         }
@@ -111,6 +115,12 @@ impl Case {
     const fn driven(mut self) -> Self {
         self.driven = true;
         self
+    }
+
+    /// The case played as the Driven cell is, for `seconds`.
+    const fn driven_for(mut self, seconds: f32) -> Self {
+        self.seconds = Some(seconds);
+        self.driven()
     }
 
     /// The case driven by its sound at `db` of full scale, so a face shows
@@ -685,7 +695,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 53] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 54] = [
     (&level::SCALE, SCALE),
     (&level::REMAP, REMAP),
     (&route::MUTE, MUTE),
@@ -711,6 +721,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 53] = [
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
+    (&gate::AUTOMATON, GROWING_PATTERN),
     (&logic::COUNTER, COUNTER),
     (&logic::DIVIDE, DIVIDE),
     (&eq::EQ, EQ),
@@ -934,6 +945,17 @@ const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).d
 /// Melody Chain as a player meets it: in a seven-note scale, not the module
 /// view's twelve notes, so its face shows the register a melody uses.
 const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
+
+/// Growing Pattern on rules that grow in different ways, each after
+/// enough bars to fill its rows, and at its longest row, where the steps are narrowest
+/// (module-faces.md, The rows form; panel-widgets.md, Rule squares).
+const GROWING_PATTERN: &[Case] = &[
+    Case::of("Rule 90, 16 steps", &[("rule", Number(90.0)), ("steps", Number(16.0))]).driven_for(12.0),
+    Case::of("Rule 30, 32 steps", &[("rule", Number(30.0)), ("steps", Number(32.0))]).driven_for(12.0),
+    Case::of("Rule 110, 8 steps", &[("rule", Number(110.0)), ("steps", Number(8.0))]).driven_for(12.0),
+    Case::of("Rule 255: every square lit", &[("rule", Number(255.0))]).driven_for(12.0),
+    Case::of("Rule 0: no square lit", &[("rule", Number(0.0))]).driven_for(12.0),
+];
 
 /// A mixer's strips muted, soloed, both, and turned down, each while it
 /// plays, so the slots' levels and dark slots show (module-faces.md, The

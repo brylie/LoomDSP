@@ -32,6 +32,8 @@
 mod bands;
 mod budget;
 mod camera;
+mod cases;
+pub use cases::{CASES, case_flipped, case_gives, case_live, case_name, case_square, rule_at};
 mod controls;
 mod crossings;
 mod current_cells;
@@ -91,6 +93,7 @@ pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds};
 pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
 pub use face::splits::SplitsPicture;
+pub use face::rows::RowsPicture;
 pub use face::state_space::StatePicture;
 pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};
 pub use face::transfer::{TransferLive, TransferPicture};
@@ -104,6 +107,7 @@ pub use face::{
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
 pub use hover::{HOVER_DELAY, HoverTarget};
+pub use input::case_input::CASE_HINT;
 pub use input::{
     ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,
     SCROLL_STEP, SCROLLS_TAIL, VALUE_SCROLL_HINT, bar_step,

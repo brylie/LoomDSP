@@ -26,6 +26,7 @@ pub mod notes;
 pub mod number_line;
 pub mod phase_ring;
 pub mod splits;
+pub mod rows;
 pub mod state_space;
 pub mod taps;
 pub mod time_trace;
@@ -103,6 +104,12 @@ pub enum Archetype {
         /// True for a drum's round skin, whose handle the layout places on
         /// the circle, which the plot's shape sizes.
         round: bool,
+    },
+    /// Rows of steps stacked as they grow (module-faces.md, The rows form).
+    Rows {
+        /// The title band over the rows, in grid units, where the controls
+        /// that say how they grow stand.
+        band: u8,
     },
     /// The shape a gate starts, with handles on its corners
     /// (module-faces.md, The contour form).
@@ -182,6 +189,7 @@ impl Archetype {
             Self::Taps { .. } => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::Body { .. } => DARK.faces.min.body,
+            Self::Rows { .. } => DARK.faces.min.rows,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
             Self::Voices => DARK.faces.min.voices,
@@ -201,7 +209,9 @@ impl Archetype {
     /// (module-faces.md, The title band).
     pub const fn band(self) -> u8 {
         match self {
-            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } => band,
+            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } | Self::Rows { band } => {
+                band
+            }
             Self::ResponseCurve
             | Self::NumberLine { .. }
             | Self::PhaseRing(_)
@@ -427,6 +437,8 @@ pub enum FacePicture {
     Chain(chain::ChainPicture),
     /// What a body face rings with, and its swing now.
     Body(body::BodyPicture),
+    /// A rows face's rows.
+    Rows(rows::RowsPicture),
     /// A contour face's line colour; its shape is the face's one curve.
     Contour(contour::ContourPicture),
     /// A bar face's cells, grouped as the time signature counts them.
@@ -650,9 +662,15 @@ impl FaceLayout {
         // tall as a button and inset from the well's top by `space.row`,
         // by `band_clear`.
         if face.archetype.band() > 0 {
-            let controls_bottom = DARK.chrome.space.row + DARK.canvas.controls.button_height;
-            let top = controls_bottom + DARK.faces.band_clear + DARK.faces.handle.size * 0.5;
-            let inset = (top - HANDLE_MARGIN).max(0.0);
+            let inset = if matches!(face.archetype, Archetype::Rows { .. }) {
+                // Rows have no handles, and the squares over them fill
+                // their band, with room at its foot.
+                (layout.band_foot() - layout.plot.y).max(0.0)
+            } else {
+                let controls_bottom = DARK.chrome.space.row + DARK.canvas.controls.button_height;
+                let top = controls_bottom + DARK.faces.band_clear + DARK.faces.handle.size * 0.5;
+                (top - HANDLE_MARGIN).max(0.0)
+            };
             layout.plot.y += inset;
             layout.plot.height = (layout.plot.height - inset).max(0.0);
             // Too short a plot under the band shows the line as text.
@@ -679,6 +697,11 @@ impl FaceLayout {
         layout
     }
 
+    /// The foot of the title band, for a band that its controls fill.
+    fn band_foot(&self) -> f32 {
+        self.area.y + f32::from(self.archetype.band()) * DARK.canvas.tile.grid
+    }
+
     /// Where a face too small for its picture writes its spoken line:
     /// `inner`, the area inside its padding, starting below its title
     /// band's controls when it has a band, as they stay on the face
@@ -687,8 +710,12 @@ impl FaceLayout {
         if self.archetype.band() == 0 {
             return inner;
         }
-        let below = DARK.chrome.space.row + DARK.canvas.controls.button_height + DARK.faces.band_clear;
-        let top = (self.area.y + below).max(inner.y);
+        let top = if matches!(self.archetype, Archetype::Rows { .. }) {
+            self.band_foot()
+        } else {
+            self.area.y + DARK.chrome.space.row + DARK.canvas.controls.button_height + DARK.faces.band_clear
+        };
+        let top = top.max(inner.y);
         Rect::new(
             Point::new(inner.x, top),
             Size::new(inner.width, (inner.y + inner.height - top).max(0.0)),
@@ -717,6 +744,7 @@ impl FaceLayout {
             | Archetype::Taps { .. }
             | Archetype::Chain
             | Archetype::Body { .. }
+            | Archetype::Rows { .. }
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform
@@ -827,6 +855,7 @@ impl FaceLayout {
             | Archetype::NumberLine { .. }
             | Archetype::Chain
             | Archetype::Body { round: false }
+            | Archetype::Rows { .. }
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
@@ -1119,6 +1148,9 @@ pub(crate) fn build(
         }
         FacePicture::Chain(picture) => {
             chain::build(layout, picture, full, style, shapes);
+        }
+        FacePicture::Rows(picture) => {
+            rows::build(layout, picture, full, style, shapes);
         }
         FacePicture::Bar(picture) => {
             bar::build(layout, picture, style, shapes);
@@ -1471,6 +1503,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         FacePicture::NumberLine(_)
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)
+        | FacePicture::Rows(_)
         | FacePicture::Lamps(_)
         | FacePicture::Voices(_)
         | FacePicture::TimeTrace

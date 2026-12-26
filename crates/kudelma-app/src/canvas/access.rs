@@ -17,8 +17,9 @@
 //! logical pixels; the runtime turns them into physical ones and cuts them
 //! by the canvas's clip.
 
+use self::select::{SelectList, add_list, select_access};
 use super::{View, canvas_id};
-use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, list_id, piece_id, pieces, tile_id};
+use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, piece_id, pieces, tile_id};
 use crate::clip::Hold;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use curve::curve_nodes;
@@ -665,7 +666,7 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         WidgetViewKind::TwoWay { .. } => Role::Button,
         // A crossing grid groups its rows (panel-widgets.md, Crossing grid).
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => Role::Group,
-        WidgetViewKind::Keys => Role::Toolbar,
+        WidgetViewKind::Keys | WidgetViewKind::Cases => Role::Toolbar,
         _ => Role::Image,
     }
 }
@@ -740,6 +741,7 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             };
             return Access::new(Role::Group, detail.name.clone()).description(text);
         }
+        WidgetViewKind::Cases => return cases::toolbar(widget, detail),
         // A toolbar of toggle buttons, one per key, inside; it says how
         // many keys are held (panel-widgets.md, Keys).
         WidgetViewKind::Keys => {
@@ -1411,86 +1413,6 @@ fn attribute_note(form: LaneForm, shows: GridAttribute) -> Option<String> {
     (form == LaneForm::Chords && shows != GridAttribute::Value).then(|| CHORDS_HAVE_NO_ATTRIBUTES.to_owned())
 }
 
-/// A select's node, with its list open or closed: a combo box that offers
-/// Collapse or Expand, and while open controls its list, with the
-/// highlighted option as its active descendant (ui-layer.md, section 7,
-/// rules 15 and 32; the WAI-ARIA select-only combobox pattern,
-/// <https://www.w3.org/WAI/ARIA/apg/patterns/combobox/>).
-fn select_access(access: Access, id: &UiId, kind: &WidgetViewKind, open: Option<&CanvasList>) -> Access {
-    let states = States {
-        expanded: Some(open.is_some()),
-        ..States::default()
-    };
-    let access = access.states(states);
-    match open {
-        Some(list) => access
-            .action(Action::Collapse)
-            .active_descendant(piece_id(id, kind, Piece::Option(list.option())))
-            .controlling(list_id(id)),
-        None => access.action(Action::Expand),
-    }
-}
-
-/// A select whose list is open, as [`add_list`] reads it.
-struct SelectList<'a> {
-    /// The select's ID.
-    id: &'a UiId,
-    /// Its kind, which keys its options' IDs ([`piece_id`]).
-    kind: &'a WidgetViewKind,
-    /// The name its list box takes.
-    name: &'a str,
-    /// Its choices, in order.
-    options: &'a [String],
-}
-
-/// Adds the open list of `select`: a list box beside the select in its
-/// tile or in the pane, as the pattern places it, and its options, each
-/// named by its choice. Widget `index` of the tile is the select.
-fn add_list(
-    select: &SelectList<'_>,
-    open: &CanvasList,
-    designed: &Designed<'_>,
-    index: usize,
-    nodes: &mut CustomNodes,
-) {
-    let SelectList {
-        id,
-        kind,
-        name,
-        options,
-    } = *select;
-    let list = list_id(id);
-    let access = Access::new(Role::ListBox, name.to_owned()).size_of_set(open.rows.len());
-    let built = add(nodes, &list, access, open.bounds);
-    // The pane's tile has no node: there the list is in the pane itself. On
-    // the canvas it is in the tile, also when a slot's part is what `id` is
-    // under: a part has no node of its own.
-    let holder = match View::of(id) {
-        Some(View::Pane | View::Larger) => Vec::new(),
-        _ => inside(&tile_id(designed.tile.id)),
-    };
-    built.held_in(holder);
-    designed.hold(index, built);
-    for (at, &place) in open.rows.iter().enumerate() {
-        let Some(option) = options.get(place) else {
-            continue;
-        };
-        let access = Access::new(Role::ListBoxOption, option.clone())
-            .states(States {
-                selected: at == open.highlight,
-                ..States::default()
-            })
-            .position_in_set(at)
-            .action(Action::Click);
-        add(
-            nodes,
-            &piece_id(id, kind, Piece::Option(place)),
-            access,
-            open.row_bounds(at),
-        );
-    }
-}
-
 /// The node of one piece inside a widget: a slider for one value of an XY
 /// pad or a range.
 fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
@@ -1520,6 +1442,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
         | Piece::Expand => Access::label(detail.name.clone()),
+        Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => cases::square(widget, place),
         // A key is a toggle button with a pressed state. A click latches
         // it, as Enter does, because a click cannot hold
         // (panel-widgets.md, Keys).
@@ -1559,6 +1482,9 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::CurveSegment(_)
         | Piece::Crossing { .. }
         | Piece::Expand => None,
+        Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => {
+            Some(kudelma_canvas::case_square(core, place, crate::canvas::canvas_style()))
+        }
         Piece::Key(key) => Some(kudelma_canvas::key_rect(core, key, crate::canvas::canvas_style())),
         Piece::Main => part_bounds(
             &detail.kind,
@@ -1587,10 +1513,12 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
 }
 
 mod axis;
+mod cases;
 mod crossings;
 mod curve;
 mod level;
 mod readout;
+mod select;
 
 #[cfg(test)]
 mod tests;

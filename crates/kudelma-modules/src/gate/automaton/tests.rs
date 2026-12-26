@@ -415,3 +415,36 @@ fn sides_and_voices_draw_their_own_rows() {
     assert_ne!(render(0, 1), render(0, 2));
     assert_eq!(render(1, 2), render(1, 2));
 }
+
+/// The rows the module's face would draw now.
+fn shown(module: &dyn Module) -> kudelma_core::RowsState {
+    let kudelma_core::FaceDraw::Rows(draw) = rows::FACE.draws else {
+        unreachable!()
+    };
+    let mut words = vec![0; draw.words];
+    module.readout(&mut words);
+    (draw.rows)(&words)
+}
+
+/// The face's newest row is the row that plays, and the ones over it are the
+/// rows before it, grown by the rule: rule 90 from one cell, on 8 steps
+/// (module-faces.md, The rows form).
+#[test]
+fn the_face_keeps_the_rows_as_they_grow() {
+    let mut m = clocked(8.0, 90.0);
+    assert_eq!((shown(m.as_ref()).count, shown(m.as_ref()).rows[0]), (1, 1));
+    // The first clock enters step 1. Eight more go round once.
+    let clocks = |count: usize| -> Vec<f32> { (0..count * 2).map(|i| (i % 2 == 0) as u8 as f32).collect() };
+    let mut play = |count: usize| {
+        let clock = clocks(count);
+        let silent = vec![0.0; clock.len()];
+        process(m.as_mut(), false, &silent, &clock, &silent);
+        shown(m.as_ref())
+    };
+    assert_eq!(play(8).count, 1);
+    let state = play(9);
+    assert_eq!((state.steps, state.count), (8, 3));
+    // One cell on a ring grows its two neighbours, and those two grow the
+    // cells two away.
+    assert_eq!(&state.rows[..3], &[0b0100_0100, 0b1000_0010, 0b0000_0001]);
+}

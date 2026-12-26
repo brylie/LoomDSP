@@ -172,6 +172,10 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
                 key: key as u8,
             }]
         }
+        (Action::Click, Piece::Key(place)) if matches!(detail.kind, WidgetViewKind::Cases) => {
+            let rule = kudelma_canvas::rule_at(main);
+            set(ControlPart::Main, kudelma_canvas::case_flipped(rule, place))
+        }
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::TwoWay { .. }) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }

@@ -144,6 +144,7 @@ pub(crate) fn band_terms(
         // on its curve, and a split picture has a dashed line of its own.
         FaceDraw::Chain { .. }
         | FaceDraw::Body { .. }
+        | FaceDraw::Rows(_)
         | FaceDraw::Contour(_)
         | FaceDraw::Bar(_)
         | FaceDraw::Lamps(_)

@@ -20,7 +20,9 @@
 //! A data widget, such as a step grid, is found by its slot's name, last;
 //! `data:NAME` finds a data widget only, for a slot that shares its name
 //! with a parameter, a port, or a display value. `show:SLOT` names the
-//! attribute picker of the step grid on slot SLOT, as its UI ID does.
+//! attribute picker of the step grid on slot SLOT, as its UI ID does, and
+//! `cases:NAME` the rule squares of parameter NAME, whose own name finds the
+//! number beside them.
 
 use kudelma_canvas::{ControlPart, PORT_HIT_RADIUS, PanelValues, PortRef, Scene};
 use kudelma_core::ModuleNames;
@@ -125,6 +127,9 @@ fn picked_chord(
         .picks_chord()
 }
 
+/// The prefix that names a parameter's rule squares (panel-widgets.md,
+/// Rule squares).
+pub const CASES_PREFIX: &str = "cases:";
 /// What a `MODULE:NAME` names on a tile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {
@@ -211,7 +216,7 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
     let param = |name: &str| {
         widgets
             .iter()
-            .position(|w| w.is_control() && w.bind() == name)
+            .position(|w| w.is_control() && w.bind() == name && w.kind != WidgetKind::Cases)
             .map(|index| Part::Control(module, index))
             .or_else(|| {
                 let second = widgets.iter().position(|w| w.second() == Some(name))?;
@@ -225,6 +230,13 @@ pub fn find(graph: &Graph, hierarchy: &Hierarchy, module: u32, name: &str) -> Re
                 descriptor.name
             )
         });
+    }
+    if let Some(name) = name.strip_prefix(CASES_PREFIX) {
+        return widgets
+            .iter()
+            .position(|w| w.kind == WidgetKind::Cases && w.bind() == name)
+            .map(|index| Part::Control(module, index))
+            .ok_or_else(|| format!("module {module} ({}) has no rule squares for `{name}`", descriptor.name));
     }
     if let Some(name) = name.strip_prefix(EXPOSED_PREFIX) {
         return Err(format!(
@@ -491,6 +503,9 @@ pub fn name(graph: &Graph, hierarchy: &Hierarchy, part: Part) -> Option<String> 
         Part::Data(..) => DATA_PREFIX,
         Part::Port(port) if port.output => OUTPUT_PREFIX,
         Part::Port(_) => INPUT_PREFIX,
+        Part::Control(..) if find(graph, hierarchy, module, &format!("{CASES_PREFIX}{plain}")) == Ok(part) => {
+            CASES_PREFIX
+        }
         // A control comes first in rule 10. Only a second control bound to
         // the same parameter is not found by its name.
         Part::Control(..) | Part::Second(..) => return None,

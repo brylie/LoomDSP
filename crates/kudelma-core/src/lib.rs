@@ -240,6 +240,7 @@ pub use descriptor::{CurveMarker, CurveSpec, MarkerFlag};
 pub use descriptor::{DrawnCycle, WaveCapture, WaveCycle, WaveStack, WaveformDraw};
 pub use descriptor::{FanDraw, VoiceFan};
 pub use descriptor::{Followed, VoiceCell, VoiceCells, VoicesDraw};
+pub use descriptor::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use descriptor::{LampCells, LampLit, LampWords, LampsDraw};
 pub use descriptor::{LevelForm, SignalForm, TransferDraw, TransferForm};
 pub use descriptor::{LinkEnd, ModuleRole};

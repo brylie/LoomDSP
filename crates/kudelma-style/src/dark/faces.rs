@@ -2,8 +2,8 @@
 
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceHandle, FaceKeys,
-    FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceRing, FaceSplits, FaceStack, FaceState,
-    FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceRing, FaceRows, FaceSplits, FaceStack,
+    FaceState, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -118,6 +118,13 @@ pub(crate) const FACES: Faces = Faces {
         heard_dash: [2.0, 2.0],
         tick: 5.25,
         repeat: 10.75,
+    },
+    rows: FaceRows {
+        gap: 3.0,
+        tight_gap: 1.0,
+        radius: 2.0,
+        young: 0.65,
+        old: 0.3,
     },
     body: FaceBody {
         band: hex(0x16404A),
@@ -243,6 +250,7 @@ pub(crate) const FACES: Faces = Faces {
         taps_readouts: [160.0, 85.25],
         chain: [160.0, 85.25],
         body: [160.0, 85.25],
+        rows: [160.0, 96.0],
         contour: [160.0, 64.0],
         band_plot: 40.0,
         waveform: [165.0, 60.0],

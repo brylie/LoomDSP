@@ -38,6 +38,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
+pub(crate) mod case_input;
 mod crossing_input;
 mod crossing_keys;
 mod curve_bend;

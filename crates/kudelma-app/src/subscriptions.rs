@@ -159,6 +159,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::PhaseRing { .. }
         | kudelma_core::FaceDraw::Chain { .. }
         | kudelma_core::FaceDraw::Body { .. }
+        | kudelma_core::FaceDraw::Rows(_)
         | kudelma_core::FaceDraw::Contour(_)
         | kudelma_core::FaceDraw::Bar(_)
         | kudelma_core::FaceDraw::Lamps(_)
@@ -222,8 +223,8 @@ fn face_lights(
 /// rather than fading. A light on a surface is under the surface's widget,
 /// not one of the inner module's: of those, a grid's turn steps. On a
 /// module's own panel, a contour's place and its voices step (module-faces.md,
-/// One voice), and so do a lamp column's lit port, a step grid's playing
-/// step, a ring, a toggle an input decides, and a crossing grid's turn
+/// One voice), and so do a lamp column's lit port, a rows face's step, a step
+/// grid's playing step, a ring, a toggle an input decides, and a crossing grid's turn
 /// (panel-widgets.md, Crossing grid).
 fn steps(
     graph: &kudelma_core::Graph,
@@ -247,7 +248,10 @@ fn steps(
     let contour = w.face_spec().is_some_and(|face| {
         matches!(
             face.draws,
-            kudelma_core::FaceDraw::Contour(_) | kudelma_core::FaceDraw::Bar(_) | kudelma_core::FaceDraw::Lamps(_)
+            kudelma_core::FaceDraw::Contour(_)
+                | kudelma_core::FaceDraw::Bar(_)
+                | kudelma_core::FaceDraw::Rows(_)
+                | kudelma_core::FaceDraw::Lamps(_)
         )
     });
     contour
@@ -709,7 +713,8 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 /// True for a face's read that moves all the time, so it is read as a
 /// light's brightness is, by steps, which reduced motion holds for 250 ms:
 /// a body's swing, its wires, and the hand; a contour's voice; the bar's
-/// place, as the transport moves through it; a taps face's running edge;
+/// place, as the transport moves through it; a rows face's step; a taps
+/// face's running edge;
 /// a transfer face's level and reduction, which its dot follows, or its
 /// reach; and a
 /// waveform's phase.
@@ -720,6 +725,7 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         } => swing == name || rattle == Some(name) || moves == Some(name),
         kudelma_core::FaceDraw::Contour(draw) => draw.place == name,
         kudelma_core::FaceDraw::Bar(draw) => draw.place() == Some(name),
+        kudelma_core::FaceDraw::Rows(draw) => draw.step == name,
         kudelma_core::FaceDraw::Taps { edge, .. } => edge == Some(name),
         kudelma_core::FaceDraw::Transfer(draw) => draw.form.reads().contains(&name),
         kudelma_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
@@ -733,7 +739,10 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
 fn in_own_range(draws: kudelma_core::FaceDraw) -> bool {
     matches!(
         draws,
-        kudelma_core::FaceDraw::Contour(_) | kudelma_core::FaceDraw::Bar(_) | kudelma_core::FaceDraw::Transfer(_)
+        kudelma_core::FaceDraw::Contour(_)
+            | kudelma_core::FaceDraw::Bar(_)
+            | kudelma_core::FaceDraw::Rows(_)
+            | kudelma_core::FaceDraw::Transfer(_)
     )
 }
 
