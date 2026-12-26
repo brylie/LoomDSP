@@ -315,9 +315,11 @@ impl App {
             }
             CanvasEvent::GestureEnd => {
                 // A contour's axis rescales when the drag ends
-                // (module-faces.md, The contour form).
+                // (module-faces.md, The contour form), and an upright handle
+                // takes the side with room.
                 let axes = self.session.gestures.end_axes();
-                if self.session.gestures.end_depth() || axes {
+                let sides = self.session.values.release_sides();
+                if self.session.gestures.end_depth() || axes || sides {
                     self.refresh_values();
                 }
                 self.end_gesture();
@@ -489,7 +491,8 @@ impl App {
                     let known = self.known_values(target.module, target.index, &target.spec);
                     let value = scene::control_value(target.kind, &target.spec, position, &known);
                     if self.session.edits.gesture_open() {
-                        self.hold_contour_axes(target.module, target.index);
+                        self.hold_faces(target.module, target.index);
+                        self.hold_handle_sides(module);
                     }
                     self.set_param(target.module.0, target.index, value);
                 }

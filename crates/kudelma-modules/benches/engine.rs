@@ -7,7 +7,7 @@
 //!
 //! The difference is the cost of per-sample feedback regions.
 //!
-//! The `modulation` groups measure parameter modulation (#139): an SVF
+//! The `modulation` groups measure parameter modulation (#139): a Multimode Filter
 //! whose cutoff is moved by a sine LFO, and one parameter with 0 to 16
 //! assignments, to show how the engine's fill scales. The
 //! `modulation/changes` group sends assignment changes every block, as a
@@ -125,7 +125,7 @@ fn feedback_regions(c: &mut Criterion) {
         for n in [1usize, 10, 50] {
             group.throughput(Throughput::Elements((n * BLOCK) as u64));
             for feedback in [false, true] {
-                // The SVF's input is named "in", not "a"; use the add chain
+                // The Multimode Filter's input is named "in", not "a"; use the add chain
                 // shape with a mul in front for it.
                 let mut parts = if kind.id == filter::SVF.id {
                     svf_chain(n, feedback)
@@ -145,7 +145,7 @@ fn feedback_regions(c: &mut Criterion) {
     }
 }
 
-/// Like `chain`, but with SVF filters (a heavier module).
+/// Like `chain`, but with Multimode Filters (a heavier module).
 fn svf_chain(n: usize, feedback: bool) -> EngineParts {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
@@ -184,6 +184,67 @@ fn example(name: &str) -> EngineParts {
         .join("../../patch-library/patches")
         .join(name);
     let patch = Patch::from_ron(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
+    patch.load_into(&mut parts.controller).unwrap();
+    parts
+}
+
+/// What drives a benched Chord Sequencer's `select`.
+#[derive(Clone, Copy)]
+enum ChordSelect {
+    /// Nothing: step 0 plays all through, the cost of the module alone.
+    Still,
+    /// Noise squared: a new step on nearly every frame, low steps more often.
+    Noise,
+    /// Noise kept near the end: steps 62 and 63 by turns, so each entry
+    /// voices nearly the whole lane, the worst case.
+    End,
+}
+
+/// A Chord Sequencer on a full lane of 64 four-note chords, read by Select
+/// (p2-modules.md, Chord Sequencer, Voice leading, the cost), with `voices`
+/// voices and Voice leading on or off.
+fn chord_lane(select: ChordSelect, voices: u8, leading: bool) -> EngineParts {
+    const ROOTS: [&str; 12] = ["C", "G", "D", "A", "E", "B", "F#", "C#", "Ab", "Eb", "Bb", "F"];
+    let chords: String = (0..64)
+        .map(|step| {
+            format!(
+                "{step}: Chord(root: Name(\"{}\"), shape: \"7\"),",
+                ROOTS[(step * 7) % 12]
+            )
+        })
+        .collect();
+    let lead = if leading { "On" } else { "Off" };
+    let (modules, cables) = match select {
+        ChordSelect::Still => ("", ""),
+        ChordSelect::Noise => (
+            r#"PatchModule(id: 1, kind: "core.osc.noise@1"), PatchModule(id: 2, kind: "core.math.multiply@1"),"#,
+            r#"PatchCable(from: (1, "out"), to: (2, "a")), PatchCable(from: (1, "out"), to: (2, "b")),
+               PatchCable(from: (2, "out"), to: (3, "select")),"#,
+        ),
+        // 0.9844 ± 0.0078 is steps 62.5 to 63.5 of 64.
+        ChordSelect::End => (
+            r#"PatchModule(id: 1, kind: "core.osc.noise@1"), PatchModule(id: 2, kind: "core.math.multiply@1"),
+               PatchModule(id: 6, kind: "core.math.constant@1", params: {"value": 0.0078}),
+               PatchModule(id: 7, kind: "core.math.constant@1", params: {"value": 0.9844}),
+               PatchModule(id: 8, kind: "core.math.add@1"),"#,
+            r#"PatchCable(from: (1, "out"), to: (2, "a")), PatchCable(from: (6, "out"), to: (2, "b")),
+               PatchCable(from: (2, "out"), to: (8, "a")), PatchCable(from: (7, "out"), to: (8, "b")),
+               PatchCable(from: (8, "out"), to: (3, "select")),"#,
+        ),
+    };
+    let ron = format!(
+        r#"Patch(version: 1, metadata: Metadata(name: "A chord lane"), modules: [{modules}
+    PatchModule(id: 3, kind: "core.seq.chords@1", params: {{"read": "Select", "steps": 64.0, "voices": {voices}.0, "voice_leading": "{lead}"}},
+        data: {{"chords": Pattern(lanes: [Chords(chords: {{{chords}}})])}}),
+    PatchModule(id: 4, kind: "core.level.amplifier@1", params: {{"gain": 0.0}}),
+    PatchModule(id: 5, kind: "core.io.audio-out@1"),
+], cables: [{cables}
+    PatchCable(from: (3, "pitch"), to: (4, "in")),
+    PatchCable(from: (4, "out"), to: (5, "in")),
+])"#
+    );
+    let patch = Patch::from_ron(&ron).unwrap();
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     patch.load_into(&mut parts.controller).unwrap();
     parts
@@ -246,7 +307,7 @@ fn patches(c: &mut Criterion) {
     group.finish();
 }
 
-/// How an SVF's cutoff is moved in [`modulated_svf`].
+/// How a Multimode Filter's cutoff is moved in [`modulated_svf`].
 #[derive(Clone, Copy)]
 enum Cutoff {
     /// Not moved: the knob stays one value per block.
@@ -257,7 +318,7 @@ enum Cutoff {
     Assigned,
 }
 
-/// Noise into an SVF low-pass, with a sine LFO at about 2 Hz. The LFO runs
+/// Noise into a Multimode Filter low-pass, with a sine LFO at about 2 Hz. The LFO runs
 /// in every case and goes to the right output, so only the cutoff path
 /// differs between cases.
 fn modulated_svf(cutoff: Cutoff) -> EngineParts {
@@ -270,33 +331,44 @@ fn modulated_svf(cutoff: Cutoff) -> EngineParts {
         .unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
     c.set(phase, param!(phase::PHASE, "octave"), -7.0).unwrap();
-    let lfo = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), lfo, input!(osc::SINE, "phase"))
-        .unwrap();
+    let lfo = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        lfo,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.connect_ports(svf, output!(filter::SVF, "low_pass"), join, input!(mix::JOIN, "left"))
         .unwrap();
-    c.connect_ports(lfo, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+    c.connect_ports(lfo, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "right"))
         .unwrap();
     match cutoff {
         Cutoff::Still => {}
         Cutoff::Cable => {
-            c.connect_ports(lfo, output!(osc::SINE, "out"), svf, input!(filter::SVF, "cutoff"))
+            c.connect_ports(lfo, output!(osc::OSCILLATOR, "out"), svf, input!(filter::SVF, "cutoff"))
                 .unwrap();
         }
         Cutoff::Assigned => {
-            c.assign(lfo, output!(osc::SINE, "out"), svf, param!(filter::SVF, "cutoff"), 0.1)
-                .unwrap();
+            c.assign(
+                lfo,
+                output!(osc::OSCILLATOR, "out"),
+                svf,
+                param!(filter::SVF, "cutoff"),
+                0.1,
+            )
+            .unwrap();
         }
     }
     c.commit().unwrap();
     parts
 }
 
-/// Noise into an SVF low-pass, with 16 constants. The first `n` constants
+/// Noise into a Multimode Filter low-pass, with 16 constants. The first `n` constants
 /// are assigned to the cutoff, so the fill adds `n` sources per sample.
 /// All 16 run in every case, so the module work stays the same.
 fn assigned_svf(n: usize) -> EngineParts {
@@ -358,19 +430,25 @@ fn modulated(
         .unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
     c.set(phase, param!(phase::PHASE, "octave"), -7.0).unwrap();
-    let lfo = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), lfo, input!(osc::SINE, "phase"))
-        .unwrap();
+    let lfo = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        lfo,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.connect_ports(module, output, join, input!(mix::JOIN, "left"))
         .unwrap();
-    c.connect_ports(lfo, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+    c.connect_ports(lfo, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "right"))
         .unwrap();
     if how != Move::Still {
-        c.assign(lfo, output!(osc::SINE, "out"), module, param, 0.1).unwrap();
+        c.assign(lfo, output!(osc::OSCILLATOR, "out"), module, param, 0.1)
+            .unwrap();
     }
     c.commit().unwrap();
     (parts, module, param.index())
@@ -678,6 +756,19 @@ fn fixed_blocks() -> bool {
         hold(&mut parts, &POLYSYNTH_NOTES);
         parts
     }));
+    for (place, select) in [
+        ("still", ChordSelect::Still),
+        ("noise", ChordSelect::Noise),
+        ("end", ChordSelect::End),
+    ] {
+        for voices in [1u8, 16] {
+            for (label, leading) in [("leading", true), ("plain", false)] {
+                cases.push(Case::new(&format!("chords/{place}/{voices}/{label}"), move || {
+                    chord_lane(select, voices, leading)
+                }));
+            }
+        }
+    }
     let asked = std::env::args().skip(1).find(|arg| !arg.starts_with('-'));
     let Some(case) = cases.iter().find(|case| Some(&case.name) == asked.as_ref()) else {
         for case in &cases {
@@ -699,7 +790,7 @@ fn fixed_blocks() -> bool {
     true
 }
 
-/// Benchmarks a modulated SVF cutoff against an unmodulated one, and the
+/// Benchmarks a modulated Multimode Filter cutoff against an unmodulated one, and the
 /// fill with 0, 1, 4, and 16 assignments on one parameter (#139).
 fn modulation(c: &mut Criterion) {
     let mut left = vec![0.0f32; BLOCK];
@@ -741,13 +832,18 @@ fn dynamics_on_a_sine() -> EngineParts {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
     let dynamics = c.add_module(&dynamics::DYNAMICS).unwrap();
     c.connect_ports(
         sine,
-        output!(osc::SINE, "out"),
+        output!(osc::OSCILLATOR, "out"),
         dynamics,
         input!(dynamics::DYNAMICS, "in"),
     )
@@ -782,7 +878,7 @@ fn dynamics(c: &mut Criterion) {
 }
 
 /// One Additive with `partials` partials, the rest at their defaults, to
-/// the audio output; `synced`, a Phase module at its default rate on
+/// the audio output; `synced`, a Phase Generator at its default rate on
 /// `sync`, so hard sync plays.
 fn additive_alone(partials: f32, synced: bool) -> EngineParts {
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
@@ -832,14 +928,14 @@ fn additive(c: &mut Criterion) {
     group.finish();
 }
 
-/// One voice definition, `key`: a phase into a saw into an SVF.
+/// One voice definition, `key`: a phase into a saw into a Multimode Filter.
 fn voice(key: &str) -> String {
     format!(
         r#""{key}": SubPatch(
             metadata: Metadata(name: "{key}"),
             modules: [
                 PatchModule(id: 1, kind: "core.phase.generator@1"),
-                PatchModule(id: 2, kind: "core.osc.saw@1"),
+                PatchModule(id: 2, kind: "core.osc.oscillator@1", params: {{"shape": "Saw"}}),
                 PatchModule(id: 3, kind: "core.filter.multimode@2", params: {{"cutoff": 800.0}}),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
@@ -1153,7 +1249,7 @@ fn polysynth_large_share() {
     time_polysynth("polysynth-large", parts);
 }
 
-/// Widen a running two-second Delay Line 200 times. Measure only the first
+/// Widen a running two-second Simple Delay 200 times. Measure only the first
 /// audio callback after each widening. The channels carry the same known
 /// signal so a silent or discontinuous transition fails the rehearsal.
 fn delay_widening() {

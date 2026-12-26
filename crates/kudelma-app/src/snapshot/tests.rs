@@ -102,12 +102,12 @@ fn a_focused_mapped_caption_shows_its_mapping_in_learn_mode() {
     assert_eq!(shown(&app), value);
 }
 
-/// A label that fits has no `shown`. SVF's Resonance caption was cut
+/// A label that fits has no `shown`. Multimode Filter's Resonance caption was cut
 /// until labels could use the empty space beside them (#455).
 #[test]
 fn a_label_that_fits_has_no_shown() {
     let snapshot = open("subtractive.ron").ui_snapshot();
-    let svf = snapshot.tiles.iter().find(|t| t.title == "SVF").unwrap();
+    let svf = snapshot.tiles.iter().find(|t| t.title == "Multimode Filter").unwrap();
     for label in ["Resonance", "Cutoff"] {
         let widget = svf.widgets.iter().find(|w| w.label == label).unwrap();
         assert_eq!(widget.shown, None, "{label}");
@@ -142,6 +142,7 @@ fn a_cut_label_shows_what_the_tile_draws() {
         id: 1,
         title: "Cramped".into(),
         hover: kudelma_canvas::HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: kudelma_ui_core::Point::ORIGIN,
         inputs: Vec::new(),
@@ -415,14 +416,19 @@ struct Parity {
 fn parity_patch() -> Parity {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let scope = c.add_module(&display::SCOPE).unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), scope, input!(display::SCOPE, "in"))
-        .unwrap();
+    c.connect_ports(
+        sine,
+        output!(osc::OSCILLATOR, "out"),
+        scope,
+        input!(display::SCOPE, "in"),
+    )
+    .unwrap();
     let spectrum = c.add_module(&display::SPECTRUM).unwrap();
     c.connect_ports(
         sine,
-        output!(osc::SINE, "out"),
+        output!(osc::OSCILLATOR, "out"),
         spectrum,
         input!(display::SPECTRUM, "in"),
     )
@@ -599,10 +605,10 @@ fn the_headless_run_shows_what_the_live_path_shows() {
 fn a_second_run_replaces_the_first_runs_pictures() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let level = c.add_module(&level::AMP).unwrap();
     let spectrum = c.add_module(&display::SPECTRUM).unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), level, input!(level::AMP, "in"))
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), level, input!(level::AMP, "in"))
         .unwrap();
     c.connect_ports(
         level,

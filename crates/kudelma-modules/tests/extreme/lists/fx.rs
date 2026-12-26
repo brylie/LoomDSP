@@ -10,14 +10,48 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(fx::reverb::REVERB, "in"), REVERB_HOLDS),
 ];
 
-/// The fx set's part of [`super::ALL_INPUT_EXCEPTIONS`].
-pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
+/// The Delay's all-input exception for the runs with its note at `note`.
+/// The Delay starts in Notes at 120 BPM, so the note sets the echo time. At
+/// 1/4 and shorter, 0.5 s or less, the echoes fall inside the check and hold
+/// ([`DELAY_HOLDS`]). At 1/4 dotted, 1/2 triplet, and longer, the first echo
+/// comes after the check ends, so those runs recover and need no entry. The
+/// entry for the default note, 1/8 dotted, also covers every run that moves
+/// another parameter, Time mode in Seconds among them.
+const fn delay_holds_at(note: f32) -> AllInputException {
     AllInputException {
         module: fx::delay::DELAY.id,
         inputs: Inputs::Any,
-        settings: &[],
+        settings: match note as u32 {
+            12 => &[(param!(fx::delay::DELAY, "note"), 12.0)],
+            14 => &[(param!(fx::delay::DELAY, "note"), 14.0)],
+            15 => &[(param!(fx::delay::DELAY, "note"), 15.0)],
+            16 => &[(param!(fx::delay::DELAY, "note"), 16.0)],
+            17 => &[(param!(fx::delay::DELAY, "note"), 17.0)],
+            18 => &[(param!(fx::delay::DELAY, "note"), 18.0)],
+            19 => &[(param!(fx::delay::DELAY, "note"), 19.0)],
+            20 => &[(param!(fx::delay::DELAY, "note"), 20.0)],
+            21 => &[(param!(fx::delay::DELAY, "note"), 21.0)],
+            22 => &[(param!(fx::delay::DELAY, "note"), 22.0)],
+            23 => &[(param!(fx::delay::DELAY, "note"), 23.0)],
+            _ => panic!("a note of 1/4 or shorter"),
+        },
         reason: DELAY_HOLDS,
-    },
+    }
+}
+
+/// The fx set's part of [`super::ALL_INPUT_EXCEPTIONS`].
+pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
+    delay_holds_at(12.0),
+    delay_holds_at(14.0),
+    delay_holds_at(15.0),
+    delay_holds_at(16.0),
+    delay_holds_at(17.0),
+    delay_holds_at(18.0),
+    delay_holds_at(19.0),
+    delay_holds_at(20.0),
+    delay_holds_at(21.0),
+    delay_holds_at(22.0),
+    delay_holds_at(23.0),
     AllInputException {
         module: fx::reverb::REVERB.id,
         inputs: Inputs::Busy,

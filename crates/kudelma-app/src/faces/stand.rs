@@ -17,7 +17,7 @@ pub(crate) fn key(key: u64, held: Option<HeldFace>) -> u64 {
 
 /// The mark `face`'s handle stands on now, by its number; `None` for a face
 /// with no such handle, or while it is hidden.
-pub(crate) fn now(controller: &kudelma_core::Controller, face: &FaceSpec, params: &[f32]) -> Option<usize> {
+fn now(controller: &kudelma_core::Controller, face: &FaceSpec, params: &[f32]) -> Option<usize> {
     let stand = face.stand()?;
     let tables = scale_in_force(controller, face);
     (stand.at)(params, &context(controller, &tables), None).map(|(mark, _)| mark)
@@ -25,7 +25,7 @@ pub(crate) fn now(controller: &kudelma_core::Controller, face: &FaceSpec, params
 
 /// Whether the standing handle of the face at `place` is lifted on screen,
 /// when `param` is its parameter; `None` for any other parameter.
-pub(crate) fn lift_of(
+fn lift_of(
     values: &kudelma_canvas::PanelValues,
     (module, widget): (u32, usize),
     d: &ModuleDescriptor,
@@ -36,7 +36,7 @@ pub(crate) fn lift_of(
     let stand = face.stand().filter(|stand| stand.param == name)?;
     let index = face.handles.iter().position(|handle| handle.along == stand.param)?;
     let shown = values.get(module, widget)?.face.as_ref()?;
-    shown.handles.get(index).map(|handle| handle.lifted)
+    shown.handles.get(index).map(|handle| handle.lifted.is_some())
 }
 
 /// Puts the handle where it stands on the curve, as `held` says during a
@@ -62,7 +62,9 @@ pub(crate) fn place(
     let x = at.map_or(0.0, |(_, hz)| axis_position(hz));
     let heights = value.curves.iter().map(|curve| height_at(&curve.points, x));
     let y = heights.reduce(f32::max).unwrap_or(0.5);
-    let plot = plot_size(d, face, params);
+    let Some(plot) = own_layout(d, face, params).map(|layout| layout.plot) else {
+        return;
+    };
     let handle = kudelma_style::DARK.faces.handle;
     let covers = |other: &HandlePlace| {
         let across = (other.x - x) * plot.width;
@@ -76,28 +78,23 @@ pub(crate) fn place(
         x,
         y,
         shown: at.is_some(),
-        lifted,
+        lifted: lifted.then_some(kudelma_canvas::Lift::Swing),
     };
     value.yields = vec![index];
     value.unlined = vec![index];
 }
 
-/// The size of a face's plot in px at 100% zoom, at the face's own size on
-/// its panel: nothing where the panel has no such face.
-pub(crate) fn plot_size(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> kudelma_ui_core::Size {
-    let mut faces = d.panel.widgets.iter();
-    let Some(widget) = faces.find(|w| w.face_spec().is_some_and(|spec| std::ptr::eq(spec, face))) else {
-        return kudelma_ui_core::Size::new(0.0, 0.0);
-    };
-    let (width, height) = d.widget_size(widget);
-    let view = view(d, face, width, height, params);
-    let grid = kudelma_style::DARK.canvas.tile.grid;
-    let rect = kudelma_ui_core::Rect::new(
-        kudelma_ui_core::Point::new(0.0, 0.0),
-        kudelma_ui_core::Size::new(f32::from(width) * grid, f32::from(height) * grid),
-    );
-    let plot = kudelma_canvas::FaceLayout::new(rect, &view).plot;
-    kudelma_ui_core::Size::new(plot.width, plot.height)
+impl crate::App {
+    /// The mark and the lift that a drag of `param` holds of the standing
+    /// handle on the face at `place`; `None` where the drag moves none.
+    pub(super) fn standing(&self, place: (u32, usize), node: &Node, face: &FaceSpec, param: usize) -> Option<HeldFace> {
+        let mark = now(&self.session.controller, face, &node.params)?;
+        let lifted = lift_of(&self.session.values, place, node.descriptor, face, param)?;
+        Some(HeldFace {
+            at: mark as f32,
+            lifted: Some(lifted),
+        })
+    }
 }
 
 #[cfg(test)]

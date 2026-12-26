@@ -279,7 +279,7 @@ fn a_scripted_bracket_follows_a_cable() {
             .map(|(id, _)| *id)
             .expect("a tile with that name")
     };
-    let (saw, filter) = (named(&ui, "Saw"), named(&ui, "SVF"));
+    let (saw, filter) = (named(&ui, "Oscillator"), named(&ui, "Multimode Filter"));
     ui.send(Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![saw])));
     ui.redraw();
     run_ui(&mut ui, r#"{"cmd": "key", "key": "]"}"#).unwrap();
@@ -1784,7 +1784,7 @@ fn a_script_reads_the_typed_field_from_the_snapshot() {
         .app_mut()
         .send(Message::Inspector(crate::inspector::Message::SelectModule(id.0)));
     ui.redraw();
-    // The SVF's tile is tall with its face: its knob may be below the view.
+    // The Multimode Filter's tile is tall with its face: its knob may be below the view.
     ui.centre_on(id.0);
     ui.redraw();
     let at = ui.control(id.0, "cutoff");
@@ -2883,7 +2883,7 @@ fn scripted_with_changes() -> App {
     let mut app = App::new(crate::tests::app_args());
     app.control.push(Listener::Script(PathBuf::from("unused")));
     app.edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     assert!(app.unsaved());
@@ -2996,7 +2996,7 @@ fn scripted_with_a_file(name: &str) -> (App, kudelma_test::TempDir, PathBuf) {
     let line = serde_json::json!({ "cmd": "open", "path": file }).to_string();
     run(&mut app, &line).unwrap();
     app.edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     (app, dir, folder)
@@ -3071,7 +3071,7 @@ fn a_scripted_panic_key_works_over_a_question() {
 fn a_scripted_space_gives_the_focused_answer() {
     let mut ui = typing_ui();
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     run_ui(&mut ui, r#"{"cmd": "toolbar", "button": "new"}"#).unwrap();
@@ -3097,7 +3097,7 @@ fn open_keeps_load_notes_in_the_status_line() {
     let noted = dir.join("noted.ron");
     std::fs::write(
         &noted,
-        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 5.0}, ranges: {"depth": (-0.1, 0.1)})])"#,
     )
     .unwrap();
     let line = serde_json::json!({ "cmd": "open", "path": noted }).to_string();
@@ -4331,7 +4331,7 @@ fn a_release_before_the_next_frame_waits_behind_a_held_back_loss() {
 /// (control-channel.md, Targets).
 #[test]
 fn a_chord_list_is_located_and_pressed_by_name() {
-    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.note.chord@1")])"#;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.seq.chords@1")])"#;
     let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
     ui.centre_on(1);
     ui.zoom_canvas(1.0);

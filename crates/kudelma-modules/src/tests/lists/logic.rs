@@ -2,7 +2,7 @@
 
 use super::AnyKey;
 use crate::logic;
-use kudelma_core::{ParamKey, display, output, param};
+use kudelma_core::{ParamKey, display, param};
 
 /// The logic set's part of [`super::INSPECTOR_ONLY`].
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(logic::SHIFT_REGISTER, "seed")];
@@ -25,16 +25,6 @@ pub(super) const SWITCHES: &[ParamKey] = &[param!(logic::LOGIC, "invert")];
 pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
     // Lights named for their event, captioned with the event's verb.
     AnyKey::Display(display!(logic::COUNTER, "wrapped")),
-    // Gates labelled with the state each is high in, which the lamp beside
-    // it lights for. The key says what the jack gives.
-    AnyKey::Output(output!(logic::STATE_MACHINE, "gate1")),
-    AnyKey::Output(output!(logic::STATE_MACHINE, "gate2")),
-    AnyKey::Output(output!(logic::STATE_MACHINE, "gate3")),
-    AnyKey::Output(output!(logic::STATE_MACHINE, "gate4")),
-    AnyKey::Output(output!(logic::STATE_MACHINE, "gate5")),
-    AnyKey::Output(output!(logic::STATE_MACHINE, "gate6")),
-    AnyKey::Output(output!(logic::STATE_MACHINE, "gate7")),
-    AnyKey::Output(output!(logic::STATE_MACHINE, "gate8")),
 ];
 
 /// The logic set's part of [`super::STREAMS`].

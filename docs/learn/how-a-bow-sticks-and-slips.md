@@ -36,6 +36,16 @@ A bow is as long as it is. At its end it must turn, and while it turns it is slo
 
 A [plucked string](plucked-strings.md) can have its body's sound put into the pluck, because a string and a body both answer in proportion: twice the push, twice the sound. A bow that slips is not like that. Twice the weight is another motion, not the same one louder. So the string must be worked out first, and the body shapes what comes from it.
 
+## Ideas for a section
+
+A [String Section](../modules/core.acoustic.string-section.md) is many bows at once. Some ways to play it:
+
+- **A section that grows:** assign a slow LFO to **Players**. Whoever joins or leaves fades, so there is no click.
+- **A soft bed:** **Technique** at Tremolo, **Position** far from the bridge, and some **Mute**.
+- **A high, still veil:** **Technique** at High harmonic, with long notes.
+- **New players for each note:** cable the gate into **Trigger** of a [Random](../modules/core.mod.random.md) too, and assign the random value to **Seed**.
+- **Two sections:** give each its own **Seed**, and pan them apart.
+
 ## Further reading
 
 - K. Guettler, "On the creation of the Helmholtz motion in bowed strings", *Acta Acustica* 88, 2002, on how a clean start needs the right speed and weight.

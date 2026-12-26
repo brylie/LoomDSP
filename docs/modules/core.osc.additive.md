@@ -19,7 +19,7 @@ A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Dr
 | **Pitch** (`pitch`) | pitch | 0 | Sets the frequency. 0 is middle C, and +0.1 is one octave up. Ignored while a phase cable is connected. |
 | **Phase** (`phase`) | phase | own phase | Position in the wave, from 0 to 1. With no cable, the oscillator runs its own phase at the pitch. A cable replaces it. |
 | **Phase mod** (`phase_mod`) | modulation | 0 | Adds to where the wave is read, in cycles: 1 is one whole cycle. Patch a modulator here for FM tones. Unlike Pitch, a smooth modulator, such as a sine, keeps the pitch. |
-| **Sync** (`sync`) | phase | 0 | Hard sync. Patch another Phase here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays two samples late. Ignored while Phase has a cable: put a Phase in that phase's path instead, and use its Reset. |
+| **Sync** (`sync`) | phase | 0 | Hard sync. Patch another Phase Generator here: each time it wraps, the wave starts its cycle again. The tone takes that phase's pitch, and this oscillator's own pitch shapes it. While a cable is in, the wave plays two samples late. Ignored while Phase has a cable: put a Phase Generator in that phase's path instead, and use its Reset. |
 
 ## Outputs
 
@@ -64,7 +64,7 @@ The Additive builds its tone from sines, its partials: the first at the pitch, a
 - **Stretch** spreads the partials above their usual places, as a stiff string does. A little sounds like a piano's upper notes; a lot sounds like a bell.
 - **Drift** lets each partial wander slowly in pitch, so the tone lives and shimmers. It starts at 0.2; at 0, with Stretch also at 0, the tone is an exact harmonic wave that repeats cycle for cycle. **Seed**, in the inspector, picks the wandering: the same seed drifts the same way.
 
-**Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on [Sine](core.osc.sine.md). With Stretch and Drift at 0, a phase cable reads the tone like a table, and hard sync repeats exactly.
+**Pitch**, **Tune**, **Octave**, **Phase**, **Phase mod**, and **Sync** work as on the [Oscillator](core.osc.oscillator.md). With Stretch and Drift at 0, a phase cable reads the tone like a table, and hard sync repeats exactly.
 
 The tone stays within -1 to 1. With many partials and a low Slope, most of its energy is in the partials, so it can sound quieter than a saw at the same setting.
 
@@ -88,5 +88,5 @@ Patch(
 
 ## See also
 
-- [Sine](core.osc.sine.md)
-- [Modal Resonator](core.osc.modal.md)
+- [Oscillator](core.osc.oscillator.md)
+- [Resonant Body](core.acoustic.resonant-body.md)

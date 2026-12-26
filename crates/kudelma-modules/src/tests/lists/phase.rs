@@ -7,7 +7,11 @@ use kudelma_core::{ParamKey, display, param};
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(phase::COUPLED, "seed")];
 
 /// The phase set's part of [`super::NON_KNOB`].
-pub(super) const NON_KNOB: &[ParamKey] = &[param!(phase::WRAP, "mode"), param!(phase::WARP, "shape")];
+pub(super) const NON_KNOB: &[ParamKey] = &[
+    param!(phase::WRAP, "mode"),
+    param!(phase::WARP, "shape"),
+    param!(phase::SPAN, "mode"),
+];
 
 /// The phase set's part of [`super::KEYS_NOT_FROM_LABELS`].
 pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[

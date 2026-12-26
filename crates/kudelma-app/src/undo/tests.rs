@@ -35,11 +35,11 @@ fn undo_removes_an_added_module_and_redo_brings_it_back_with_its_id_and_place() 
     let mut c = parts().controller;
     let mut positions = BTreeMap::new();
     let before = snap(&c, &positions);
-    let id = c.add_module(&osc::SINE).unwrap();
+    let id = c.add_module(&osc::OSCILLATOR).unwrap();
     positions.insert(id.0, (40.0, 80.0));
     c.commit().unwrap();
     let step = diff(&before, &snap(&c, &positions), &BTreeSet::new()).unwrap();
-    assert_eq!(step.name(), "add Sine");
+    assert_eq!(step.name(), "add Oscillator");
     undo(&step, &mut c, &mut positions);
     assert!(c.graph().node(id).is_none());
     assert!(!positions.contains_key(&id.0));
@@ -55,8 +55,8 @@ fn a_change_that_ends_where_it_began_is_no_step() {
     let positions = BTreeMap::new();
     let before = snap(&c, &positions);
     let start = c.graph().node(id).unwrap().params[0];
-    c.set(id, param!(level::SCALE, "factor"), 0.9).unwrap();
-    c.set(id, param!(level::SCALE, "factor"), start).unwrap();
+    c.set(id, param!(level::SCALE, "depth"), 0.9).unwrap();
+    c.set(id, param!(level::SCALE, "depth"), start).unwrap();
     assert!(diff(&before, &snap(&c, &positions), &BTreeSet::new()).is_none());
 }
 
@@ -68,10 +68,10 @@ fn a_parameter_drag_is_one_step_that_undo_and_redo_swap() {
     let first = c.graph().node(id).unwrap().params.clone();
     let step = record(&mut c, &mut positions, |c| {
         for value in [0.1, 0.4, 0.8] {
-            c.set(id, param!(level::SCALE, "factor"), value).unwrap();
+            c.set(id, param!(level::SCALE, "depth"), value).unwrap();
         }
     });
-    assert_eq!(step.name(), "change Scale Factor");
+    assert_eq!(step.name(), "change Depth and Offset Depth");
     undo(&step, &mut c, &mut positions);
     assert_eq!(c.graph().node(id).unwrap().params, first);
     redo(&step, &mut c, &mut positions);
@@ -81,48 +81,48 @@ fn a_parameter_drag_is_one_step_that_undo_and_redo_swap() {
 #[test]
 fn undo_of_a_connect_brings_back_the_cable_it_replaced() {
     let mut c = parts().controller;
-    let a = c.add_module(&osc::SINE).unwrap();
-    let b = c.add_module(&osc::SAW).unwrap();
+    let a = c.add_module(&osc::OSCILLATOR).unwrap();
+    let b = c.add_module(&osc::OSCILLATOR).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.connect_ports(a, output!(osc::SINE, "out"), out, input!(io::AUDIO_OUT, "in"))
+    c.connect_ports(a, output!(osc::OSCILLATOR, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     let mut positions = BTreeMap::new();
     let step = record(&mut c, &mut positions, |c| {
-        c.connect_ports(b, output!(osc::SAW, "out"), out, input!(io::AUDIO_OUT, "in"))
+        c.connect_ports(b, output!(osc::OSCILLATOR, "out"), out, input!(io::AUDIO_OUT, "in"))
             .unwrap();
     });
     let input = c.input(out, input!(io::AUDIO_OUT, "in")).unwrap();
     assert_eq!(
         c.graph().source_of(input),
-        Some(c.output(b, output!(osc::SAW, "out")).unwrap())
+        Some(c.output(b, output!(osc::OSCILLATOR, "out")).unwrap())
     );
     undo(&step, &mut c, &mut positions);
     assert_eq!(
         c.graph().source_of(input),
-        Some(c.output(a, output!(osc::SINE, "out")).unwrap())
+        Some(c.output(a, output!(osc::OSCILLATOR, "out")).unwrap())
     );
     redo(&step, &mut c, &mut positions);
     assert_eq!(
         c.graph().source_of(input),
-        Some(c.output(b, output!(osc::SAW, "out")).unwrap())
+        Some(c.output(b, output!(osc::OSCILLATOR, "out")).unwrap())
     );
 }
 
 #[test]
 fn removing_a_cable_and_adding_another_is_one_step() {
     let mut c = parts().controller;
-    let a = c.add_module(&osc::SINE).unwrap();
+    let a = c.add_module(&osc::OSCILLATOR).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();
     c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
-    c.connect_ports(a, output!(osc::SINE, "out"), join, input!(mix::JOIN, "left"))
+    c.connect_ports(a, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "left"))
         .unwrap();
     let mut positions = BTreeMap::new();
     let step = record(&mut c, &mut positions, |c| {
         let left = c.input(join, input!(mix::JOIN, "left")).unwrap();
         c.disconnect(left).unwrap();
-        c.connect_ports(a, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+        c.connect_ports(a, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "right"))
             .unwrap();
     });
     assert_eq!(step.name(), "move cable");
@@ -133,7 +133,7 @@ fn undo_of_a_learned_mapping_restores_the_mapping_and_the_old_value() {
     let mut c = parts().controller;
     let id = c.add_module(&level::SCALE).unwrap();
     let mut positions = BTreeMap::new();
-    let param = param!(level::SCALE, "factor").index();
+    let param = param!(level::SCALE, "depth").index();
     let old = c.graph().node(id).unwrap().params[param];
     let before = snap(&c, &positions);
     let control = MidiControl {
@@ -216,51 +216,56 @@ fn render(parts: &mut EngineParts, block: usize) -> Vec<f32> {
 /// oscillator bank. Returns the controller IDs that a delete takes.
 fn modulated_patch(c: &mut Controller) -> Vec<ModuleId> {
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let carrier = c.add_module(&osc::SINE).unwrap();
+    let carrier = c.add_module(&osc::OSCILLATOR).unwrap();
     let lfo_phase = c.add_module(&phase::PHASE).unwrap();
     c.set(lfo_phase, param!(phase::PHASE, "tune"), 3.0).ok();
-    let lfo_a = c.add_module(&osc::SINE).unwrap();
-    let lfo_b = c.add_module(&osc::SAW).unwrap();
+    let lfo_a = c.add_module(&osc::OSCILLATOR).unwrap();
+    let lfo_b = c.add_module(&osc::OSCILLATOR).unwrap();
     let scaled = c.add_module(&level::SCALE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.connect_ports(
         phase,
         output!(phase::PHASE, "phase"),
         carrier,
-        input!(osc::SINE, "phase"),
+        input!(osc::OSCILLATOR, "phase"),
     )
     .unwrap();
-    c.connect_ports(carrier, output!(osc::SINE, "out"), scaled, input!(level::SCALE, "in"))
-        .unwrap();
+    c.connect_ports(
+        carrier,
+        output!(osc::OSCILLATOR, "out"),
+        scaled,
+        input!(level::SCALE, "in"),
+    )
+    .unwrap();
     c.connect_ports(scaled, output!(level::SCALE, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     c.connect_ports(
         lfo_phase,
         output!(phase::PHASE, "phase"),
         lfo_a,
-        input!(osc::SINE, "phase"),
+        input!(osc::OSCILLATOR, "phase"),
     )
     .unwrap();
     c.connect_ports(
         lfo_phase,
         output!(phase::PHASE, "phase"),
         lfo_b,
-        input!(osc::SAW, "phase"),
+        input!(osc::OSCILLATOR, "phase"),
     )
     .unwrap();
     c.assign(
         lfo_a,
-        output!(osc::SINE, "out"),
+        output!(osc::OSCILLATOR, "out"),
         scaled,
-        param!(level::SCALE, "factor"),
+        param!(level::SCALE, "depth"),
         0.3,
     )
     .unwrap();
     c.assign(
         lfo_b,
-        output!(osc::SAW, "out"),
+        output!(osc::OSCILLATOR, "out"),
         scaled,
-        param!(level::SCALE, "factor"),
+        param!(level::SCALE, "depth"),
         0.2,
     )
     .unwrap();
@@ -307,8 +312,8 @@ fn undo_with_no_room_for_the_modules_changes_nothing() {
     let mut config = EngineConfig::with_sample_rate(48_000.0);
     config.max_modules = 2;
     let mut c = create_engine(kudelma_modules::registry(), config).controller;
-    let a = c.add_module(&osc::SINE).unwrap();
-    let b = c.add_module(&osc::SAW).unwrap();
+    let a = c.add_module(&osc::OSCILLATOR).unwrap();
+    let b = c.add_module(&osc::OSCILLATOR).unwrap();
     c.commit().unwrap();
     let mut positions = BTreeMap::new();
     let step = record(&mut c, &mut positions, |c| {
@@ -333,7 +338,7 @@ fn a_new_step_drops_the_redo_steps_and_the_history_keeps_200() {
     let mut history = History::default();
     let mut step_for = |c: &mut Controller, value: f32| {
         record(c, &mut positions, |c| {
-            c.set(id, param!(level::SCALE, "factor"), value).unwrap();
+            c.set(id, param!(level::SCALE, "depth"), value).unwrap();
         })
     };
     let first = step_for(&mut c, 0.11);
@@ -368,7 +373,7 @@ fn undo_of_a_move_leaves_a_mapped_parameter_the_hardware_moved() {
     let before = snap(&c, &positions);
     positions.insert(id.0, (30.0, 0.0));
     let step = diff(&before, &snap(&c, &positions), &BTreeSet::new()).unwrap();
-    assert_eq!(step.name(), "move SVF");
+    assert_eq!(step.name(), "move Multimode Filter");
     // The performer turns the knob after the move.
     c.set_param(id, cutoff, 1234.0).unwrap();
     undo(&step, &mut c, &mut positions);
@@ -461,7 +466,7 @@ fn the_saved_mark_follows_the_history_position() {
     let mut positions = BTreeMap::new();
     let mut step_for = |c: &mut Controller, value: f32| {
         record(c, &mut positions, |c| {
-            c.set(id, param!(level::SCALE, "factor"), value).unwrap();
+            c.set(id, param!(level::SCALE, "depth"), value).unwrap();
         })
     };
     let mut history = History::default();
@@ -494,7 +499,7 @@ fn a_trimmed_history_loses_the_saved_state() {
     history.mark_saved();
     for n in 0..LIMIT + 1 {
         let step = record(&mut c, &mut positions, |c| {
-            c.set(id, param!(level::SCALE, "factor"), 0.1 + n as f32 * 0.001)
+            c.set(id, param!(level::SCALE, "depth"), 0.1 + n as f32 * 0.001)
                 .unwrap();
         });
         history.push(step);
@@ -521,7 +526,7 @@ fn options_of(c: &Controller, id: ModuleId, param: usize) -> Option<kudelma_core
     c.graph().midi_mapping_of(id, param).map(|(_, m)| m.options)
 }
 
-/// The controller on a new SVF with a mapping on its first parameter.
+/// The controller on a new Multimode Filter with a mapping on its first parameter.
 fn mapped_svf(options: kudelma_core::MidiMappingOptions) -> (Controller, ModuleId, MidiControl) {
     let mut c = parts().controller;
     let id = c.add_module(&filter::SVF).unwrap();
@@ -604,7 +609,7 @@ fn undo_keeps_midi_options() {
 fn undo_of_a_delete_brings_back_a_known_module_label() {
     let mut c = parts().controller;
     let mut positions = BTreeMap::new();
-    let id = c.add_module(&osc::SINE).unwrap();
+    let id = c.add_module(&osc::OSCILLATOR).unwrap();
     c.set_label(id, Some("Lead".into()));
     c.commit().unwrap();
     let step = record(&mut c, &mut positions, |c| {
@@ -620,7 +625,7 @@ fn undo_of_a_delete_brings_back_a_known_module_label() {
 fn a_label_change_is_a_step_named_for_the_module() {
     let mut c = parts().controller;
     let mut positions = BTreeMap::new();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let missing = c
         .add_unknown(kudelma_core::UnknownModule {
             kind: "future.effect@1".into(),
@@ -646,7 +651,7 @@ fn a_label_change_is_a_step_named_for_the_module() {
     let step = record(&mut c, &mut positions, |c| {
         c.set_label(sine, Some("Lead".into()));
     });
-    assert_eq!(step.name(), "label Sine");
+    assert_eq!(step.name(), "label Oscillator");
 }
 
 /// Undo and redo of a depth change, of turning an assignment off, and of a
@@ -690,22 +695,27 @@ fn undo_of_a_depth_change_fades() {
             let c = &mut parts.controller;
             let phase = c.add_module(&phase::PHASE).unwrap();
             c.set(phase, param!(phase::PHASE, "tune"), -4.65).unwrap();
-            let sine = c.add_module(&osc::SINE).unwrap();
-            c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-                .unwrap();
+            let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+            c.connect_ports(
+                phase,
+                output!(phase::PHASE, "phase"),
+                sine,
+                input!(osc::OSCILLATOR, "phase"),
+            )
+            .unwrap();
             let seen = c.add_module(&level::SCALE).unwrap();
             let join = c.add_module(&mix::JOIN).unwrap();
             let out = c.add_module(&io::AUDIO_OUT).unwrap();
             c.connect_ports(seen, output!(level::SCALE, "out"), join, input!(mix::JOIN, "left"))
                 .unwrap();
-            c.connect_ports(sine, output!(osc::SINE, "out"), join, input!(mix::JOIN, "right"))
+            c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), join, input!(mix::JOIN, "right"))
                 .unwrap();
             c.connect_ports(join, output!(mix::JOIN, "out"), out, input!(io::AUDIO_OUT, "in"))
                 .unwrap();
             let id = c
                 .assign(
                     sine,
-                    output!(osc::SINE, "out"),
+                    output!(osc::OSCILLATOR, "out"),
                     seen,
                     param!(level::SCALE, "offset"),
                     0.4,
@@ -864,7 +874,7 @@ const ONE_SLOT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "One slot"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
         PatchModule(id: 5, kind: "core.osc.noise@1"),
@@ -945,7 +955,7 @@ fn a_swapped_part_is_counted_once() {
     assert_eq!(app.session.hierarchy.fading_slots().len(), 1, "it crossfades");
 }
 
-/// [`ONE_SLOT`] with a stereo signal from a Join into an SVF of its own,
+/// [`ONE_SLOT`] with a stereo signal from a Join into a Multimode Filter of its own,
 /// which runs once per side and feeds nothing, so no other module's width
 /// follows it.
 fn one_slot_and_stereo() -> String {
@@ -953,7 +963,7 @@ fn one_slot_and_stereo() -> String {
         .replace(
             r#"PatchModule(id: 6, kind: "core.level.amplifier@1"),"#,
             r#"PatchModule(id: 6, kind: "core.level.amplifier@1"),
-        PatchModule(id: 7, kind: "core.mix.join@1"),
+        PatchModule(id: 7, kind: "core.mix.stereo-join@1"),
         PatchModule(id: 8, kind: "core.filter.multimode@2"),"#,
         )
         .replace(
@@ -964,14 +974,18 @@ fn one_slot_and_stereo() -> String {
         )
 }
 
-/// A step that empties a slot and puts back an SVF that ran stereo, at a
-/// limit where the SVF's two slots fit but not also the slot's fade: the
-/// SVF comes back with both sides, the slot falls back to the 5 ms ramp,
+/// A step that empties a slot and puts back a Multimode Filter that ran stereo, at a
+/// limit where the Multimode Filter's two slots fit but not also the slot's fade: the
+/// Multimode Filter comes back with both sides, the slot falls back to the 5 ms ramp,
 /// and the commit does not fail (sub-patches.md, The module limit).
 #[test]
 fn an_undo_that_restores_a_stereo_module_counts_its_copies() {
     let mut app = app_with_room(&one_slot_and_stereo(), 8);
-    assert_eq!(app.session.controller.slots_of(ModuleId(8)), 2, "the SVF runs stereo");
+    assert_eq!(
+        app.session.controller.slots_of(ModuleId(8)),
+        2,
+        "the Multimode Filter runs stereo"
+    );
     let before = snapshot_of(&app);
     swap(&mut app, 9, crate::slots::SwapTarget::Module(filter::SVF.kind()));
     let _ = app.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Delete(vec![8])));
@@ -985,7 +999,7 @@ fn an_undo_that_restores_a_stereo_module_counts_its_copies() {
 }
 
 /// A Voice stacked four times on a stereo signal, whose Filter slot holds
-/// an SVF, and a second, empty Filter slot after it.
+/// a Multimode Filter, and a second, empty Filter slot after it.
 const STEREO_STACK: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Stereo stack"),
@@ -1009,10 +1023,10 @@ const STEREO_STACK: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
-        PatchModule(id: 5, kind: "core.mix.join@1"),
+        PatchModule(id: 5, kind: "core.mix.stereo-join@1"),
     ],
     cables: [
         PatchCable(from: (1, "out"), to: (5, "left")),
@@ -1073,7 +1087,7 @@ fn a_refused_fill_leaves_the_slot_a_step_empties_untouched() {
         r#"label: Some("Tone"), slot: Some(Slot(role: "core.role.filter@1")))"#,
         r#"label: Some("Tone"), slot: Some(Slot(role: "core.role.filter@1", part: Some(3))))"#,
     );
-    // Now the first slot is empty and the second, Tone, holds the SVF.
+    // Now the first slot is empty and the second, Tone, holds the Multimode Filter.
     let mut app = app_with_room(&text, 24);
     let (first, tone) = (in_voice(&app, 9), in_voice(&app, 10));
     let before = snapshot_of(&app);
@@ -1095,14 +1109,14 @@ fn a_refused_fill_leaves_the_slot_a_step_empties_untouched() {
     assert!(app.undo_hint().is_ok(), "the history stays");
 }
 
-/// A sine into the left of a Join, the Join into an SVF, the SVF into the
+/// A sine into the left of a Join, the Join into a Multimode Filter, the Multimode Filter into the
 /// output.
 const STEREO_INTO_SVF: &str = r#"Patch(
     version: 1,
-    metadata: Metadata(name: "Stereo into SVF"),
+    metadata: Metadata(name: "Stereo into Multimode Filter"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
-        PatchModule(id: 2, kind: "core.mix.join@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
+        PatchModule(id: 2, kind: "core.mix.stereo-join@1"),
         PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
     ],
@@ -1115,13 +1129,17 @@ const STEREO_INTO_SVF: &str = r#"Patch(
 
 /// Undo of deleting a Join, at a limit with room for the Join alone: the
 /// Join's recorded width passes `check`, but the cable it puts back makes
-/// the kept SVF stereo, which needs a slot more. The measure after the rest
+/// the kept Multimode Filter stereo, which needs a slot more. The measure after the rest
 /// of the step refuses it, everything is taken back, and the history
 /// stays (sub-patches.md, The module limit).
 #[test]
 fn an_undo_that_widens_a_kept_module_at_the_limit() {
     let mut app = app_with_room(STEREO_INTO_SVF, 4);
-    assert_eq!(app.session.controller.slots_of(ModuleId(3)), 2, "the SVF runs stereo");
+    assert_eq!(
+        app.session.controller.slots_of(ModuleId(3)),
+        2,
+        "the Multimode Filter runs stereo"
+    );
     let _ = app.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Delete(vec![2])));
     let name = app.undo_hint().unwrap();
     assert_eq!(app.session.controller.slots_of(ModuleId(3)), 1, "mono without the Join");
@@ -1142,7 +1160,7 @@ fn an_undo_that_widens_a_kept_module_at_the_limit() {
 }
 
 /// When a recorded width is stale, the slot a step empties still yields its
-/// fade before the step is refused: putting back an SVF that ran stereo
+/// fade before the step is refused: putting back a Multimode Filter that ran stereo
 /// also makes the Amplifier after it stereo again, a slot `check` did not
 /// count. With room for both but not the fade too, the undo goes through
 /// with the 5 ms ramp (sub-patches.md, The module limit).
@@ -1169,7 +1187,7 @@ fn a_removal_yields_its_fade_when_a_width_was_stale() {
     swap(&mut app, 9, crate::slots::SwapTarget::Module(filter::SVF.kind()));
     let _ = app.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Delete(vec![8])));
     one_step_since(&mut app, &before);
-    // The SVF's two slots and the Amplifier's right side, not the fade.
+    // The Multimode Filter's two slots and the Amplifier's right side, not the fade.
     leave_room(&mut app, 3);
     app.undo();
     assert!(app.alerts.status().starts_with("Undo: "), "{}", app.alerts.status());

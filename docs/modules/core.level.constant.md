@@ -50,7 +50,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Fixed Level Attenuation"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 2, kind: "core.level.constant@1", params: {"level": -6}),
         PatchModule(id: 3, kind: "core.level.amplifier@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

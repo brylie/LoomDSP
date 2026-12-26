@@ -8,6 +8,8 @@ use kudelma_modules::{dynamics, lfo, math, test_modules};
 use kudelma_patch::Hierarchy;
 use std::collections::{BTreeMap, BTreeSet};
 
+mod note_tests;
+
 /// The heights of a module's curve at `params`: its shape preview's
 /// samples, or for the Dynamics, its transfer face's curve (module-faces.md,
 /// The level form).
@@ -919,4 +921,58 @@ fn with_reduced_motion_a_modulated_waveform_steps_every_250_ms() {
     for ms in &seen[1..] {
         assert!(ms % 250 < 33, "it moves only at a boundary, at {ms} ms");
     }
+}
+
+/// With Drive held near +36 dB by modulation, a Wave Shaper's cross stays
+/// on the solid curve at the knobs' values, where Bias's handle is tied to
+/// it, through a frame, a refresh, and the frame after: only the white
+/// part follows the live curve, and a handle never follows the modulation
+/// (module-faces.md, The signal form).
+#[test]
+fn the_cross_stays_at_the_knobs_while_drive_is_modulated() {
+    use kudelma_modules::distort::shaper::SHAPER;
+    let mut p = Preview::of(&SHAPER);
+    p.set(param!(SHAPER, "drive"), 0.0);
+    p.set(param!(SHAPER, "bias"), 0.3);
+    p.modulate(param!(SHAPER, "drive"), 1.0);
+    p.play();
+    p.frame(LiveScope::All);
+    let index = curve_widget(&SHAPER);
+    let Some(kudelma_core::FaceDraw::Transfer(draw)) = SHAPER.panel.widgets[index].face_spec().map(|face| face.draws)
+    else {
+        panic!("a transfer face");
+    };
+    let set = crate::faces::transfer::cross_at(draw, &p.node().params).expect("the Wave Shaper has a cross");
+    let shown = |p: &Preview| match p.values.get(p.id.0, index).and_then(|v| v.face.as_ref()) {
+        Some(face) => match &face.picture {
+            kudelma_canvas::FacePicture::Transfer(picture) => (picture.live.clone(), picture.cross),
+            _ => panic!("a transfer face"),
+        },
+        None => panic!("a face value"),
+    };
+    let (live, cross) = shown(&p);
+    assert!(!live.is_empty(), "a modulated Drive draws a live curve");
+    assert_eq!(cross, Some(set), "the cross stays at the knobs' values");
+    // The cross lies on the solid curve, and off the live one.
+    let height = |curve: &[[f32; 2]]| {
+        let pair = curve
+            .windows(2)
+            .find(|pair| pair[0][0] <= set[0] && set[0] <= pair[1][0])
+            .expect("on the axis");
+        let along = (set[0] - pair[0][0]) / (pair[1][0] - pair[0][0]);
+        pair[0][1] + (pair[1][1] - pair[0][1]) * along
+    };
+    let solid = crate::faces::transfer::curve_points(draw, &p.node().params);
+    assert!(
+        (height(&solid) - set[1]).abs() < 0.02,
+        "the cross is on the solid curve"
+    );
+    assert!(
+        (height(&live) - set[1]).abs() > 0.05,
+        "the live curve stands apart from the cross"
+    );
+    p.refresh();
+    assert_eq!(shown(&p).1, Some(set), "a refresh keeps the cross where it is");
+    p.frame(LiveScope::All);
+    assert_eq!(shown(&p), (live, Some(set)), "the frame after it moves nothing");
 }

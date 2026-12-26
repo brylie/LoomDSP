@@ -196,7 +196,7 @@ fn renders_the_whole_window_with_a_selection() {
 }
 
 /// --size and --scale set the image size, and the canvas options apply to
-/// the canvas inside the window. The zoom leaves room for SVF's knobs below
+/// the canvas inside the window. The zoom leaves room for Multimode Filter's knobs below
 /// its face, since the view centres on the focused module.
 #[test]
 fn renders_the_window_at_a_size_with_canvas_options() {

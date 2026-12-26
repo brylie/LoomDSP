@@ -18,8 +18,9 @@ use crate::own_phase::shift;
 use cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
-    Channels, FaceDraw, FaceKind, FaceSpec, LineForm, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions,
-    ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType, Widget, input_index, param_index,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, LineForm, Module, ModuleDescriptor,
+    ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, RingForm, SignalType,
+    Widget, input_index, param_index,
 };
 use kudelma_dsp::phase::wrap;
 use kudelma_rt::Smoothed;
@@ -86,10 +87,10 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Wrap::new())),
     panel: Panel::new(
         11,
-        6,
+        8,
         &[
-            Widget::face(0, 0, 11, 3, &WRAP_FACE),
-            Widget::select(3, 3, "mode").wide(5),
+            Widget::face(0, 0, 11, 5, &WRAP_FACE),
+            Widget::select(3, 5, "mode").wide(5),
             fired_light(),
         ],
     ),
@@ -99,7 +100,8 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Phase Wrap and Fold's face: a number line from -2 to 4 with the 0 to 1
-/// zone shaded, its input's dot and its output phase's dot inside the zone
+/// zone shaded, its input's dot and its output phase's dot inside the zone,
+/// and at both ends of the zone what the mode does there
 /// (module-faces.md, G22). The axis is the designer's board's, a
 /// behaviour constant (navigator, #947 plan, question 3).
 static WRAP_FACE: FaceSpec = FaceSpec {
@@ -193,17 +195,17 @@ impl Module for Wrap {
 pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     id: "core.phase.ratio",
     version: 1,
-    name: "Phase Scale",
+    name: "Phase Ratio",
     category: "Phase",
     family: kudelma_core::Family::TimeAndRhythm,
-    description: "Runs a phase at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.",
+    description: "Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.",
     inputs: &[
         PortSpec {
             name: "phase",
             label: "Phase",
             signal: SignalType::Phase,
             description: "The phase to scale. With no cable it follows the bar, and Divide counts bars.",
-            // An unpatched Phase Scale follows the bar, so it works as a
+            // An unpatched Phase Ratio follows the bar, so it works as a
             // clock multiplier with no cables. A flat 0 would never wrap.
             default: PortDefault::BarPhase,
             range: kudelma_core::PortRange::Signal,
@@ -258,32 +260,65 @@ pub static SCALE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(PhaseScale::new())),
     panel: Panel::new(
         11,
-        8,
+        9,
         &[
-            Widget::face(0, 0, 11, 5, &SCALE_FACE),
-            Widget::number(1, 5, "multiply").wide(4),
-            Widget::number(6, 5, "divide").wide(4),
+            Widget::face(0, 0, 11, 6, &SCALE_FACE),
+            Widget::number(1, 6, "multiply").wide(4),
+            Widget::number(6, 6, "divide").wide(4),
             fired_light(),
         ],
     ),
-    displays: &[FIRED],
+    displays: &[
+        DisplaySpec {
+            name: "turn",
+            label: "Turn",
+            description: "Which cycle of the input it is in, counted from 1, of the cycles that pass before both phases are at 0 together again.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 1.0,
+                max: 16.0,
+                unit: "",
+                format: kudelma_core::DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
+        FIRED,
+    ],
     data: &[],
     roles: &[],
 };
 
-/// Phase Scale's face: the phase input outside, the output inside.
-static SCALE_FACE: FaceSpec = ring_face(
-    &[],
-    RingForm::Two {
-        input: "phase",
-        output: "phase",
-    },
-);
+/// Phase Ratio's face: the phase input round one ring, a dot where the
+/// output starts again, and a handle for Multiply.
+static SCALE_FACE: FaceSpec = FaceSpec {
+    reads: &["turn"],
+    ..ring_face(
+        &[kudelma_core::Handle::along("multiply")],
+        RingForm::Ratio {
+            input: "phase",
+            output: "phase",
+            turn: "turn",
+        },
+    )
+};
+
+/// How many cycles of the input pass before the output of Phase Ratio at
+/// `multiply` over `divide` meets it at 0 again: Divide without the factors
+/// it shares with Multiply.
+fn turns(multiply: i64, divide: i64) -> i64 {
+    let (mut a, mut b) = (multiply.max(1), divide.max(1));
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    divide.max(1) / a
+}
 
 #[derive(Clone)]
 struct PhaseScale {
     multiply: i64,
     divide: i64,
+    /// Multiply and Divide as the last frame used them, modulated or not.
+    used: (i64, i64),
     /// The previous input phase. `None` before the first frame.
     previous: Option<f32>,
     /// Wraps of the input since the first cycle or the last reset. Taken
@@ -304,6 +339,7 @@ impl PhaseScale {
         Self {
             multiply: 1,
             divide: 1,
+            used: (1, 1),
             previous: None,
             wraps: 0,
             followed_bar: false,
@@ -338,7 +374,7 @@ impl Module for PhaseScale {
         // when a cable is pulled, the count takes the transport's bar, so
         // the output lines up with the song position: 0 after a transport
         // reset, and the same as a Clock of `divide` bars when the module is
-        // added mid-song (clock.md, Phase Scale).
+        // added mid-song (clock.md, Phase Ratio).
         // `followed_bar` is false after `new` and `reset`, so this also
         // covers the first frame.
         let follows_bar = io.uses_default(Self::PHASE_IN);
@@ -379,6 +415,7 @@ impl Module for PhaseScale {
             if self.reset.rising(reset[i]) {
                 self.wraps = 0;
             }
+            self.used = (multiply, divide);
             *out = Self::scaled(self.wraps, p, multiply, divide);
             // The frame before is counted from this frame's count, so a
             // reset that falls on a wrap still starts a cycle.
@@ -390,7 +427,9 @@ impl Module for PhaseScale {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.start.shown();
+        let (multiply, divide) = self.used;
+        values[0] = (self.wraps.rem_euclid(turns(multiply, divide)) + 1) as f32;
+        values[1] = self.start.shown();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

@@ -9,14 +9,8 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(osc::ADDITIVE, "phase"), ADDITIVE_DRIFTS),
     (input!(osc::ADDITIVE, "pitch"), OWN_PHASE_PITCH),
     (input!(osc::ADDITIVE, "sync"), SYNC_RESTARTS),
-    (input!(osc::PULSE, "pitch"), OWN_PHASE_PITCH),
-    (input!(osc::PULSE, "sync"), SYNC_RESTARTS),
-    (input!(osc::SAW, "pitch"), OWN_PHASE_PITCH),
-    (input!(osc::SAW, "sync"), SYNC_RESTARTS),
-    (input!(osc::SINE, "pitch"), OWN_PHASE_PITCH),
-    (input!(osc::SINE, "sync"), SYNC_RESTARTS),
-    (input!(osc::TRIANGLE, "pitch"), OWN_PHASE_PITCH),
-    (input!(osc::TRIANGLE, "sync"), SYNC_RESTARTS),
+    (input!(osc::OSCILLATOR, "pitch"), OWN_PHASE_PITCH),
+    (input!(osc::OSCILLATOR, "sync"), SYNC_RESTARTS),
     (input!(osc::WAVETABLE, "pitch"), OWN_PHASE_PITCH),
     (input!(osc::SWEEP, "trigger"), SWEEP_RESTARTS),
     (input!(osc::SWEEP, "phase"), SWEEP_MOVES),
@@ -61,7 +55,7 @@ const ADDITIVE_DRIFTS: &str = "A huge phase is a real jump of the phase. With Dr
                                partials sit a little apart from where a clean render has them (sound-sources.md, \
                                Additive oscillator, rules 4 and 6).";
 
-/// Why a huge `in` or `strike` leaves the Modal Resonator ringing.
+/// Why a huge `in` or `strike` leaves the Resonant Body ringing.
 const MODAL_RINGS: &str = "A huge strike is a real rising edge, and a huge input, held at the filters' ringing \
                            limit, really excites the modes, so the body rings for its decay time, 1.5 s by default \
                            (sound-sources.md, Modal resonator, rules 1 and 8).";

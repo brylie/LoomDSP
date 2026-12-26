@@ -177,7 +177,7 @@ fn only_the_jump_frame_is_judged_as_a_jump() {
     assert_eq!(after, [22_500], "the first boundary after the jump fires");
 }
 
-/// An unpatched Phase Scale with Divide 4 starts its four-bar cycle again
+/// An unpatched Phase Ratio with Divide 4 starts its four-bar cycle again
 /// on a transport reset: right after the reset it reads 0, and one bar later
 /// a quarter.
 #[test]
@@ -214,7 +214,7 @@ fn an_unpatched_phase_scale_restarts_on_a_transport_reset() {
     );
 }
 
-/// An unpatched Phase Scale with Divide 4, added in the middle of bar 7,
+/// An unpatched Phase Ratio with Divide 4, added in the middle of bar 7,
 /// reads the same as a Clock of 4 bars: its count of bars starts from the
 /// song position, not from 0. The two are compared through a subtraction,
 /// so a difference of 1 at a wrap counts as none.
@@ -268,7 +268,7 @@ fn an_unpatched_phase_scale_added_mid_song_lines_up_with_the_clock() {
     }
 }
 
-/// An unpatched Phase Scale with Divide 4 whose `bar_phase` cable comes from a
+/// An unpatched Phase Ratio with Divide 4 whose `bar_phase` cable comes from a
 /// 2-bar Clock: pulling the cable at bar 6.5 hands it to the bar, and it
 /// counts from the song position, so it reads the same as a Clock of 4 bars
 /// from then on. The two are compared through a subtraction, so a
@@ -333,7 +333,7 @@ fn a_pulled_cable_hands_phase_scale_to_the_bar() {
     }
 }
 
-/// A synced LFO restarted in the middle of a bar stays off the bar line for
+/// An LFO in Notes restarted in the middle of a bar stays off the bar line for
 /// as long as the song plays on, and is in line with the bar again after a
 /// return to bar 1 and after a new time signature, at every block size.
 #[test]
@@ -354,7 +354,7 @@ fn a_restarted_synced_lfo_is_in_line_again_after_a_jump() {
             let button = c.add_module(&ui::BUTTON).unwrap();
             let lfo = c.add_module(&lfo::LFO).unwrap();
             let out = c.add_module(&io::AUDIO_OUT).unwrap();
-            c.set(lfo, param!(lfo::LFO, "sync"), 1.0).unwrap();
+            c.set(lfo, param!(lfo::LFO, "rate_mode"), 2.0).unwrap();
             c.connect_ports(button, output!(ui::BUTTON, "gate"), lfo, input!(lfo::LFO, "reset"))
                 .unwrap();
             c.connect_ports(lfo, output!(lfo::LFO, "phase"), out, input!(io::AUDIO_OUT, "in"))

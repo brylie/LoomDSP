@@ -48,7 +48,7 @@ A few inputs do more than read a value when nothing reaches them. They are not n
 - A Drum's `pitch` tunes the skin. With no cable, each drum plays its own usual note, because one number cannot suit a bass drum and a snare drum ([Drum](../design/drum.md#rules)).
 - A switch's gate jack, a gate input with the same key as an on and off control, decides over the switch only while connected. The Transport's `run` and `reset` are the first (ADR-0076).
 - The Ring Modulator's `modulator` plays the module's own sine at Frequency, and a cable replaces the sine. Frequency says so: the inspector reads "Not connected, plays its own sine", and with a cable, Frequency is "Not used while a modulator cable is connected" (ADR-0078).
-- On a module with a source mode, the LFO and Euclidean rhythm, the mode picks what plays only while `phase` is unplugged: a free LFO runs at its rate, and Euclidean rhythm in Clock mode steps on each clock. A phase cable always drives the module, whatever the mode says (ADR-0066). The inspector says which, such as "Not connected, runs at the rate".
+- On a module with a source mode, the LFO and Euclidean rhythm, the mode picks what plays only while `phase` is unplugged: an LFO in Hertz runs at its rate, in Notes it follows the tempo, and Euclidean rhythm in Clock mode steps on each clock. A phase cable always drives the module, whatever the mode says (ADR-0066). The inspector says which, such as "Not connected, runs at the rate".
 
 A test lists them with their reasons, so a new one must be decided, not slipped in. Switch jacks are one class in the test, so a new switch with a gate jack needs no line of its own.
 

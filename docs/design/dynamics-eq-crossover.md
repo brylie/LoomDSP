@@ -201,7 +201,7 @@ What was checked for each is in [DSP algorithms](dsp-algorithms.md#algorithms-an
 | Bell and shelf responses | R. Bristow-Johnson, "Audio EQ Cookbook", W3C Working Group Note, 2021 |
 | The matched bell | M. Vicanek, "Matched Second Order Digital Filters", 2016, eqs. 11, 12, 25 to 29, and 42 to 45 |
 | Stability of the filter under modulation | K. J. Werner and R. McClellan, "Time-Varying Filter Stability and State Matrix Products", Proc. DAFx20in22, 2022, section 6.3 |
-| State variable filter, and how the bell and shelves mix it | A. Simper, "Solving the continuous SVF equations using trapezoidal integration and equivalent currents", Cytomic, 2013. V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020 |
+| State variable filter, and how the bell and shelves mix it | A. Simper, "Solving the continuous Multimode Filter equations using trapezoidal integration and equivalent currents", Cytomic, 2013. V. Zavalishin, "The Art of VA Filter Design", revision 2.1.2, 2020 |
 | Crossover | S. H. Linkwitz, "Active Crossover Networks for Noncoincident Drivers", JAES 24(1), 1976 |
 | Loudness | ITU-R BS.1770-5 (2023), "Algorithms to measure audio programme loudness and true-peak audio level" |
 

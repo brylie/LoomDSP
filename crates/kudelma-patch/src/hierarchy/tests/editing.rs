@@ -148,7 +148,7 @@ fn the_transport_and_top_level_ports_stay_outside() {
             PatchModule(id: 2, kind: "core.math.multiply@1"),
             PatchModule(id: 3, kind: "core.io.audio-out@1"),
             PatchModule(id: 4, kind: "core.clock.transport@1"),
-            PatchModule(id: 5, kind: "core.osc.sine@1"),
+            PatchModule(id: 5, kind: "core.osc.oscillator@1"),
         ],
         cables: [
             PatchCable(from: (1, "out"), to: (2, "a")),
@@ -185,7 +185,7 @@ fn the_scale_module_stays_outside() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "core.pitch.scale@1"),
-            PatchModule(id: 2, kind: "core.osc.sine@1"),
+            PatchModule(id: 2, kind: "core.osc.oscillator@1"),
             PatchModule(id: 3, kind: "core.io.audio-out@1"),
         ],
         cables: [
@@ -220,7 +220,7 @@ fn a_scale_module_of_another_version_stays_outside() {
         version: 1,
         modules: [
             PatchModule(id: 1, kind: "core.pitch.scale@2"),
-            PatchModule(id: 2, kind: "core.osc.sine@1"),
+            PatchModule(id: 2, kind: "core.osc.oscillator@1"),
             PatchModule(id: 3, kind: "core.io.audio-out@1"),
         ],
         cables: [
@@ -873,15 +873,15 @@ fn an_exposed_name_that_is_taken_gets_the_tiles_name_in_front() {
     let voice = ModulePath::root().child(1);
     let mut expose = |member, name: &str| hierarchy.expose(graph, &voice, member, &ItemRef::param(name)).unwrap();
     assert_eq!(expose(1, "cutoff"), "Cutoff");
-    assert_eq!(expose(2, "cutoff"), "SVF 2 Cutoff");
+    assert_eq!(expose(2, "cutoff"), "Multimode Filter 2 Cutoff");
     assert_eq!(expose(5, "Cutoff"), "Part Cutoff");
     assert_eq!(expose(3, "attack"), "Attack", "a free name has no module name");
-    assert_eq!(expose(2, "cutoff"), "SVF 2 Cutoff", "already there");
+    assert_eq!(expose(2, "cutoff"), "Multimode Filter 2 Cutoff", "already there");
     let definition = hierarchy.definitions.get_mut("voice").unwrap();
     definition.exposed[1].name = "Other".to_string();
-    definition.exposed[2].name = "SVF 4 Cutoff".to_string();
+    definition.exposed[2].name = "Multimode Filter 4 Cutoff".to_string();
     assert_eq!(
         hierarchy.expose(graph, &voice, 4, &ItemRef::param("cutoff")),
-        Ok("SVF 4 Cutoff 2".to_string())
+        Ok("Multimode Filter 4 Cutoff 2".to_string())
     );
 }

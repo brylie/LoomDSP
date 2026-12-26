@@ -12,6 +12,7 @@ fn grid(gains: &[f32]) -> (GridView, GridData) {
         lanes: vec![GridLaneView {
             label: "Partial".into(),
             form: LaneForm::Values,
+            kind: None,
         }],
         across: 32,
         steps: 32,

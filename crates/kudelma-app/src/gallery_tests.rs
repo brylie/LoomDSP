@@ -854,14 +854,14 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
 fn chord_grid(g: &mut Gallery, entries: &[(usize, kudelma_core::ChordEntry)], zoom: f32) -> Recording {
     use kudelma_core::{Pattern, SlotData};
     let app = g.ui.app_mut();
-    let id = app.session.controller.add_module(&note::CHORD).expect("Chord");
+    let id = (app.session.controller.add_module(&note::CHORD_SEQUENCER)).expect("Chord Sequencer");
     // Clear of the patch's transport tile.
     app.session.positions.insert(id.0, (600.0, 0.0));
     app.commit();
     let pattern = (entries.iter())
         .try_fold(Pattern::empty(), |p, &(step, entry)| p.with_chord(0, step, Some(entry)))
         .expect("a pattern that fits the slot");
-    let slot = data_index!(note::CHORD, "chords");
+    let slot = data_index!(note::CHORD_SEQUENCER, "chords");
     app.session
         .controller
         .set_data_all(vec![(id, slot, SlotData::Pattern(std::sync::Arc::new(pattern)))])
@@ -1073,7 +1073,7 @@ fn views() -> Vec<View> {
             build: |g| {
                 look(g, Point::new(-20.0, -20.0), DARK.detail_zooms().full);
                 run(g, 0.5);
-                // The SVF's face takes the focus by key. Its one handle has
+                // The Multimode Filter's face takes the focus by key. Its one handle has
                 // no inside to step into, so the face's focus is the
                 // handle's (module-faces.md, A face as a focus stop).
                 g.ui.app_mut().a11y.request_control(Some((1, 0)));
@@ -1788,7 +1788,7 @@ fn question_focus(g: &mut Gallery) -> Recording {
     g.ui.app_mut().edit(|app| {
         app.session
             .controller
-            .add_module(&kudelma_modules::osc::SINE)
+            .add_module(&kudelma_modules::osc::OSCILLATOR)
             .expect("a sine added");
         app.commit();
     });
@@ -2108,7 +2108,7 @@ fn the_canvas_text_is_recorded() {
         recording
             .lines
             .iter()
-            .any(|l| l.starts_with("Canvas.text text \"SVF\"")),
+            .any(|l| l.starts_with("Canvas.text text \"Multimode Filter\"")),
         "the filter's title"
     );
     let faces = views().into_iter().find(|v| v.name == "faces").unwrap();

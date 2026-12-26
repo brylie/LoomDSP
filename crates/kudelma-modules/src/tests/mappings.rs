@@ -97,7 +97,7 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 continue;
             }
             // A ratio and a Q are heard as multiples, as a frequency is, and
-            // so is Brownian's speed: it sets how far the particle moves per
+            // so is Wandering Particle's speed: it sets how far the particle moves per
             // second, a rate over three decades like a frequency.
             let multiple = MULTIPLES;
             let expected = if matches!(param.unit, "Hz" | "s") || listed(multiple, descriptor, param.name) {
@@ -167,7 +167,7 @@ fn octaves_are_whole_numbers() {
 /// octave down reads "-1 oct" (module audit A-22).
 #[test]
 fn a_whole_octave_reads_whole() {
-    let octave = &osc::SINE.params[param_index!(osc::SINE, "octave")];
+    let octave = &osc::OSCILLATOR.params[param_index!(osc::OSCILLATOR, "octave")];
     assert_eq!(octave.value_text(-1.0), "-1 oct");
     assert_eq!(octave.value_text(0.0), "0 oct");
 }

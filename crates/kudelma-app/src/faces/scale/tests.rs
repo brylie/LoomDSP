@@ -169,7 +169,7 @@ fn a_peak_past_the_axis_has_no_tick() {
     // the sample rate.
     let formant = ticks(
         &filter::formant::FORMANT,
-        &[("center", 5_000.0), ("spacing", 1.05), ("peaks", 5.0)],
+        &[("centre", 5_000.0), ("spacing", 1.05), ("peaks", 5.0)],
     );
     assert_eq!(formant.len(), 4, "{formant:?}");
 }

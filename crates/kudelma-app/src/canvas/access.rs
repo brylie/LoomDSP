@@ -107,12 +107,11 @@ pub(crate) fn canvas_nodes(
             None => window(tile.bounds),
         };
         // The family word is in the name, since the header's icon is
-        // decorative: "SVF, Filters and effects" (visual-system.md, Family
+        // decorative: "Multimode Filter, Filters and effects" (visual-system.md, Family
         // icons).
-        let name = match tile.family {
-            Some(family) => format!("{}, {family}", tile.title),
-            None => tile.title.clone(),
-        };
+        let icon = icons.and_then(|map| map.icon(tile.id));
+        let title = icon.map_or_else(|| tile.title.clone(), |icon| icon.with_choice(&tile.title));
+        let name = tile.family.map_or(title.clone(), |family| format!("{title}, {family}"));
         let mut node = Access::new(Role::Group, name)
             // Click selects the tile's module, so the inspector follows.
             .action(Action::Click)
@@ -659,6 +658,9 @@ pub(crate) fn control_role(kind: &WidgetViewKind) -> Role {
         WidgetViewKind::Toggle { .. } => Role::Switch,
         WidgetViewKind::Button => Role::Button,
         WidgetViewKind::Select { .. } => Role::ComboBox,
+        // A button whose name says the choice; a switch's label must not
+        // change (panel-widgets.md, Two-way box).
+        WidgetViewKind::TwoWay { .. } => Role::Button,
         // A crossing grid groups its rows (panel-widgets.md, Crossing grid).
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => Role::Group,
         WidgetViewKind::Keys => Role::Toolbar,
@@ -764,6 +766,12 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
             .value(Value::On(widget.position >= 0.5))
             .action(Action::Click),
         WidgetViewKind::Button => Access::new(role, detail.name.clone()).action(Action::Click),
+        // "Time mode: Seconds", "Press for Notes.", and no pressed state.
+        WidgetViewKind::TwoWay { .. } => {
+            let (now, other) = detail.kind.two_way_names(widget.position).unwrap_or_default();
+            description = Some(format!("Press for {other}."));
+            Access::new(role, format!("{}: {now}", detail.name)).action(Action::Click)
+        }
         // It says its chosen option, steps one option at a time, and opens
         // its list ([`select_access`]).
         WidgetViewKind::Select { .. } => {

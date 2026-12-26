@@ -12,7 +12,7 @@ use kudelma_modules::{distort, dynamics, env, eq, io, lfo, logic, osc, structure
 fn headers_show_their_family() {
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
     let cases = [
-        (&osc::SINE, kudelma_core::Family::Sources),
+        (&osc::OSCILLATOR, kudelma_core::Family::Sources),
         (&lfo::LFO, kudelma_core::Family::Modulation),
         (&logic::DIVIDE, kudelma_core::Family::TimeAndRhythm),
         (&io::UNIT_DELAY, kudelma_core::Family::LevelAndRouting),
@@ -58,7 +58,7 @@ fn an_empty_slot_and_an_unknown_module_have_no_icon() {
     assert_eq!(unknown.icon, None, "an unknown module");
 
     let text = "Patch(version: 1, metadata: Metadata(name: \"Slot\"), modules: [\
-        PatchModule(id: 1, kind: \"core.osc.sine@1\"), \
+        PatchModule(id: 1, kind: \"core.osc.oscillator@1\"), \
         PatchModule(id: 2, kind: \"core.struct.slot@1\", slot: Some(Slot(role: \"core.role.effect@1\"))), \
         PatchModule(id: 3, kind: \"core.io.audio-out@1\")], \
         cables: [PatchCable(from: (1, \"out\"), to: (2, \"in\")), PatchCable(from: (2, \"out\"), to: (3, \"in\"))])";
@@ -150,7 +150,7 @@ fn tiles_show_labels_not_names() {
     // says "Division", and its hover text gives no name, which reads the
     // same (ADR-0076: a key comes from its label).
     let divide = &logic::DIVIDE;
-    let knob = &panel_view(divide).widgets[0];
+    let knob = &panel_view(divide).widgets[1];
     assert_eq!(knob.label, "Division");
     assert_eq!(knob.hover.description, "How many clocks make one firing.");
     assert_eq!(knob.hover.name, None, "`division` reads the same as \"Division\"");
@@ -166,11 +166,11 @@ fn tiles_show_labels_not_names() {
 fn choice_widgets_show_the_parameter_choice_names() {
     let lfo = &lfo::LFO;
     let view = panel_view(lfo);
-    // The face comes first, so the sync list is the second widget.
+    // The face comes first, so the rate mode is the second widget.
     let WidgetViewKind::Select { options, .. } = &view.widgets[1].kind else {
-        panic!("the sync mode is a select list");
+        panic!("the rate mode is a select list");
     };
-    let shape = &lfo.params[param_index!(lfo::LFO, "sync")];
+    let shape = &lfo.params[param_index!(lfo::LFO, "rate_mode")];
     assert_eq!(
         options,
         &shape.options.choices.iter().map(|o| o.to_string()).collect::<Vec<_>>()
@@ -198,7 +198,7 @@ fn the_inspector_marks_a_hidden_parameter() {
     assert_eq!(note("Attack"), None);
 }
 
-/// The Shaper's inspector keeps Harmonic, hidden in every curve but
+/// The Wave Shaper's inspector keeps Harmonic, hidden in every curve but
 /// Harmonic, and names the curve that does not use it (shapers.md,
 /// Parameters).
 #[test]
@@ -213,7 +213,7 @@ fn the_shaper_s_inspector_says_why_harmonic_is_hidden() {
         shaper.0,
     )));
     let crate::inspector::Inspector::Module(rows) = app.inspector_model() else {
-        panic!("the Shaper's rows");
+        panic!("the Wave Shaper's rows");
     };
     let note = |label: &str| rows.params.iter().find(|p| p.label == label).unwrap().unused.clone();
     assert_eq!(note("Harmonic").as_deref(), Some("Not used in Fold"));
@@ -226,7 +226,7 @@ fn the_shaper_s_inspector_says_why_harmonic_is_hidden() {
 fn a_long_chain_of_empty_slots_builds_its_scene_with_one_walk() {
     const SLOTS: usize = 10_000;
     let mut modules = String::from(
-        "PatchModule(id: 1, kind: \"core.osc.sine@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
+        "PatchModule(id: 1, kind: \"core.osc.oscillator@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
     );
     let mut cables = String::new();
     let mut from = 1;
@@ -489,4 +489,39 @@ fn a_short_captions_hover_text_starts_with_the_full_name() {
     assert_eq!(&titles[..2], ["Level 1", "Level 2"]);
     assert!(titles.iter().any(|t| t == "Mute 1"), "{titles:?}");
     assert!(titles.iter().all(|t| t.chars().count() > 1), "{titles:?}");
+}
+
+/// An Oscillator's header has the icon of the Shape that is set, a new one
+/// at once, and its hover text and family word stay. Every other header
+/// keeps its family icon (ADR-0110).
+#[test]
+fn the_header_shows_the_set_shape() {
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
+    let controller = &mut parts.controller;
+    let oscillator = controller.add_module(&osc::OSCILLATOR).unwrap();
+    let other = controller.add_module(&lfo::LFO).unwrap();
+    let shapes = osc::OSCILLATOR.params[param_index!(osc::OSCILLATOR, "shape")]
+        .options
+        .choices;
+    let mut key = None;
+    for (value, shape) in shapes.iter().enumerate() {
+        controller
+            .set(oscillator, param!(osc::OSCILLATOR, "shape"), value as f32)
+            .unwrap();
+        let scene = build_flat(controller, &BTreeMap::new(), &BTreeMap::new());
+        let tile = scene.module(oscillator.0).unwrap();
+        let icon = kudelma_style::choice_icon(osc::OSCILLATOR.id, shape);
+        assert!(icon.is_some(), "{shape}");
+        assert_eq!(tile.choice_icon, icon, "{shape}");
+        assert_eq!(tile.icon, Some(kudelma_core::Family::Sources.icon()));
+        assert!(
+            tile.hover
+                .description
+                .starts_with(kudelma_core::Family::Sources.label())
+        );
+        assert_eq!(scene.module(other.0).unwrap().choice_icon, None);
+        let now = Some(mode_key(controller));
+        assert_ne!(now, key, "the app builds the tiles again for {shape}");
+        key = now;
+    }
 }

@@ -50,11 +50,11 @@ Use the Slope Filter when you want a plain, steep cut with no character of its o
 
 All-pass leaves every frequency at the same level and only delays them by different amounts. Mixed with the dry signal it gives a phaser's notches; on its own it softens the edges of a click. Each 6 dB of Slope turns the phase a further 90 degrees at the cutoff, so 24 dB turns it a whole cycle there.
 
-The cutoff input adds pitch at 0.1 per octave.
+The cutoff input adds pitch at 0.1 per octave. To open the filter with an envelope, drag the envelope's output onto the Cutoff knob, then set how far it goes in the inspector.
 
 ## Example patch
 
-A saw through a 48 dB low-pass, with a slow LFO sweeping the cutoff one and a half octaves either way. A Scale sets the depth: a factor of 0.15 gives ±1.5 octaves.
+A saw through a 48 dB low-pass, with a slow LFO sweeping the cutoff one and a half octaves either way. A Depth and Offset sets the depth: a depth of 0.15 gives ±1.5 octaves.
 
 ```ron example
 Patch(
@@ -62,10 +62,10 @@ Patch(
     metadata: Metadata(name: "Steep Sweep"),
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.slope@1", params: {"slope": "48 dB/oct", "cutoff": 800}),
         PatchModule(id: 4, kind: "core.mod.lfo@1", params: {"rate": 0.2}),
-        PatchModule(id: 5, kind: "core.level.factor-offset@1", params: {"factor": 0.15}),
+        PatchModule(id: 5, kind: "core.level.depth-offset@1", params: {"depth": 0.15}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],
     cables: [
@@ -81,5 +81,5 @@ Patch(
 ## See also
 
 - [Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md)
-- [SVF](core.filter.multimode.md)
+- [Multimode Filter](core.filter.multimode.md)
 - [All-Pass Stage](core.filter.all-pass-stage.md)

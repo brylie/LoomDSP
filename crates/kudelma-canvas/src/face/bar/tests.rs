@@ -296,8 +296,32 @@ fn a_count_of_sixteen_or_fewer_is_one_row() {
     assert!((twenty[16].x - twenty[0].x).abs() < 1e-3);
 }
 
+/// A count lights the step now and no other, in a neutral tone and never a
+/// gate's, with its white edge.
+#[test]
+fn a_count_lights_only_its_step_now() {
+    let layout = layout();
+    let picture = BarPicture::steps(4);
+    let live = BarLive {
+        beat: 2,
+        fill: 1.0,
+        whole: true,
+        running: true,
+        step: 3,
+        ..BarLive::default()
+    };
+    let shapes = marks(&layout, &picture, &live, &DARK);
+    let fills: Vec<[f32; 4]> = shapes.iter().map(|shape| shape.fill()).collect();
+    assert_eq!(fills, [packed(DARK.surfaces.control_track), packed(DARK.faces.now)]);
+    // The tone is close to the slot's, so an edge sets the cell apart.
+    assert_eq!(shapes[0].border(), packed(DARK.surfaces.text_dim));
+    assert!(shapes[0].border_width() > 0.0);
+    let cell = cells(&layout, &picture, &DARK)[2];
+    assert!((shapes[0].rect()[0] - cell.x).abs() < 1e-3);
+}
+
 /// A count's words are "Step 3" and "of 16", and a step past the set
-/// count says its exact step, as "Step 6" and "of 4".
+/// count says its exact step alone, "Step 6".
 #[test]
 fn a_counts_words_say_the_step_of_the_steps() {
     let live = BarLive {
@@ -316,5 +340,103 @@ fn a_counts_words_say_the_step_of_the_steps() {
         ..live
     };
     let [(left, _), (right, _)] = words(&layout(), &BarPicture::steps(4), &past, &DARK);
-    assert_eq!((left.as_str(), right.as_str()), ("Step 6", "of 4"));
+    assert_eq!((left.as_str(), right.as_str()), ("Step 6", ""));
+}
+
+/// In a count of pulses the one that goes through is yellow in the still
+/// picture and stays so when it is past or now; another is lit in a
+/// neutral tone only while it is the one now, as a count's step is. Before the first pulse nothing is lit.
+#[test]
+fn the_pulse_that_goes_through_stays_yellow() {
+    let layout = layout();
+    let picture = BarPicture::pulses(4, 1);
+    let mut still = Vec::new();
+    build(&layout, &picture, &DARK, &mut still);
+    let yellow: Vec<usize> = (0..still.len())
+        .filter(|&i| still[i].fill() == packed(DARK.roles.gate))
+        .collect();
+    assert_eq!(yellow, [1]);
+    let at = |step: usize| {
+        let live = BarLive {
+            bar: 1,
+            beat: step.max(1) - 1,
+            fill: 1.0,
+            running: true,
+            whole: true,
+            step,
+        };
+        let fills: Vec<[f32; 4]> = marks(&layout, &picture, &live, &DARK)
+            .iter()
+            .map(|shape| shape.fill())
+            .collect();
+        let [(left, _), (right, _)] = words(&layout, &picture, &live, &DARK);
+        (fills, left, right)
+    };
+    let now = packed(DARK.surfaces.control_track);
+    let (white, dark) = (packed(DARK.faces.now), packed(DARK.surfaces.slot));
+    assert_eq!(at(0), (vec![], "Waiting".to_string(), "of 4".to_string()));
+    // Its own cell: only the white edge, on its dark line.
+    assert_eq!(
+        at(2),
+        (vec![dark, white], "Pulse 2: through".to_string(), "of 4".to_string())
+    );
+    assert_eq!(at(3), (vec![now, white], "Pulse 3".to_string(), "of 4".to_string()));
+    // Modulation raises the count over the set 4: the pulse alone.
+    assert_eq!(at(7), (vec![now, white], "Pulse 7".to_string(), String::new()));
+}
+
+/// The row's handles: the count's at the last cell's end, half way up, and
+/// a place for the pulse that goes through at the foot of each cell; in
+/// more than one row the cells have none.
+#[test]
+fn a_rows_handles_stand_at_its_end_and_on_its_cells() {
+    let layout = layout();
+    for n in [1, 4, 16] {
+        let picture = BarPicture::pulses(n, 0);
+        let cells = cells(&layout, &picture, &DARK);
+        let end = layout.handle_centre(end_place(&layout, &picture, &DARK));
+        let last = cells[n - 1];
+        assert!((end.x - (last.x + last.width)).abs() < 1e-2, "{n}: {end:?}");
+        assert!((end.y - last.center_y()).abs() < 1e-2, "{n}: {end:?}");
+        let places = cell_places(&layout, &picture, &DARK);
+        assert_eq!(places.len(), n);
+        for (cell, place) in cells.iter().zip(places) {
+            let at = layout.handle_centre(place);
+            assert!((at.x - cell.center_x()).abs() < 1e-2, "{n}: {at:?}");
+            assert!(at.y < cell.y + cell.height && at.y > cell.center_y(), "{n}: {at:?}");
+        }
+    }
+    // In more than one row the handle at the end is lifted, clear of the
+    // middle of the last cell, and still moves the row's end.
+    for n in [17, 64] {
+        let picture = BarPicture::pulses(n, 0);
+        assert!(cell_places(&layout, &picture, &DARK).is_empty());
+        let last = cells(&layout, &picture, &DARK)[n - 1];
+        let place = end_place(&layout, &picture, &DARK);
+        let point = layout.handle_point(place);
+        assert!((point.x - (last.x + last.width)).abs() < 1e-2, "{n}: {point:?}");
+        let dot = layout.handle_rect(place);
+        let middle = Point::new(last.center_x(), last.center_y());
+        assert!(
+            place.lifted.is_some() && !dot.contains(middle),
+            "{n}: {dot:?} over {last:?}"
+        );
+    }
+}
+
+/// Every unlit cell of a count has the lit cell's edge, so the cells can be
+/// counted. The pulse that goes through needs none, and a bar's beats have
+/// none.
+#[test]
+fn a_counts_unlit_cells_have_an_edge() {
+    let edges = |picture: BarPicture| {
+        let mut shapes = Vec::new();
+        build(&layout(), &picture, &DARK, &mut shapes);
+        let edge = packed(DARK.surfaces.text_dim);
+        let edged = |shape: &Shape| shape.border() == edge && shape.border_width() > 0.0;
+        shapes.iter().map(edged).collect::<Vec<bool>>()
+    };
+    assert_eq!(edges(BarPicture::steps(4)), [true; 4]);
+    assert_eq!(edges(BarPicture::pulses(4, 1)), [true, false, true, true]);
+    assert_eq!(edges(picture(4, 4)), [false; 4]);
 }

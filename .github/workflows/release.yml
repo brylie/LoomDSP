@@ -1,8 +1,8 @@
 name: Release
 
 # Builds Kudelma for macOS (Apple Silicon) and Linux when a release is
-# published, signs and notarises the macOS app, and uploads the downloads and
-# checksums to that release. The maintainer creates and publishes the release
+# published, signs and notarises the macOS app, attests every download to this
+# build, and uploads the downloads and checksums to that release. The maintainer creates and publishes the release
 # in the GitHub interface: the tag, the generated notes, and the pre-release
 # box. A saved draft starts nothing. Run it by hand (workflow_dispatch) for a
 # dry run that builds unsigned and uploads artifacts only. Decision: ADR-0097.
@@ -221,6 +221,18 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: sh scripts/package-release.sh "$OS" "$ARCH"
 
+      # Installs the packed download into a temporary home, starts the app
+      # from its menu entry on a virtual screen, and uninstalls it.
+      - name: Check the Linux install
+        if: matrix.os == 'linux'
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          sh scripts/ci-apt-install.sh desktop-file-utils libglib2.0-bin xvfb x11-utils \
+            mesa-vulkan-drivers libxkbcommon-x11-0 libxcursor1 libxi6
+          sh scripts/check-linux-install.sh "dist/Kudelma-$VERSION-linux-$ARCH.tar.gz"
+
       # With the secrets set, the disk image and the app in it must both be
       # signed, notarised, and stapled. This catches a packaging script that
       # skipped a step, so a release never says "signed" about one that is not.
@@ -275,9 +287,14 @@ jobs:
     if: github.event_name == 'release'
     needs: [version, build]
     runs-on: ubuntu-latest
-    # The only job that can write releases. It holds no signing secrets.
+    # The only job that can write releases, and the only one that can attest.
+    # It holds no signing secrets.
     permissions:
       contents: write
+      # For Attest: prove to Sigstore which workflow this is, and store the
+      # attestation on this repository.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -286,6 +303,18 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: sha256sum Kudelma-*.dmg Kudelma-*.tar.gz Kudelma-*.zip > SHA256SUMS.txt && cat SHA256SUMS.txt
+      # Signs a public statement that this workflow, at this commit, made these
+      # files. It needs no secret: GitHub vouches for the run. The list must
+      # name every file that the next step uploads. Pinned by commit, because
+      # this action signs in Kudelma's name.
+      - name: Attest
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            dist/Kudelma-*.dmg
+            dist/Kudelma-*.tar.gz
+            dist/Kudelma-*.zip
+            dist/SHA256SUMS.txt
       - name: Upload and note
         env:
           GH_TOKEN: ${{ github.token }}
@@ -311,6 +340,8 @@ jobs:
             echo "## Downloads"
             echo
             echo "macOS on Apple Silicon, and Linux and Windows on x86_64. On other systems, build from source. Check a download against \`SHA256SUMS.txt\`."
+            echo
+            echo "To check that a file was built on GitHub from Kudelma's own source, use the [GitHub CLI](https://cli.github.com), signed in to any GitHub account: \`gh attestation verify <file> -R $GITHUB_REPOSITORY\`"
             echo
             if [ "$signed" = true ]; then
               echo "The macOS disk image and the app in it are signed and notarised. Open the image and drag Kudelma to Applications."

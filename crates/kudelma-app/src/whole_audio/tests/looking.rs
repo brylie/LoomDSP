@@ -144,7 +144,7 @@ fn an_item_saved_while_its_look_hangs_is_read_again() {
     let held = hold_work();
     add(&mut ui, &dir);
     let item = "Patch(version: 1, metadata: Metadata(name: \"Sampler\"), \
-                modules: [(id: 1, kind: \"core.osc.sine@1\")])";
+                modules: [(id: 1, kind: \"core.osc.oscillator@1\")])";
     std::fs::write(dir.join("Sampler.ron"), item).unwrap();
     ui.app_mut().checks.saved();
     ui.wake_after(Duration::from_millis(30_100));

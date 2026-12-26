@@ -55,9 +55,9 @@ fn a_row_under_a_heading_leaves_out_what_it_says() {
     let module = BrowserRow {
         icon: Some(family.icon()),
         group: Some(family.label()),
-        ..row("SVF", "")
+        ..row("Multimode Filter", "")
     };
-    assert_eq!(label(&module), "SVF");
+    assert_eq!(label(&module), "Multimode Filter");
     let builtin = BrowserRow {
         icon: Some(crate::scene::SUB_PATCH_ICON),
         group: Some(crate::browser::BUILTIN_MARK),

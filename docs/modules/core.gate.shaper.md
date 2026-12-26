@@ -30,13 +30,14 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Length mode** (`length_mode`) | Seconds, Notes, or From input | Seconds | Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's. |
+| **Length mode** (`length_mode`) | Seconds, Notes, From input, or Percent | Seconds | Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's. Percent: each lasts a share of the time from one gate to the next, measured from the last two gates. The first gate has nothing to measure yet, so it lasts as long as the Seconds length. |
 | **Delay mode** (`delay_mode`) | Seconds, Notes, or Off | Seconds | Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo. Off: each gate starts at once. |
 | **Retrigger** (`retrigger`) | Restart or Ignore | Restart | Restart: its time starts again and the gate stays high. Ignore: the new gate is dropped. |
 | **Length** (`length`) | 0.001 to 10 s, logarithmic | 0.01 s | How long each gate lasts. |
 | **Delay** (`delay`) | 0, or 1 ms to 2 s, logarithmic | 0 s | How much later each gate starts. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | How long each gate lasts, as a note length at the tempo when the input rises. |
 | **Note delay** (`delay_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | How much later each gate starts, as a note length at the tempo when the input rises. |
+| **Length percent** (`percent`) | 0.01 to 1 (shown as 1% to 100%) | 50% | How much of the time between gates each gate lasts. At 100% steady gates join into one, and an envelope after them does not start again. Start still fires for each. |
 
 ## Panel
 
@@ -46,6 +47,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 - Select: **Delay mode** (`delay_mode`)
 - Select: **Retrigger** (`retrigger`)
 - Knob: **Length** (`length`)
+- Knob: **Length percent** (`percent`)
 - Knob: **Note length** (`note`)
 - Knob: **Delay** (`delay`)
 - Knob: **Note delay** (`delay_note`)
@@ -61,6 +63,14 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 - **Make a trigger longer for hardware.** A trigger is one sample long, and a device outside the computer can miss a pulse that short. A **Length** of about 10 ms is enough for most.
 
 With **Length mode** at From input, each gate lasts as long as the one that came in. Use it to delay gates without changing them, or only for **Start** and **End**.
+
+## A length in percent
+
+Set **Length mode** to Percent, and each gate lasts a share of the time from one gate to the next: a low value is short and separate, a high one nearly joins the notes. It keeps its feel when the tempo changes.
+
+Gate Shaper cannot know when the next gate will come, so it uses the time between the last two. The first gate uses **Length** from the Seconds mode, and after a change of tempo one gate still uses the old time. A long pause is left out.
+
+At 100% steady gates join into one, and an envelope on **Gate** does not start again. Stay a little below it to hear each note start.
 
 ## Times in notes
 
@@ -94,7 +104,7 @@ Patch(
         PatchModule(id: 2, kind: "core.gate.shaper@2", params: {"length_mode": "Notes", "note": "1/16"}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"attack": 0.005, "sustain": 1, "release": 0.02}),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.05}),
-        PatchModule(id: 5, kind: "core.osc.triangle@1"),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Triangle"), params: {"shape": "Triangle"}),
         PatchModule(id: 6, kind: "core.osc.noise@1"),
         PatchModule(id: 7, kind: "core.level.amplifier@1"),
         PatchModule(id: 8, kind: "core.level.amplifier@1"),

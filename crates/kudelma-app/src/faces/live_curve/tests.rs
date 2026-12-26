@@ -38,7 +38,7 @@ fn top_hz(points: &[[f32; 2]]) -> f32 {
     )
 }
 
-/// With full motion a cable into SVF's cutoff draws the curve at the cutoff
+/// With full motion a cable into Multimode Filter's cutoff draws the curve at the cutoff
 /// in use, dashed, in place of the band, and the sentence stays; with the
 /// cable gone the live curve goes at once.
 #[test]
@@ -126,7 +126,7 @@ fn only_the_outputs_a_value_reaches_are_moved() {
     assert_eq!(moved, [true, true, false]);
 }
 
-/// With two outputs in use, SVF marks the cutoff in use with one line and
+/// With two outputs in use, Multimode Filter marks the cutoff in use with one line and
 /// draws no live curve; back to one output, it draws the curve again.
 #[test]
 fn several_outputs_share_one_live_mark() {

@@ -480,12 +480,21 @@ impl App {
         let labels: Vec<&str> = items.iter().map(|(_, label)| label.as_str()).collect();
         self.session.step_name = Some(format!("expose {}", labels.join(" and ")));
         let mut names = Vec::new();
+        // A whole grid says what it took over (sub-patches.md, Exposing a
+        // whole crossing grid).
+        let mut control = None;
         let mut landed = false;
         let words = self.words_of(|app| {
             app.edit(|app| {
                 landed = app.change_hierarchy("expose", |h, graph| {
                     for (item, _) in &items {
-                        names.push(h.expose(graph, &level, member, item)?);
+                        if item.kind == kudelma_patch::ItemKind::Control {
+                            let done = h.expose_control(graph, &level, member, &item.name)?;
+                            names.push(done.name.clone());
+                            control = Some(done);
+                        } else {
+                            names.push(h.expose(graph, &level, member, item)?);
+                        }
                     }
                     h.set_panel(&level, Some(panel));
                     Ok(())
@@ -499,9 +508,12 @@ impl App {
         self.refresh_pane();
         let are = if names.len() > 1 { "are" } else { "is" };
         let names = names.join(" and ");
-        let text = match surface {
-            Some(surface) => format!("{names} {are} exposed on {surface}"),
-            None => format!("{names} added to the panel"),
+        let text = match (&control, surface) {
+            (Some(control), surface) if items.len() == 1 => {
+                crate::levels::controls::exposed_text(control, surface.as_deref())
+            }
+            (_, Some(surface)) => format!("{names} {are} exposed on {surface}"),
+            (_, None) => format!("{names} added to the panel"),
         };
         let text = done.said(&text);
         // In Edit the new widgets are selected and have the keys, and the

@@ -54,12 +54,12 @@ fn the_two_handles_never_cover_each_other() {
                     let [frequency, spacing] = value.handles[..] else {
                         panic!("two handles");
                     };
-                    assert!(!frequency.lifted, "Frequency stays on its point");
+                    assert!(!frequency.lifted.is_some(), "Frequency stays on its point");
                     if !spacing.shown {
                         continue;
                     }
-                    lifted += usize::from(spacing.lifted);
-                    flat += usize::from(!spacing.lifted);
+                    lifted += usize::from(spacing.lifted.is_some());
+                    flat += usize::from(!spacing.lifted.is_some());
                     let (a, b) = (layout.handle_centre(frequency), layout.handle_centre(spacing));
                     let apart = (a.x - b.x).hypot(a.y - b.y);
                     let size = kudelma_style::DARK.faces.handle.size;
@@ -127,7 +127,7 @@ fn a_drag_keeps_the_handles_lift() {
         let (mut app, bank) = bank_at(&[(param!(BANK, "bands"), 2.0)]);
         let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![bank.0])));
         send((&mut app, bank), "spacing", from);
-        let lifted = |app: &App| shown(app, bank).handles[1].lifted;
+        let lifted = |app: &App| shown(app, bank).handles[1].lifted.is_some();
         let before = lifted(&app);
         assert_eq!(before, from == 0.0, "lifted where the bands are close");
         let _ = app.send(Message::Canvas(CanvasEvent::GestureStart));
@@ -142,10 +142,13 @@ fn a_drag_keeps_the_handles_lift() {
     let set = [(param!(BANK, "bands"), 16.0), (param!(BANK, "spacing"), 0.05)];
     let (mut app, bank) = bank_at(&set);
     let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![bank.0])));
-    assert!(!shown(&app, bank).handles[1].lifted);
+    assert!(!shown(&app, bank).handles[1].lifted.is_some());
     let _ = app.send(Message::Canvas(CanvasEvent::GestureStart));
     send((&mut app, bank), "bands", 0.2);
-    assert!(shown(&app, bank).handles[1].lifted, "not held, so free to lift");
+    assert!(
+        shown(&app, bank).handles[1].lifted.is_some(),
+        "not held, so free to lift"
+    );
 }
 
 /// With one band the handle has nowhere to stand: it is hidden, and a screen

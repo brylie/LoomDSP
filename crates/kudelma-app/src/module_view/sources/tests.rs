@@ -160,7 +160,7 @@ fn triggers_and_memory_need_no_exception() {
         "Transport",
         "Euclidean Rhythm",
         "Divide",
-        "Phase Scale",
+        "Phase Ratio",
         "Chance",
         "Memory",
     ] {
@@ -188,14 +188,14 @@ fn every_input_gets_a_source_of_its_own() {
                 .collect();
             // Written out here, not taken from the code it checks.
             let transport = descriptor.id == transport::TRANSPORT.id;
-            let chord = descriptor.id == note::CHORD.id;
+            let chord = descriptor.id == note::CHORD_SEQUENCER.id;
             let reader = descriptor.id == sample::READER.id;
             let hub = descriptor.id == clock::START_RESET.id;
             let bounce = descriptor.id == phys::BOUNCE.id;
             let pendulum = descriptor.id == phys::PENDULUM.id;
             let attractor = descriptor.id == chaos::ATTRACTOR.id || descriptor.id == chaos::ITERATED_MAP.id;
             let chaotic = descriptor.id == chaos::CHAOTIC_SOURCE.id;
-            let oscillator = [osc::SINE.id, osc::SAW.id, osc::TRIANGLE.id, osc::PULSE.id].contains(&descriptor.id);
+            let oscillator = descriptor.id == osc::OSCILLATOR.id;
             let left_out: &[&str] = match (transport, chord, reader, bounce) {
                 (true, ..) => &["run"],
                 _ if hub => &[],

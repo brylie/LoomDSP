@@ -8,23 +8,7 @@ use kudelma_ui_core::{Key, Modifiers};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-/// A staged graph drains without Tick or another edit on an idle engine.
-#[test]
-fn a_full_queue_retries_staged_modules() {
-    let mut app = app_with_engine(EngineConfig {
-        command_capacity: 4,
-        ..EngineConfig::default()
-    });
-    for _ in 0..9 {
-        app.session.controller.add_module(&osc::SINE).unwrap();
-    }
-    assert!(!app.commit());
-    assert!(app.session.retry_commit.is_some());
-    let _ = app.send(Message::WindowRescaled);
-    assert!(app.session.retry_commit.is_none());
-    assert!(!app.session.controller.has_uncommitted_changes());
-    assert_eq!(app.session.controller.last_report().modules, 9);
-}
+mod full_engine;
 
 /// A paste that waits for the audio says which panels it put right: the paste
 /// is in the patch, and the retry has nothing to say of it.
@@ -200,7 +184,7 @@ fn a_probe_commit_retries_outstanding_removals() {
         parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]);
     }
     let tape = start_stepped_engine(&mut app, parts);
-    let sine = &osc::SINE;
+    let sine = &osc::OSCILLATOR;
     app.add_module(sine, Point::ORIGIN);
     tape.step(64);
     let history = app.session.edits.history.undo_step().unwrap().name().to_owned();
@@ -718,7 +702,7 @@ fn test_modules_are_listed_only_with_the_flag() {
     assert!(app.modules.iter().any(|d| d.id == test_modules::PANEL.id));
 
     let app = self::app();
-    assert!(app.modules.iter().any(|d| d.id == osc::SINE.id));
+    assert!(app.modules.iter().any(|d| d.id == osc::OSCILLATOR.id));
     assert!(!app.modules.iter().any(|d| d.id.starts_with("test.")));
     // The Buffer Reader is a test module with a shipped ID (buffer-reader.md,
     // rule 18).
@@ -922,7 +906,7 @@ fn drives_lists_targets_and_selects_them() {
 fn assignments_keep_their_order_through_a_save() {
     let mut app = app();
     let (env, filter, cutoff, widget) = env_and_filter(&mut app);
-    let other = app.session.controller.add_module(&osc::SINE).unwrap();
+    let other = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     app.commit();
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
         source: OutputRef { module: other, port: 0 },
@@ -953,7 +937,7 @@ fn assignments_keep_their_order_through_a_save() {
 /// An envelope and a sine both on the filter cutoff.
 fn two_sources(app: &mut App) -> (ModuleId, ModuleId, ModuleId, usize, usize) {
     let (env, filter, cutoff, widget) = env_and_filter(app);
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     app.commit();
     drop_env(app, env, filter, widget);
     let _ = app.send(Message::Modulation(crate::modulation::Message::Assign {
@@ -1154,11 +1138,11 @@ pub(crate) fn command_key(c: char) -> Message {
 
 /// A sine into an Amplifier, both selected, at known places.
 fn two_selected(app: &mut App) -> (ModuleId, ModuleId) {
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     let vca = app.session.controller.add_module(&level::AMP).unwrap();
     app.session
         .controller
-        .connect_ports(sine, output!(osc::SINE, "out"), vca, input!(level::AMP, "in"))
+        .connect_ports(sine, output!(osc::OSCILLATOR, "out"), vca, input!(level::AMP, "in"))
         .unwrap();
     app.session
         .controller
@@ -1309,7 +1293,7 @@ fn cut_copies_and_deletes_as_one_step() {
     let (sine, vca) = two_selected(&mut app);
     let before = app.session.controller.graph().nodes().count();
     let text = app.cut().unwrap();
-    assert!(text.contains(osc::SINE.id));
+    assert!(text.contains(osc::OSCILLATOR.id));
     assert_eq!(
         app.session.controller.graph().nodes().count(),
         before,
@@ -1736,7 +1720,7 @@ fn a_patch_with_sub_patches_opens() {
                 metadata: Metadata(name: "Voice"),
                 modules: [
                     PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((10.0, 20.0))),
-                    PatchModule(id: 2, kind: "core.osc.sine@1", position: Some((30.0, 40.0)), size: (12, 6)),
+                    PatchModule(id: 2, kind: "core.osc.oscillator@1", position: Some((30.0, 40.0)), size: (12, 6)),
                     PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [
@@ -2027,6 +2011,7 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
             choices: vec!["Toggle", "Momentary"],
             selected: 0,
             places: vec![0, 1],
+            icons: Vec::new(),
         })
     );
     assert_eq!(mode.value, "Toggle", "the value is the name, never the bare number");
@@ -2078,7 +2063,7 @@ fn a_range_note_shows_in_the_status_bar() {
     let path = dir.join("range.ron");
     std::fs::write(
             &path,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 5.0}, ranges: {"depth": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     let app = App::new(Args {
@@ -2107,7 +2092,7 @@ fn opening_a_patch_names_only_its_load_notes() {
     let noted = dir.join("noted.ron");
     std::fs::write(
             &noted,
-            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+            r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 5.0}, ranges: {"depth": (-0.1, 0.1)})])"#,
         )
         .unwrap();
     app.open_path(&noted);
@@ -2128,7 +2113,7 @@ fn opening_a_patch_names_only_its_load_notes() {
     );
 }
 
-/// control-ranges.md: Scale's factor shows a **Range** selector. A
+/// control-ranges.md: Depth and Offset's depth shows a **Range** selector. A
 /// smaller range clamps the value, as one undo step, and the tile knob
 /// then spans the selected range. Undo brings back range and value.
 #[test]
@@ -2138,13 +2123,13 @@ fn the_inspector_selects_a_control_range() {
     app.session.controller.set_param(scale, 0, 0.5).unwrap();
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(scale.0)));
-    let factor_row = |app: &App| {
+    let depth_row = |app: &App| {
         let inspector::Inspector::Module(rows) = app.ui_snapshot().inspector else {
             panic!("one module is selected");
         };
-        rows.params.into_iter().find(|p| p.label == "Factor").unwrap()
+        rows.params.into_iter().find(|p| p.label == "Depth").unwrap()
     };
-    let range = factor_row(&app).range.expect("a Range selector");
+    let range = depth_row(&app).range.expect("a Range selector");
     assert_eq!(range.choices.len(), 8);
     assert_eq!(range.choices[1], "-0.1 to 0.1");
     assert_eq!(range.choices[range.selected.unwrap()], "-1 to 1");
@@ -2154,7 +2139,7 @@ fn the_inspector_selects_a_control_range() {
         index: 0,
         range: 1,
     }));
-    let row = factor_row(&app);
+    let row = depth_row(&app);
     assert_eq!(row.range.unwrap().selected, Some(1));
     assert_eq!(
         app.session.controller.graph().node(scale).unwrap().params[0],
@@ -2168,7 +2153,7 @@ fn the_inspector_selects_a_control_range() {
             .undo_step()
             .map(|s| s.name().to_string())
             .as_deref(),
-        Some("change Scale Factor range")
+        Some("change Depth and Offset Depth range")
     );
     // The tile knob and its keyboard steps span -0.1 to 0.1.
     let widget = app
@@ -2181,7 +2166,7 @@ fn the_inspector_selects_a_control_range() {
         .panel
         .widgets
         .iter()
-        .position(|w| w.binds("factor"))
+        .position(|w| w.binds("depth"))
         .unwrap();
     let spec = app
         .control_target(
@@ -2279,15 +2264,25 @@ fn a_one_sample_trigger_lights_the_divide_light() {
 fn a_running_engine_fills_the_meter() {
     let mut app = app();
     let phase = app.session.controller.add_module(&phase::PHASE).unwrap();
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
+    let sine = app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
     let meter = app.session.controller.add_module(&display::METER).unwrap();
     app.session
         .controller
-        .connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+        .connect_ports(
+            phase,
+            output!(phase::PHASE, "phase"),
+            sine,
+            input!(osc::OSCILLATOR, "phase"),
+        )
         .unwrap();
     app.session
         .controller
-        .connect_ports(sine, output!(osc::SINE, "out"), meter, input!(display::METER, "in"))
+        .connect_ports(
+            sine,
+            output!(osc::OSCILLATOR, "out"),
+            meter,
+            input!(display::METER, "in"),
+        )
         .unwrap();
     app.commit();
     let d = app.session.controller.graph().node(meter).unwrap().descriptor;
@@ -2427,7 +2422,7 @@ fn a_loaded_run_cable_hands_its_state_to_the_toggle() {
     assert_eq!(param, 0.0, "the toggle takes the state the input left");
 }
 
-/// Phase Scale that follows the bar phase and modulates a knob at depth
+/// Phase Ratio that follows the bar phase and modulates a knob at depth
 /// 1: the live dot sits the bar phase above the knob (#222). The
 /// controller reports whether the transport runs, not its position.
 #[test]
@@ -2551,13 +2546,13 @@ fn the_snapshot_shows_the_inspector_rows() {
     let inspector::Inspector::Module(rows) = snapshot.inspector else {
         panic!("one module is selected: {:?}", snapshot.inspector);
     };
-    assert_eq!(rows.name, "SVF");
+    assert_eq!(rows.name, "Multimode Filter");
     let row = &rows.params[cutoff];
     assert_eq!(row.label, "Cutoff");
     let inspector::ParamMode::Edit { assignments, .. } = &row.mode else {
         panic!("not in learn mode");
     };
-    let (env_out, sine_out) = ("Envelope: Out".to_string(), "Sine: Out".to_string());
+    let (env_out, sine_out) = ("Envelope: Out".to_string(), "Oscillator: Out".to_string());
     let shown: Vec<_> = assignments
         .iter()
         .map(|a| (a.source.as_str(), a.depth_text.as_str(), a.enabled))
@@ -2595,7 +2590,7 @@ fn the_snapshot_places_what_the_canvas_draws() {
     let (env, sine, filter, _, widget) = two_sources(&mut app);
     app.session
         .controller
-        .connect_ports(sine, output!(osc::SINE, "out"), filter, input!(filter::SVF, "in"))
+        .connect_ports(sine, output!(osc::OSCILLATOR, "out"), filter, input!(filter::SVF, "in"))
         .unwrap();
     app.commit();
     let snapshot = app.ui_snapshot();
@@ -2811,7 +2806,7 @@ fn an_inspector_slider_gesture_closes_at_release_at_the_next_edit_and_at_undo() 
     assert_eq!(app.session.edits.history.len(), steps + 3);
     assert_eq!(
         app.session.edits.history.redo_step().map(undo::Step::name),
-        Some("change SVF Cutoff")
+        Some("change Multimode Filter Cutoff")
     );
 }
 
@@ -2944,46 +2939,6 @@ fn the_matrix_add_form_needs_a_source_and_a_target() {
     assert!(app.session.controller.graph().assignments().next().is_none());
 }
 
-/// With no free module slot, Duplicate and an Undo that brings a module
-/// back change nothing and say why.
-#[test]
-fn a_full_patch_refuses_duplicate_and_undo() {
-    let mut app = app();
-    let config = EngineConfig {
-        max_modules: 1,
-        ..EngineConfig::default()
-    };
-    let parts = create_engine(registry(true), config);
-    app.session.controller = parts.controller;
-    app.session.engine.stream.keep_idle(parts.engine);
-    app.session.engine.stream.set_running(None);
-    let sine = app.session.controller.add_module(&osc::SINE).unwrap();
-    assert!(app.commit());
-    app.session.selection = BTreeSet::from([sine.0]);
-    app.duplicate();
-    assert!(
-        app.alerts.status().starts_with("Cannot duplicate: "),
-        "{}",
-        app.alerts.status()
-    );
-    assert_eq!(app.session.controller.graph().nodes().count(), 1);
-
-    app.edit(|app| {
-        app.session.controller.remove_module(sine).unwrap();
-        app.commit();
-    });
-    // Something else takes the freed slot.
-    app.session.controller.add_module(&osc::SAW).unwrap();
-    assert!(app.commit());
-    let _ = app.send(Message::Undo);
-    assert!(
-        app.alerts.status().starts_with("Cannot undo "),
-        "{}",
-        app.alerts.status()
-    );
-    assert!(app.session.controller.graph().node(sine).is_none());
-}
-
 /// A help example that does not parse leaves the patch and says why.
 #[test]
 fn a_broken_help_example_says_why() {
@@ -3009,44 +2964,6 @@ pub(crate) fn app_with_engine(config: EngineConfig) -> App {
     app.session.engine.stream.keep_idle(parts.engine);
     app.session.engine.stream.set_running(None);
     app
-}
-
-/// When the module table is full, adding a module says so on the status
-/// line, and the patch keeps the modules it had.
-#[test]
-fn a_full_module_table_says_the_module_was_not_added() {
-    let mut app = app_with_engine(EngineConfig {
-        max_modules: 1,
-        ..EngineConfig::default()
-    });
-    let sine = &osc::SINE;
-    app.add_module(sine, Point::ORIGIN);
-    let count = app.session.controller.graph().nodes().count();
-
-    app.add_module(sine, Point::new(200.0, 0.0));
-
-    let status = app.alerts.status();
-    assert!(status.starts_with(&format!("Could not add {}:", sine.name)), "{status}");
-    assert_eq!(app.session.controller.graph().nodes().count(), count);
-}
-
-/// Panic runs with the command queue full (panic.md, rule 1): the status
-/// line says it ran every time, as no queue can refuse it.
-#[test]
-fn a_panic_runs_with_a_full_command_queue() {
-    let mut app = app_with_engine(EngineConfig {
-        command_capacity: 1,
-        ..EngineConfig::default()
-    });
-    while app.session.controller.set_running(true).is_ok() {}
-    for _ in 0..2 {
-        app.panic();
-        assert!(
-            app.alerts.status().starts_with("Panic: every note"),
-            "{}",
-            app.alerts.status()
-        );
-    }
 }
 
 /// The bar shows a kept error beside a later message, each with its word, and
@@ -3131,7 +3048,7 @@ fn the_status_bar_says_learning_while_learn_mode_is_on() {
     assert!(ui.text("Learning").is_none());
     assert!(!ui.app().ui_snapshot().learning);
     ui.send(Message::Learn(learn::Message::Toggle));
-    ui.app_mut().alerts.say("Mapped CC 74 to SVF Cutoff");
+    ui.app_mut().alerts.say("Mapped CC 74 to Multimode Filter Cutoff");
     ui.redraw();
     assert!(ui.text("Learning").is_some(), "the next message does not hide it");
     assert!(ui.app().ui_snapshot().learning);

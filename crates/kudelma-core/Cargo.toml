@@ -51,5 +51,9 @@ path = "tests/state_probe.rs"
 name = "voice_values"
 path = "tests/voice_values.rs"
 
+[[test]]
+name = "fixed_voices"
+path = "tests/fixed_voices.rs"
+
 [lints]
 workspace = true

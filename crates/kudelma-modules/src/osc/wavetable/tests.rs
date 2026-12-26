@@ -2,7 +2,7 @@
 //! the Sound criteria).
 
 use super::*;
-use crate::osc::SINE;
+use crate::osc::OSCILLATOR;
 use kudelma_core::{SlotData, data, input, param};
 use kudelma_test::{Harness, Signal};
 
@@ -16,7 +16,7 @@ fn audio_rate_pm() -> Signal {
 #[test]
 fn an_empty_slot_plays_basics_sine_on_its_own_phase() {
     let table = Harness::new(&WAVETABLE).seconds(0.05).render();
-    let sine = Harness::new(&SINE).seconds(0.05).render();
+    let sine = Harness::new(&OSCILLATOR).seconds(0.05).render();
     let (table, sine) = (table.outputs()[0].clone(), sine.outputs()[0].clone());
     assert!(table.iter().any(|&v| v > 0.9), "it moves with no cable");
     let most = table.iter().zip(&sine).map(|(a, b)| (a - b).abs()).fold(0.0, f32::max);

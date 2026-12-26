@@ -34,7 +34,7 @@ Runs a phase to its end and back within one cycle. Turn sets where it turns back
 
 11 by 8 grid units.
 
-- Phase ring face
+- Waveform face, with handles on **Turn** (`turn`)
 - Knob: **Turn** (`turn`)
 - Light: **Fired** (`fired`): Flashes each time the trigger fires.
 
@@ -50,7 +50,7 @@ At the ends it goes one way only. At 100% the phase passes through as it came. A
 
 **Trigger** fires once per cycle, as the way out starts. For an event at the turn, patch the phase from before the mirror into a [Phase Shift](core.phase.shift.md) too, with its **Offset** at minus the turn (-0.5 for a turn of 50%), and take its **Trigger**.
 
-The output comes as close to 1 as a number can and never reaches it, because 1 is the same place as 0. [Phase Scale](core.phase.ratio.md) at **Multiply** 2 does not do the same: it runs forward twice and never backward.
+The output comes as close to 1 as a number can and never reaches it, because 1 is the same place as 0. [Phase Ratio](core.phase.ratio.md) at **Multiply** 2 does not do the same: it runs forward twice and never backward.
 
 ## Example patch
 

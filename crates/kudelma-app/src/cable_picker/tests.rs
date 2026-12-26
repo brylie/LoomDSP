@@ -38,7 +38,7 @@ fn keys_add_connect_edit_and_save_with_the_pointer_outside() {
     add(&mut ui, "constant");
     add(&mut ui, "svf");
     ui.tap(Key::Character('c'), Modifiers::NONE);
-    choose(&mut ui, "SVF In (input)");
+    choose(&mut ui, "Multimode Filter In (input)");
     choose(&mut ui, "Constant Out (output)");
     let connections = ui.app().session.scene.cables().len();
     assert_eq!(connections, 1);
@@ -84,7 +84,7 @@ fn cable_picker_cancels_and_disconnects() {
         .scene
         .modules()
         .iter()
-        .find(|tile| tile.title == "SVF")
+        .find(|tile| tile.title == "Multimode Filter")
         .unwrap()
         .id;
     ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![
@@ -108,7 +108,7 @@ fn cable_picker_cancels_and_disconnects() {
         ui.app().menu_model().unwrap().items[0].label,
         format!("{jump_label} (input)")
     );
-    choose(&mut ui, "SVF In (input)");
+    choose(&mut ui, "Multimode Filter In (input)");
     let structure = &ui.app().session.patch_map.structure;
     let wire = structure.cables.iter().find(|wire| wire.to == input).unwrap();
     let jump_label = structure.named_port(wire.from);
@@ -123,7 +123,7 @@ fn cable_picker_cancels_and_disconnects() {
     ui.tap(Key::Escape, Modifiers::NONE);
     assert_eq!(ui.app().session.scene.cables().len(), count);
     ui.tap(Key::Character('c'), Modifiers::NONE);
-    choose(&mut ui, "SVF In (input)");
+    choose(&mut ui, "Multimode Filter In (input)");
     choose(&mut ui, "Disconnect cable");
     assert_eq!(ui.app().session.scene.cables().len(), count - 1);
     ui.tap(Key::Character('z'), Modifiers::platform_shortcut());
@@ -168,7 +168,7 @@ fn the_next_cable_picker_stage_starts_at_the_top() {
     assert_eq!(offset(&mut ui), 0.0);
 }
 
-/// The SVF tile of the example patch selected, with C pressed: the picker
+/// The Multimode Filter tile of the example patch selected, with C pressed: the picker
 /// open on its ports, drawn.
 fn open_on_the_filter() -> Ui {
     let mut ui = Ui::open("subtractive.ron");
@@ -178,7 +178,7 @@ fn open_on_the_filter() -> Ui {
         .scene
         .modules()
         .iter()
-        .find(|tile| tile.title == "SVF")
+        .find(|tile| tile.title == "Multimode Filter")
         .unwrap()
         .id;
     ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![
@@ -204,7 +204,7 @@ fn a_screen_reader_meets_the_picker_as_a_menu() {
     assert_eq!(menu.name(), Some("Choose a port"));
     let focused = tree.focused();
     assert_eq!(focused.role(), Role::MenuItem);
-    assert_eq!(focused.name(), Some("SVF In (input)"));
+    assert_eq!(focused.name(), Some("Multimode Filter In (input)"));
     assert_eq!(focused.position_in_set(), Some(0));
     assert_eq!(menu.size_of_set(), Some(rows));
     assert_eq!(

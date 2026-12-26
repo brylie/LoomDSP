@@ -89,7 +89,7 @@ A module's display values (the lights and step positions of [panels](panels.md#d
 
 A module's name and one-line summary are the first text a user meets: in the browser, hover text, the inspector, and help. They speak to a musician.
 
-1. **Names are Title Case.** Every major word starts with a capital, including the part after a hyphen: All-Pass, One-Pole, 1-Sample Delay, Phase Wrap and Fold, Sample and Hold. Short joining words (and, or, of, the, a, to, in) stay lower case unless they come first. Acronyms keep their capitals (SVF, LFO, MIDI). *Why:* one rule, so names read as names and sort predictably.
+1. **Names are Title Case.** Every major word starts with a capital, including the part after a hyphen: Diffuser, Gentle Filter, 1-Sample Delay, Phase Wrap and Fold, Sample and Hold. Short joining words (and, or, of, the, a, to, in) stay lower case unless they come first. Acronyms keep their capitals (Multimode Filter, LFO, MIDI). *Why:* one rule, so names read as names and sort predictably.
 2. **The kind of value comes first in a name.** Constant, Level Constant, Pitch Constant. *Why:* parentheses read as an afterthought, and "Level Constant" says what it makes.
 3. **A summary is at most two sentences, and the first says what the module does for the user.** "A filter that keeps the low, band, high, or notch part of a sound", not "State variable filter (trapezoidal integration)". *Why:* the summary shows in a tooltip and the browser's description line.
 4. **No internal method names, no requirement IDs, no claims of sound quality** in a summary or any descriptor text. How it is built (polyBLEP, trapezoidal integration, cubic interpolation) goes in the hand-written notes, with an explainer link where a term needs one. Words like warm, rich, classic, pristine, or ideal are left out: the user can hear the sound. *Why:* the plain style in AGENTS.md, and readers with English as a second language.
@@ -152,11 +152,22 @@ The table, in family order. It matches `CATEGORIES`.
 | Control | `control` | Interface | A control played by hand, and stored scenes. |
 | Structure | `struct` | Interface | The ports and parts of a sub-patch. |
 
+### Module names
+
+A module's name follows [ADR-0104](../adr/0104-module-names-say-what-a-player-hears-or-does.md), and its ID follows its name.
+
+- **A name says what the player hears or does.** Where no plain word does, it uses the word modular players know, as Slew does.
+- **Two modules never share a word that means two things.** "Scale" is for musical scales, so the module that scales a signal is Depth and Offset.
+- **The word a textbook uses stands in the description,** so a search for "Melody Chain" finds Melody Chain.
+- **An input is `clock` when the module takes its timing from the pulses,** as a sequencer does. An input that moves a position on, or makes one thing happen, is `trigger`, as on Counter and Selector.
+- **A renamed module keeps its random numbers.** It states the name its streams were first drawn for (`Streams::first_named`). *Why:* a new name must not change how a patch sounds.
+
 ### Acceptance criteria: module IDs and categories
 
 - [x] Every built-in module ID's prefix is a slug in `CATEGORIES`, its `category` is that slug's name, its `family` is that slug's family, and its name is lowercase words joined by hyphens (test over the registry).
 - [x] Category names and slugs are unique, and every family holds at least one category (test).
 - [x] The rename mapping's category table matches `CATEGORIES` (test in `scripts/tests`).
+- [x] A renamed random module draws the numbers of its first name (`a_renamed_module_keeps_its_random_numbers`).
 
 ## Levels and saved values
 
@@ -173,8 +184,8 @@ For the parameters of modules a player can add, the label says what the control 
 | **Gain** | dB | a linear factor, with the decibel mapping | A fixed trim on a signal that passes through: Amplifier, Audio In. An EQ band's boost or cut ("Low gain") is a number of dB, saved as dB. |
 | **Level** | dB | a linear factor, with the decibel mapping; dB on Level Constant, whose level is its result | How loud a channel or a made signal is: a Mixer channel, Level Constant. |
 | **Output** | dB | a linear factor, with the decibel mapping | The level after an effect's processing: 0 to 3.98, shown as −∞ to +12 dB, with 0 dB at 83% of the travel. On Dynamics it is 0 to 15.85, shown as −∞ to +24 dB, with 0 dB at 71%, because Dynamics' make-up gain can be set by hand here, and Auto make-up stops at +24 dB too. |
-| **Factor** | a plain number, which may be negative | the number | A multiplier: Factor and Offset, Sum, Dynamics' Factor output. |
-| **Feedback** | a share, which may be negative | -1 to 1 | A loop's own gain: Delay, All-Pass. |
+| **Factor** | a plain number, which may be negative | the number | A multiplier: Sum, Hold, Dynamics' Factor output. Depth and Offset's is Depth, as its name says. |
+| **Feedback** | a share, which may be negative | -1 to 1 | A loop's own gain: Delay, Diffuser. |
 | **Drive** | 0 to 1; the text may show the gain in dB | 0 to 1 | How hard a signal is pushed into a curve. |
 | **Mix** | a share | 0 to 1 | The share of the processed signal. |
 
@@ -189,7 +200,7 @@ For the parameters of modules a player can add, the label says what the control 
 5. **When a saved value changes meaning, the module's version goes up,** so an old patch opens it as an [unknown module](unknown-modules.md) and `kudelma check` fails, instead of loading a wrong number in silence.
 6. **The help page gives the saved range, then how it reads,** such as "0 to 3.981072 (shown as −∞ to +12.0 dB)" or "0 to 1 (shown as 0% to 100%)". `ParamSpec::range_text` writes it from the descriptor.
 7. **A note is saved in semitones from middle C and reads as its name.** `.reads_as_note()` shows 0 as "C4" and 4 as "E4", and a value between two notes with its cents, "E4 +30¢". A typed name sets the value: "E4", "c#3", "Db3", "C-1". A typed number is semitones. Key state's Key and Note filter's two ends read this way. *Why:* a player watching a key thinks "E4", not "+4 st", and the saved number stays the one pitch maths uses (navigator, #1171 review).
-8. **A value of 0 that means something other than a number reads as a word.** `.reads_zero_as("All")` shows a MIDI channel of 0, which listens to every channel, as "All", and a typed "All" sets 0. Every other value reads as a number. Every MIDI channel parameter reads this way. *Why:* "0" is no channel, and a player should not have to read the description to learn it listens to all. A level in decibels may have the word too, in place of "−∞ dB": Tape's Hiss reads "Off" at 0 and "−60.0 dB" above, and a typed "-inf" still sets 0. A level with no word reads "−∞ dB". *Why:* a trim turned down is silent, but a noise at 0 is not there at all.
+8. **A value of 0 that means something other than a number reads as a word.** `.reads_zero_as("All")` shows a MIDI channel of 0, which listens to every channel, as "All", and a typed "All" sets 0. Every other value reads as a number. Every MIDI channel parameter reads this way. *Why:* "0" is no channel, and a player should not have to read the description to learn it listens to all. A level in decibels may have the word too, in place of "−∞ dB": Tape's Hiss reads "Off" at 0 and "−60.0 dB" above, and a typed "-inf" still sets 0. A level with no word reads "−∞ dB". *Why:* a trim turned down is silent, but a noise at 0 is not there at all. A percent may have words for both ends, `.reads_zero_as("Off")` and `.reads_one_as("Full")`, when each end is a setting of its own: the Delay's Ping-pong reads "Off" at 0, "Full" at 1, and its percent between, "50%". Only the saved 0 and 1 read as the words, so 99.6% reads "100%", and a front-panel control narrowed to 0 to 50% reads "50%" at its top, not "Full". Typing a word sets its end. *Why:* "Full" says that each repeat changes side, where "100%" reads as just more of a share.
 
 ### Choices go by name
 
@@ -225,7 +236,7 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 - [x] A name the list does not have, a number on a parameter with choices, and a name on a parameter without are refused, with the reason (the same tests).
 - [x] Two choices with the same name are refused by the registry (`descriptor/param/tests.rs`).
 - [x] The help page of a decibel-mapped or percent parameter gives the saved range, then how it reads (test on `range_text`). Implemented: `decibel_text_reads_as_the_spec_shows`, `centred_words_follow_the_value` (a percent), and `help_names_the_choice_a_span_follows`.
-- [x] A note value reads "C4" at 0 and "E4" at 4, takes a typed name or number, and gives its saved range first; a MIDI channel reads "All" at 0 and takes a typed "All"; a level in decibels can read "Off" at 0 (test). Implemented: `a_note_value_reads_and_is_typed_as_a_name`, `a_word_for_zero_reads_and_is_typed`, `a_level_in_decibels_can_have_a_word_for_zero`, `note_values_and_zero_words_are_checked`.
+- [x] A note value reads "C4" at 0 and "E4" at 4, takes a typed name or number, and gives its saved range first; a MIDI channel reads "All" at 0 and takes a typed "All"; a level in decibels can read "Off" at 0; a percent can read "Off" at 0 and "Full" at 1, and a narrowed range never reads "Full" at its top (test). Implemented: `a_note_value_reads_and_is_typed_as_a_name`, `a_word_for_zero_reads_and_is_typed`, `a_level_in_decibels_can_have_a_word_for_zero`, `note_values_and_zero_words_are_checked`, `a_percent_can_have_words_for_its_ends`, `words_for_one_are_checked`.
 - [x] A patch that names an old key fails to load with an error that names it, and so does a control-channel set (test). Implemented: `an_old_key_or_an_old_version_does_not_load_as_the_new_one`.
 
 ## Out of scope

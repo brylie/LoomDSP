@@ -158,7 +158,9 @@ fn face_lights(
         | kudelma_core::FaceDraw::Lamps(_)
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
-        | kudelma_core::FaceDraw::TimeTrace(_) => false,
+        | kudelma_core::FaceDraw::TimeTrace(_)
+        | kudelma_core::FaceDraw::Notes(_)
+        | kudelma_core::FaceDraw::StateSpace(_) => false,
     };
     face.reads
         .iter()
@@ -374,22 +376,28 @@ impl App {
     }
 
     /// The patch's Scale module's `active` display, watched wherever its
-    /// tile is while any Chord has chord lists, or a face follows the scale:
-    /// the Root list offers the active scale's steps, and the Filter Bank's
-    /// face draws its bands on them, so a scale switched by a cable reaches
-    /// both even with the Scale module off screen and nothing else moving
-    /// (p2-modules.md, The chord picker; module-faces.md, The curve's
-    /// points). On screen, it is the same light
+    /// tile is while any Chord has chord lists, any note picture counts steps
+    /// along it, or a response curve follows it: the Root list offers the
+    /// active scale's steps, and the Filter Bank's face draws its bands on
+    /// them, so a scale switched by a cable reaches them all even with the
+    /// Scale module off screen and nothing else moving (p2-modules.md, The
+    /// chord picker; module-faces.md, The curve's points). On screen, it is
+    /// the same light
     /// as its grid's own, so it is watched once.
     fn scale_light(&self) -> Option<Wanted> {
         let graph = self.session.controller.graph();
+        // A note picture that moves notes along the scale draws the active
+        // one too (module-faces.md, The note picture).
+        let counts = |face: &kudelma_core::FaceSpec| matches!(face.draws, kudelma_core::FaceDraw::Notes(draw) if draw.own_scale.is_some());
         let follows = |w: &kudelma_core::Widget| {
-            w.picks_chord().is_some() || w.face_spec().is_some_and(crate::faces::follows_scale)
+            w.picks_chord().is_some()
+                || w.face_spec()
+                    .is_some_and(|face| counts(face) || crate::faces::follows_scale(face))
         };
-        let followed = graph
+        if !graph
             .nodes()
-            .any(|(_, node)| node.descriptor.panel.widgets.iter().any(follows));
-        if !followed {
+            .any(|(_, node)| node.descriptor.panel.widgets.iter().any(follows))
+        {
             return None;
         }
         let id = graph.scale_module()?;
@@ -668,7 +676,8 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 /// light's brightness is, by steps, which reduced motion holds for 250 ms:
 /// a body's swing, its wires, and the hand; a contour's voice; the bar's
 /// place, as the transport moves through it; a taps face's running edge;
-/// a transfer face's level and reduction, which its dot follows; and a
+/// a transfer face's level and reduction, which its dot follows, or its
+/// reach; and a
 /// waveform's phase.
 fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
     match draws {
@@ -678,7 +687,7 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         kudelma_core::FaceDraw::Contour(draw) => draw.place == name,
         kudelma_core::FaceDraw::Bar(draw) => draw.place() == Some(name),
         kudelma_core::FaceDraw::Taps { edge, .. } => edge == Some(name),
-        kudelma_core::FaceDraw::Transfer(draw) => draw.level == name || draw.reduction == name,
+        kudelma_core::FaceDraw::Transfer(draw) => draw.form.reads().contains(&name),
         kudelma_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
         _ => false,
     }

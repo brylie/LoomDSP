@@ -1,8 +1,8 @@
-# Phase Scale
+# Phase Ratio
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Runs a phase at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.
+Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to the input. With no cable it follows the bar.
 
 | | |
 |---|---|
@@ -34,9 +34,9 @@ Runs a phase at a ratio of its speed, multiply / divide, locked to the input. Wi
 
 ## Panel
 
-11 by 8 grid units.
+11 by 9 grid units.
 
-- Phase ring face
+- Phase ring face, with handles on **Multiply** (`multiply`)
 - Number: **Multiply** (`multiply`)
 - Number: **Divide** (`divide`)
 - Light: **Fired** (`fired`): Flashes each time the trigger fires.
@@ -45,7 +45,7 @@ Runs a phase at a ratio of its speed, multiply / divide, locked to the input. Wi
 
 ## When to use it
 
-Use Phase Scale to make a phase that runs faster or slower than another but stays locked to it. Multiply runs it faster, for example to play notes that are octaves above. Divide runs it slower, for example to get a phase that wraps once every four bars. Divide counts the input's wraps from the first cycle or the last reset. With no cable it follows the bar and counts bars.
+Use Phase Ratio to make a phase that runs faster or slower than another but stays locked to it. Multiply runs it faster, for example to play notes that are octaves above. Divide runs it slower, for example to get a phase that wraps once every four bars. Divide counts the input's wraps from the first cycle or the last reset. With no cable it follows the bar and counts bars.
 
 **Trigger** fires at the start of each cycle of the phase it makes. So this module multiplies a clock: with no cable and **Multiply** at 8, it gives eight even triggers in each bar.
 
@@ -62,8 +62,8 @@ Patch(
     modules: [
         PatchModule(id: 1, kind: "core.phase.generator@1"),
         PatchModule(id: 2, kind: "core.phase.ratio@1", params: {"multiply": 1, "divide": 2}),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
-        PatchModule(id: 4, kind: "core.osc.pulse@1", params: {"width": 0.5}),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Pulse"), params: {"shape": "Pulse", "width": 0.5}),
         PatchModule(id: 5, kind: "core.mix.crossfade@1", params: {"mix": 0.3}),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
     ],
@@ -81,5 +81,5 @@ Patch(
 ## See also
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
-- [Phase](core.phase.generator.md)
+- [Phase Generator](core.phase.generator.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

@@ -1,4 +1,4 @@
-# Number
+# Number Display
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
