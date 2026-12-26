@@ -8701,6 +8701,39 @@
           }
         }
       },
+      "direct": {
+        "$description": "The direct sound's column on a face with its axis in the middle, from the well's edge: its centre, then where the time axis starts.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 24, "unit": "px" },
+          "$description": "The direct sound's column on a face with its axis in the middle, from the well's edge: its centre, then where the time axis starts.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 56, "unit": "px" },
+          "$description": "The direct sound's column on a face with its axis in the middle, from the well's edge: its centre, then where the time axis starts.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "name_lift": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "How far the word \"Damping\" is lifted off the line it stands on.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "cap": {
         "$type": "dimension",
         "$value": { "value": 8, "unit": "px" },

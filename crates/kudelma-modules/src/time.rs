@@ -198,11 +198,11 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
         ),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Allpass::new(config))),
-    panel: Panel::new(11, 11, &[
-            Widget::face(0, 0, 11, 5, &taps::PASS_FACE),
-            Widget::select(2, 5, "quality").wide(7),
-            Widget::knob(2, 8, "time"),
-            Widget::knob(6, 8, "feedback"),
+    panel: Panel::new(12, 12, &[
+            Widget::face(0, 0, 12, 6, &taps::PASS_FACE),
+            Widget::select(3, 6, "quality"),
+            Widget::knob(2, 9, "time"),
+            Widget::knob(7, 9, "feedback"),
         ]),
     displays: &[time_now(0.2)],
     data: &[],

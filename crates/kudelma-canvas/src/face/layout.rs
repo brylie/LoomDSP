@@ -62,6 +62,11 @@ impl FaceLayout {
             layout.plot.x += column;
             layout.plot.width -= column;
         }
+        // A signed taps face keeps a column left of its plot for the direct
+        // sound, which has no place on a log axis.
+        let direct = taps::direct_room(&layout);
+        layout.plot.x += direct;
+        layout.plot.width -= direct;
         // A plot starts under its face's title band, so no handle sits
         // under the mode or Loop (module-faces.md, The title band).
         // A handle at full level clears the band's controls, which are as

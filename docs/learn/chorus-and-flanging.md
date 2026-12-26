@@ -20,7 +20,7 @@ With `d` from about 10 to 30 ms the notches crowd too close to hear as a colour.
 
 ## Through zero
 
-A flanger's delay can only shrink to zero: the copy can never be earlier than the sound. So the notches can sweep down only to `1/(2d)` at the shortest delay, never through the whole spectrum. If the dry sound is delayed too, by the middle of the sweep, the copy can be earlier or later than it. As the copy passes the dry sound, their delay difference goes through zero, and for a moment the two cancel across the whole spectrum. That hard cancel is the sound of **through-zero flanging**. The price is that the whole output is late by the dry sound's delay.
+A flanger's delay can only shrink to zero: the copy can never be earlier than the sound. So the notches can sweep down only to `1/(2d)` at the shortest delay, never through the whole spectrum. If the dry sound is delayed too, by the middle of the sweep, the copy can be earlier or later than it. As the copy passes the dry sound, their delay difference goes through zero, so the lowest notch, at `1/(2d)`, rises past the top of hearing. At zero the two are the same sound: they add, no notch is left, and the full sound comes through for a moment. Then the notches sweep back down. That sweep through the whole spectrum is the sound of **through-zero flanging**. If one of the two is turned over first, they cancel at zero instead, and the sound drops out for a moment. The Modulated delay adds them. The price is that the whole output is late by the dry sound's delay.
 
 ## Read more
 

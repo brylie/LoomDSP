@@ -181,7 +181,7 @@ pub(crate) fn value(
         .map(|(index, handle)| {
             let [seconds, level] = picture.handles.get(index).copied().unwrap_or_default();
             HandlePlace {
-                x: log_position(seconds, axis),
+                x: along(seconds, handle.level && signed, axis),
                 y: level,
                 shown: shown(d, handle.along, params),
                 lifted: None,
@@ -236,6 +236,7 @@ fn echoes(face: &FaceSpec, params: &[f32], tempo: Tempo, picture: &TapsPicture) 
         beats,
         direct,
         sweep,
+        signed,
         ..
     } = face.draws
     else {
@@ -251,7 +252,7 @@ fn echoes(face: &FaceSpec, params: &[f32], tempo: Tempo, picture: &TapsPicture) 
                 label: label.to_string(),
             })
             .collect(),
-        stems: thinned(picture, axis),
+        stems: thinned(picture, signed, axis),
         beats: if beats { beat_places(tempo, axis) } else { Vec::new() },
         hollow: picture.hollow,
         // A stem at time 0, the Diffuser's first output, is never thinned:
@@ -397,16 +398,27 @@ fn shown(d: &ModuleDescriptor, along: &str, params: &[f32]) -> bool {
     d.param_index(along).is_some_and(|i| d.is_shown(i, params))
 }
 
+/// Where `seconds` stands along the axis. The sound at time 0 has a column
+/// of its own before the axis where `apart` is true, on a signed face
+/// (module-faces.md, The taps face, The direct sound's column).
+fn along(seconds: f32, apart: bool, axis: [f32; 2]) -> f32 {
+    if apart && seconds <= 0.0 {
+        kudelma_canvas::BEFORE_AXIS
+    } else {
+        log_position(seconds, axis)
+    }
+}
+
 /// The stems placed on the axis, each closer than a thousandth of the axis
 /// to the one kept before it left out, unless it holds a handle or is the
 /// last: no face can tell them apart, and a short time at full feedback
 /// would give thousands. The spoken count is the module's, not this.
-fn thinned(picture: &TapsPicture, axis: [f32; 2]) -> Vec<EchoStem> {
+fn thinned(picture: &TapsPicture, signed: bool, axis: [f32; 2]) -> Vec<EchoStem> {
     let mut kept: Vec<EchoStem> = Vec::new();
     let count = picture.stems.len();
     for (i, stem) in picture.stems.iter().enumerate() {
         let echo = EchoStem {
-            at: log_position(stem.time, axis),
+            at: along(stem.time, signed, axis),
             level: stem.level,
             faded: stem.faded,
             kind: match stem.kind {

@@ -557,6 +557,16 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "THIN",
         "the least step between two stems a taps face keeps, a share of its axis: rendering",
     ),
+    behaviour(
+        "crates/kudelma-app/src/faces.rs",
+        "LOWEST_USUAL_RATE",
+        "the lowest sample rate a face keeps room for a held time at: a signal threshold",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/taps.rs",
+        "BEFORE_AXIS",
+        "the place that stands for the direct sound's column, before 0 on the axis: a marker, not a size",
+    ),
     // #951: the Reverb's tail, with reduced motion.
     behaviour(
         "crates/kudelma-canvas/src/face/taps.rs",

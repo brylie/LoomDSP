@@ -35,7 +35,7 @@ An all-pass filter made with a delay: it passes every frequency at the same leve
 
 ## Panel
 
-11 by 11 grid units.
+12 by 12 grid units.
 
 - Taps face, with handles on **Time** (`time`), **Feedback** (`feedback`)
 - Select: **Quality** (`quality`)

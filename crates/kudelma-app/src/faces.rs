@@ -364,13 +364,39 @@ pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<Stri
     }
 }
 
+/// The lowest sample rate a face keeps room for a held time at. Under it
+/// the short row may be cut; the hover text and the spoken line are whole.
+const LOWEST_USUAL_RATE: f64 = 44_100.0;
+
+/// True where a taps face's time in seconds, `param`, is held at one of its
+/// ends at a usual sample rate: the Diffuser's floor of 2 samples is under
+/// its shortest time there, so its row keeps no room for ", held".
+fn time_can_be_held(d: &ModuleDescriptor, face: &FaceSpec, param: &str) -> bool {
+    let FaceDraw::Taps { time, .. } = face.draws else {
+        return false;
+    };
+    let Some(index) = d.param_index(param) else {
+        return false;
+    };
+    [d.params[index].min, d.params[index].max].into_iter().any(|end| {
+        let mut params = d.default_params();
+        params[index] = end;
+        // A time in seconds follows no tempo.
+        let tempo = kudelma_core::Tempo {
+            bpm: 120.0,
+            quarters_per_bar: 4.0,
+        };
+        time(&params, tempo, LOWEST_USUAL_RATE).1
+    })
+}
+
 /// A taps face's readout lines at their widest in a narrow row, which
 /// shows each value's short form: a time that can be held, and a choice,
 /// keep ", held" (module-faces.md, The taps face, Readouts). Of the
 /// handles that take each other's place, as the Delay's Time and Note,
 /// only the widest counts, since they never show together; with more than
-/// two shown at once, or with its axis in the middle, only the widest
-/// handle's, since the row shows one at a time.
+/// two shown at once, only the widest handle's, as [`widest_readouts`]
+/// counts.
 fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
     let alternates = taps::alternates(d, face);
     let line = |handle: &kudelma_core::Handle| -> Option<String> {
@@ -387,7 +413,8 @@ fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
                 .map(|name| (*name).to_string())
                 .unwrap_or_default()
         };
-        let held = if spec.unit == "s" || !spec.options.choices.is_empty() {
+        let held = if !spec.options.choices.is_empty() || (spec.unit == "s" && time_can_be_held(d, face, handle.along))
+        {
             ", held"
         } else {
             ""
@@ -410,8 +437,7 @@ fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
             }
         })
         .collect();
-    let signed = matches!(face.draws, FaceDraw::Taps { signed: true, .. });
-    if lines.len() > 2 || signed {
+    if lines.len() > 2 {
         lines
             .into_iter()
             .max_by(|a, b| width(a).total_cmp(&width(b)))

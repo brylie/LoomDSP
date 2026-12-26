@@ -263,3 +263,37 @@ fn the_displays_say_where_each_copy_reads() {
     assert!(values[1..5].iter().all(|at| *at > 0.0), "{values:?}");
     assert_eq!(values[5..], [0.0; 2]);
 }
+
+/// In Through-zero the copy and the late dry sound add where they meet: at
+/// Mix 50% a steady tone is there at its full level, and it is quiet only
+/// beside the meeting, where the copy is half a cycle off (rule 3).
+#[test]
+fn through_zero_is_loud_where_the_copy_meets_the_dry_sound() {
+    let delay = 0.002;
+    let mut module = module(&[
+        (ModulatedDelay::MODE, 3.0),
+        (ModulatedDelay::DELAY, delay),
+        (ModulatedDelay::DEPTH, 1.0),
+        (ModulatedDelay::RATE, 0.5),
+        (ModulatedDelay::MIX, 0.5),
+        (ModulatedDelay::OUTPUT, 1.0),
+    ]);
+    // 1 kHz, a whole cycle every 48 frames: the copy is half a cycle off
+    // at 0.5 ms from the meeting.
+    let input = sine_wave(1_000.0, 96_000);
+    let full = 0.5 / 2.0_f64.sqrt();
+    let mut seen = Vec::new();
+    for block in input.chunks(48) {
+        let out = render(&mut module, block);
+        let mut shown = [0.0; 7];
+        module.displays(&mut shown);
+        let level = (out.iter().map(|&y| f64::from(y).powi(2)).sum::<f64>() / 48.0).sqrt();
+        let away = (shown[1] - face::place(delay)).abs();
+        seen.push((away, 20.0 * (level / full).max(1e-6).log10()));
+    }
+    let settled = &seen[100..];
+    let meeting = settled.iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+    let quietest = settled.iter().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+    assert!(meeting.1.abs() < 0.1, "at the meeting: {} dB", meeting.1);
+    assert!(quietest.1 < -30.0, "half a cycle off: {} dB", quietest.1);
+}

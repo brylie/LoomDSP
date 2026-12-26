@@ -642,11 +642,11 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[21], 1, "Chord");
     assert_eq!(faces[22], 1, "Chance");
     assert_eq!(faces[23], 1, "Chord Parts");
-    // Both faces are 5 rows, so the Simple Delay's readouts fit under its
-    // plot, and the Diffuser, the one signed face, has half the plot in each
-    // half. Each panel has its Quality list under the face (delay.md,
+    // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
+    // The Diffuser, the one signed face, has half the plot in each half, so
+    // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,
     // rule 11).
-    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (11, 11))] {
+    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (12, 12))] {
         let d = kudelma_modules::registry().get(id).expect(id);
         assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }

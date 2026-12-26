@@ -412,13 +412,43 @@ fn height(layout: &FaceLayout, level: f32) -> f32 {
     }
 }
 
+/// Where a sound at time 0 stands on a signed face: in a column of its own,
+/// before the axis, since a log axis has no 0 (module-faces.md, The taps
+/// face, The direct sound's column).
+pub const BEFORE_AXIS: f32 = -1.0;
+
+/// The x of `at`, from 0 at the axis start to 1 at its end, or of the
+/// direct sound's column for [`BEFORE_AXIS`] on a signed face.
+fn along(layout: &FaceLayout, at: f32) -> f32 {
+    if at < 0.0 && signed(layout) {
+        layout.well().x + TAPS.direct[0]
+    } else {
+        layout.at(at, 0.0).x
+    }
+}
+
+/// The point at `at` along the axis, at `level` of the face's height.
+fn spot(layout: &FaceLayout, at: f32, level: f32) -> Point {
+    Point::new(along(layout, at), layout.at(0.0, height(layout, level)).y)
+}
+
+/// The room a signed face keeps left of its plot, for the direct sound's
+/// column; none on another.
+pub(super) fn direct_room(layout: &FaceLayout) -> f32 {
+    if signed(layout) {
+        (layout.well().x + TAPS.direct[1] - layout.plot.x).clamp(0.0, layout.plot.width)
+    } else {
+        0.0
+    }
+}
+
 /// A handle's centre on a taps face: at its place on the axes, kept one
 /// handle radius inside the plot's part on its side of the axis, so it stays clear
 /// of the axis and its ticks and of the plot's top edge. The stems keep
 /// their true heights (module-faces.md, Every handle stays inside the
 /// plot).
 pub fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
-    let at = layout.at(place.x, height(layout, place.y));
+    let at = spot(layout, place.x, place.y);
     let radius = super::HANDLE_SIZE * 0.5;
     // On a signed face a handle on a negative stem stays below the axis, as
     // its stem does. A level of -0 is a level going down from none.
@@ -447,7 +477,7 @@ pub const BEAT_TICK: f32 = TAPS.beat_tick;
 pub fn beat_ticks(layout: &FaceLayout, beats: &[f32]) -> Vec<f32> {
     let mut drawn: Vec<f32> = Vec::new();
     for &at in beats {
-        let x = layout.at(at, 0.0).x;
+        let x = along(layout, at);
         if drawn.last().is_none_or(|last| x - last >= TAPS.beat_gap) {
             drawn.push(x);
         }
@@ -515,7 +545,7 @@ fn solid_stem(layout: &FaceLayout, stem: &EchoStem, top: Point, reach: f32, colo
 /// to [`MAX_STEMS`]. The rest merge into the falling line. The gaps are in
 /// world units, so the same stems merge at every zoom.
 pub fn drawn_stems(layout: &FaceLayout, stems: &[EchoStem]) -> Vec<bool> {
-    let xs: Vec<f32> = stems.iter().map(|stem| layout.at(stem.at, 0.0).x).collect();
+    let xs: Vec<f32> = stems.iter().map(|stem| along(layout, stem.at)).collect();
     let mut count = 0;
     (0..stems.len())
         .map(|i| {
@@ -549,7 +579,7 @@ pub(crate) fn build(
     let shapes = &mut *out.shapes;
     if full {
         if let Some(sweep) = picture.sweep {
-            let [from, to] = sweep.band.map(|at| layout.at(at, 0.0).x);
+            let [from, to] = sweep.band.map(|at| along(layout, at));
             shapes.push(Shape::new(
                 Rect::new(Point::new(from, plot.y), Size::new(to - from, axis - plot.y)),
                 0.0,
@@ -606,9 +636,9 @@ pub(crate) fn build(
             .map(|i| i == 0 || i == picture.first_echo)
             .collect()
     };
-    let xs: Vec<f32> = picture.stems.iter().map(|stem| layout.at(stem.at, 0.0).x).collect();
+    let xs: Vec<f32> = picture.stems.iter().map(|stem| along(layout, stem.at)).collect();
     for (i, stem) in picture.stems.iter().enumerate().filter(|(i, _)| drawn[*i]) {
-        let top = layout.at(stem.at, height(layout, stem.level));
+        let top = spot(layout, stem.at, stem.level);
         // A copy off its even place keeps a tick there, below the axis with
         // the other time marks; a merged one has no place to be off.
         if let EchoKind::Adrift(share) = stem.kind
@@ -638,7 +668,7 @@ pub(crate) fn build(
     } else if full {
         for i in crowd(layout, &picture.stems, &drawn) {
             let stem = &picture.stems[i];
-            let top = layout.at(stem.at, height(layout, stem.level));
+            let top = spot(layout, stem.at, stem.level);
             out.shapes
                 .push(upright(top.x, axis, top.y, TAPS.crowd_width, colour(stem)));
         }
@@ -742,7 +772,7 @@ pub(crate) fn handle_mark(
 fn crowd(layout: &FaceLayout, stems: &[EchoStem], drawn: &[bool]) -> Vec<usize> {
     let mut kept: Vec<usize> = Vec::new();
     for i in (0..stems.len()).filter(|&i| !drawn[i]) {
-        let x = |i: usize| layout.at(stems[i].at, 0.0).x;
+        let x = |i: usize| along(layout, stems[i].at);
         match kept.last().copied() {
             Some(last) if x(i) - x(last) <= TAPS.crowd_width => {
                 if stems[i].level.abs() > stems[last].level.abs() {
@@ -799,7 +829,9 @@ fn damping_place(layout: &FaceLayout, picture: &EchoPicture) -> Option<Point> {
     let [grey, end] = grey_end(layout, tail)?;
     let size = crate::tile_text::LABEL_SIZE;
     let high = size * super::LINE_HEIGHT;
-    let middle = axis_y(layout) - LINE.tick - high * 0.5;
+    // Clear of the line it stands on, so the tails of its letters do not
+    // cross it.
+    let middle = axis_y(layout) - LINE.tick - TAPS.name_lift - high * 0.5;
     let (points, _) = tail_path(layout, tail);
     // The word's top right corner is under the line there, by its room.
     let clear = |x: f32| tail_y(&points, x).is_some_and(|y| y + NAME_ROOM <= middle - high * 0.5);
@@ -810,7 +842,7 @@ fn damping_place(layout: &FaceLayout, picture: &EchoPicture) -> Option<Point> {
     };
     let right = (grey as i32..=far as i32).rev().map(|x| x as f32).find(|&x| clear(x))?;
     let left = right - crate::scene::text_width(picture.names?.damping, size) - NAME_ROOM;
-    let stems = picture.stems.iter().map(|stem| layout.at(stem.at, 0.0).x);
+    let stems = picture.stems.iter().map(|stem| along(layout, stem.at));
     let start = points.first()?.x;
     stems
         .chain([start])
@@ -864,7 +896,7 @@ fn part_names(layout: &FaceLayout, picture: &EchoPicture) -> Vec<(&'static str, 
     // The tops of the stems that stand under a name from `from` to `to`.
     let clear = |from: f32, to: f32| {
         let stems = picture.stems.iter().all(|stem| {
-            let top = layout.at(stem.at, height(layout, stem.level));
+            let top = spot(layout, stem.at, stem.level);
             top.x + TAPS.stem_head * 0.5 <= from
                 || top.x - TAPS.stem_head * 0.5 >= to
                 || top.y - TAPS.stem_head * 0.5 >= bottom
@@ -950,7 +982,8 @@ pub enum Side {
 }
 
 /// The labels under the axis, in world units, each with its text and its
-/// side: the two end labels, always, and each decade label whose box lies
+/// side: the two end labels, but for the first where a narrow signed face has
+/// no room for both, and each decade label whose box lies
 /// at least [`FaceTaps::label_room`] from the end labels' and from every
 /// decade label already kept, left to right (module-faces.md, Decade
 /// ticks).
@@ -963,17 +996,19 @@ pub fn labels<'a>(layout: &FaceLayout, picture: &'a EchoPicture) -> Vec<(&'a str
         [left, left + width(&picture.ends[0])],
         [right - width(&picture.ends[1]), right],
     ];
-    let mut labels = vec![
-        (picture.ends[0].as_str(), Point::new(left, y), Side::Start),
-        (picture.ends[1].as_str(), Point::new(right, y), Side::End),
-    ];
+    let mut labels = Vec::new();
+    // The direct sound's column can leave a narrow face no room for both.
+    if !signed(layout) || kept[0][1] + TAPS.label_room <= kept[1][0] {
+        labels.push((picture.ends[0].as_str(), Point::new(left, y), Side::Start));
+    }
+    labels.push((picture.ends[1].as_str(), Point::new(right, y), Side::End));
     if let Some(floor) = &picture.floor {
         // Just above the axis, at the plot's left, where the tail ends;
         // left out where a tap stands under it, so no stem cuts its words.
         let above = plot_bottom(layout) - LINE.tick - size * super::LINE_HEIGHT * 0.5;
         let (from, to) = (left + LINE.tick, left + LINE.tick + width(floor));
         let clear = picture.stems.iter().all(|stem| {
-            let x = layout.at(stem.at, 0.0).x;
+            let x = along(layout, stem.at);
             stem.level <= 0.0 || x + TAPS.label_room < from || x - TAPS.label_room > to
         });
         if clear {
@@ -997,35 +1032,31 @@ pub fn labels<'a>(layout: &FaceLayout, picture: &'a EchoPicture) -> Vec<(&'a str
     labels
 }
 
-/// The name of the sound at time 0, to the right of its stem's tip, on its
-/// side of the axis. Left out where another stem, or a sweep's band, comes
-/// under it, so nothing cuts its words; and with no stem at 0.
+/// The name of the sound at time 0. On a signed face it is in the row of
+/// the axis's labels, under its column. On another it is to the right of its
+/// stem's tip, left out where another stem, or a sweep's band, comes under
+/// it, so nothing cuts its words; and with no stem at 0.
 fn direct_label<'a>(layout: &FaceLayout, picture: &'a EchoPicture) -> Option<(&'a str, Point, Side)> {
     let name = picture.direct?;
+    if signed(layout) {
+        let y = plot_bottom(layout) + LINE.tick + crate::tile_text::LABEL_SIZE * super::LINE_HEIGHT * 0.5;
+        return Some((name, Point::new(along(layout, BEFORE_AXIS), y), Side::Centre));
+    }
     let (stem, others) = picture.stems.split_first().filter(|(stem, _)| stem.at <= 0.0)?;
     let size = crate::tile_text::LABEL_SIZE;
     let from = layout.at(0.0, 0.0).x + super::HANDLE_SIZE * 0.5 + LINE.tick;
     let end = from + crate::scene::text_width(name, size) + LINE.tick;
-    let below = stem.level < 0.0;
-    let first = others
-        .iter()
-        .filter(|other| (other.level < 0.0) == below)
-        .map(|other| other.at);
+    let first = others.iter().map(|other| other.at);
     let band = picture.sweep.map(|sweep| sweep.band[0]);
     if first
         .chain(band)
-        .any(|at| layout.at(at, 0.0).x - TAPS.stem_head * 0.5 < end)
+        .any(|at| along(layout, at) - TAPS.stem_head * 0.5 < end)
     {
         return None;
     }
     let half = size * super::LINE_HEIGHT * 0.5;
     let tip = layout.at(0.0, height(layout, stem.level)).y;
-    let (top, bottom) = if below {
-        (axis_y(layout) + LINE.tick + half, plot_bottom(layout) - half)
-    } else {
-        (layout.plot.y + half, axis_y(layout) - half)
-    };
-    let y = tip.min(bottom).max(top);
+    let y = tip.min(axis_y(layout) - half).max(layout.plot.y + half);
     Some((name, Point::new(from, y), Side::Start))
 }
 

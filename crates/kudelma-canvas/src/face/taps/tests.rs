@@ -228,12 +228,12 @@ fn a_band_lies_under_the_stem_from_its_anchor_to_the_time_used() {
 }
 
 /// The All-Pass's picture at a gain of 0.5 and 10 ms on 0.1 ms to 200 ms:
-/// -0.5 at time 0, at the axis start, then 0.75 at 10 ms, which holds the
+/// -0.5 at time 0, before the axis, then 0.75 at 10 ms, which holds the
 /// handle, and each later echo at half the one before.
 fn all_pass() -> EchoPicture {
     let axis = [0.0001, 0.2];
     let mut stems = vec![EchoStem {
-        at: 0.0,
+        at: BEFORE_AXIS,
         level: -0.5,
         faded: false,
         kind: EchoKind::Plain,
@@ -254,8 +254,8 @@ fn all_pass() -> EchoPicture {
     }
 }
 
-/// At the Reduced step the All-Pass keeps its stem at 0, hollow at the
-/// axis start, which shows the sign, and its first echo, solid above the
+/// At the Reduced step the All-Pass keeps its stem at 0, hollow in its
+/// own column, which shows the sign, and its first echo, solid above the
 /// axis at 10 ms, which says its time; no later echo, and no handle
 /// (module-faces.md, The taps face, Drawing).
 #[test]
@@ -274,8 +274,9 @@ fn a_reduced_all_pass_keeps_its_stem_at_0_and_its_first_echo() {
     let hollow: Vec<_> = shapes.iter().filter(|s| s.border() == audio).collect();
     assert_eq!(hollow.len(), 1, "the stem at 0");
     let [left, top, width, _] = hollow[0].rect();
-    let start = layout.at(0.0, 0.0).x;
-    assert!((left + width * 0.5 - start).abs() < 0.01, "at the axis start");
+    let column = layout.well().x + TAPS.direct[0];
+    assert!((left + width * 0.5 - column).abs() < 0.01, "in its column");
+    assert!(column + width < layout.plot.x, "before the axis");
     assert!((top - axis).abs() < 0.01, "hanging from the axis");
     let solid: Vec<_> = shapes.iter().filter(|s| s.fill() == audio).collect();
     assert_eq!(solid.len(), 2, "the first echo and its dot, and no later one");
@@ -978,48 +979,6 @@ fn a_reverbs_names_show_only_where_they_fit() {
     );
 }
 
-/// A face with its axis in the middle has one row of readouts: the picked
-/// handle's, and its first's at rest. One with its axis at the foot shows
-/// both (module-faces.md, The taps face, Readouts).
-#[test]
-fn a_face_with_its_axis_in_the_middle_shows_one_readout() {
-    let handle = |label: &str| crate::HandleView {
-        axes: vec![crate::AxisView {
-            label: label.to_string(),
-            param: label.to_lowercase(),
-            twin: 0,
-            second: false,
-            widest: "\u{2212}95%".to_string(),
-        }],
-        upright: false,
-        alternate: None,
-    };
-    let place = HandlePlace {
-        x: 0.5,
-        y: 0.5,
-        shown: true,
-        lifted: None,
-    };
-    let value = crate::FaceValue {
-        handles: vec![place; 2],
-        readouts: vec![
-            ("Time".to_string(), "10.0 ms".to_string()),
-            ("Feedback".to_string(), "+50%".to_string()),
-        ],
-        ..crate::FaceValue::default()
-    };
-    let shown = |signed: bool, picked: Option<usize>| {
-        let view = FaceView {
-            handles: vec![handle("Time"), handle("Feedback")],
-            ..view_of(signed)
-        };
-        crate::face::readouts(&view, &value, picked, 1)
-    };
-    assert_eq!(shown(true, None), [[0]], "Time at rest");
-    assert_eq!(shown(true, Some(1)), [[1]], "Feedback while it is picked");
-    assert_eq!(shown(false, Some(1)), [[0, 1]]);
-}
-
 /// A tail that runs past the axis has an arrow at its handle, and
 /// "Damping" and its line stop before the arrow.
 #[test]
@@ -1042,4 +1001,55 @@ fn damping_stops_before_the_arrow_past_the_end() {
     assert!(word.x <= arrow, "{} meets the arrow at {arrow}", word.x);
     let line = box_of(&damping_line(&layout, &picture, &DARK).expect("its line"));
     assert!(line.x + line.width <= arrow);
+}
+
+/// "Direct" stands under its column in the row of the axis's labels, at
+/// every feedback, also with no stem at 0, and clear of the axis's first
+/// label (module-faces.md, The taps face, The direct sound's column).
+#[test]
+fn direct_is_named_under_its_column() {
+    let layout = FaceLayout::new(
+        Rect::new(Point::new(0.0, 0.0), Size::new(240.0, 120.0)),
+        &FaceView {
+            width: 12,
+            height: 6,
+            ..view_of(true)
+        },
+    );
+    let mut picture = EchoPicture {
+        direct: Some("Direct"),
+        ..all_pass()
+    };
+    for silent in [false, true] {
+        if silent {
+            picture.stems.remove(0);
+        }
+        let labels = labels(&layout, &picture);
+        let named = |text: &str| labels.iter().find(|label| label.0 == text).unwrap().1;
+        let (direct, start) = (named("Direct"), named("0.1 ms"));
+        assert_eq!(direct.y, start.y, "one row");
+        let half = crate::scene::text_width("Direct", crate::tile_text::LABEL_SIZE) * 0.5;
+        assert!(direct.x + half < start.x, "clear of the first label");
+        assert!(direct.x - half > layout.well().x, "inside the well");
+    }
+}
+
+/// On a narrow face the direct sound's column leaves no room for both end
+/// labels, so the first is left out and nothing runs into the last.
+#[test]
+fn a_narrow_signed_face_leaves_out_its_first_end_label() {
+    let layout = FaceLayout::new(
+        Rect::new(Point::new(0.0, 0.0), Size::new(160.0, 120.0)),
+        &FaceView {
+            width: 8,
+            height: 6,
+            ..view_of(true)
+        },
+    );
+    let picture = EchoPicture {
+        direct: Some("Direct"),
+        ..all_pass()
+    };
+    let texts: Vec<&str> = labels(&layout, &picture).iter().map(|label| label.0).collect();
+    assert_eq!(texts, ["200 ms", "Direct"]);
 }

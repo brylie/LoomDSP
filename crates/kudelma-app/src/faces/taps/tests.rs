@@ -82,12 +82,18 @@ fn the_all_pass_face_shows_its_impulse_response() {
     let decades: Vec<&str> = picture.decades.iter().map(|d| d.label.as_str()).collect();
     assert_eq!(decades, ["1 ms", "10 ms", "100 ms"]);
     assert_eq!(picture.stems.len(), 11, "the stem at 0 and 10 echoes");
-    assert_eq!((picture.stems[0].at, picture.stems[0].level), (0.0, -0.5));
+    assert_eq!(
+        (picture.stems[0].at, picture.stems[0].level),
+        (kudelma_canvas::BEFORE_AXIS, -0.5)
+    );
     let holding: Vec<bool> = picture.stems.iter().map(|stem| stem.holds_handle).collect();
     assert_eq!(holding.iter().filter(|h| **h).count(), 2);
     assert!(holding[0], "the direct sound holds the Feedback handle");
     assert!(holding[1], "the first echo holds the Time handle");
-    assert_eq!((value.handles[1].x, value.handles[1].y), (0.0, -0.5));
+    assert_eq!(
+        (value.handles[1].x, value.handles[1].y),
+        (kudelma_canvas::BEFORE_AXIS, -0.5)
+    );
     assert_eq!(value.falls, [false, true], "Feedback goes down as it rises");
     assert_eq!(picture.first_echo, 1, "the first stem after the one at 0");
     assert!((value.handles[0].x - picture.stems[1].at).abs() < 1e-6);
@@ -1463,12 +1469,26 @@ fn the_reverbs_hover_text_names_its_parts() {
     assert_eq!(hover(delay), None);
 }
 
-/// The Diffuser's axis is in the middle, so its readouts take one row on
-/// its own panel (module-faces.md, The taps face, Readouts).
+/// The Diffuser shows both its values in one row, and its direct sound has
+/// a column of its own: at the shortest time, the bar on it is inside the
+/// well and clear of the Time handle (delay.md, the Diffuser).
 #[test]
-fn the_diffusers_readouts_take_one_row() {
-    let d = &time::ALLPASS;
-    let (_, face) = d.face().unwrap();
-    let layout = crate::faces::own_layout(d, face, &d.default_params()).expect("its panel has the face");
-    assert_eq!(layout.readout_rows, 1);
+fn the_diffusers_direct_sound_has_its_own_column() {
+    let (mut controller, id) = one(&time::ALLPASS);
+    controller
+        .set_param(id, param_index!(time::ALLPASS, "time"), 0.0)
+        .unwrap();
+    let node = controller.graph().node(id).unwrap();
+    let (_, face) = node.descriptor.face().unwrap();
+    let layout = crate::faces::own_layout(node.descriptor, face, &node.params).expect("its panel has the face");
+    assert_eq!(layout.readout_rows, 1, "one row holds both");
+    let value = crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false);
+    assert_eq!(value.readouts.len(), 2);
+    let [time, feedback] = [0, 1].map(|handle| layout.handle_centre(value.handles[handle]).x);
+    let half = kudelma_style::DARK.faces.handle.bar[0] * 0.5;
+    assert!(
+        feedback - half > kudelma_style::DARK.faces.well.inset,
+        "inside the well"
+    );
+    assert!(feedback + half < time - half, "clear of the Time handle");
 }

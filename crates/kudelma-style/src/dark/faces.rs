@@ -112,6 +112,8 @@ pub(crate) const FACES: Faces = Faces {
         hollow_width: 8.0,
         hollow_edge: 1.5,
         fall_width: 1.5,
+        direct: [24.0, 56.0],
+        name_lift: 4.0,
         cap: 8.0,
         ring: 2.0,
     },

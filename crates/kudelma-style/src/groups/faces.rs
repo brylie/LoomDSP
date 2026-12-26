@@ -376,6 +376,12 @@ crate::group! {
         hollow_edge: Stroke,
         /// The falling line's width, through the tops of merged stems.
         fall_width: Stroke,
+        /// The direct sound's column on a face with its axis in the
+        /// middle, from the well's edge: its centre, then where the time
+        /// axis starts.
+        direct: [Size; 2],
+        /// How far the word "Damping" is lifted off the line it stands on.
+        name_lift: Size,
         /// The falling line's cap: a short upright mark at its end, this
         /// tall.
         cap: Size,
