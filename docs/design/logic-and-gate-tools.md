@@ -141,7 +141,7 @@ Repeats a gate while it is high, or splits one gate into a quick run, a ratchet.
   - The time between gates is taken at the rising edge and holds for that run.
   - The first gate, with nothing measured yet, uses `time`.
   - In Burst the run has `count` repeats. In While high it stops when the gate falls, so a short gate plays only the repeats that fall inside it.
-  - When the gates speed up, the new gate cuts the run short, with no `end`. When they slow down, a gap is left.
+  - When the gates speed up, the new gate replaces a Burst run that is not finished, with no `end`. In While high the fall before it has already stopped the run, with its `end`. When the gates slow down, a gap is left.
   - The floor of two frames holds here too, so with very fast gates fewer than `count` repeats play. *Why:* the gate has to fall between repeats, or nothing after it sees them.
 - **`count` is read at each due repeat.** Lowered to or below the repeats already fired, the burst ends at its next due time with `end` and no repeat.
 - **While high:** repeats go on while the input is high, and stop at its fall. `end` fires once per run, on the frame of the fall, and only if a repeat fired since the rise. A run that `reset` stopped has no repeat left to end, so its fall fires nothing.

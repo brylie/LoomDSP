@@ -240,6 +240,9 @@ pub enum WidgetViewKind {
         /// control is at another place (panels.md, Choices held back).
         /// The control's position still counts every option.
         held: &'static [u32],
+        /// An icon for each option, drawn before its word, or empty for a
+        /// list of words alone (panel-widgets.md, Select list).
+        icons: Vec<kudelma_style::Icon>,
         /// Set for an app list: a select list whose choices and current
         /// choice the app gives, bound to no parameter (panel-widgets.md,
         /// App list). `None` for a select list of a parameter.
@@ -739,6 +742,10 @@ pub struct ModuleView {
     /// family's, or `sub_patch`. `None` for a tile with no family, such as
     /// an empty slot or an unknown module (visual-system.md, Family icons).
     pub icon: Option<&'static str>,
+    /// The drawing its header shows in place of [`icon`](Self::icon)'s, for a
+    /// module whose icon follows a choice: the icon of the choice that is
+    /// set (ADR-0110).
+    pub choice_icon: Option<kudelma_style::Icon>,
     /// Top-left corner in world coordinates.
     pub position: Point,
     /// Optional tile dimensions in grid units for growable panels.

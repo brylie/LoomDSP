@@ -44,6 +44,8 @@ pub(crate) struct RingInputs {
     pub cabled: bool,
     /// Phase Ratio's cycle of the input, counted from 1.
     pub turn: Option<f32>,
+    /// Phase Split's parts, with modulation counted.
+    pub parts: Option<f32>,
     /// Coupled Phases' phases.
     pub runners: [Option<f32>; RUNNERS],
     /// When each of them last started a cycle, and which show it.
@@ -112,6 +114,10 @@ pub(crate) fn inputs_now(
         RingForm::Ratio { turn, .. } => read(turn),
         _ => None,
     };
+    let parts = match *form {
+        RingForm::Split { parts_now, .. } => read(parts_now),
+        _ => None,
+    };
     let (runners, together) = match *form {
         RingForm::Runners { outputs, together, .. } => (outputs.map(own), read(together)),
         _ => Default::default(),
@@ -124,6 +130,7 @@ pub(crate) fn inputs_now(
         from_bar,
         cabled,
         turn,
+        parts,
         runners,
         fired: readings.fired_runners.get(&(id.0, widget)).copied().unwrap_or_default(),
         together,
@@ -390,6 +397,19 @@ fn shift_handles(node: &Node, input: Option<f32>) -> Vec<HandlePlace> {
         .unwrap_or_default()
 }
 
+/// The part of Phase Split that plays, from 0, and of how many: by the
+/// module's own function, at the count it plays, which modulation can move
+/// from the set one.
+fn part_now(part: kudelma_core::PartOf, node: &Node, now: &RingInputs) -> Option<(usize, usize)> {
+    let (phase, _) = now.input?;
+    let mut params = node.params.clone();
+    if let Some(parts) = now.parts {
+        params[param!(phase::SPLIT, "parts").index()] = parts;
+    }
+    let (parts, part) = part(&params, wrap(phase));
+    Some((part, parts))
+}
+
 /// What a ring shows live, and its handles' places, from what it reads.
 pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive, Vec<HandlePlace>) {
     let input = now.input.map(|(v, _)| wrap(v));
@@ -407,7 +427,7 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
         RingForm::Split { part, .. } => {
             // The hand and the part that plays come from one reading.
             live.outer = input;
-            live.part = input.map(|phase| part(&node.params, phase).1);
+            live.part = part_now(part, node, now);
         }
         RingForm::Runners { .. } => {
             live.runners = now.runners.map(|phase| phase.map(wrap));
@@ -442,13 +462,18 @@ pub(crate) fn live(form: &RingForm, node: &Node, now: &RingInputs) -> (RingLive,
 }
 
 /// Which cycle of the input Phase Ratio is in, of those before both phases
-/// are at 0 together again: "1 of 2". `None` when that is every cycle,
-/// and for a reading from before a smaller Divide.
+/// are at 0 together again: "1 of 2". Past the cycles its settings give, as
+/// when modulation raises Divide, "turn 3" alone. `None` when both meet
+/// every cycle.
 fn turn(node: &Node, now: &RingInputs) -> Option<String> {
     let (multiply, divide) = scale_ratio(node)?;
     let turns = divide / gcd(multiply, divide);
     let turn = now.turn?.round() as u64;
-    (turns > 1 && (1..=turns).contains(&turn)).then(|| format!("{turn} of {turns}"))
+    match turn {
+        0 => None,
+        _ if turn > turns => Some(format!("turn {turn}")),
+        _ => (turns > 1).then(|| format!("{turn} of {turns}")),
+    }
 }
 
 /// How many of Coupled Phases' phases fire together: "Fire together", "3 fire
@@ -511,7 +536,9 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
             .unwrap_or_default(),
         RingForm::Two { .. } | RingForm::Ratio { .. } => {
             // The turn the ring shows as "2 of 3", with its noun.
-            let turn = turn(node, now).map_or(String::new(), |turn| format!(", turn {turn}"));
+            let turn = turn(node, now).map_or(String::new(), |turn| {
+                format!(", turn {}", turn.trim_start_matches("turn "))
+            });
             let mut words = match (input(now), now.output) {
                 (Some(input), Some(out)) => vec![format!("{input}, output {}{turn}.", said_phase(wrap(out)))],
                 _ => Vec::new(),
@@ -519,13 +546,19 @@ pub(crate) fn live_words(form: &RingForm, node: &Node, now: &RingInputs) -> Vec<
             words.extend(meeting(node, now.from_bar));
             words
         }
-        RingForm::Split { part, .. } => {
-            let playing = now.input.map(|(v, _)| part(&node.params, wrap(v)).1 + 1);
-            input(now)
-                .zip(playing)
-                .map(|(input, part)| vec![format!("{input}, part {part} plays.")])
-                .unwrap_or_default()
-        }
+        RingForm::Split { part, .. } => input(now)
+            .zip(part_now(part, node, now))
+            .map(|(input, (playing, parts))| {
+                // Modulated away from the set count, which the still
+                // words say, the count that plays is said too.
+                let of = if parts == part(&node.params, 0.0).0 {
+                    String::new()
+                } else {
+                    format!(" of {parts}")
+                };
+                vec![format!("{input}, part {}{of} plays.", playing + 1)]
+            })
+            .unwrap_or_default(),
         RingForm::Runners { .. } => {
             let words = step_words(now.together, false);
             // "4 runners fire together." is a sentence, so it has no comma.
@@ -716,6 +749,9 @@ impl RingSteps {
         let phase_runs = now_inputs.running;
         let held = self.rings.entry(key).or_insert_with(|| Held {
             shown: now_inputs.clone(),
+            // A start that still shows as motion becomes reduced is new to
+            // the first step, and one from longer ago is not.
+            taken: now.checked_sub(FIRED_FOR),
             ..Held::default()
         });
         // The ring's own phase: its input's, or the one ring's. A phase that

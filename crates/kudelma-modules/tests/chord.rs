@@ -1,4 +1,5 @@
-//! Chord acceptance checks (#679). Spec: `docs/design/p2-modules.md`, Chord.
+//! Chord Sequencer acceptance checks with voice leading off (#679). Spec:
+//! `docs/design/p2-modules.md`, Chord Sequencer.
 //! Every test with `check_block_sizes` runs at block sizes 1, 77, and 512.
 //! Most run at 1 kHz in Clock mode, with a clock pulse on chosen frames, so a
 //! step is entered on a known frame.
@@ -11,7 +12,7 @@ use kudelma_core::{
     data_index, display, input, output, param,
 };
 use kudelma_core::{EngineConfig, EngineParts, ModuleId, OutputSafety, Step, TimeSignature};
-use kudelma_modules::note::CHORD;
+use kudelma_modules::note::CHORD_SEQUENCER;
 use kudelma_modules::pitch::SCALE;
 use kudelma_modules::{io, math, midi, note, phase, pitch, voice};
 use kudelma_test::{Harness, Render, Signal};
@@ -83,22 +84,29 @@ fn pulses(at: &[usize]) -> Signal {
     Signal::from_fn(move |f| if at.contains(&f) { 1.0 } else { 0.0 })
 }
 
+/// A Chord Sequencer with voice leading off: every chord plays its own
+/// inversion or the module's, as the tests in this file expect. Voice
+/// leading has its own tests (`chord_leading.rs`).
+fn old_rules() -> Harness {
+    Harness::new(&CHORD_SEQUENCER).param(param!(CHORD_SEQUENCER, "voice_leading"), 0.0)
+}
+
 /// Chord at 1 kHz in Clock mode over `entries`, clocked on `clocks`, with
 /// `gate` held high.
 fn clocked(entries: &[(usize, ChordEntry)], clocks: &[usize]) -> Harness {
-    Harness::new(&CHORD)
+    old_rules()
         .sample_rate(1_000.0)
         .frames(FRAMES)
-        .data(data!(CHORD, "chords"), lane(entries))
-        .param(param!(CHORD, "read"), 1.0)
-        .input(input!(CHORD, "clock"), pulses(clocks))
-        .input(input!(CHORD, "gate"), Signal::constant(1.0))
+        .data(data!(CHORD_SEQUENCER, "chords"), lane(entries))
+        .param(param!(CHORD_SEQUENCER, "read"), 1.0)
+        .input(input!(CHORD_SEQUENCER, "clock"), pulses(clocks))
+        .input(input!(CHORD_SEQUENCER, "gate"), Signal::constant(1.0))
 }
 
 /// The output voices whose gate is high at `frame`.
 fn high(render: &Render, voices: usize, frame: usize) -> Vec<usize> {
     (0..voices)
-        .filter(|&v| render.voice_output(output!(CHORD, "gate"), v, 0)[frame] > 0.5)
+        .filter(|&v| render.voice_output(output!(CHORD_SEQUENCER, "gate"), v, 0)[frame] > 0.5)
         .collect()
 }
 
@@ -106,7 +114,7 @@ fn high(render: &Render, voices: usize, frame: usize) -> Vec<usize> {
 fn sounding(render: &Render, voices: usize, frame: usize) -> Vec<f32> {
     let mut pitches: Vec<f32> = high(render, voices, frame)
         .into_iter()
-        .map(|v| render.voice_output(output!(CHORD, "pitch"), v, 0)[frame])
+        .map(|v| render.voice_output(output!(CHORD_SEQUENCER, "pitch"), v, 0)[frame])
         .collect();
     pitches.sort_by(|a, b| b.total_cmp(a));
     pitches
@@ -116,7 +124,7 @@ fn sounding(render: &Render, voices: usize, frame: usize) -> Vec<f32> {
 fn voice_of(render: &Render, voices: usize, pitch: f32, frame: usize) -> Option<usize> {
     high(render, voices, frame)
         .into_iter()
-        .find(|&v| render.voice_output(output!(CHORD, "pitch"), v, 0)[frame] == pitch)
+        .find(|&v| render.voice_output(output!(CHORD_SEQUENCER, "pitch"), v, 0)[frame] == pitch)
 }
 
 /// How many times an output gate rises over frames `from..to`, counting a
@@ -124,7 +132,7 @@ fn voice_of(render: &Render, voices: usize, pitch: f32, frame: usize) -> Option<
 fn rises(render: &Render, voices: usize, from: usize, to: usize) -> usize {
     (0..voices)
         .map(|v| {
-            let gate = render.voice_output(output!(CHORD, "gate"), v, 0);
+            let gate = render.voice_output(output!(CHORD_SEQUENCER, "gate"), v, 0);
             (from.max(1)..to)
                 .filter(|&f| gate[f] > 0.5 && gate[f - 1] <= 0.5)
                 .count()
@@ -136,7 +144,7 @@ fn rises(render: &Render, voices: usize, from: usize, to: usize) -> usize {
 fn falls(render: &Render, voices: usize, from: usize, to: usize) -> usize {
     (0..voices)
         .map(|v| {
-            let gate = render.voice_output(output!(CHORD, "gate"), v, 0);
+            let gate = render.voice_output(output!(CHORD_SEQUENCER, "gate"), v, 0);
             (from.max(1)..to)
                 .filter(|&f| gate[f] <= 0.5 && gate[f - 1] > 0.5)
                 .count()
@@ -160,15 +168,15 @@ fn shared_pitches_keep_their_voices() {
     for pitch in [p(4, 1), p(0, 1)] {
         let voice = voice_of(&render, VOICES, pitch, 400).unwrap();
         assert_eq!(voice_of(&render, VOICES, pitch, 600), Some(voice));
-        let gate = render.voice_output(output!(CHORD, "gate"), voice, 0);
+        let gate = render.voice_output(output!(CHORD_SEQUENCER, "gate"), voice, 0);
         assert!(gate[10..FRAMES].iter().all(|&g| g == 1.0), "{pitch} stays held");
     }
     let g4 = voice_of(&render, VOICES, p(7, 0), 400).unwrap();
-    assert_eq!(render.voice_output(output!(CHORD, "gate"), g4, 0)[500], 0.0);
+    assert_eq!(render.voice_output(output!(CHORD_SEQUENCER, "gate"), g4, 0)[500], 0.0);
     let a4 = voice_of(&render, VOICES, p(9, 0), 600).unwrap();
     assert_ne!(a4, g4);
     assert!(
-        render.voice_output(output!(CHORD, "gate"), a4, 0)[..500]
+        render.voice_output(output!(CHORD_SEQUENCER, "gate"), a4, 0)[..500]
             .iter()
             .all(|&g| g == 0.0)
     );
@@ -185,11 +193,11 @@ fn only_a_change_sends_events() {
         shape: ChordShape::Unknown(0),
         ..named("C", "major").chord().unwrap()
     });
-    let render = Harness::new(&CHORD)
+    let render = old_rules()
         .sample_rate(1_000.0)
         .frames(FRAMES)
         .data(
-            data!(CHORD, "chords"),
+            data!(CHORD_SEQUENCER, "chords"),
             SlotData::Pattern(Arc::new(
                 Pattern::new(
                     vec![Lane::Chords(
@@ -211,10 +219,10 @@ fn only_a_change_sends_events() {
                 .0,
             )),
         )
-        .param(param!(CHORD, "read"), 1.0)
-        .param(param!(CHORD, "steps"), 8.0)
-        .input(input!(CHORD, "clock"), pulses(&[10, 100, 200, 300, 400, 500]))
-        .input(input!(CHORD, "gate"), Signal::constant(1.0))
+        .param(param!(CHORD_SEQUENCER, "read"), 1.0)
+        .param(param!(CHORD_SEQUENCER, "steps"), 8.0)
+        .input(input!(CHORD_SEQUENCER, "clock"), pulses(&[10, 100, 200, 300, 400, 500]))
+        .input(input!(CHORD_SEQUENCER, "gate"), Signal::constant(1.0))
         .check_block_sizes();
     assert_eq!(sounding(&render, VOICES, 50), [p(7, 0), p(4, 0), p(0, 0)]);
     assert_eq!(rises(&render, VOICES, 11, 400), 0);
@@ -238,8 +246,8 @@ fn an_empty_step_plays_the_entry_before_it() {
     // Select mode: step 0 wraps round to step 3's G; step 2 plays step 1's F.
     let select = |value: f32| {
         let render = clocked(&entries, &[])
-            .param(param!(CHORD, "read"), 2.0)
-            .input(input!(CHORD, "select"), Signal::constant(value))
+            .param(param!(CHORD_SEQUENCER, "read"), 2.0)
+            .input(input!(CHORD_SEQUENCER, "select"), Signal::constant(value))
             .check_block_sizes();
         sounding(&render, VOICES, 100)
     };
@@ -248,17 +256,17 @@ fn an_empty_step_plays_the_entry_before_it() {
     // After `reset` in Phase mode on a cable: step 0, which wraps to G.
     let phase = Signal::from_fn(|f| (f as f32 / 1_000.0 + 0.55).fract());
     let render = clocked(&entries, &[])
-        .param(param!(CHORD, "division"), 4.0)
-        .input(input!(CHORD, "phase"), phase)
-        .input(input!(CHORD, "reset"), pulses(&[300]))
+        .param(param!(CHORD_SEQUENCER, "division"), 4.0)
+        .input(input!(CHORD_SEQUENCER, "phase"), phase)
+        .input(input!(CHORD_SEQUENCER, "reset"), pulses(&[300]))
         .check_block_sizes();
     assert_eq!(sounding(&render, VOICES, 100), f, "phase 0.65 is step 2");
     assert_eq!(sounding(&render, VOICES, 350), g, "the reset makes step 0");
     // A backward phase from step 2 into step 1 and on into step 0.
     let backward = Signal::from_fn(|f| 0.74 - f as f32 / 1_000.0);
     let render = clocked(&entries, &[])
-        .param(param!(CHORD, "division"), 4.0)
-        .input(input!(CHORD, "phase"), backward)
+        .param(param!(CHORD_SEQUENCER, "division"), 4.0)
+        .input(input!(CHORD_SEQUENCER, "phase"), backward)
         .check_block_sizes();
     assert_eq!(sounding(&render, VOICES, 10), f);
     assert_eq!(sounding(&render, VOICES, 600), g, "step 0 wraps round to step 3");
@@ -288,9 +296,9 @@ fn every_cell_plays_what_its_words_name() {
     let played = |entries: &[(usize, ChordEntry)], step: usize| {
         let select = (step as f32 + 0.5) / steps as f32;
         let render = clocked(entries, &[])
-            .param(param!(CHORD, "read"), 2.0)
-            .param(param!(CHORD, "steps"), steps as f32)
-            .input(input!(CHORD, "select"), Signal::constant(select))
+            .param(param!(CHORD_SEQUENCER, "read"), 2.0)
+            .param(param!(CHORD_SEQUENCER, "steps"), steps as f32)
+            .input(input!(CHORD_SEQUENCER, "select"), Signal::constant(select))
             .check_block_sizes();
         sounding(&render, VOICES, 100)
     };
@@ -306,8 +314,8 @@ fn every_cell_plays_what_its_words_name() {
 #[test]
 fn one_legato_voice_plays_the_bass() {
     let render = clocked(&[(0, named("G", "major")), (1, named("C", "major"))], &[10, 500])
-        .param(param!(CHORD, "voices"), 1.0)
-        .param(param!(CHORD, "mode"), 2.0)
+        .param(param!(CHORD_SEQUENCER, "voices"), 1.0)
+        .param(param!(CHORD_SEQUENCER, "mode"), 2.0)
         .check_block_sizes();
     assert_eq!(sounding(&render, 1, 400), [p(7, 0)]);
     assert_eq!(sounding(&render, 1, 600), [p(0, 0)]);
@@ -319,12 +327,12 @@ fn one_legato_voice_plays_the_bass() {
 #[test]
 fn a_legato_voice_falls_back_to_a_held_pitch() {
     let render = clocked(&[(0, named("C", "maj7")), (1, named("E", "minor"))], &[10, 500])
-        .param(param!(CHORD, "voices"), 1.0)
-        .param(param!(CHORD, "mode"), 2.0)
+        .param(param!(CHORD_SEQUENCER, "voices"), 1.0)
+        .param(param!(CHORD_SEQUENCER, "mode"), 2.0)
         .check_block_sizes();
     assert_eq!(sounding(&render, 1, 400), [p(0, 0)]);
     assert_eq!(sounding(&render, 1, 600), [p(4, 0)]);
-    let gate = render.voice_output(output!(CHORD, "gate"), 0, 0);
+    let gate = render.voice_output(output!(CHORD_SEQUENCER, "gate"), 0, 0);
     assert!(gate[10..FRAMES].iter().all(|&g| g == 1.0));
 }
 
@@ -335,17 +343,20 @@ fn a_legato_voice_falls_back_to_a_held_pitch() {
 #[test]
 fn a_stolen_pitch_stays_silent_until_a_rise() {
     let render = clocked(&[(0, named("C", "7")), (1, named("G", "minor"))], &[10, 500])
-        .param(param!(CHORD, "voices"), 3.0)
+        .param(param!(CHORD_SEQUENCER, "voices"), 3.0)
         .input(
-            input!(CHORD, "gate"),
+            input!(CHORD_SEQUENCER, "gate"),
             Signal::from_fn(|f| if (800..820).contains(&f) { 0.0 } else { 1.0 }),
         )
         .check_block_sizes();
     assert_eq!(sounding(&render, 3, 400), [p(7, 0), p(4, 0), p(0, 0)]);
     let stolen = voice_of(&render, 3, p(0, 0), 400).unwrap();
-    let gate = render.voice_output(output!(CHORD, "gate"), stolen, 0);
+    let gate = render.voice_output(output!(CHORD_SEQUENCER, "gate"), stolen, 0);
     assert_eq!((gate[10], gate[11]), (0.0, 1.0), "one low sample on the steal");
-    assert_eq!(render.voice_output(output!(CHORD, "pitch"), stolen, 0)[11], p(0, 0));
+    assert_eq!(
+        render.voice_output(output!(CHORD_SEQUENCER, "pitch"), stolen, 0)[11],
+        p(0, 0)
+    );
     assert_eq!(sounding(&render, 3, 600), [p(2, 1), p(7, 0)]);
     let after = sounding(&render, 3, 900);
     assert!(after.contains(&p(10, 0)), "Bb4 sounds after the rise: {after:?}");
@@ -366,9 +377,9 @@ fn quietest_steals_by_this_frames_level() {
             })
         };
         let render = clocked(&[(0, named("C", "major"))], &[10])
-            .param(param!(CHORD, "voices"), 2.0)
-            .param(param!(CHORD, "mode"), 1.0)
-            .bundle_input(input!(CHORD, "level"), vec![level(0), level(1)])
+            .param(param!(CHORD_SEQUENCER, "voices"), 2.0)
+            .param(param!(CHORD_SEQUENCER, "mode"), 1.0)
+            .bundle_input(input!(CHORD_SEQUENCER, "level"), vec![level(0), level(1)])
             .check_block_sizes();
         voice_of(&render, 2, p(0, 0), 100)
     };
@@ -394,13 +405,13 @@ fn the_gate_strikes_and_releases() {
         500..700 => 0.0,
         _ => 1.0,
     });
-    let render = Harness::new(&CHORD)
+    let render = old_rules()
         .sample_rate(1_000.0)
         .frames(FRAMES)
-        .data(data!(CHORD, "chords"), lane(&entries))
-        .param(param!(CHORD, "read"), 1.0)
-        .input(input!(CHORD, "clock"), pulses(&[0, 500, 700]))
-        .input(input!(CHORD, "gate"), gate)
+        .data(data!(CHORD_SEQUENCER, "chords"), lane(&entries))
+        .param(param!(CHORD_SEQUENCER, "read"), 1.0)
+        .input(input!(CHORD_SEQUENCER, "clock"), pulses(&[0, 500, 700]))
+        .input(input!(CHORD_SEQUENCER, "gate"), gate)
         .check_block_sizes();
     assert_eq!(
         sounding(&render, VOICES, 0),
@@ -434,10 +445,10 @@ fn stopping_the_transport_releases_the_chord() {
         running: false,
         ..TransportSettings::default()
     };
-    let render = Harness::new(&CHORD)
+    let render = old_rules()
         .sample_rate(1_000.0)
         .frames(FRAMES)
-        .data(data!(CHORD, "chords"), lane(&[(0, named("C", "major"))]))
+        .data(data!(CHORD_SEQUENCER, "chords"), lane(&[(0, named("C", "major"))]))
         .transport(TransportSettings::default())
         .transport_at(0.5, stopped)
         .check_block_sizes();
@@ -462,17 +473,17 @@ fn each_source_picks_the_step() {
     assert_eq!(sounding(&render, VOICES, 250)[2], p(2, 0));
     assert_eq!(sounding(&render, VOICES, 350)[2], p(4, 0));
     let select = clocked(&entries, &[])
-        .param(param!(CHORD, "read"), 2.0)
-        .input(input!(CHORD, "select"), Signal::constant(0.74))
+        .param(param!(CHORD_SEQUENCER, "read"), 2.0)
+        .input(input!(CHORD_SEQUENCER, "select"), Signal::constant(0.74))
         .check_block_sizes();
     assert_eq!(sounding(&select, VOICES, 50)[2], p(4, 0), "floor(0.74 × 4) is step 2");
     for read in [1.0, 2.0] {
         let cabled = clocked(&entries, &[100, 200])
-            .param(param!(CHORD, "read"), read)
-            .param(param!(CHORD, "division"), 4.0)
-            .input(input!(CHORD, "select"), Signal::constant(0.9))
-            .input(input!(CHORD, "phase"), Signal::constant(0.3))
-            .input(input!(CHORD, "reset"), pulses(&[500]))
+            .param(param!(CHORD_SEQUENCER, "read"), read)
+            .param(param!(CHORD_SEQUENCER, "division"), 4.0)
+            .input(input!(CHORD_SEQUENCER, "select"), Signal::constant(0.9))
+            .input(input!(CHORD_SEQUENCER, "phase"), Signal::constant(0.3))
+            .input(input!(CHORD_SEQUENCER, "reset"), pulses(&[500]))
             .check_block_sizes();
         assert_eq!(
             sounding(&cabled, VOICES, 300)[2],
@@ -492,7 +503,7 @@ fn each_source_picks_the_step() {
 #[test]
 fn a_clock_reset_releases_and_waits() {
     let render = clocked(&[(0, named("C", "major")), (1, named("D", "minor"))], &[10, 200, 600])
-        .input(input!(CHORD, "reset"), pulses(&[400]))
+        .input(input!(CHORD_SEQUENCER, "reset"), pulses(&[400]))
         .check_block_sizes();
     assert_eq!(sounding(&render, VOICES, 300)[2], p(2, 0));
     assert!(sounding(&render, VOICES, 500).is_empty());
@@ -534,22 +545,35 @@ fn a_bundle_into_phase_is_read_from_voice_one() {
             input!(voice::SPREAD, "in"),
         )
         .unwrap();
-        let chord = c.add_module(&note::CHORD).unwrap();
-        c.set(chord, param!(note::CHORD, "division"), 4.0).unwrap();
-        c.set_data(chord, data_index!(CHORD, "chords"), lane(&entries)).unwrap();
+        let chord = c.add_module(&note::CHORD_SEQUENCER).unwrap();
+        c.set(chord, param!(note::CHORD_SEQUENCER, "voice_leading"), 0.0)
+            .unwrap();
+        c.set(chord, param!(note::CHORD_SEQUENCER, "division"), 4.0).unwrap();
+        c.set_data(chord, data_index!(CHORD_SEQUENCER, "chords"), lane(&entries))
+            .unwrap();
         c.connect_ports(
             spread,
             output!(voice::SPREAD, "out"),
             chord,
-            input!(note::CHORD, "phase"),
+            input!(note::CHORD_SEQUENCER, "phase"),
         )
         .unwrap();
         let merge = c.add_module(&voice::MERGE).unwrap();
         c.set(merge, param!(voice::MERGE, "mode"), 4.0).unwrap();
-        c.connect_ports(chord, output!(note::CHORD, "pitch"), merge, input!(voice::MERGE, "in"))
-            .unwrap();
-        c.connect_ports(chord, output!(note::CHORD, "gate"), merge, input!(voice::MERGE, "gate"))
-            .unwrap();
+        c.connect_ports(
+            chord,
+            output!(note::CHORD_SEQUENCER, "pitch"),
+            merge,
+            input!(voice::MERGE, "in"),
+        )
+        .unwrap();
+        c.connect_ports(
+            chord,
+            output!(note::CHORD_SEQUENCER, "gate"),
+            merge,
+            input!(voice::MERGE, "gate"),
+        )
+        .unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
         c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
             .unwrap();
@@ -571,23 +595,23 @@ fn velocity_is_taken_at_each_note_on() {
         _ => 0.75,
     });
     let render = clocked(&[(0, named("C", "major")), (1, named("E", "minor"))], &[10, 500])
-        .input(input!(CHORD, "velocity"), velocity)
+        .input(input!(CHORD_SEQUENCER, "velocity"), velocity)
         .check_block_sizes();
     let b4 = voice_of(&render, VOICES, p(11, 0), 600).unwrap();
     assert_eq!(
-        render.voice_output(output!(CHORD, "velocity"), b4, 0)[600],
+        render.voice_output(output!(CHORD_SEQUENCER, "velocity"), b4, 0)[600],
         1.0,
         "struck at 500 with NaN"
     );
     let e4 = voice_of(&render, VOICES, p(4, 0), 600).unwrap();
     assert_eq!(
-        render.voice_output(output!(CHORD, "velocity"), e4, 0)[600],
+        render.voice_output(output!(CHORD_SEQUENCER, "velocity"), e4, 0)[600],
         0.25,
         "kept from 10"
     );
     let select = clocked(&[(0, named("C", "major")), (3, named("F", "major"))], &[])
-        .param(param!(CHORD, "read"), 2.0)
-        .input(input!(CHORD, "select"), Signal::constant(f32::NAN))
+        .param(param!(CHORD_SEQUENCER, "read"), 2.0)
+        .input(input!(CHORD_SEQUENCER, "select"), Signal::constant(f32::NAN))
         .check_block_sizes();
     assert_eq!(sounding(&select, VOICES, 100)[2], p(0, 0));
 }
@@ -600,7 +624,7 @@ fn velocity_is_taken_at_each_note_on() {
 fn a_pitch_twice_in_a_chord_sounds_once() {
     let render = clocked(&[(0, degree(1, "scale7"))], &[10])
         .scale_tables(tables(&[0, 7]))
-        .param(param!(CHORD, "octave"), 4.0)
+        .param(param!(CHORD_SEQUENCER, "octave"), 4.0)
         .check_block_sizes();
     let pitches = sounding(&render, VOICES, 100);
     let mut unique = pitches.clone();
@@ -648,14 +672,27 @@ fn engine() -> EngineParts {
 /// merge into the audio output.
 fn summed_chord(parts: &mut EngineParts, entries: &[(usize, ChordEntry)], voices: f32) -> ModuleId {
     let c = &mut parts.controller;
-    let chord = c.add_module(&note::CHORD).unwrap();
-    c.set(chord, param!(note::CHORD, "voices"), voices).unwrap();
-    c.set_data(chord, data_index!(CHORD, "chords"), lane(entries)).unwrap();
+    let chord = c.add_module(&note::CHORD_SEQUENCER).unwrap();
+    c.set(chord, param!(note::CHORD_SEQUENCER, "voice_leading"), 0.0)
+        .unwrap();
+    c.set(chord, param!(note::CHORD_SEQUENCER, "voices"), voices).unwrap();
+    c.set_data(chord, data_index!(CHORD_SEQUENCER, "chords"), lane(entries))
+        .unwrap();
     let merge = c.add_module(&voice::MERGE).unwrap();
-    c.connect_ports(chord, output!(note::CHORD, "pitch"), merge, input!(voice::MERGE, "in"))
-        .unwrap();
-    c.connect_ports(chord, output!(note::CHORD, "gate"), merge, input!(voice::MERGE, "gate"))
-        .unwrap();
+    c.connect_ports(
+        chord,
+        output!(note::CHORD_SEQUENCER, "pitch"),
+        merge,
+        input!(voice::MERGE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        chord,
+        output!(note::CHORD_SEQUENCER, "gate"),
+        merge,
+        input!(voice::MERGE, "gate"),
+    )
+    .unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     c.connect_ports(merge, output!(voice::MERGE, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
@@ -721,7 +758,10 @@ fn a_scale_step_follows_the_scale_at_its_entry() {
         let run_on = |voices: f32, multiply: f32, entry: ChordEntry| {
             let mut parts = engine();
             let chord = summed_chord(&mut parts, &[(0, entry)], voices);
-            parts.controller.set(chord, param!(note::CHORD, "steps"), 1.0).unwrap();
+            parts
+                .controller
+                .set(chord, param!(note::CHORD_SEQUENCER, "steps"), 1.0)
+                .unwrap();
             major_then_minor(&mut parts, multiply);
             parts.controller.commit().unwrap();
             common::render(&mut parts, 1_500, block, &[]).0
@@ -768,7 +808,7 @@ fn a_tuning_change_waits_for_the_next_entry() {
     let mut parts = engine();
     let chord = summed_chord(&mut parts, &[(0, named("C", "major"))], 3.0);
     let c = &mut parts.controller;
-    c.set(chord, param!(note::CHORD, "steps"), 1.0).unwrap();
+    c.set(chord, param!(note::CHORD_SEQUENCER, "steps"), 1.0).unwrap();
     let scale = c.add_module(&pitch::SCALE).unwrap();
     c.commit().unwrap();
     let just = BuiltIn::ALL.iter().position(|&t| t == BuiltIn::Just5Limit).unwrap() as f32;
@@ -805,13 +845,13 @@ fn the_gate_light_names_its_state() {
                 constant,
                 output!(math::CONSTANT, "out"),
                 chord,
-                input!(note::CHORD, "gate"),
+                input!(note::CHORD_SEQUENCER, "gate"),
             )
             .unwrap();
         }
         c.commit().unwrap();
         common::render(&mut parts, 200, 100, &[]);
-        let index = common::display_index(&parts, chord, display!(note::CHORD, "gate"));
+        let index = common::display_index(&parts, chord, display!(note::CHORD_SEQUENCER, "gate"));
         parts.controller.display(chord, index)
     };
     let c_major = [(0, named("C", "major"))];
@@ -820,73 +860,4 @@ fn the_gate_light_names_its_state() {
     assert_eq!(light(&c_major, false, false), Some(-1.0));
     assert_eq!(light(&c_major, true, false), Some(1.0));
     assert_eq!(light(&c_major, false, true), Some(0.0), "a cable that is low");
-}
-
-/// Criterion 492: the Chord sequencer library item plays its four chords
-/// over four bars, one a bar at 120 BPM in 4/4, with the pitches its table
-/// lists, and each chord keeps the voices of the notes it shares with the
-/// one before, across the loop back to the first chord too.
-#[test]
-fn the_chord_sequencer_plays_its_progression() {
-    let patch = kudelma_patch::Patch::from_ron(include_str!("../../kudelma-app/library/Chord sequencer.ron"))
-        .expect("the library item reads");
-    let module = patch
-        .modules
-        .iter()
-        .find(|m| m.kind == note::CHORD.kind())
-        .expect("one Chord");
-    let Some(kudelma_patch::PatchData::Inline(chords)) = module.data.get("chords") else {
-        panic!("the chords are written in the patch");
-    };
-    let mut harness = Harness::new(&CHORD)
-        .sample_rate(1_000.0)
-        .frames(9_000)
-        .data(data!(CHORD, "chords"), chords.value())
-        .transport(TransportSettings::default());
-    // The patch names its parameters, as data.
-    for (name, value) in &module.params {
-        let key = CHORD
-            .param_keys()
-            .find(|key| key.name() == name)
-            .expect("a Chord parameter");
-        let value = CHORD.params[key.index()].read_saved(value).expect("a Chord value");
-        harness = harness.param(key, value);
-    }
-    let render = harness.check_block_sizes();
-    // The middle of each bar, then the first bar again.
-    let bars = [1_000, 3_000, 5_000, 7_000, 8_500];
-    let table = [
-        vec![p(4, 1), p(0, 1), p(7, 0)],
-        vec![p(4, 1), p(0, 1), p(9, 0)],
-        vec![p(5, 1), p(0, 1), p(9, 0)],
-        vec![p(5, 1), p(2, 1), p(11, 0), p(7, 0)],
-        vec![p(4, 1), p(0, 1), p(7, 0)],
-    ];
-    for (&frame, pitches) in bars.iter().zip(&table) {
-        assert_eq!(&sounding(&render, VOICES, frame), pitches, "frame {frame}");
-    }
-    let kept = [
-        (p(0, 1), 0),
-        (p(4, 1), 0),
-        (p(9, 0), 1),
-        (p(0, 1), 1),
-        (p(5, 1), 2),
-        (p(7, 0), 3),
-    ];
-    for (pitch, bar) in kept {
-        let (from, to) = (bars[bar], bars[bar + 1]);
-        let voice = voice_of(&render, VOICES, pitch, from);
-        assert!(voice.is_some(), "{pitch} sounds at {from}");
-        assert_eq!(
-            voice,
-            voice_of(&render, VOICES, pitch, to),
-            "{pitch} keeps its voice from {from} to {to}"
-        );
-        let new = table[bar + 1].iter().filter(|p| !table[bar].contains(p)).count();
-        assert_eq!(
-            rises(&render, VOICES, from, to),
-            new,
-            "only new notes start from {from} to {to}"
-        );
-    }
 }

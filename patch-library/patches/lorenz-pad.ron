@@ -54,7 +54,9 @@ Patch(
             ],
             exposed: [
                 Exposed(name: "rate", module: 4, param: "rate", range: Some((0.1, 20.0))),
-                Exposed(name: "sync", module: 4, param: "sync"),
+                Exposed(name: "rate_mode", module: 4, param: "rate_mode"),
+                Exposed(name: "time", module: 4, param: "time"),
+                Exposed(name: "note", module: 4, param: "note"),
                 Exposed(name: "cycles", module: 4, param: "cycles"),
                 Exposed(name: "shape", module: 4, param: "shape"),
                 Exposed(name: "depth", module: 9, param: "mix", range: Some((0.0, 1.0))),
@@ -62,11 +64,13 @@ Patch(
             panel: Some(Panel(
                 size: (19, 6),
                 widgets: [
-                    Widget(kind: Select, at: (0, 0), bind: "sync", caption: Some("Sync")),
-                    Widget(kind: Number, at: (7, 0), bind: "cycles", caption: Some("Cycles")),
+                    Widget(kind: Select, at: (0, 0), bind: "rate_mode", caption: Some("Rate mode")),
+                    Widget(kind: Select, at: (7, 0), bind: "note", caption: Some("Note length")),
                     Widget(kind: Select, at: (13, 0), bind: "shape", caption: Some("Shape")),
-                    Widget(kind: Knob, at: (6, 3), bind: "rate", caption: Some("Rate")),
-                    Widget(kind: Knob, at: (10, 3), bind: "depth", caption: Some("Depth")),
+                    Widget(kind: Knob, at: (0, 3), bind: "rate", caption: Some("Rate")),
+                    Widget(kind: Knob, at: (4, 3), bind: "time", caption: Some("Time")),
+                    Widget(kind: Number, at: (8, 3), bind: "cycles", caption: Some("Cycles")),
+                    Widget(kind: Knob, at: (15, 3), bind: "depth", caption: Some("Depth")),
                 ],
             )),
         ),
@@ -80,7 +84,7 @@ Patch(
         // One chord a bar, for four bars: I, vi, IV, and V, each as a 7th.
         // The gate is high for nearly the whole bar, so each chord strikes anew.
         PatchModule(id: 3, kind: "core.gate.euclidean@1", label: Some("Chord gate"), params: {"steps": 1.0, "hits": 1.0, "length": 0.97}, position: Some((0.0, 0.0))),
-        PatchModule(id: 4, kind: "core.note.chord@1", params: {"steps": 4.0, "voices": 4.0, "octave": -1.0}, data: {
+        PatchModule(id: 4, kind: "core.seq.chords@1", params: {"voice_leading": "Off", "steps": 4.0, "voices": 4.0, "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale7"),
                 1: Chord(root: Degree(6), shape: "scale7"),

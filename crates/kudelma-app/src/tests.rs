@@ -2011,6 +2011,7 @@ fn the_inspector_names_the_choices_of_a_whole_number_parameter() {
             choices: vec!["Toggle", "Momentary"],
             selected: 0,
             places: vec![0, 1],
+            icons: Vec::new(),
         })
     );
     assert_eq!(mode.value, "Toggle", "the value is the name, never the bare number");

@@ -146,9 +146,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
-        // One row for the voices' notes, or for the wave of a table, on a
-        // face that writes them (module-faces.md, The Waveform face).
-        FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from(draw.has_row())),
+        // One row for its words, while the face writes any
+        // (module-faces.md, The Waveform face).
+        FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from((draw.row)(values))),
         // One row: what the picture shows, and how long it is
         // (module-faces.md, The note picture).
         FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
@@ -518,7 +518,7 @@ pub(crate) fn value(
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
-        FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
+        FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).

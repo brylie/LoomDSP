@@ -282,13 +282,12 @@ pub(super) fn fill_wave(
 ) {
     let notes = crate::faces::wave::words(controller, (id, node, index, face), readings);
     let captured = readings.captures.get(&(id.0, index)).map(Vec::as_slice);
-    let mut face_value = crate::faces::wave::value(node.descriptor, face, node, &notes, captured);
+    let place = crate::faces::wave::place(controller, (id, node, index, face), readings);
+    let mut face_value = crate::faces::wave::value(node.descriptor, face, node, (&notes, &place), captured);
     crate::faces::wave::stack::put_waves(controller, (id, node, face), &mut face_value);
     let live = crate::faces::wave::live(id, index, face, node, readings, captured);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
-    // A cycle the LFO captures on its own, on the Wavetable shape, follows
-    // no input.
-    if captured.is_some() && crate::wave_capture::phase_cabled(controller, (id, node.descriptor)) {
+    if captured.is_some() {
         description.push(crate::faces::wave::FOLLOWING.to_string());
     }
     if crate::faces::voices(controller, id) > 1 && face_value.parts.len() < 3 && notes.is_empty() {
@@ -613,7 +612,7 @@ fn wave_points(
 ) -> Vec<[f32; 2]> {
     match draw.stack {
         Some(stack) => crate::faces::wave::stack::live_points(controller, (id, node), &stack, live),
-        None => crate::faces::wave::live_points(draw, &node.params, live),
+        None => crate::faces::wave::live_points(draw, node, live),
     }
 }
 

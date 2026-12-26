@@ -165,7 +165,6 @@ fn the_browser_inserts_a_builtin_as_a_copy() {
         [
             "Synth voice",
             "Effect chain",
-            "Chord sequencer",
             "Euclidean rings",
             "Vibrato",
             "Scale melody",

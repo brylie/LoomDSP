@@ -52,7 +52,7 @@ PatchModule(id: 5, kind: "core.mod.curve@1", data: {
 PatchModule(id: 6, kind: "core.osc.wavetable@1", data: {
     "table": Buffer(file: "Song.audio/a-6-table.1.flac", frame_length: Some(1024)),
 }),
-PatchModule(id: 7, kind: "core.note.chord@1", data: {
+PatchModule(id: 7, kind: "core.seq.chords@1", data: {
     "chords": Pattern(lanes: [
         Chords(chords: {0: Chord(root: Name("C"), shape: "major"), 7: Chord(root: Degree(5), shape: "scale7", inversion: 1)}),
     ]),
@@ -144,7 +144,7 @@ A Lanes slot holds up to 8 lanes of values over song position. It is a kind of i
 
 ### Chords
 
-A `Chords` lane holds at most one entry in each step: a chord, or `Rest`, which is silence until the next entry, written `4: Rest`. The lane stores a symbol. The [Chord module](p2-modules.md#chord-mt-note-02) (MT-NOTE-02) turns it into pitches when the patch plays, so a step written as a scale step follows a scale change ([polyphony: chords](polyphony.md#chords)).
+A `Chords` lane holds at most one entry in each step: a chord, or `Rest`, which is silence until the next entry, written `4: Rest`. The lane stores a symbol. The [Chord module](p2-modules.md#chord-sequencer-mt-seq-07) (MT-NOTE-02) turns it into pitches when the patch plays, so a step written as a scale step follows a scale change ([polyphony: chords](polyphony.md#chords)).
 
 | Field | Values |
 |---|---|
@@ -156,8 +156,8 @@ A `Chords` lane holds at most one entry in each step: a chord, or `Rest`, which 
 - **A name is kept as the player wrote it.** Bb stays Bb, and is not turned into A#. *Why:* a player reads the key in the spelling.
 - **In a tuning without 12 notes,** a name means the pitch class nearest to that 12-note pitch. *Why:* the same patch still plays a chord near the one that was written.
 - **The shapes** in semitones above the root: `major` 0 4 7; `minor` 0 3 7; `dim` 0 3 6; `aug` 0 4 8; `sus2` 0 2 7; `sus4` 0 5 7; `7` 0 4 7 10; `maj7` 0 4 7 11; `min7` 0 3 7 10; `dim7` 0 3 6 9; `min7b5` 0 3 6 10; `6` 0 4 7 9.
-- **`scale3` is three notes of the active scale, every other one, from the root: its 1st, 3rd, and 5th scale note counted from there. `scale7` adds the 7th.** In C major, `Degree(5)` with `scale3` is G, B, and D, and with `scale7` it is G, B, D, and F. The count goes on into the next octave where the scale ends. [Chord](p2-modules.md#chord-mt-note-02) says how, also for a root that is not in the scale.
-- A degree past the end of the active scale counts on into the next octave ([Chord](p2-modules.md#chord-mt-note-02)).
+- **`scale3` is three notes of the active scale, every other one, from the root: its 1st, 3rd, and 5th scale note counted from there. `scale7` adds the 7th.** In C major, `Degree(5)` with `scale3` is G, B, and D, and with `scale7` it is G, B, D, and F. The count goes on into the next octave where the scale ends. [Chord](p2-modules.md#chord-sequencer-mt-seq-07) says how, also for a root that is not in the scale.
+- A degree past the end of the active scale counts on into the next octave ([Chord](p2-modules.md#chord-sequencer-mt-seq-07)).
 - **An inversion or a spread that is left out follows the Chord module's own setting** while the step plays. A value that is written, 0 too, replaces it. *Why:* a progression can fix the voicing of one step and leave the others to the knob.
 - **A shape or a name this build does not know** is played as a Continue step, so the entry before it goes on, and is written back as it was. One message says how many when the patch opens, or when a paste, a library item, or a library part brings them in: `Chords "Chords": 2 chords are not known to this version and are played as Continue steps`. A name longer than 256 bytes keeps the whole entry as text.
 - **Cut to fit:** lanes and steps as in a pattern. Degrees, inversions, and spreads are limited to their range.
@@ -749,4 +749,4 @@ Recording:
 - A single-file bundle (zip) for patches with audio. Leaning: an "export as zip" command later, if players ask.
 - Converting data between kinds or between parts.
 - Editing audio (cut, fade, normalise). The waveform widget only sets markers.
-- The module that reads notes, and its editor: the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)). Chord and its picker are in [P2 modules](p2-modules.md#chord-mt-note-02).
+- The module that reads notes, and its editor: the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)). The Chord Sequencer and its picker are in [P2 modules](p2-modules.md#chord-sequencer-mt-seq-07).

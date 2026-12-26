@@ -56,7 +56,7 @@ pub use param::{
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
-pub use seconds::seconds_text;
+pub use seconds::{read_long_time, seconds_text};
 
 use crate::module::Module;
 

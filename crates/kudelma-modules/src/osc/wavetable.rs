@@ -110,14 +110,17 @@ static WAVETABLE_FACE: FaceSpec = FaceSpec {
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
         // The parameters cannot say a table's wave: the face reads the table.
-        wave: |_, _| f32::NAN,
+        wave: |_, _, _| f32::NAN,
         handle: |_, _| [0.0, 0.0],
         start: |_| 0.0,
         range: [-1.0, 1.0],
         phase: None,
         out: None,
         notes: None,
+        // The row says which wave plays, and the table.
+        row: |_| true,
         words: None,
+        place: None,
         said: &["position"],
         capture: None,
         stack: Some(WaveStack {

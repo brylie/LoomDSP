@@ -261,8 +261,8 @@ Patch(
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in"), position: Some((0.0, 0.0))),
                 PatchModule(id: 3, kind: "core.mod.lfo@1", label: Some("Sweep"), params: {"rate": 0.5, "amount": 0.7}, position: Some((0.0, 140.0))),
-                PatchModule(id: 4, kind: "core.mix.pan@1", label: Some("Place"), position: Some((400.0, 0.0))),
-                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out"), position: Some((700.0, 0.0))),
+                PatchModule(id: 4, kind: "core.mix.pan@1", label: Some("Place"), position: Some((440.0, 0.0))),
+                PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out"), position: Some((740.0, 0.0))),
             ],
             cables: [
                 PatchCable(from: (1, "out"), to: (4, "in")),
@@ -271,7 +271,9 @@ Patch(
             ],
             exposed: [
                 Exposed(name: "rate", module: 3, param: "rate", range: Some((0.05, 10.0))),
-                Exposed(name: "sync", module: 3, param: "sync"),
+                Exposed(name: "rate_mode", module: 3, param: "rate_mode"),
+                Exposed(name: "time", module: 3, param: "time"),
+                Exposed(name: "note", module: 3, param: "note"),
                 Exposed(name: "cycles", module: 3, param: "cycles"),
                 Exposed(name: "shape", module: 3, param: "shape"),
                 Exposed(name: "width", module: 3, param: "amount", range: Some((0.0, 1.0))),
@@ -279,11 +281,13 @@ Patch(
             panel: Some(Panel(
                 size: (19, 6),
                 widgets: [
-                    Widget(kind: Select, at: (0, 0), bind: "sync", caption: Some("Sync")),
-                    Widget(kind: Number, at: (7, 0), bind: "cycles", caption: Some("Cycles")),
+                    Widget(kind: Select, at: (0, 0), bind: "rate_mode", caption: Some("Rate mode")),
+                    Widget(kind: Select, at: (7, 0), bind: "note", caption: Some("Note length")),
                     Widget(kind: Select, at: (13, 0), bind: "shape", caption: Some("Shape")),
-                    Widget(kind: Knob, at: (6, 3), bind: "rate", caption: Some("Rate")),
-                    Widget(kind: Knob, at: (10, 3), bind: "width", caption: Some("Width")),
+                    Widget(kind: Knob, at: (0, 3), bind: "rate", caption: Some("Rate")),
+                    Widget(kind: Knob, at: (4, 3), bind: "time", caption: Some("Time")),
+                    Widget(kind: Number, at: (8, 3), bind: "cycles", caption: Some("Cycles")),
+                    Widget(kind: Knob, at: (15, 3), bind: "width", caption: Some("Width")),
                 ],
             )),
         ),

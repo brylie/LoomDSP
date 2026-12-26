@@ -131,6 +131,35 @@ pub enum Channels {
     /// all of its inputs must be Voices or Downmix. Ordinary outputs follow
     /// the stereo sides of the first Voices input (the signal to process).
     Voices,
+    /// Outputs only: always this many voices, 1 to 16, whatever reaches the
+    /// module's inputs. A module with one runs as one and is never copied,
+    /// has no `voices` parameter, and all of its inputs must be Voices or
+    /// Downmix (polyphony.md, rules 3 to 5 and 12).
+    FixedVoices(u8),
+}
+
+impl Channels {
+    /// True for a port whose module reads or writes every voice itself, so
+    /// it is never copied per voice: `Voices`, and the outputs of a fixed
+    /// width. Every place that treats the two alike calls this.
+    pub const fn is_voices(self) -> bool {
+        match self {
+            Self::Voices | Self::FixedVoices(_) => true,
+            Self::PerChannel | Self::Downmix | Self::Stereo => false,
+        }
+    }
+
+    /// The voices an output of this kind hands out, when the kind decides
+    /// it: `declared`, the module's `voices` parameter, for `Voices`, and its
+    /// own count for `FixedVoices`. `None` for a kind whose voices come from
+    /// its module's inputs.
+    pub const fn output_voices(self, declared: usize) -> Option<usize> {
+        match self {
+            Self::Voices => Some(declared),
+            Self::FixedVoices(fixed) => Some(fixed as usize),
+            Self::PerChannel | Self::Downmix | Self::Stereo => None,
+        }
+    }
 }
 
 impl PortSpec {

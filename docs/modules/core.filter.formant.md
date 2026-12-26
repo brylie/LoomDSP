@@ -66,7 +66,7 @@ Patch(
         PatchModule(id: 2, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 3, kind: "core.filter.formant@1"),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
-        PatchModule(id: 5, kind: "core.mod.lfo@1", params: {"sync": "Free", "rate": 0.3, "shape": "Sine"}),
+        PatchModule(id: 5, kind: "core.mod.lfo@1", params: {"rate": 0.3, "shape": "Sine"}),
         PatchModule(id: 6, kind: "core.level.depth-offset@1", params: {"depth": 0.033}),
     ],
     cables: [

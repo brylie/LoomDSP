@@ -137,7 +137,6 @@ Rules:
 5. **A new seed changes the rates at once; the phases move to their new starts only on a reset.** *Why:* turning the seed should not make the phases jump.
 6. **Four lamps,** one beside each Fire jack, flash when it fires ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why one per jack:* each Fire is its own output, not one set shown as one thing.
 7. **Bound:** phases stay in 0 to 1.
-8. **Face:** none yet. It takes the Phase ring with a hand for each phase when that form is built.
 
 ## Drifting Cells (MT-MOD-09)
 

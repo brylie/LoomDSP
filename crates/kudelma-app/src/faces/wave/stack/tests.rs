@@ -24,7 +24,7 @@ fn shown(table: Builtin, position: f32) -> (Controller, ModuleId, FaceValue) {
 fn value_of(controller: &Controller, id: ModuleId) -> FaceValue {
     let node = controller.graph().node(id).unwrap();
     let (_, face) = node.descriptor.face().expect("a face");
-    let mut value = super::super::value(node.descriptor, face, node, "", None);
+    let mut value = super::super::value(node.descriptor, face, node, ("", ""), None);
     put_waves(controller, (id, node, face), &mut value);
     value
 }
@@ -153,4 +153,16 @@ fn a_cycle_has_no_stack() {
         panic!("a wave picture");
     };
     assert!(picture.stack.is_none());
+}
+
+/// While the module plays no table yet, the face has its handle and no wave:
+/// a line would say what does not sound.
+#[test]
+fn before_its_table_is_built_the_face_has_no_wave() {
+    let (controller, id) = one(&WAVETABLE);
+    assert!(controller.playing_table(id, data_index!(WAVETABLE, "table")).is_none());
+    let value = value_of(&controller, id);
+    assert!(value.curves[0].points.is_empty(), "{:?}", value.curves[0].points);
+    assert!(stack_of(&value).waves.is_empty());
+    assert_eq!(value.handles.len(), 1);
 }

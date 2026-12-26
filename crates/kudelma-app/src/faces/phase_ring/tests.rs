@@ -1114,8 +1114,8 @@ fn phase_scales_dots_are_where_its_output_starts() {
     }
 }
 
-/// The ratio stands in the middle as it is set, "3/2" or "×3"; a turn from
-/// before a smaller Divide is not said.
+/// The ratio stands in the middle as it is set, "3/2" or "×3"; a turn past
+/// those its settings give is said alone.
 #[test]
 fn phase_scale_writes_its_ratio() {
     let mut c = controller();
@@ -1127,11 +1127,11 @@ fn phase_scale_writes_its_ratio() {
     };
     assert_eq!(centre(&c), "3/2");
     let node = c.graph().node(scale).unwrap();
-    let old = RingInputs {
+    let past = RingInputs {
         turn: Some(5.0),
         ..RingInputs::default()
     };
-    assert_eq!(live(&form_of(&c, scale), node, &old).0.caption, "");
+    assert_eq!(live(&form_of(&c, scale), node, &past).0.caption, "turn 5");
     c.set(scale, divide, 1.0).unwrap();
     assert_eq!(centre(&c), "\u{d7}3");
 }
@@ -1178,7 +1178,8 @@ fn phase_split_lights_the_part_under_its_hand() {
                 ..RingInputs::default()
             };
             let (shown, _) = live(&form, node, &now);
-            let part = shown.part.expect("a part");
+            let (part, of) = shown.part.expect("a part");
+            assert_eq!(of, parts);
             let ends = [part, part + 1].map(|end| end as f32 / parts as f32);
             assert!(phase >= ends[0] - 1e-6 && phase < ends[1] + 1e-6, "{phase} in {ends:?}");
         }
@@ -1267,4 +1268,27 @@ fn with_reduced_motion_a_start_shows_at_one_step() {
     }
     let all: Vec<u64> = (0..2_000).step_by(20).collect();
     assert!(shows(&all) >= 5, "it never goes dark for good");
+}
+
+/// A start that ended before motion was reduced stays dark at the first
+/// step, and one that still shows then shows at that step only.
+#[test]
+fn turning_reduced_motion_on_shows_no_old_start() {
+    let first = |age: u64| {
+        let (mut fires, mut rings) = (RunnerFires::default(), RingSteps::default());
+        let start = Instant::now() + Duration::from_secs(1);
+        let mut note = |lamp: f32, now| RingInputs {
+            fired: fires.note((1, 0), [lamp, 0.0, 0.0, 0.0], false, now),
+            ..RingInputs::default()
+        };
+        note(1.0, start);
+        let mut step = |ms: u64| {
+            let now = start + Duration::from_millis(ms);
+            let held = rings.step((1, 0), note(0.0, now), false, (false, false), true, now);
+            held.fired.shown[0]
+        };
+        [step(age), step(age + 250)]
+    };
+    assert_eq!(first(100), [true, false]);
+    assert_eq!(first(400), [false, false]);
 }

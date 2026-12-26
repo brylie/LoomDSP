@@ -825,6 +825,7 @@ impl Sheet {
             }),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
+            size: bounds.size(),
             ..Still::default()
         };
         (still, bounds)
@@ -956,6 +957,7 @@ impl Sheet {
                 widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
+                open: case.open,
                 ..Pose::default()
             });
             // A case played in a scale is drawn close, as a player meets it.

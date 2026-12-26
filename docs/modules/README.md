@@ -69,7 +69,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Escape-Time Fractal](core.pattern.escape-time.md) | `core.pattern.escape-time` | Moves a point over the Mandelbrot set or a Julia set and steps its orbit. Gives how many steps the orbit takes to escape, a trigger when it does, and where the orbit is. |
 | [Fractal Noise](core.mod.fractal-noise.md) | `core.mod.fractal-noise` | Smooth random curves in layers, each twice as fast and half as tall as the last. One layer drifts; several make a jagged ridge. |
 | [Function Generator](core.mod.function-generator.md) | `core.mod.function-generator` | A rise to 1 and a fall back to its input, started by a trigger or looped, that smooths its input while nothing runs. |
-| [LFO](core.mod.lfo.md) | `core.mod.lfo` | A slow wave: Free mode runs at a rate in Hz, Synced mode follows the bar phase, and a phase cable drives it in either mode. Its Wavetable shape reads a table from its list, with Position choosing the frame. |
+| [LFO](core.mod.lfo.md) | `core.mod.lfo` | A slow wave, from 50 a second to one in 7 days, or a note length at the tempo, or driven by a phase cable. Its Wavetable shape reads a table from its list, with Position choosing the frame. |
 | [Pendulum](core.phys.pendulum.md) | `core.phys.pendulum` | Two arms hinged end to end, swinging under gravity. Released low they swing almost regularly; released high they tumble and never repeat. |
 | [Random](core.mod.random.md) | `core.mod.random` | A new random value on each trigger, within a range, or a random walk. The seed makes it repeatable. |
 | [Sample and Hold](core.mod.sample-hold.md) | `core.mod.sample-hold` | Takes the input's value on a trigger and holds it. With noise on the input, it makes stepped random values. |
@@ -81,6 +81,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Chance](core.gate.chance.md) | `core.gate.chance` | Passes each trigger or gate to output A with a set chance, and to output B otherwise. |
+| [Chord Sequencer](core.seq.chords.md) | `core.seq.chords` | Plays a row of chords from its own lane, as notes on several voices, and moves each note to a near note of the next chord. |
 | [Clock](core.clock.clock.md) | `core.clock.clock` | A phase, trigger, and gate at a musical rate, locked to the transport's bar 1. For a gate at another rate, patch the trigger into Clock Divide, or add a second Clock: every Clock counts from the same bar 1. |
 | [Clock Divide](core.clock.divide.md) | `core.clock.divide` | With Offset 0 it fires on the first clock after the start or a reset, then once every Division clocks. Offset makes each firing later: with Division 4 and Offset 3 it fires on the 4th, 8th, and 12th clock. |
 | [Clock Quantise](core.clock.quantise.md) | `core.clock.quantise` | Holds a trigger or a gate until the next grid point, so a launch lands on time: the next bar, the next quarter note, or any note length. A phase or a clock can set the grid too. |
@@ -110,7 +111,6 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Arpeggiator](core.note.arpeggiator.md) | `core.note.arpeggiator` | Plays the held notes one at a time, in a pattern, at a rate. |
-| [Chord](core.note.chord.md) | `core.note.chord` | Plays a progression of chords from its own lane, as notes on several voices. |
 | [Note Hold](core.note.hold.md) | `core.note.hold` | Sets or scales how long notes last, or keeps them sounding after the keys are released. |
 | [Note Repeat](core.note.repeat.md) | `core.note.repeat` | Repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. |
 | [Note Split](core.note.split.md) | `core.note.split` | A note filter with two ways out: passes notes inside a pitch and velocity range on one gate, and the rest on another. |

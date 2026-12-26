@@ -44,6 +44,8 @@ pub(super) struct Case {
     pub(super) focus: Option<&'static str>,
     /// The panel control with the keys, named by its parameter.
     pub(super) control: Option<&'static str>,
+    /// True to open the list of the control with the keys, as after Enter.
+    pub(super) open: bool,
     /// The parameter armed for MIDI learn, with learn mode on.
     pub(super) armed: Option<&'static str>,
     /// The face handle under the pointer, named the same way, with its
@@ -81,6 +83,7 @@ impl Case {
             assigned: None,
             focus: None,
             control: None,
+            open: false,
             armed: None,
             hover: None,
             held: None,
@@ -164,6 +167,14 @@ impl Case {
     /// The case with the keys on the panel control of `param`.
     const fn control(mut self, param: &'static str) -> Self {
         self.control = Some(param);
+        self
+    }
+
+    /// The case with the keys on the select list of `param`, and its list
+    /// open.
+    const fn opened(mut self, param: &'static str) -> Self {
+        self.control = Some(param);
+        self.open = true;
         self
     }
 
@@ -366,11 +377,30 @@ const COUPLED: &[Case] = &[
     .holding("reset", 0.0),
 ];
 
-/// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
-/// place, and Amount and Offset at their main use, upside down, flat, and
+/// The LFO's cases: Notes, where Cycles takes Rate's place and the note
+/// length shows, Time at its longest texts, and Amount and Offset at their main use, upside down, flat, and
 /// pushed past 1, where the preview draws the part past 1 at its edge.
 const LFO: &[Case] = &[
-    Case::of("Synced", &[("sync", Choice("Synced"))]),
+    Case::of("Hertz, Sine", &[]),
+    Case::of(
+        "Time, Wavetable: a row of words",
+        &[
+            ("rate_mode", Choice("Time")),
+            ("time", Number(86_340.0)),
+            ("shape", Choice("Wavetable")),
+            ("position", Number(0.5)),
+        ],
+    ),
+    Case::of("Notes", &[("rate_mode", Choice("Notes"))]),
+    Case::of(
+        "Notes, 4 bars triplet",
+        &[("rate_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
+    ),
+    Case::of("Time", &[("rate_mode", Choice("Time"))]),
+    Case::of(
+        "Time, 23 h 59 min",
+        &[("rate_mode", Choice("Time")), ("time", Number(86_340.0))],
+    ),
     Case::of("0 to 1", &[("amount", Number(0.5)), ("offset", Number(0.5))]),
     Case::of(
         "Upside down, 0 to 1",
@@ -397,8 +427,10 @@ const CHAOTIC_SOURCE: &[Case] = &[
     Case::of("Lorenz, no picture beside it", &[("system", Choice("Lorenz"))]).driven(),
 ];
 
-/// The Oscillator's cases: Pulse with Width moved, and at its end. The sheet
-/// draws each shape by itself. Width hides on all but Pulse.
+/// The Oscillator's cases: Pulse with Width moved, and at its end; and the
+/// icons of its shapes (ADR-0110), in the open list, beside its longest word
+/// at the default zoom, and with an LFO on Shape, where they stay at the set
+/// one. The sheet draws each shape by itself. Width hides on all but Pulse.
 const OSCILLATOR: &[Case] = &[
     Case::of(
         "Pulse, Width 25%",
@@ -409,6 +441,10 @@ const OSCILLATOR: &[Case] = &[
         &[("shape", Choice("Pulse")), ("width", Number(0.99))],
     )
     .control("width"),
+    Case::of("Shape list open, on Saw", &[("shape", Choice("Saw"))]).opened("shape"),
+    Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
+        .zoomed(kudelma_canvas::DEFAULT_ZOOM),
+    Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
 ];
 
 /// Wavetable's cases: Position between two waves, at the last one with the

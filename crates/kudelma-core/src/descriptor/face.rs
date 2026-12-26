@@ -509,6 +509,9 @@ pub enum RingForm {
     Split {
         /// The phase input.
         input: &'static str,
+        /// The display value that counts the parts as the module plays
+        /// them, with modulation counted.
+        parts_now: &'static str,
         /// How many parts there are, and the part a phase is in, counted
         /// from 0, by the module's own function.
         part: PartOf,
@@ -565,9 +568,10 @@ impl RingForm {
     /// The display values it reads, which its face must name.
     pub fn reads(&self) -> Vec<&'static str> {
         match *self {
-            Self::One { .. } | Self::Two { .. } | Self::Split { .. } => Vec::new(),
+            Self::One { .. } | Self::Two { .. } => Vec::new(),
             Self::Euclid { step, .. } => vec![step],
             Self::Ratio { turn, .. } => vec![turn],
+            Self::Split { parts_now, .. } => vec![parts_now],
             Self::Runners { fired, together, .. } => fired.into_iter().chain([together]).collect(),
         }
     }
@@ -839,9 +843,10 @@ pub struct LevelForm {
 /// Waveform face).
 #[derive(Debug, Clone, Copy)]
 pub struct WaveformDraw {
-    /// One cycle of the output, by the module's parameters: its value at a
-    /// place from 0 to 1 across the cycle, in time.
-    pub wave: fn(&[f32], f32) -> f32,
+    /// One cycle of the output, by the module's parameters and its data, as
+    /// the LFO's table: its value at a place from 0 to 1 across the cycle,
+    /// in time.
+    pub wave: fn(&[f32], &[crate::SlotData], f32) -> f32,
     /// Where handle `n` stands, by the module's parameters: its place
     /// across the cycle, from 0 to 1, and its height in the output's units.
     pub handle: fn(&[f32], usize) -> [f32; 2],
@@ -865,28 +870,29 @@ pub struct WaveformDraw {
     /// The voice display of the pitch each voice sounds, in pitch units
     /// (ADR-0007), which the face writes as note names; `None` for none.
     pub notes: Option<&'static str>,
-    /// Its own words at the corner of its picture, as the LFO names the
-    /// table its Wavetable shape reads; `None` for none, and an empty
-    /// string says nothing.
+    /// True, by the module's parameters, while the face has a row of words
+    /// under its picture. Without one the picture takes the row's height
+    /// (module-faces.md, The Waveform face, The row of words).
+    pub row: fn(&[f32]) -> bool,
+    /// Its own words at the right of the row, as the LFO names the table
+    /// its Wavetable shape reads; `None` for none, and an empty string says
+    /// nothing.
     pub words: Option<super::PanelText>,
+    /// Where the cycle is now, in words at the left of the row and in the
+    /// whole line, for a cycle too slow to see move, as the LFO's in
+    /// Time: "1 h 12 min into 3 h". It reads the phase from the displays.
+    /// `None` for none, and an empty string says nothing.
+    pub place: Option<super::PanelText>,
     /// The parameters its spoken line says, in order, while each shows.
     pub said: &'static [&'static str],
-    /// How the face takes the cycle from the engine when the parameters
-    /// cannot say it, as when a cable bends the phase; `None` draws from
-    /// the parameters always.
+    /// How the face takes the cycle from the engine while a cable bends the
+    /// phase, which the parameters cannot say; `None` draws from the
+    /// parameters always.
     pub capture: Option<WaveCapture>,
     /// A table's waves, standing one behind another, in place of the one
     /// cycle `wave` gives: the parameters cannot say what a table holds, so
     /// the face reads it as the module does. `None` for every other face.
     pub stack: Option<WaveStack>,
-}
-
-impl WaveformDraw {
-    /// True for a face with a row of words under its picture: its voices'
-    /// notes, or which wave of its table plays.
-    pub const fn has_row(&self) -> bool {
-        self.notes.is_some() || self.stack.is_some()
-    }
 }
 
 /// What a waveform face draws as a stack of waves (module-faces.md, A
@@ -911,10 +917,6 @@ pub struct WaveCapture {
     pub phase: &'static str,
     /// The output the face draws.
     pub out: &'static str,
-    /// True, by the module's parameters, when the face captures even with
-    /// no cable in `input`, as the LFO's Wavetable shape, whose table the
-    /// face cannot read.
-    pub always: fn(&[f32]) -> bool,
 }
 
 /// What a bar face needs from its module (module-faces.md, The bar form):
