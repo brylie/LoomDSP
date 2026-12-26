@@ -28,7 +28,7 @@ members = [
 exclude = ["fuzz", "examples/accesskit-macos-repro"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
@@ -37,24 +37,24 @@ authors = ["Kudelma contributors"]
 readme = "README.md"
 
 [workspace.dependencies]
-kudelma-rt = { path = "crates/kudelma-rt", version = "0.1.0" }
-kudelma-dsp = { path = "crates/kudelma-dsp", version = "0.1.0" }
-kudelma-theory = { path = "crates/kudelma-theory", version = "0.1.0" }
-kudelma-codecs = { path = "crates/kudelma-codecs", version = "0.1.0" }
-kudelma-midi = { path = "crates/kudelma-midi", version = "0.1.0" }
-kudelma-core = { path = "crates/kudelma-core", version = "0.1.0" }
-kudelma-modules = { path = "crates/kudelma-modules", version = "0.1.0" }
-kudelma-patch = { path = "crates/kudelma-patch", version = "0.1.0" }
-kudelma-test = { path = "crates/kudelma-test", version = "0.1.0" }
-kudelma-analysis = { path = "crates/kudelma-analysis", version = "0.1.0" }
-kudelma-host-desktop = { path = "crates/kudelma-host-desktop", version = "0.1.0" }
-kudelma-ui-core = { path = "crates/kudelma-ui-core", version = "0.1.0" }
+kudelma-rt = { path = "crates/kudelma-rt", version = "0.2.0" }
+kudelma-dsp = { path = "crates/kudelma-dsp", version = "0.2.0" }
+kudelma-theory = { path = "crates/kudelma-theory", version = "0.2.0" }
+kudelma-codecs = { path = "crates/kudelma-codecs", version = "0.2.0" }
+kudelma-midi = { path = "crates/kudelma-midi", version = "0.2.0" }
+kudelma-core = { path = "crates/kudelma-core", version = "0.2.0" }
+kudelma-modules = { path = "crates/kudelma-modules", version = "0.2.0" }
+kudelma-patch = { path = "crates/kudelma-patch", version = "0.2.0" }
+kudelma-test = { path = "crates/kudelma-test", version = "0.2.0" }
+kudelma-analysis = { path = "crates/kudelma-analysis", version = "0.2.0" }
+kudelma-host-desktop = { path = "crates/kudelma-host-desktop", version = "0.2.0" }
+kudelma-ui-core = { path = "crates/kudelma-ui-core", version = "0.2.0" }
 # Without its default `shell`, so a crate that only paints (kudelma-canvas)
 # pulls in no window toolkit. The app turns `shell` on.
-kudelma-ui = { path = "crates/kudelma-ui", version = "0.1.0", default-features = false }
-kudelma-canvas = { path = "crates/kudelma-canvas", version = "0.1.0" }
-kudelma-style = { path = "crates/kudelma-style", version = "0.1.0" }
-kudelma-picture = { path = "crates/kudelma-picture", version = "0.1.0" }
+kudelma-ui = { path = "crates/kudelma-ui", version = "0.2.0", default-features = false }
+kudelma-canvas = { path = "crates/kudelma-canvas", version = "0.2.0" }
+kudelma-style = { path = "crates/kudelma-style", version = "0.2.0" }
+kudelma-picture = { path = "crates/kudelma-picture", version = "0.2.0" }
 
 rtrb = "0.4"
 thiserror = "2"

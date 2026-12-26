@@ -84,11 +84,11 @@ dependencies = [
 
 [[package]]
 name = "kudelma-codecs"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "kudelma-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kudelma-dsp",
  "kudelma-midi",
@@ -100,7 +100,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-dsp"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "kudelma-fuzz"
@@ -118,11 +118,11 @@ dependencies = [
 
 [[package]]
 name = "kudelma-midi"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "kudelma-modules"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kudelma-core",
  "kudelma-dsp",
@@ -132,7 +132,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-patch"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kudelma-core",
  "kudelma-dsp",
@@ -144,11 +144,11 @@ dependencies = [
 
 [[package]]
 name = "kudelma-rt"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "kudelma-theory"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "libc"
