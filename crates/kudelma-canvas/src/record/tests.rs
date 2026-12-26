@@ -20,6 +20,7 @@ fn tile(id: u32, x: f32) -> ModuleView {
         id,
         title: "Tile".into(),
         hover: crate::scene::HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port()],

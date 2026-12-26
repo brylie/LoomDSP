@@ -169,7 +169,7 @@ fn lost_graphics_are_said_until_a_new_device_draws() {
 #[test]
 fn the_active_scale_is_watched_for_the_chord_lists_off_screen() {
     let scale = r#"PatchModule(id: 2, kind: "core.pitch.scale@1")"#;
-    let chord = r#"PatchModule(id: 1, kind: "core.note.chord@1")"#;
+    let chord = r#"PatchModule(id: 1, kind: "core.seq.chords@1")"#;
     let watches_scale = |modules: &str| {
         let app = crate::tests::app_with_text(&format!("Patch(version: 1, modules: [{modules}])"));
         assert!(app.visible_owners().is_empty(), "no tile on screen");
@@ -178,4 +178,31 @@ fn the_active_scale_is_watched_for_the_chord_lists_off_screen() {
     };
     assert!(watches_scale(&format!("{chord}, {scale}")));
     assert!(!watches_scale(scale));
+}
+
+/// Growing Pattern's step is read as a playing step is, not as a readout's
+/// number: it moves at every read, and at most every 250 ms while motion is
+/// reduced (module-faces.md, The rows form, Reduced motion).
+#[test]
+fn a_rows_faces_step_is_read_as_a_playing_step() {
+    let mut app = crate::tests::app();
+    let id = app
+        .session
+        .controller
+        .add_module(&kudelma_modules::gate::AUTOMATON)
+        .unwrap();
+    app.commit();
+    let _ = app.send(Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(vec![
+        id.0,
+    ])));
+    let watch = app.watched_lights().expect("the face's step is on screen");
+    let d = &kudelma_modules::gate::AUTOMATON;
+    let face = d.panel.widgets.iter().position(|w| w.face_spec().is_some()).unwrap();
+    let step: Vec<_> = watch
+        .lights
+        .iter()
+        .filter(|entry| entry.light.0 == id.0 && entry.light.1 == face)
+        .collect();
+    assert_eq!(step.len(), 1, "the step alone");
+    assert!(step[0].playing && step[0].readout.is_none() && step[0].range.is_some());
 }

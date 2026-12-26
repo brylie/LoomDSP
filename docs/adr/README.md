@@ -134,6 +134,7 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0079](0079-data-editors-live-in-an-editor-host-with-two-placements.md) | Data editors live in an editor host with two placements | Accepted |
 | [0080](0080-code-names-modules-ports-and-parameters-through-their-descriptors.md) | Code names modules, ports, and parameters through their descriptors | Accepted |
 | [0081](0081-a-module-does-its-job-once.md) | A module does its job once; more come from copies or a sub-patch | Accepted |
+| [0082](0082-chord-makes-one-chord.md) | Chord makes one chord, and Chord Sequencer plays a row of them | Accepted |
 | [0083](0083-send-and-receive-are-cables-resolved-when-the-graph-compiles.md) | Send and receive are cables resolved when the graph compiles | Accepted |
 | [0084](0084-the-patch-library-is-served-as-static-files-from-the-project-site.md) | The patch library is served as static files from the project site | Accepted |
 | [0085](0085-a-patch-credits-where-its-idea-came-from-never-as-author.md) | A patch credits where its idea came from, never as author | Accepted |
@@ -155,4 +156,5 @@ The table is written from the ADR files by `sh scripts/adr-index.sh fix`, and th
 | [0102](0102-windows-gets-an-experimental-download.md) | Windows gets an experimental download | Accepted |
 | [0103](0103-one-oscillator-with-a-shape-list.md) | One Oscillator with a Shape list | Accepted |
 | [0104](0104-module-names-say-what-a-player-hears-or-does.md) | Module names say what a player hears or does | Accepted |
+| [0110](0110-a-choice-may-pick-a-modules-icon.md) | A choice may pick a module's icon | Accepted |
 <!-- adr-index end -->

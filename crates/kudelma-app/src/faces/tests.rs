@@ -15,6 +15,7 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod modulated_count;
 mod readouts;
 mod snapshot_age;
 
@@ -512,7 +513,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
     // A key is wider than a cell, so the name "C#" fits inside it.
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    let mut faces = [0; 13];
+    let mut faces = [0; 15];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -557,7 +558,9 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             }
             kudelma_core::FaceKind::TimeTrace => (kudelma_style::DARK.faces.min.time_trace, 9),
             kudelma_core::FaceKind::Transfer => (kudelma_style::DARK.faces.min.contour, 10),
-            kudelma_core::FaceKind::Rows => (kudelma_style::DARK.faces.min.rows, 12),
+            kudelma_core::FaceKind::Notes => (kudelma_style::DARK.faces.min.notes, 12),
+            kudelma_core::FaceKind::StateSpace => ([kudelma_style::DARK.faces.min.state_space; 2], 13),
+            kudelma_core::FaceKind::Rows => (kudelma_style::DARK.faces.min.rows, 14),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -569,12 +572,12 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 7,
-        "Multimode Filter, Gentle Filter, Ladder, EQ, Crossover, Spectrum, and Formant"
+        faces[0], 9,
+        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
-        faces[1], 8,
-        "the number lines of module-faces.md's table, Phase Wrap and Fold with them; Clamp has its range"
+        faces[1], 10,
+        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, and Pitch Quantiser; Clamp has its range"
     );
     assert_eq!(faces[3], 4, "the Delay, the Simple Delay, the Diffuser, and the Reverb");
     assert_eq!(faces[4], 1, "Melody Chain");
@@ -583,18 +586,20 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Bars and Bells, Bowed String, Drum, Plucked String, Shaker, and String Section"
     );
     assert_eq!(faces[6], 1, "the Envelope");
-    assert_eq!(faces[7], 2, "the Transport and the Counter");
-    assert_eq!(faces[8], 2, "the LFO and the Oscillator");
+    assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
+    assert_eq!(faces[8], 3, "the LFO, Phase Mirror, and the Oscillator");
     assert_eq!(
         faces[9], 6,
         "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
     );
-    assert_eq!(faces[10], 1, "the Dynamics");
+    assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(
         faces[11], 7,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Notes to Gates"
     );
-    assert_eq!(faces[12], 1, "Growing Pattern");
+    assert_eq!(faces[12], 4, "Strum, Note Hold, Note Repeat, and Note Variation");
+    assert_eq!(faces[13], 1, "the Attractor");
+    assert_eq!(faces[14], 1, "Growing Pattern");
     // Both faces are 5 rows, so the Simple Delay's readouts fit under its
     // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,
@@ -1610,4 +1615,161 @@ fn formant_ticks_each_peak() {
     let flat = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(flat.ticks, shown.ticks);
     assert!(eq(&[]).ticks.is_empty());
+}
+
+/// What the Comb Filter's face shows with `params` set.
+fn comb(params: &[(&str, f32)]) -> FaceValue {
+    let (mut controller, comb) = one(&filter::comb::COMB);
+    for &(param, to) in params {
+        controller.set_param_named(comb, param, to).unwrap();
+    }
+    let node = controller.graph().node(comb).unwrap();
+    value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false)
+}
+
+/// The Comb Filter's handle goes up and down by Feedback in Peaks and by
+/// Depth in Notches, and the readouts name the one in use only
+/// (filters.md, rule 20).
+#[test]
+fn the_combs_handle_takes_the_modes_own_amount() {
+    let set = [("feedback", -0.5), ("depth", 0.75)];
+    for (form, label, hidden, y) in [(0.0, "Feedback", 2, 0.25), (1.0, "Depth", 1, 0.75)] {
+        let shown = comb(&[("form", form), set[0], set[1]]);
+        assert_eq!(shown.handles.len(), 1);
+        assert!(shown.handles[0].shown);
+        assert!((shown.handles[0].y - y).abs() < 1e-3, "{label}: {:?}", shown.handles[0]);
+        let labels: Vec<&str> = shown.readouts.iter().map(|(label, _)| label.as_str()).collect();
+        assert_eq!(labels.len(), 3, "one for each axis: {labels:?}");
+        assert_eq!((labels[0], labels[3 - hidden]), ("Frequency", label));
+        assert_eq!(shown.readouts[hidden], (String::new(), String::new()));
+    }
+}
+
+/// Every peak of a Comb Filter reaches its full level on its face, 0 dB with
+/// no damping, however close the teeth are, and every floor its own: on the
+/// line where the teeth have room, and as the foot of the fill where they
+/// crowd (module-faces.md, A curve with many teeth).
+#[test]
+fn the_combs_teeth_are_all_drawn() {
+    let zero = height(0.0, [-48.0, 24.0]);
+    // A floor is 0.1 / 1.9 of a peak, -25.6 dB.
+    let foot = height(20.0 * (0.1f32 / 1.9).log10(), [-48.0, 24.0]);
+    let near = |level: f32, expected: f32| (level - expected).abs() < 1e-3;
+    for frequency in [20.0, 220.0, 5_000.0] {
+        let shown = comb(&[("frequency", frequency), ("feedback", 0.9), ("damping", 0.0)]);
+        let curve = &shown.curves[0];
+        assert!(
+            curve.points.windows(2).all(|pair| pair[0][0] < pair[1][0]),
+            "left to right"
+        );
+        assert!(curve.points.len() <= 2 * teeth::COLUMNS, "however many teeth");
+        let crowded = curve.columns.first().map_or(1.0, |column| column[0]);
+        assert_eq!(curve.columns.is_empty(), frequency == 5_000.0, "four teeth have room");
+        let on_line = |x: f32, level: f32| {
+            curve
+                .points
+                .iter()
+                .any(|point| (point[0] - x).abs() < 1e-4 && near(point[1], level))
+        };
+        assert!(
+            curve
+                .points
+                .iter()
+                .filter(|point| point[0] >= crowded)
+                .all(|point| crowded == 1.0 || near(point[1], zero)),
+            "{frequency} Hz: no dip among crowded teeth"
+        );
+        assert!(
+            curve
+                .columns
+                .iter()
+                .all(|column| near(column[2], foot) && near(column[3], zero)),
+            "{frequency} Hz: an even band among crowded teeth"
+        );
+        for tooth in 1..(20_000.0 / frequency) as usize {
+            let [peak, floor] = [0.0, 0.5].map(|half| axis_position(frequency * (tooth as f32 + half)));
+            if floor < crowded {
+                assert!(on_line(peak, zero), "{frequency} Hz, peak {tooth}");
+                assert!(on_line(floor, foot), "{frequency} Hz, floor {tooth}");
+            }
+        }
+    }
+}
+
+/// As Frequency moves slowly, the place where the line changes from the teeth
+/// to their peaks stays at one tooth, at that peak's full height, and glides
+/// with it, also while the last teeth leave the right edge. So no tooth
+/// flips between the two drawings (module-faces.md, A curve with many teeth).
+#[test]
+fn the_change_to_the_peaks_never_jumps() {
+    let zero = height(0.0, [-48.0, 24.0]);
+    let step = 1.000_5f32;
+    // Low, then past the frequency whose tenth and ninth peaks leave the axis.
+    for (feedback, tooth) in [(0.9, 9.0), (-0.9, 8.5)] {
+        for (low, high) in [(60.0, 66.0), (1_900.0, 2_500.0)] {
+            let (mut frequency, mut edge) = (low, None::<f32>);
+            while frequency < high {
+                let shown = comb(&[("frequency", frequency), ("feedback", feedback)]);
+                let curve = &shown.curves[0];
+                let on_axis = tooth * frequency < 20_000.0 * 0.999_9;
+                if on_axis {
+                    let change = curve.columns[0][0];
+                    let expected = axis_position(tooth * frequency);
+                    assert!(
+                        (change - expected).abs() < 1e-4,
+                        "{frequency} Hz: at {change}, not {expected}"
+                    );
+                    for point in curve.points.iter().filter(|point| point[0] >= change) {
+                        assert!((point[1] - zero).abs() < 1e-3, "{frequency} Hz: {point:?}");
+                    }
+                }
+                let end = curve.points.last().unwrap()[1];
+                if let Some(before) = edge {
+                    assert!(
+                        (end - before).abs() < 0.06,
+                        "{frequency} Hz: the edge from {before} to {end}"
+                    );
+                }
+                edge = Some(end);
+                frequency *= step;
+            }
+        }
+    }
+}
+
+/// A notch of full depth goes to silence, past the bottom of the axis, so the
+/// line itself reaches the edge there, with no fill below a line that stops
+/// halfway (module-faces.md, A curve with many teeth).
+#[test]
+fn a_full_notch_reaches_the_bottom_of_the_axis() {
+    let shown = comb(&[("form", 1.0), ("frequency", 220.0), ("depth", 1.0), ("damping", 0.0)]);
+    let curve = &shown.curves[0];
+    let crowded = curve.columns[0][0];
+    for notch in [0.5, 1.5, 2.5] {
+        let x = axis_position(220.0 * notch);
+        assert!(x < crowded, "notch {notch} has room");
+        let reaches = curve
+            .points
+            .iter()
+            .any(|point| (point[0] - x).abs() < 1e-4 && point[1] <= 0.0);
+        assert!(reaches, "notch {notch}");
+    }
+}
+
+/// The Slope Filter's handle lies on its curve, 3 dB down at the cutoff at
+/// every slope (filters.md, rule 14).
+#[test]
+fn the_slope_filters_handle_is_on_its_curve() {
+    let (mut controller, slope) = one(&filter::slope::SLOPE);
+    let expected = height(-3.01, [-48.0, 24.0]);
+    for response in [0.0, 1.0] {
+        for steep in [0.0, 1.0, 2.0, 3.0] {
+            controller.set_param_named(slope, "response", response).unwrap();
+            controller.set_param_named(slope, "slope", steep).unwrap();
+            let node = controller.graph().node(slope).unwrap();
+            let shown = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
+            assert!((shown.handles[0].y - expected).abs() < 2e-3, "{:?}", shown.handles[0]);
+            assert!(shown.curves[0].columns.is_empty(), "one line, no fill");
+        }
+    }
 }

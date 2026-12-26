@@ -38,7 +38,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
-mod case_input;
+pub(crate) mod case_input;
 mod crossing_input;
 mod crossing_keys;
 mod curve_input;
@@ -56,7 +56,6 @@ mod handle;
 mod hover_text;
 mod icons;
 mod keys_input;
-pub use case_input::CASE_HINT;
 mod map;
 mod overlay;
 mod paint;
@@ -314,7 +313,7 @@ pub struct DrawKey {
     larger: bool,
     panel_edit: Option<PanelEdit>,
     expose_tip: Option<String>,
-    icons: Option<u64>,
+    icons: Option<(u64, u64, u64)>,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -379,6 +378,8 @@ pub struct Still {
     pub hover_text: bool,
     /// With the focus on a select list, its list open, as after Enter.
     pub open: bool,
+    /// The size of the canvas, which says how many rows an open list shows.
+    pub size: Size,
 }
 
 /// A drag that a still image shows in progress. See [`Still::drag`].
@@ -758,7 +759,7 @@ impl<'a> CanvasModel<'a> {
             larger: *larger,
             panel_edit: panel_edit.cloned(),
             expose_tip: expose_tip.map(str::to_string),
-            icons: icons.map(|map| map.key),
+            icons: icons.map(|map| (map.key, map.swaps, map.said)),
         }
     }
 
@@ -833,7 +834,7 @@ impl<'a> CanvasModel<'a> {
                     .values
                     .and_then(|v| v.get(module.id, widget))
                     .and_then(|v| v.face.as_ref());
-                let newest = if face.measured {
+                let newest = if face.draws_a_trace() {
                     self.newest
                         .and_then(|newest| newest.get(module.id, widget))
                         .map(crate::budget::Newest::Trace)

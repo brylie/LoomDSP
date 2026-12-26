@@ -80,6 +80,25 @@ fn repeater_burst() {
     harness.check(reference!("repeater_burst"));
 }
 
+/// Reference render for `core.gate.repeater` in Fit: 5 even repeats in each
+/// gap of a gate that goes from every 3,000 frames to every 2,000.
+#[test]
+fn repeater_fit() {
+    let harness = Harness::new(&gate::REPEATER)
+        .seconds(0.6)
+        .sample_rate(16_000.0)
+        .param(param!(gate::REPEATER, "mode"), 1.0)
+        .param(param!(gate::REPEATER, "time_mode"), 2.0)
+        .param(param!(gate::REPEATER, "count"), 5.0)
+        .input(
+            input!(gate::REPEATER, "gate"),
+            Signal::from_fn(|frame| trigger(frame % if frame < 6_000 { 3_000 } else { 2_000 } < 10)),
+        );
+    harness.check_reset();
+    assert!(harness.check_copy_state(4_000));
+    harness.check(reference!("repeater_fit"));
+}
+
 /// Reference render for `core.seq.growing-pattern`, driven by a phase: rule 30 on
 /// 8 steps, half-length gates, over six rows, so each new row lands on the
 /// same sample at every block size.

@@ -32,21 +32,15 @@ fn a_cell_reads_as_its_three_lists() {
         written(inverted(chord(named("A"), ChordShape::Minor), Some(1))),
         "A minor, first inversion"
     );
-    assert_eq!(
-        written(chord(named("C"), ChordShape::Seventh)),
-        "C dominant 7, module setting"
-    );
+    assert_eq!(written(chord(named("C"), ChordShape::Seventh)), "C dominant 7, auto");
     assert_eq!(
         written(inverted(chord(ChordRoot::Degree(4), ChordShape::Scale3), Some(0))),
         "scale step 4, scale triad, root position"
     );
-    assert_eq!(
-        written(chord(named("D"), ChordShape::Scale7)),
-        "D scale seventh, module setting"
-    );
+    assert_eq!(written(chord(named("D"), ChordShape::Scale7)), "D scale seventh, auto");
     assert_eq!(
         written(chord(named("F#"), ChordShape::Min7b5)),
-        "F# minor 7 flat 5, module setting"
+        "F# minor 7 flat 5, auto"
     );
     assert_eq!(entry_words(&ChordEntry::Rest, Form::Written), "Rest");
 }
@@ -76,27 +70,18 @@ fn the_spoken_forms_differ_where_the_table_says() {
     let spoken = |chord: Chord| chord_words(&chord, Form::Spoken);
     assert_eq!(
         spoken(chord(named("Bb"), ChordShape::Seventh)),
-        "B flat dominant 7, module setting"
+        "B flat dominant 7, auto"
     );
     assert_eq!(
         spoken(inverted(chord(named("F#"), ChordShape::Minor), Some(0))),
         "F sharp minor, root position"
     );
-    assert_eq!(
-        spoken(chord(named("C"), ChordShape::Sus2)),
-        "C suspended 2, module setting"
-    );
-    assert_eq!(
-        spoken(chord(named("C"), ChordShape::Sus4)),
-        "C suspended 4, module setting"
-    );
-    assert_eq!(
-        spoken(chord(named("C"), ChordShape::Sixth)),
-        "C major 6, module setting"
-    );
+    assert_eq!(spoken(chord(named("C"), ChordShape::Sus2)), "C suspended 2, auto");
+    assert_eq!(spoken(chord(named("C"), ChordShape::Sus4)), "C suspended 4, auto");
+    assert_eq!(spoken(chord(named("C"), ChordShape::Sixth)), "C major 6, auto");
     assert_eq!(
         chord_words(&chord(named("C"), ChordShape::Sixth), Form::Written),
-        "C 6, module setting"
+        "C 6, auto"
     );
     assert_eq!(entry_words(&ChordEntry::Rest, Form::Spoken), "rest");
 }
@@ -168,17 +153,14 @@ fn the_lists_offer_the_table() {
     );
     assert_eq!(
         inversion_choices(ChordShape::Major),
-        ["Module setting", "Root position", "First inversion", "Second inversion"]
+        ["Auto", "Root position", "First inversion", "Second inversion"]
     );
     assert_eq!(
         inversion_choices(ChordShape::Seventh).last().unwrap(),
         "Third inversion"
     );
     assert_eq!(inversion_choices(ChordShape::Scale7).len(), 5);
-    assert_eq!(
-        inversion_choices(ChordShape::Unknown(0)),
-        ["Module setting", "Root position"]
-    );
+    assert_eq!(inversion_choices(ChordShape::Unknown(0)), ["Auto", "Root position"]);
 }
 
 /// For every root kind, shape, and inversion, a cell's written line (the
@@ -264,7 +246,7 @@ fn a_lowered_inversion_is_said() {
     assert_eq!(back.inversion, Some(2), "a larger shape does not bring it back");
     assert_eq!(lowered(&triad, &back), None);
     let setting = chord(named("G"), ChordShape::Seventh).with_shape(ChordShape::Major);
-    assert_eq!(setting.inversion, None, "module setting stays");
+    assert_eq!(setting.inversion, None, "auto stays");
 }
 
 /// A cell shows a short symbol in plain letters: the name and the shape's

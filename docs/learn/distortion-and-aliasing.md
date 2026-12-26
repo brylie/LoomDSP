@@ -85,7 +85,7 @@ An odd `T_n` is steep near 0: `T_3` has a slope of -3 there, so a quiet signal c
 
 A curve that flattens near ±1 lets a quiet signal through at its own level but squashes a loud one. Drive makes the signal louder before the curve. So turning Drive up first makes the sound louder, then, once the curve flattens it, mostly brighter. People hear louder as better, so comparing two drive settings by ear is unfair unless their levels match (see [comparing fairly](dynamics-detection.md#comparing-fairly)).
 
-The Shaper's Match is a fixed gain for each curve and drive, computed once so that a sine at -6 dBFS keeps its level. A fixed gain is right at one level only: a full-scale oscillator comes out 5 to 6 dB quieter, and a quiet tail louder. A gain measured from the signal would follow the level, but it would swell and fall behind the playing, and two copies of a stereo pair would each measure their own. The [help page](../modules/core.distort.wave-shaper.md) gives the table.
+The Shaper's Match is a fixed gain for each curve and drive, computed once so that a sine at -6 dBFS keeps its level. A fixed gain is right at one level only: a full-scale oscillator comes out 5 to 6 dB quieter, and a quiet tail louder. A gain measured from the signal would follow the level, but it would swell and fall behind the playing, and two copies of a stereo pair would each measure their own. The [design](../design/shapers.md#wave-shaper-rules), rule 12, gives the table.
 
 ## 8. Fewer bits and a lower rate, on purpose
 

@@ -195,7 +195,7 @@ fn each_pose_shows() {
                 "Selected and focused",
             ],
         ),
-        (note::CHORD.id, &["Step grid cell focused"]),
+        (note::CHORD_SEQUENCER.id, &["Step grid cell focused"]),
         (test_modules::SEQUENCE.id, &["Curve hover text", "Curve point focused"]),
     ];
     for &(id, words) in poses {
@@ -300,6 +300,11 @@ fn each_cell_holds_what_its_label_says() {
                 Normal,
                 &[0.0, 16.0, 4.0, 0.0, 0.996_132_8],
             ),
+            ("Face handle focused", 1.0, Normal, plain),
+            ("Pointer on face handle", 1.0, Normal, plain),
+            // The pointer goes 40 px right and 20 px up from the top of the
+            // ring, so the nearest step is the second.
+            ("Face handle dragged", 1.0, Normal, &[0.0, 16.0, 4.0, 1.0, 1.0]),
             ("Phase port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
             ("Every control at minimum", 1.0, Normal, &[0.0, 1.0, 0.0, 0.0, 0.01]),
@@ -1026,14 +1031,17 @@ fn each_case_holds_what_it_names() {
         assigned: None,
         focus: None,
         control: None,
+        open: false,
         armed: None,
         hover: None,
         held: None,
+        swept: None,
         zoom: None,
         companions: &[],
         driven: false,
         seconds: None,
         in_major: false,
+        level_db: None,
     };
     assert!(
         bogus(cases::Case {
@@ -1085,14 +1093,17 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             assigned: None,
             focus: None,
             control: None,
+            open: false,
             armed: None,
             hover: None,
             held: Some(("in", value)),
+            swept: None,
             zoom: None,
             companions: &[],
             driven: false,
             seconds: None,
             in_major: false,
+            level_db: None,
         };
         let patch = with_case(module, &case).expect("the case builds");
         let mut app = open(patch, ReducedMotion::Off).expect("the patch opens");

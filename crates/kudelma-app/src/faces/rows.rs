@@ -104,5 +104,25 @@ pub(crate) fn live_words(live: &BarLive) -> String {
     }
 }
 
+/// A rows face's whole line: its rows' words, the step it is on, and that
+/// it shows voice 1 where the module has more (module-faces.md, Reading a
+/// face's whole state).
+pub(crate) fn whole_line(
+    controller: &Controller,
+    (id, node, widget, face): (ModuleId, &Node, usize, &FaceSpec),
+    draw: &RowsDraw,
+    readings: &FaceReadings,
+) -> String {
+    let state = state_now(controller, id, draw);
+    let mut line = vec![
+        value(node.descriptor, face, node, &state).line,
+        live_words(&live(id, widget, face, readings)),
+    ];
+    if super::voices(controller, id) > 1 {
+        line.push(super::VOICE_ONE.to_string());
+    }
+    line.join(" ")
+}
+
 #[cfg(test)]
 mod tests;

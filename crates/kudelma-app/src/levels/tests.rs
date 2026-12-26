@@ -1,3 +1,5 @@
+mod ports;
+
 use crate::inspector::Inspector;
 use crate::ui_test::Ui;
 use crate::{App, Loaded, Message, Source};
@@ -218,33 +220,6 @@ fn undo_of_an_edit_made_inside_moves_the_canvas_inside() {
     assert_eq!(app.session.level, voice());
     assert_eq!(app.session.selection, [added].into_iter().collect());
     assert!(titles(&app).iter().any(|t| t == "LFO"));
-}
-
-/// The inspector shows a sub-patch tile by name with its ports, and a port
-/// tile by its name and direction.
-#[test]
-fn the_inspector_shows_a_sub_patch_and_a_port() {
-    let mut app = nested_app();
-    app.session.selection = [2].into_iter().collect();
-    match app.inspector_model() {
-        Inspector::SubPatch(rows) => {
-            assert_eq!(rows.id, 2);
-            assert_eq!(rows.name, "Voice");
-            assert_eq!(rows.inputs, ["Pitch"]);
-            assert_eq!(rows.outputs, ["Out"]);
-        }
-        other => panic!("{other:?}"),
-    }
-    app.show_level(&voice());
-    let port = app.session.hierarchy.id_at(&voice(), 3).unwrap();
-    app.session.selection = [port.0].into_iter().collect();
-    match app.inspector_model() {
-        Inspector::Port(rows) => {
-            assert_eq!(rows.name, "out");
-            assert_eq!(rows.direction, "Patch output");
-        }
-        other => panic!("{other:?}"),
-    }
 }
 
 /// The patch saves as it was opened after a visit inside: showing a level

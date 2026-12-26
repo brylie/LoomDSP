@@ -322,6 +322,7 @@ fn shown(
         },
         hover_text: options.hover_text,
         open: false,
+        size,
     };
     let shown = Shown {
         still,

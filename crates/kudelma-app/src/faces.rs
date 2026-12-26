@@ -20,11 +20,15 @@ pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod contour;
 pub(crate) mod lamps;
+pub(crate) mod notes;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
+pub(crate) mod pitch_line;
 mod ring;
 pub(crate) mod rows;
+pub(crate) mod state_space;
 pub(crate) mod taps;
+mod teeth;
 pub(crate) mod time_trace;
 pub(crate) mod transfer;
 pub(crate) mod wave;
@@ -32,10 +36,11 @@ pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz
 pub(crate) use ring::BandRing;
 
 use kudelma_canvas::{
-    AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz, axis_position,
+    AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz,
+    axis_position,
 };
-use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind, display, param};
-use kudelma_modules::{display, math};
+use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind, param};
+use kudelma_modules::display;
 
 /// Points sampled across a response curve's axis: smooth at the largest
 /// face's width on screen, and few enough to sample on every change.
@@ -55,7 +60,8 @@ pub(crate) const RESET_COUNTS_HOW: &str = "Double-click, or Reset counts in the 
 /// The face's view for the scene: its size, its handles with their knob
 /// twins, whether it has a row of readouts, and its stable name.
 pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
-    let alternates = taps::alternates(d, face);
+    let mut alternates = taps::alternates(d, face);
+    alternates.extend(notes::alternates(d, face, values));
     let handles = face
         .handles
         .iter()
@@ -86,10 +92,18 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             kudelma_canvas::Archetype::NumberLine,
             u8::from(matches!(form, kudelma_core::LineForm::Quotient { .. })),
         ),
-        FaceDraw::PhaseRing { form } => (
-            kudelma_canvas::Archetype::PhaseRing(matches!(form, kudelma_core::RingForm::Two { .. })),
-            0,
-        ),
+        // A ring that can follow a phase has room for both rings. How many
+        // phases fire together takes a row under the ring.
+        FaceDraw::PhaseRing { form } => {
+            use kudelma_canvas::RingRoom;
+            use kudelma_core::RingForm;
+            let room = match form {
+                RingForm::Two { .. } | RingForm::One { follows: Some(_), .. } => RingRoom::Two,
+                _ => RingRoom::One,
+            };
+            let caption = matches!(form, RingForm::Runners { .. });
+            (kudelma_canvas::Archetype::PhaseRing(room), u8::from(caption))
+        }
         FaceDraw::Taps { signed, band, .. } => (
             kudelma_canvas::Archetype::Taps { signed, band },
             readout_rows(d, face, width),
@@ -124,15 +138,33 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
-        // No readouts: the knobs under it show every value (module-faces.md,
-        // The level form).
-        FaceDraw::Transfer(draw) => (kudelma_canvas::Archetype::Transfer { band: draw.band }, 0),
-        // One row for the voices' notes, on a face that writes them
+        // No readouts: its words stand beside the plot (module-faces.md,
+        // rule G8 on a transfer face), and the level form's axis ends
+        // under it.
+        FaceDraw::Transfer(draw) => (
+            kudelma_canvas::Archetype::Transfer {
+                band: draw.band,
+                ends: draw.form.level().is_some(),
+            },
+            0,
+        ),
+        // One row for its words, while the face writes any
         // (module-faces.md, The Waveform face).
-        FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from(draw.notes.is_some())),
+        FaceDraw::Waveform(draw) => (kudelma_canvas::Archetype::Waveform, u8::from((draw.row)(values))),
+        // One row: what the picture shows, and how long it is
+        // (module-faces.md, The note picture).
+        FaceDraw::Notes(_) => (kudelma_canvas::Archetype::Notes, 1),
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
+        // No readouts: the controls under it show every value
+        // (module-faces.md, The shape form).
+        FaceDraw::StateSpace(draw) => (
+            kudelma_canvas::Archetype::StateSpace {
+                signal: crate::scene::declared_signal(d, draw.view_at(values).x),
+            },
+            0,
+        ),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -149,6 +181,47 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         measured: face.is_measured(),
         name: name(d, face, values),
     }
+}
+
+/// The face's layout at its own size on its panel, for a picture that must
+/// know where its parts lie. `None` where the panel has no such face.
+fn own_layout(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32]) -> Option<kudelma_canvas::FaceLayout> {
+    let widget = d
+        .panel
+        .widgets
+        .iter()
+        .find(|w| w.face_spec().is_some_and(|spec| std::ptr::eq(spec, face)))?;
+    let (width, height) = d.widget_size(widget);
+    let grid = kudelma_style::DARK.canvas.tile.grid;
+    let rect = kudelma_ui_core::Rect::new(
+        kudelma_ui_core::Point::new(0.0, 0.0),
+        kudelma_ui_core::Size::new(f32::from(width) * grid, f32::from(height) * grid),
+    );
+    Some(kudelma_canvas::FaceLayout::new(
+        rect,
+        &view(d, face, width, height, params),
+    ))
+}
+
+/// The stops of a handle on whole-number parameter `param`: one for each of
+/// `places`, for the values from the parameter's least up, with the twin's
+/// position there (module-faces.md, A whole number's handle).
+fn stops(
+    node: &Node,
+    param: &str,
+    places: impl IntoIterator<Item = kudelma_canvas::HandlePlace>,
+) -> Vec<kudelma_canvas::HandleStop> {
+    let Some(spec) = node.descriptor.param_index(param).and_then(|i| node.control_spec(i)) else {
+        return Vec::new();
+    };
+    places
+        .into_iter()
+        .enumerate()
+        .map(|(step, place)| kudelma_canvas::HandleStop {
+            place,
+            position: spec.normalize(spec.min + step as f32),
+        })
+        .collect()
 }
 
 /// The face's legend: a slot for each output it can draw the response of,
@@ -194,11 +267,17 @@ pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<Stri
         return taps_readouts(d, face);
     }
     let words = |handle: &kudelma_core::Handle| -> Vec<String> {
-        handle
-            .params()
-            .filter_map(|p| d.params.iter().find(|spec| spec.name == p))
-            .map(|spec| format!("{} {}", spec.label, widest_value(spec)))
-            .collect()
+        let line = |param: &'static str| {
+            let spec = d.params.iter().find(|spec| spec.name == param)?;
+            Some(format!("{} {}", spec.label, widest_value(spec)))
+        };
+        // Two parameters that take each other's place never show together,
+        // so only the wider counts.
+        let second = [handle.across, handle.instead].into_iter().flatten().filter_map(line);
+        let second = second.max_by(|a, b| {
+            kudelma_canvas::text_width(a, LABEL_SIZE).total_cmp(&kudelma_canvas::text_width(b, LABEL_SIZE))
+        });
+        line(handle.along).into_iter().chain(second).collect()
     };
     if face.handles.len() > 2 {
         face.handles
@@ -312,6 +391,11 @@ pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Str
     }
 }
 
+/// What the state space face at `widget` of a module draws, if it is one.
+fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kudelma_core::StateDraw> {
+    d.panel.widgets.get(widget)?.face_spec()?.state_space()
+}
+
 /// The responses a face draws, by index in its responses: each patched
 /// output's, or the first when none is patched; or every response the mode
 /// has, for a face that draws them all (module-faces.md, Multimode Filter's responses).
@@ -393,11 +477,23 @@ pub(crate) fn value(
     patched: &dyn Fn(&str) -> bool,
 ) -> FaceValue {
     match face.draws {
+        // With no controller here, it follows a patch with no Scale module
+        // and has no pitch; the panel's live fill reads both.
+        FaceDraw::NumberLine {
+            form: kudelma_core::LineForm::Pitch(draw),
+        } => {
+            let (scale, now) = (pitch_line::plain_scale(), number_line::LineInputs::default());
+            let (picture, _) = pitch_line::shown(&draw, node, &node.params, &scale, &now, None);
+            return pitch_line::value(d, face, &node.params, picture);
+        }
         FaceDraw::NumberLine { form } => {
             return number_line::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
         }
         FaceDraw::PhaseRing { form } => {
-            return phase_ring::value(d, face, &form, node, value_key(d, node, sample_rate, patched));
+            // With no cable in its phase input: `fill_ring` asks for one
+            // with its cable, and only the picture differs.
+            let key = phase_ring::key(value_key(d, node, sample_rate, patched), false);
+            return phase_ring::value(d, face, &form, node, key, false);
         }
         FaceDraw::Taps { .. } => {
             return taps::value(
@@ -425,8 +521,14 @@ pub(crate) fn value(
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
-        FaceDraw::Waveform(_) => return wave::value(d, face, node, "", None),
+        FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
+        // With no controller here, it follows a patch with no Scale module;
+        // the panel's live fill reads the patch (`scene::fill_notes`).
+        FaceDraw::Notes(_) => return notes::value(d, face, node, &notes::Around::plain(tempo, sample_rate), None),
+        FaceDraw::StateSpace(draw) => {
+            return state_space::value(d, face, &draw, node, value_key(d, node, sample_rate, patched));
+        }
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {}
     }
     let params = &node.params;
@@ -439,14 +541,13 @@ pub(crate) fn value(
     } = face.draws
     {
         let places = curve_places(d, face, params, sample_rate);
+        let turns = curve_turns(face, params, sample_rate);
         for index in drawn(face, params, sample_rate, patched) {
-            let points: Vec<[f32; 2]> = places
-                .iter()
-                .map(|&x| {
-                    let db = magnitude(params, index, axis_hz(x), sample_rate);
-                    [x, height(db, range_db)]
-                })
-                .collect();
+            let level = |x: f32| height(magnitude(params, index, place_hz(x), sample_rate), range_db);
+            let (points, columns) = match &turns {
+                Some(turns) => teeth::teeth(turns, level),
+                None => (places.iter().map(|&x| [x, level(x)]).collect(), Vec::new()),
+            };
             // A module with one output needs no name on its one curve.
             let name = if d.outputs.len() > 1 {
                 d.outputs
@@ -458,50 +559,17 @@ pub(crate) fn value(
                 String::new()
             };
             let output = d.outputs.iter().position(|p| p.name == responses[index]).unwrap_or(0);
-            curves.push(FaceCurve { name, output, points });
+            curves.push(FaceCurve {
+                name,
+                output,
+                points,
+                columns,
+            });
         }
     }
-    let handles = face
-        .handles
-        .iter()
-        .map(|handle| {
-            let shown = handle
-                .params()
-                .filter_map(|p| d.param_index(p))
-                .any(|i| d.is_shown(i, params));
-            let x = d.param_index(handle.along).map_or(0.0, |i| axis_position(params[i]));
-            let y = match handle.across.and_then(|p| d.param_index(p)) {
-                // The across parameter through its twin's own mapping.
-                Some(i) => node.control_spec(i).map_or(0.0, |spec| {
-                    crate::scene::control_position(WidgetKind::Knob, &spec, params[i])
-                }),
-                // On the curves drawn, at the handle's frequency: where a
-                // crossover's two bands cross at its split, the higher.
-                None => curves
-                    .iter()
-                    .map(|curve| height_at(&curve.points, x))
-                    .reduce(f32::max)
-                    .unwrap_or(0.5),
-            };
-            HandlePlace {
-                x,
-                y,
-                shown,
-                lifted: None,
-            }
-        })
-        .collect();
+    let handles = handle_places(d, face, node, &curves);
     let parts = spoken(d, face, node, &curves);
-    // Each handle axis's readout, in the face's fixed formats, in the
-    // order of the face's axes.
-    let readouts = face
-        .handle_params()
-        .filter_map(|p| d.param_index(p))
-        .filter_map(|i| {
-            let spec = node.spec(i)?;
-            Some((spec.label.to_string(), value_words(&spec, node.params[i])))
-        })
-        .collect();
+    let readouts = handle_readouts(d, face, node);
     FaceValue {
         readouts,
         key: value_key(d, node, sample_rate, patched),
@@ -511,6 +579,7 @@ pub(crate) fn value(
         parts,
         picture: kudelma_canvas::FacePicture::Response,
         choices: Vec::new(),
+        stops: Vec::new(),
         handle_meanings: Vec::new(),
         falls: Vec::new(),
         yields: Vec::new(),
@@ -556,6 +625,29 @@ fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], sample_ra
     places
 }
 
+/// The frequency at a place across the axis, also past its right end, which
+/// `axis_hz` holds at 20 kHz.
+fn place_hz(x: f32) -> f32 {
+    if x > 1.0 {
+        AXIS_HIGH_HZ * (AXIS_HIGH_HZ / AXIS_LOW_HZ).powf(x - 1.0)
+    } else {
+        axis_hz(x)
+    }
+}
+
+/// Where a curve with many teeth turns, as places along the axis, left to
+/// right, the ones past its right end past 1; `None` for a curve without them
+/// (module-faces.md, A curve with many teeth).
+fn curve_turns(face: &FaceSpec, params: &[f32], sample_rate: f32) -> Option<Vec<f32>> {
+    let FaceDraw::ResponseCurve { turns: Some(turns), .. } = face.draws else {
+        return None;
+    };
+    // Not `axis_position`, which holds a place past the axis at its end.
+    let place = |hz: f32| (hz / AXIS_LOW_HZ).ln() / (AXIS_HIGH_HZ / AXIS_LOW_HZ).ln();
+    let places = turns(params, sample_rate).into_iter().map(place);
+    Some(places.filter(|&x| x >= 0.0).collect())
+}
+
 /// Where a face's peaks are along the axis, for their ticks: each place the
 /// module's `peaks` names that lies on the axis (module-faces.md, The
 /// curve's points).
@@ -577,6 +669,65 @@ fn height_at(points: &[[f32; 2]], x: f32) -> f32 {
         (None, None) => 0.5,
     };
     height.clamp(0.0, 1.0)
+}
+
+/// Where each handle of a response curve stands: across at its `along`
+/// parameter, and up at its second axis's parameter, or on the curves drawn.
+fn handle_places(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, curves: &[FaceCurve]) -> Vec<HandlePlace> {
+    let params = &node.params;
+    face.handles
+        .iter()
+        .map(|handle| {
+            let shown = handle
+                .params()
+                .filter_map(|p| d.param_index(p))
+                .any(|i| d.is_shown(i, params));
+            let x = d.param_index(handle.along).map_or(0.0, |i| axis_position(params[i]));
+            // The second axis's parameter, or the one that takes its place
+            // where the mode hides it.
+            let second = [handle.across, handle.instead];
+            let mut second = second.into_iter().flatten().filter_map(|p| d.param_index(p));
+            let first = second.clone().next();
+            let y = match second.find(|&i| d.is_shown(i, params)).or(first) {
+                // The across parameter through its twin's own mapping.
+                Some(i) => node.control_spec(i).map_or(0.0, |spec| {
+                    crate::scene::control_position(WidgetKind::Knob, &spec, params[i])
+                }),
+                // On the curves drawn, at the handle's frequency: where a
+                // crossover's two bands cross at its split, the higher.
+                None => curves
+                    .iter()
+                    .map(|curve| height_at(&curve.points, x))
+                    .reduce(f32::max)
+                    .unwrap_or(0.5),
+            };
+            HandlePlace {
+                x,
+                y,
+                shown,
+                lifted: None,
+            }
+        })
+        .collect()
+}
+
+/// Each handle axis's readout, in the face's fixed formats, in the order of
+/// the face's axes.
+fn handle_readouts(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Vec<(String, String)> {
+    let params = &node.params;
+    face.handle_params()
+        .filter_map(|p| d.param_index(p))
+        .filter_map(|i| {
+            let spec = node.spec(i)?;
+            // An axis the mode hides keeps its place in the list, with no
+            // words, so it is not drawn.
+            Some(if d.is_shown(i, params) {
+                (spec.label.to_string(), value_words(&spec, node.params[i]))
+            } else {
+                (String::new(), String::new())
+            })
+        })
+        .collect()
 }
 
 /// The spoken line in sentences: the name, then the responses drawn, then
@@ -626,23 +777,8 @@ pub(crate) fn settings(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Ve
         .collect()
 }
 
-/// "a", "a and b", "a, b, and c".
-fn join_and(items: &[String]) -> String {
-    match items {
-        [] => String::new(),
-        [one] => one.clone(),
-        [a, b] => format!("{a} and {b}"),
-        [rest @ .., last] => format!("{}, and {last}", rest.join(", ")),
-    }
-}
-
-/// `text` with its first letter capital.
-fn sentence_case(text: &str) -> String {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |first| first.to_uppercase().chain(chars).collect())
-}
+mod words;
+use words::{join_and, sentence_case};
 
 /// True when an output of module `id` named `output` has a cable.
 pub(crate) fn is_patched(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, output: &str) -> bool {
@@ -659,71 +795,7 @@ pub(crate) fn is_fed(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, input: &
     };
     graph.cables().any(|(_, to)| to.module == id && to.port == port)
 }
-/// A parameter's value in a face's one fixed format for its unit (rule 8;
-/// navigator, 2026-12-02): a frequency as [`hz_words`], a level in dB as
-/// its knob shows it, a time in the one format for seconds, and any other
-/// number with two decimals and its unit.
-/// So every face says a value of one unit the same way, whatever the knob's
-/// range. A negative number shows the minus sign, as the knob does
-/// ([`crate::param::with_minus_signs`]), and a signed value shows its
-/// plus at 0 and above, as the knob does ([`crate::param::with_sign`]).
-pub(crate) fn value_words(spec: &kudelma_core::ParamSpec, value: f32) -> String {
-    crate::param::with_sign(spec, crate::param::with_minus_signs(&words_of(spec, value)))
-}
-
-/// [`value_words`] before its hyphens become minus signs.
-fn words_of(spec: &kudelma_core::ParamSpec, value: f32) -> String {
-    // A named choice reads its name, "1/8 dotted", and a percent in whole
-    // points, "40%", as the spoken line says it (delay-effect.md, When the
-    // face is built).
-    if !spec.options.choices.is_empty() {
-        return crate::param::format(spec, value);
-    }
-    // A percent with words for its ends says them, "Off" and "Full", as
-    // its knob does.
-    if spec.options.percent {
-        return spec.value_text(value);
-    }
-    match spec.unit {
-        "Hz" => hz_words(value),
-        "dB" | "s" => crate::param::format(spec, value),
-        "" => format!("{value:.2}"),
-        unit => format!("{value:.2} {unit}"),
-    }
-}
-
-/// A frequency in the face's spoken words: "220 Hz", "1.2 kHz".
-pub(crate) fn hz_words(hz: f32) -> String {
-    crate::param::hz_text(hz)
-}
-
-/// A level in the face's spoken words: "minus 12 dB", "0 dB".
-fn db_words(db: f32) -> String {
-    let rounded = db.round();
-    if rounded < 0.0 {
-        format!("minus {} dB", -rounded)
-    } else {
-        format!("{rounded} dB")
-    }
-}
-
-/// Spectrum's words after its name: the peak, "Peak at 220 Hz, minus 12
-/// dB.", or "Silent." before its first analysis and while nothing is above
-/// the floor; then the settings that change the drawing, each only while it
-/// is on (module-faces.md, Spectrum's face).
-pub(crate) fn spectrum_words(peak: Option<[f32; 2]>, tilt: bool, hold: bool) -> Vec<String> {
-    let mut words = vec![match peak {
-        Some([hz, db]) => format!("Peak at {}, {}.", hz_words(hz), db_words(db)),
-        None => "Silent.".to_string(),
-    }];
-    if tilt {
-        words.push("Tilt 4.5 dB per octave.".to_string());
-    }
-    if hold {
-        words.push("Hold on.".to_string());
-    }
-    words
-}
+pub(crate) use words::{spectrum_words, value_words};
 
 /// Whether the choice parameter `key` of `node` is on.
 fn is_on(node: &Node, key: kudelma_core::ParamKey) -> bool {
@@ -756,19 +828,8 @@ pub(crate) fn voices(controller: &kudelma_core::Controller, id: ModuleId) -> u32
         .map_or(1, |voices| u32::try_from(voices).unwrap_or(u32::MAX))
 }
 
-/// What the status line says when a Divide's counts are reset.
-pub(crate) const COUNTS_RESET: &str = "Counts reset";
-
-/// A Divide's counts as read at its last reset, and the engine generation
-/// they were read from (module-faces.md, How the counts are kept).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub(crate) struct CountReset {
-    /// The engine they were read from: a new engine starts its counts at 0,
-    /// so a reset from another is dropped.
-    pub(crate) generation: u64,
-    /// The guard and clip counts at the reset.
-    pub(crate) counts: [f32; 2],
-}
+mod counts;
+pub(crate) use counts::CountReset;
 
 /// What the number lines read now, for a refresh of the panel values: each
 /// probed output's last sample, and each Divide's counts since its reset,
@@ -790,6 +851,9 @@ pub(crate) struct FaceReadings {
     /// While motion is reduced, what each phase ring shows, held between
     /// its steps, by (module, widget).
     pub(crate) held_rings: std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs>,
+    /// The starts of each ring of runners' phases, by (module, widget), as
+    /// [`phase_ring::RunnerFires`] keeps them.
+    pub(crate) fired_runners: std::collections::BTreeMap<(u32, usize), phase_ring::Fired>,
     /// The tempo the taps faces draw at, as [`FaceTempo`] steps it; `None`
     /// reads it now.
     pub(crate) tempo: Option<kudelma_core::Tempo>,
@@ -916,6 +980,7 @@ impl crate::App {
             bar,
             reads,
             held_rings: Default::default(),
+            fired_runners: Default::default(),
             tempo: None,
             ramped_from: None,
             held_axes: self.session.gestures.held_axes().clone(),
@@ -924,19 +989,25 @@ impl crate::App {
         }
     }
 
-    /// Holds the axis of each contour face of tile `module` where it is
-    /// now, for the rest of the drag, so a handle stays under the pointer
-    /// (module-faces.md, The contour form). The first edit of the drag
+    /// Holds the time axis of each contour face and note picture of tile
+    /// `module` where it is now, for the rest of the drag, so a handle stays
+    /// under the pointer (module-faces.md, The contour form, The note picture). The first edit of the drag
     /// holds it, before it moves anything.
-    pub(crate) fn hold_contour_axes(&mut self, module: ModuleId) {
+    pub(crate) fn hold_time_axes(&mut self, module: ModuleId) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
         for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
-            if let Some(FaceDraw::Contour(draw)) = w.face_spec().map(|face| face.draws) {
-                let seconds = (draw.contour)(&node.params).seconds();
-                self.session.gestures.hold_axis((module.0, widget), seconds);
-            }
+            let seconds = match w.face_spec().map(|face| face.draws) {
+                Some(FaceDraw::Contour(draw)) => (draw.contour)(&node.params).seconds(),
+                Some(FaceDraw::Notes(draw)) => {
+                    let controller = &self.session.controller;
+                    let around = notes::Around::now(controller, crate::scene::tempo_now(controller));
+                    notes::seconds(&draw, node, &around)
+                }
+                _ => continue,
+            };
+            self.session.gestures.hold_axis((module.0, widget), seconds);
         }
     }
 
@@ -964,6 +1035,48 @@ impl crate::App {
         }
     }
 
+    /// The phase rings on screen: each one's module, widget, face, and form.
+    fn visible_rings(&self) -> Vec<(ModuleId, usize, &'static FaceSpec, kudelma_core::RingForm)> {
+        let graph = self.session.controller.graph();
+        self.visible_owners()
+            .into_iter()
+            .filter_map(|id| Some((ModuleId(id), graph.node(ModuleId(id))?.descriptor)))
+            .flat_map(|(id, d)| {
+                d.panel.widgets.iter().enumerate().filter_map(move |(widget, w)| {
+                    let face = w.face_spec()?;
+                    match face.draws {
+                        FaceDraw::PhaseRing { form } => Some((id, widget, face, form)),
+                        _ => None,
+                    }
+                })
+            })
+            .collect()
+    }
+
+    /// Notes the starts of the phases of each ring of runners on screen at
+    /// `now`, from the lamps in `reads`, and gives them
+    /// ([`phase_ring::RunnerFires`]).
+    pub(crate) fn note_runner_fires(
+        &mut self,
+        reads: &std::collections::BTreeMap<crate::lights::Light, f32>,
+        reduced: bool,
+        now: std::time::Instant,
+    ) -> std::collections::BTreeMap<(u32, usize), phase_ring::Fired> {
+        let rings = self.visible_rings();
+        let runners = rings
+            .iter()
+            .filter(|(.., form)| matches!(form, kudelma_core::RingForm::Runners { .. }));
+        let fires = &mut self.session.runner_fires;
+        let mut noted = std::collections::BTreeMap::new();
+        for (id, widget, face, form) in runners {
+            let key = (id.0, *widget);
+            let lamps = phase_ring::lamps(form, face, key, reads);
+            noted.insert(key, fires.note(key, lamps, reduced, now));
+        }
+        fires.retain(&noted);
+        noted
+    }
+
     /// Steps the phase rings on screen while motion is reduced, at `now`,
     /// with `boundary` true at a 250 ms boundary, and gives what each
     /// shows (module-faces.md, Reduced motion).
@@ -979,22 +1092,7 @@ impl crate::App {
             .and_then(|probe| self.session.meter_levels.get(&probe))
             .map(|level| level.last);
         let controller = &self.session.controller;
-        let rings: Vec<(ModuleId, usize, kudelma_core::RingForm)> = self
-            .visible_owners()
-            .into_iter()
-            .filter_map(|id| Some((ModuleId(id), controller.graph().node(ModuleId(id))?)))
-            .flat_map(|(id, node)| {
-                node.descriptor
-                    .panel
-                    .widgets
-                    .iter()
-                    .enumerate()
-                    .filter_map(move |(widget, w)| match w.face_spec()?.draws {
-                        FaceDraw::PhaseRing { form } => Some((id, widget, form)),
-                        _ => None,
-                    })
-            })
-            .collect();
+        let rings = self.visible_rings();
         let tempo = crate::scene::played_tempo(controller);
         let signature = crate::scene::played_signature(controller);
         self.session
@@ -1002,7 +1100,7 @@ impl crate::App {
             .set_beat_length(phase_ring::beat_duration(tempo, signature));
         let beat = self.session.ring_steps.beat(beat, now);
         let mut held = std::collections::BTreeMap::new();
-        for (id, widget, form) in &rings {
+        for (id, widget, _, form) in &rings {
             let inputs = phase_ring::inputs_now(controller, *id, *widget, form, readings);
             let driven = phase_ring::is_driven(controller, *id, form);
             let shown = self
@@ -1057,113 +1155,10 @@ impl crate::App {
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
-                | FaceDraw::TimeTrace(_) => false,
+                | FaceDraw::TimeTrace(_)
+                | FaceDraw::Notes(_)
+                | FaceDraw::StateSpace(_) => false,
             })
-    }
-
-    /// The Divide a face at `widget` of tile `module` shows the counts of:
-    /// the module itself, or a slot's part, when its face is a quotient.
-    pub(crate) fn counts_face(&self, module: u32, widget: usize) -> Option<ModuleId> {
-        let id = self
-            .session
-            .hierarchy
-            .slot(ModuleId(module))
-            .and_then(|slot| slot.part)
-            .map_or(ModuleId(module), ModuleId);
-        let node = self.session.controller.graph().node(id)?;
-        let face = node.descriptor.panel.widgets.get(widget)?.face_spec()?;
-        matches!(
-            face.draws,
-            FaceDraw::NumberLine {
-                form: kudelma_core::LineForm::Quotient { .. }
-            }
-        )
-        .then_some(id)
-    }
-
-    /// A Divide's face widget and its two counts as the module last
-    /// published them.
-    fn raw_counts(&self, id: ModuleId) -> Option<(usize, [f32; 2])> {
-        let node = self.session.controller.graph().node(id)?;
-        let widget = node
-            .descriptor
-            .panel
-            .widgets
-            .iter()
-            .position(|w| w.face_spec().is_some())?;
-        self.counts_face(id.0, widget)?;
-        // From the display table, not the lights on screen, so a reset off
-        // screen keeps the module's counts (#947 fixes, item 11).
-        let controller = &self.session.controller;
-        let reader = controller.display_reader();
-        let read = |key: kudelma_core::DisplayKey| {
-            let index = key.is_of(node.descriptor).then(|| key.index())?;
-            Some(reader.read(controller.display_source(id, index)?))
-        };
-        let (guards, clips) = (display!(math::DIV, "guards"), display!(math::DIV, "clips"));
-        Some((widget, [read(guards).unwrap_or(0.0), read(clips).unwrap_or(0.0)]))
-    }
-
-    /// Drops each kept reset that a count has fallen below: the module's
-    /// counts went back to 0, as after a Panic, which resets every module,
-    /// so the kept value no longer says where the counting starts (#947
-    /// fixes, item 10).
-    pub(crate) fn drop_stale_count_resets(&mut self) {
-        let stale: Vec<u32> = self
-            .session
-            .count_resets
-            .iter()
-            .filter(|(id, reset)| {
-                self.raw_counts(ModuleId(**id))
-                    .is_none_or(|(_, raw)| raw[0] < reset.counts[0] || raw[1] < reset.counts[1])
-            })
-            .map(|(&id, _)| id)
-            .collect();
-        for id in stale {
-            self.session.count_resets.remove(&id);
-        }
-    }
-
-    /// A Divide's counts since its last reset, each with whether the
-    /// module's own count has stopped at the cap, so its "+" shows reset or
-    /// not. A reset kept from another engine is dropped, and a count never
-    /// shows below 0 (module-faces.md, How the counts are kept).
-    pub(crate) fn divide_counts(&self, id: ModuleId) -> Option<[(f32, bool); 2]> {
-        let (_, raw) = self.raw_counts(id)?;
-        let base = self
-            .session
-            .count_resets
-            .get(&id.0)
-            .filter(|reset| reset.generation == self.generation)
-            .map_or([0.0; 2], |reset| reset.counts);
-        let one = |i: usize| ((raw[i] - base[i]).max(0.0), raw[i] >= number_line::COUNT_CAP);
-        Some([one(0), one(1)])
-    }
-
-    /// Resets a Divide's counts: keeps what it has counted so far, and its
-    /// face shows each count less that. Nothing goes to the engine, and it
-    /// is no undo step (module-faces.md, Divide near zero).
-    pub(crate) fn reset_counts(&mut self, module: u32) {
-        let id = self
-            .session
-            .hierarchy
-            .slot(ModuleId(module))
-            .and_then(|slot| slot.part)
-            .map_or(ModuleId(module), ModuleId);
-        let Some((_, counts)) = self.raw_counts(id) else {
-            return;
-        };
-        self.session.count_resets.insert(
-            id.0,
-            CountReset {
-                generation: self.generation,
-                counts,
-            },
-        );
-        // A reset changes nothing a player sees until the next event, so
-        // the status line says it happened (#947 fixes, item 12).
-        self.alerts.say(COUNTS_RESET);
-        self.refresh_values();
     }
 
     /// A moving face's newest picture: from the faces' own store, or, while
@@ -1183,17 +1178,20 @@ impl crate::App {
             .module(module)
             .and_then(|m| m.panel.widgets.get(widget))
             .and_then(|w| w.face())
-            .is_some_and(|face| face.measured)
+            .is_some_and(|face| face.draws_a_trace())
     }
 
-    /// A measured face's words, from its trace now: a time trace's lines'
-    /// readings, or a spectrum's peak.
+    /// The words of a face drawn from a trace, as it stands now: a time
+    /// trace's lines' readings, a state space's point, or a spectrum's peak.
     pub(crate) fn measured_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
         let d = node.descriptor;
         if let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) {
             let mut words = time_trace::lines_words(d, draw.lines);
-            words.extend(self.time_trace_live_words(module, widget, node));
+            words.extend(self.trace_live_words(module, widget, node));
             return words;
+        }
+        if state_space_at(d, widget).is_some() {
+            return self.trace_live_words(module, widget, node);
         }
         let peak = self.face_trace(module, widget).and_then(|trace| trace.peak);
         spectrum_words(
@@ -1203,10 +1201,14 @@ impl crate::App {
         )
     }
 
-    /// A time trace's live words, from its trace now: each line's value or
-    /// peak and each lane's state (module-faces.md, The time trace).
-    pub(crate) fn time_trace_live_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
+    /// A time trace's or a state space's live words, from its trace now:
+    /// each line's value or peak and each lane's state, or where the point is
+    /// (module-faces.md, The time trace, The shape form).
+    pub(crate) fn trace_live_words(&self, module: u32, widget: usize, node: &Node) -> Vec<String> {
         let d = node.descriptor;
+        if let Some(draw) = state_space_at(d, widget) {
+            return state_space::live_words(d, &draw, &node.params, self.face_trace(module, widget));
+        }
         let Some(draw) = d.panel.widgets.get(widget).and_then(|w| w.face_spec()?.time_trace()) else {
             return Vec::new();
         };
@@ -1224,7 +1226,8 @@ impl crate::App {
     /// second while motion is reduced.
     pub(crate) fn measured_text(&self, module: u32, widget: usize, node: &Node) -> String {
         let mut words = self.measured_words(module, widget, node);
-        if self.motion_reduced() {
+        // A state space's point steps, so it is no snapshot with an age.
+        if self.motion_reduced() && state_space_at(node.descriptor, widget).is_none() {
             words.push(format!("{}.", kudelma_canvas::Trace::SNAPSHOT_AGE));
             words.push(kudelma_canvas::Trace::REDUCED_MOTION.to_string());
         }
@@ -1280,10 +1283,25 @@ impl crate::App {
         let value = value(d, face, node, controller.config().sample_rate, tempo, &patched);
         let mut line = value.parts;
         match face.draws {
+            FaceDraw::Notes(_) => {
+                let around = notes::Around::now(controller, tempo);
+                let mut line = notes::value(d, face, node, &around, None).parts;
+                let live = notes::live_params(controller, id, node);
+                line.extend(live.and_then(|live| notes::live_words(face, node, &live)));
+                return Some(line.join(" "));
+            }
             FaceDraw::NumberLine { form } => {
                 let readings = self.face_readings();
                 let now = number_line::inputs_now(controller, id, &form, &readings);
-                line.extend(number_line::live_words(d, &form, node, &now));
+                match form {
+                    kudelma_core::LineForm::Pitch(draw) => {
+                        let live = notes::live_params(controller, id, node);
+                        let params = live.as_deref().unwrap_or(&node.params);
+                        let scale = pitch_line::scale_now(controller);
+                        line.extend(pitch_line::shown(&draw, node, params, &scale, &now, None).1.words);
+                    }
+                    _ => line.extend(number_line::live_words(d, &form, node, &now)),
+                }
                 if voices(controller, id) > 1 {
                     line.push(VOICE_ONE.to_string());
                 }
@@ -1302,8 +1320,8 @@ impl crate::App {
                 line.extend(self.measured_words(module, widget, node));
                 return Some(line.join(" "));
             }
-            FaceDraw::TimeTrace(_) => {
-                line.extend(self.time_trace_live_words(module, widget, node));
+            FaceDraw::TimeTrace(_) | FaceDraw::StateSpace(_) => {
+                line.extend(self.trace_live_words(module, widget, node));
                 if voices(controller, id) > 1 {
                     line.push(VOICE_ONE.to_string());
                 }
@@ -1330,16 +1348,17 @@ impl crate::App {
             FaceDraw::Waveform(_) => {
                 let readings = self.face_readings();
                 let words = wave::words(controller, (id, node, widget, face), &readings);
-                return Some(wave::value(d, face, node, &words, None).line);
+                let mut line = vec![wave::value(d, face, node, (&words, ""), None).line];
+                let place = wave::place(controller, (id, node, widget, face), &readings);
+                if !place.is_empty() {
+                    line.push(format!("{place}."));
+                }
+                line.extend(wave::now_words(id, widget, face, &readings));
+                return Some(line.join(" "));
             }
             FaceDraw::Rows(draw) => {
-                let state = rows::state_now(controller, id, &draw);
-                let mut line = vec![rows::value(d, face, node, &state).line];
-                line.push(rows::live_words(&rows::live(id, widget, face, &self.face_readings())));
-                if voices(controller, id) > 1 {
-                    line.push(VOICE_ONE.to_string());
-                }
-                return Some(line.join(" "));
+                let readings = self.face_readings();
+                return Some(rows::whole_line(controller, (id, node, widget, face), &draw, &readings));
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());
