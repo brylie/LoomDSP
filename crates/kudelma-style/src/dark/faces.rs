@@ -3,7 +3,7 @@
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
     FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FacePortMeter, FaceRing,
-    FaceRows, FaceSplits, FaceStack, FaceState, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceRows, FaceSlice, FaceSplits, FaceStack, FaceState, FaceStems, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -17,6 +17,7 @@ pub(crate) const FACES: Faces = Faces {
     },
     handle: FaceHandle {
         size: 13.25,
+        quiet: 0.6,
         target: 32.0,
         bar: [20.0, 10.0],
         gap: 2.0,
@@ -91,7 +92,6 @@ pub(crate) const FACES: Faces = Faces {
         step_now: 21.25,
         step_floor: 1.25,
         step_gap: 2.75,
-        mark: 8.0,
         phase: 12.0,
         stack: 11.25,
         fired_width: 2.0,
@@ -99,6 +99,13 @@ pub(crate) const FACES: Faces = Faces {
     },
     taps: FaceTaps {
         stem_width: 2.75,
+        stem_head: 6.0,
+        stem_least: 3.0,
+        adrift: 6.0,
+        smear: 12.0,
+        crowd_width: 1.5,
+        sweep: hex(0x2C2F37),
+        sweep_edge: 1.5,
         label_room: 16.0,
         stem_gap: 4.0,
         beat_gap: 5.25,
@@ -106,6 +113,8 @@ pub(crate) const FACES: Faces = Faces {
         hollow_width: 8.0,
         hollow_edge: 1.5,
         fall_width: 1.5,
+        direct: [24.0, 56.0],
+        name_lift: 4.0,
         cap: 8.0,
         ring: 2.0,
     },
@@ -271,16 +280,35 @@ pub(crate) const FACES: Faces = Faces {
         image_near: 0.95,
     },
     stack: FaceStack {
-        faint: 0.45,
-        faint_width: 1.5,
+        shades: [hex(0x2FDBEE), hex(0x696CD3)],
+        widths: [2.0, 1.5],
         left: 0.16,
-        wave: 0.44,
-        height: 0.21,
+        wave: 0.67,
+        height: 0.125,
         rail: 5.0,
     },
     splits: FaceSplits {
         dot: 1.2,
         shade: 0.6,
+        line: 1.5,
+    },
+    slice: FaceSlice {
+        line: 2.75,
+        arm: 8.0,
+        playhead: 4.0,
+        trail: 24.0,
+        trail_alpha: 0.22,
+        gap: 0.3,
+        clear: 10.75,
+        raise: 4.0,
+        past_gap: 4.0,
+    },
+    stems: FaceStems {
+        wide: 2.75,
+        thin: 1.5,
+        apart: 4.0,
+        bar_min: 2.0,
+        dash: [4.0, 3.0],
         line: 1.5,
     },
     min: FaceMinimums {
@@ -305,5 +333,7 @@ pub(crate) const FACES: Faces = Faces {
         time_trace_lane: [165.0, 90.0],
         state_space: 96.0,
         splits: [120.0, 90.0],
+        slice: [160.0, 85.25],
+        stems: [160.0, 85.25],
     },
 };

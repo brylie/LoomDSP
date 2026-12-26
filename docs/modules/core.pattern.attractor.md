@@ -41,7 +41,7 @@ A point that moves on a strange attractor, Lorenz's or Hénon's, and never repea
 12 by 18 grid units.
 
 - State space face
-- Select: **System** (`system`)
+- Two-way box: **System** (`system`)
 - Knob: **Rate** (`rate`)
 - Knob: **Chaos** (`chaos`)
 - Light: **Step** (`step`): Flashes at each step event: a peak of Lorenz's Z, or a step of Hénon's map.

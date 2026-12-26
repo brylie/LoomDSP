@@ -54,7 +54,7 @@ Plays the held notes one at a time, in a pattern, at a rate.
 - Select: **Pattern** (`pattern`)
 - Number: **Octaves** (`octaves`)
 - Select: **Mode** (`mode`)
-- Select: **Source** (`read`)
+- Two-way box: **Source** (`read`)
 - Number: **Division** (`division`)
 - Number: **Voices** (`voices`)
 - Number: **Seed** (`seed`)

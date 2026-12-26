@@ -121,6 +121,25 @@ pub(super) fn handle_point(app: &App, widget: usize, handle: usize) -> Option<Po
     Some(FaceLayout::new(bounds, face).handle_centre(place))
 }
 
+/// A place in face `widget`'s picture on none of its handles: the corner of its
+/// area that is furthest from the nearest one.
+pub(super) fn clear_point(app: &App, widget: usize) -> Option<Point> {
+    let module = app.session.scene.module(MODULE)?;
+    let face = module.panel.widgets.get(widget)?.face()?;
+    let layout = FaceLayout::new(module.widget_bounds(widget)?, face);
+    let value = app.session.values.get(MODULE, widget)?.face.as_ref()?;
+    let inside = layout.area.expand(-crate::canvas::canvas_style().faces.handle.gap);
+    let corners = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)]
+        .map(|(x, y)| Point::new(inside.x + inside.width * x, inside.y + inside.height * y));
+    let away = |corner: &Point| {
+        let handles = value.handles.iter().filter(|place| place.shown);
+        handles
+            .map(|&place| layout.handle_centre(place).distance(*corner))
+            .fold(f32::MAX, f32::min)
+    };
+    corners.into_iter().max_by(|a, b| away(a).total_cmp(&away(b)))
+}
+
 /// The module with an LFO on every parameter whose control takes modulation
 /// ([`kudelma_core::control_takes_modulation`]). `None` when no control does.
 pub(super) fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {

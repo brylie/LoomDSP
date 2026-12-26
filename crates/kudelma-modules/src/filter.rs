@@ -942,7 +942,7 @@ pub static CROSSOVER: ModuleDescriptor = ModuleDescriptor {
         15,
         &[
             Widget::face(0, 0, 11, 9, &CROSSOVER_FACE),
-            Widget::select(2, 9, "bands").wide(7),
+            Widget::two_way(2, 9, "bands").wide(7),
             Widget::knob(2, 12, "low_split"),
             Widget::knob(6, 12, "high_split"),
         ],

@@ -44,10 +44,11 @@ A short delay whose time sweeps, mixed with the dry sound: chorus, ensemble, fla
 
 ## Panel
 
-24 by 6 grid units.
+24 by 11 grid units.
 
+- Taps face, with handles on **Delay** (`delay`), **Depth** (`depth`)
 - Select: **Mode** (`mode`)
-- Select: **Rate mode** (`rate_mode`)
+- Two-way box: **Rate mode** (`rate_mode`)
 - Select: **Note length** (`note`)
 - Number: **Copies** (`copies`)
 - Knob: **Rate** (`rate`)
@@ -69,7 +70,7 @@ The Modulated Delay plays a copy of the sound a few milliseconds late, and sweep
 - **Chorus**: one copy a side, swept by a sine. A thin sound gets wider and warmer.
 - **Ensemble**: **Copies** copies a side, each on its own phase, for a section of players.
 - **Flanger**: one copy swept by a triangle, with **Feedback**. Turn **Delay** down to 1 to 5 ms for the jet sweep.
-- **Through-zero**: as Flanger, but the dry sound is delayed by Delay too, so the copy passes it and the sound cancels hard on each sweep. The whole output is Delay late.
+- **Through-zero**: as Flanger, but the dry sound is delayed by Delay too, so the copy passes it on each sweep. The notches rush up out of hearing, the full sound comes through for a moment, and they sweep back down. The whole output is Delay late.
 - **Vibrato**: the copy alone, so you hear only its pitch wobble.
 - **Doubler**: one copy that drifts at random, slowly, like a second take. Its drift comes from **Seed**, in the inspector.
 

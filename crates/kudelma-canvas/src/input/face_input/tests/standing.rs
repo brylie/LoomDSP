@@ -44,7 +44,7 @@ fn a_handle_on_a_distance_has_no_line() {
             unlined: unlined.to_vec(),
             ..value.clone()
         };
-        crate::face::handle_marks(&layout, &value, &kudelma_style::DARK).len()
+        crate::face::handle::tests::lit_marks(&layout, &value, &kudelma_style::DARK).len()
     };
     let (both, one, none) = (marks(&[]), marks(&[1]), marks(&[0, 1]));
     assert!(both > one && one > none, "{both}, {one}, {none}");

@@ -25,13 +25,31 @@ fn the_handle_is_level_with_its_wave() {
     }
 }
 
-/// A faint wave is a mark, so it keeps 3:1 against the well
-/// (visual-system.md, The floors).
+/// Every wave is a mark, so each keeps 3:1 against the well, in front and at
+/// the back (visual-system.md, The floors).
 #[test]
-fn a_faint_wave_is_a_mark_on_the_well() {
-    let faint = DARK.face_fade(SignalRole::Audio, DARK.faces.stack.faint);
-    let ratio = contrast_ratio(faint, DARK.surfaces.face_well);
-    assert!(ratio >= kudelma_style::floors::MARK_CONTRAST, "{ratio}");
+fn every_wave_is_a_mark_on_the_well() {
+    for step in 0..8 {
+        let ratio = contrast_ratio(DARK.stack_wave(step as f32 / 7.0), DARK.surfaces.face_well);
+        assert!(ratio >= kudelma_style::floors::MARK_CONTRAST, "{step}: {ratio}");
+    }
+}
+
+/// A nearer wave hides the part of a farther one that lies under it, cut where
+/// the two cross; the part over it, and the part beside it, stay.
+#[test]
+fn a_nearer_wave_hides_what_lies_under_it() {
+    let far = [[0.0, 0.2], [0.5, 0.2], [1.0, 0.6]];
+    let near = [[0.25, 0.4], [1.0, 0.4]];
+    assert_eq!(seen(&far, &[]), [far.to_vec()], "nothing in front");
+    let runs = seen(&far, &[&near]);
+    let (first, last) = (&runs[0], runs.last().unwrap());
+    assert_eq!(first[0], [0.0, 0.2], "beside it");
+    let [x, y] = last[0];
+    assert!((x - 0.75).abs() < 1e-5 && (y - 0.4).abs() < 1e-5, "{x} {y}");
+    assert_eq!(*last.last().unwrap(), [1.0, 0.6], "over it");
+    let high = [[0.0, 0.9], [1.0, 0.9]];
+    assert!(seen(&far, &[&near, &high]).is_empty(), "all of it");
 }
 
 /// Both words stand in the row under the plot, so no wave crosses the

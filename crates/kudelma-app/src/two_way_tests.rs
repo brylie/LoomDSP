@@ -1,11 +1,13 @@
 //! Two-way boxes on tiles, as the pointer, the keyboard, and a screen
-//! reader meet them, on `test.two-way` (panel-widgets.md, Two-way box).
+//! reader meet them, on `test.two-way` and on Shift Register
+//! (panel-widgets.md, Two-way box).
 
 use crate::Message;
 use crate::a11y::tree::tile_id;
 use crate::ui_test::{Ui, key_press, key_released};
 use accesskit::{Action, Role};
 use kudelma_core::{ModuleId, param};
+use kudelma_modules::logic::SHIFT_REGISTER;
 use kudelma_modules::test_modules::TWO_WAY;
 use kudelma_ui_core::{Key, Modifiers, UiId};
 
@@ -184,4 +186,48 @@ fn a_click_on_a_surface_changes_the_choice_as_on_its_tile() {
     let _ = ui.app_mut().send(Message::Undo);
     let _ = ui.redraw();
     assert_eq!(shown(&ui), Some(0.0), "one undo is back to Seconds");
+}
+
+/// A second click at the same point on Shift Register's Source flips it
+/// back, close to either end of the box: Change hides on Input, and no
+/// control in Source's row moves (logic-and-gate-tools.md, Shift Register,
+/// Panel).
+#[test]
+fn a_second_click_at_the_same_point_flips_source_back() {
+    let mut ui = Ui::open("sine.ron");
+    let module = ui
+        .app_mut()
+        .session
+        .controller
+        .add_module(&SHIFT_REGISTER)
+        .expect("a built-in module");
+    ui.app_mut().commit();
+    let _ = ui.redraw();
+    ui.centre_on(module.0);
+    let source = |ui: &Ui| {
+        let node = ui.app().session.controller.graph().node(module).unwrap();
+        node.params[param!(SHIFT_REGISTER, "source").index()]
+    };
+    // Where the row's three controls stand on the canvas.
+    let row = |ui: &Ui| {
+        ["mode", "source", "length"].map(|name| {
+            let index = SHIFT_REGISTER.panel.widgets.iter().position(|w| w.binds(name));
+            let tile = ui.app().session.scene.module(module.0).expect("the tile");
+            tile.widget_bounds(index.expect("on the panel")).expect("shown")
+        })
+    };
+    let still = row(&ui);
+    for share in [0.05, 0.95] {
+        let rect = still[1];
+        let point = kudelma_ui_core::Point::new(rect.x + rect.width * share, rect.center().y);
+        let at = ui.canvas().to_window(point);
+        let _ = ui.move_to(at);
+        for expected in [1.0, 0.0] {
+            let _ = ui.press();
+            let _ = ui.release();
+            let _ = ui.redraw();
+            assert_eq!(source(&ui), expected, "at {share} of the box");
+            assert_eq!(row(&ui), still, "the row stays");
+        }
+    }
 }

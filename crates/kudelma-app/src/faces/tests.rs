@@ -519,7 +519,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 24];
+    let mut faces = [0; 25];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -548,7 +548,11 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         let notes = f32::from(view.readout_rows) * kudelma_style::DARK.faces.readout_row
             + f32::from(view.legend_rows()) * kudelma_style::DARK.faces.legend.row;
         let ([width, height], kind) = match face.kind {
+            kudelma_core::FaceKind::ResponseCurve if matches!(face.draws, kudelma_core::FaceDraw::Stems(_)) => {
+                (kudelma_style::DARK.faces.min.stems, 0)
+            }
             kudelma_core::FaceKind::ResponseCurve => (kudelma_style::DARK.faces.min.response_curve, 0),
+            kudelma_core::FaceKind::Slice => (kudelma_style::DARK.faces.min.slice, 24),
             kudelma_core::FaceKind::NumberLine => (kudelma_style::DARK.faces.min.number_line, 1),
             kudelma_core::FaceKind::PhaseRing => {
                 let two = matches!(
@@ -597,14 +601,17 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 11,
-        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, and Formant"
+        faces[0], 12,
+        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, and Resonant Body"
     );
     assert_eq!(
         faces[1], 10,
         "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, and Pitch Quantiser; Clamp has its range"
     );
-    assert_eq!(faces[3], 4, "the Delay, the Simple Delay, the Diffuser, and the Reverb");
+    assert_eq!(
+        faces[3], 5,
+        "the Delay, the Simple Delay, the Diffuser, the Modulated Delay, and the Reverb"
+    );
     assert_eq!(faces[4], 1, "Melody Chain");
     assert_eq!(
         faces[5], 8,
@@ -625,6 +632,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[11], 9,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
+    assert_eq!(faces[24], 1, "Stutter");
     assert_eq!(
         faces[12], 5,
         "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
@@ -640,11 +648,11 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[21], 1, "Chord");
     assert_eq!(faces[22], 1, "Chance");
     assert_eq!(faces[23], 1, "Chord Parts");
-    // Both faces are 5 rows, so the Simple Delay's readouts fit under its
-    // plot, and the Diffuser, the one signed face, has half the plot in each
-    // half. Each panel has its Quality list under the face (delay.md,
+    // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
+    // The Diffuser, the one signed face, has half the plot in each half, so
+    // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,
     // rule 11).
-    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (11, 11))] {
+    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (12, 12))] {
         let d = kudelma_modules::registry().get(id).expect(id);
         assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }

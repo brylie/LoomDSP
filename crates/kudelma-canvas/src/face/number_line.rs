@@ -10,7 +10,6 @@
 //! Places along a ruler run from 0 at its left end to 1 at its right. A
 //! value past an end sits at that end with an arrow pointing out (G23).
 
-use super::handle::Outline;
 use super::{FaceLayout, HANDLE_MARGIN, HANDLE_SIZE, HandlePlace, Lift};
 use kudelma_style::{DARK, FaceLine, SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -69,9 +68,6 @@ pub struct LinePicture {
     pub ends: Option<ZoneEnds>,
     /// Divide's guard line at zero, as a place on the first ruler (G25).
     pub zero: Option<f32>,
-    /// True when the output's dot is the handle, as on a constant: at the
-    /// Full step the handle shows it, so the live dot is not drawn over it.
-    pub dot_is_handle: bool,
     /// The offset as the orange arrow it adds, from 0 to the offset along a
     /// ruler, with the handle at its head: the ruler, and the two places
     /// (module-faces.md, the number line's handles table; Add and Scale).
@@ -303,14 +299,7 @@ pub(super) fn head(tip: Point, direction: f32, colour: Color, shapes: &mut Vec<S
 /// its ticks, the guard line, and the handles (brackets or round). At the
 /// Reduced step (`full` false) only the axis: the main mark is the
 /// output's dot, in the overlay (rule 7).
-pub(crate) fn build(
-    layout: &FaceLayout,
-    picture: &LinePicture,
-    handles: &[HandlePlace],
-    full: bool,
-    style: &Style,
-    shapes: &mut Vec<Shape>,
-) {
+pub(crate) fn build(layout: &FaceLayout, picture: &LinePicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     let plot = layout.plot;
     let line = &LINE;
     if let Some([from, to]) = picture.zone.filter(|_| full) {
@@ -389,13 +378,9 @@ pub(crate) fn build(
             point(layout, picture, usize::from(ruler), to),
         );
         if (tip.x - tail.x).abs() > line.arrow_head {
-            shapes.push(segment(tail, tip, line.arrow_width, style.roles.value));
-            head(tip, (tip.x - tail.x).signum(), style.roles.value, shapes);
+            shapes.push(segment(tail, tip, line.arrow_width, style.surfaces.text_dim));
+            head(tip, (tip.x - tail.x).signum(), style.surfaces.text_dim, shapes);
         }
-    }
-    for place in handles.iter().filter(|place| full && place.shown) {
-        shapes.extend(super::handle::tie(layout, *place, style));
-        shapes.extend(Outline::dot(layout.handle_rect(*place)).mark(style.surfaces.face_well, style));
     }
 }
 
@@ -481,14 +466,7 @@ pub(crate) fn marks(
     // Arrows walk just above the axis, so they never hide a dot on it; a
     // second input's one lane higher.
     let lane = line.dot;
-    let shown = |mark: &&LineMark| {
-        mark.at.is_finite()
-            && if full {
-                !(mark.main && picture.dot_is_handle)
-            } else {
-                mark.main
-            }
-    };
+    let shown = |mark: &&LineMark| mark.at.is_finite() && (full || mark.main);
     // The second input first, so the first draws over it.
     let mut order: Vec<&LineMark> = marks.iter().filter(shown).collect();
     order.sort_by_key(|mark| !mark.second);

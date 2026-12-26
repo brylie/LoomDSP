@@ -40,12 +40,12 @@ fn the_still_words_name_the_mode_and_the_odds() {
     let (mut app, id, widget) = with_chance();
     let face = CHANCE.panel.widgets[widget].face_spec().unwrap();
     let node = app.session.controller.graph().node(id).unwrap();
-    assert_eq!(value(&CHANCE, face, node).line, "Chance fork, Follow mode. 50% A.");
+    assert_eq!(value(&CHANCE, face, node).line, "Chance fork, Latch off. 50% A.");
     let c = &mut app.session.controller;
     c.set(id, param!(CHANCE, "chance"), 0.7).unwrap();
-    c.set(id, param!(CHANCE, "mode"), 1.0).unwrap();
+    c.set(id, param!(CHANCE, "latch"), 1.0).unwrap();
     let node = app.session.controller.graph().node(id).unwrap();
-    assert_eq!(value(&CHANCE, face, node).line, "Chance fork, Latch mode. 70% A.");
+    assert_eq!(value(&CHANCE, face, node).line, "Chance fork, Latch on. 70% A.");
 }
 
 /// Its path leaves Trigger's row, runs on to A in the same row, and curves

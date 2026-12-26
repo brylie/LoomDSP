@@ -344,17 +344,16 @@ fn drawn(d: &'static ModuleDescriptor, params: &[(&str, f32)], words: &str) -> (
     (value, picture)
 }
 
-/// The Subharmonic draws the sub tone and the input on one axis, and both
-/// stop at the handle, with the tick where the input's first cycle ends
+/// The Subharmonic draws the sub tone and the input on one axis, and both go
+/// from edge to edge, with the handle where the input's first cycle ends
 /// (module-faces.md, Waveform, The Subharmonic).
 #[test]
-fn the_subharmonic_draws_both_waves_to_its_handle() {
+fn the_subharmonics_waves_fill_the_width() {
     let (value, picture) = drawn(&SUBHARMONIC, &[("division", 3.0)], "Division 3");
-    let end = value.handles[0].x;
-    let last = value.curves[0].points.last().unwrap();
-    assert!((last[0] - end).abs() <= 1.0 / POINTS as f32, "{last:?} {end}");
+    assert!((value.handles[0].x - 1.0 / 3.0).abs() < 1e-6);
+    let points = &value.curves[0].points;
+    assert_eq!((points[0][0], points[points.len() - 1][0]), (0.0, 1.0));
     assert_eq!(picture.under.len(), value.curves[0].points.len());
-    assert!((picture.tick.unwrap() - end / 3.0).abs() < 1e-6);
     assert_eq!(picture.marks, [WaveMark::Sideways]);
     assert!(picture.words_left && picture.notes == "Division 3");
     assert!(
@@ -364,8 +363,8 @@ fn the_subharmonic_draws_both_waves_to_its_handle() {
     );
 }
 
-/// A modulated Division draws its own dashed wave, though the two agree on
-/// neither length: a longer line is not the same line.
+/// A modulated Division dashes the input at the value now, since the sub tone
+/// looks the same at each: four cycles where the set value has two.
 #[test]
 fn a_modulated_division_is_a_different_wave() {
     let (_, spec) = face(&SUBHARMONIC);
@@ -374,7 +373,12 @@ fn a_modulated_division_is_a_different_wave() {
     };
     let (two, four) = (node(&SUBHARMONIC, &[]), node(&SUBHARMONIC, &[("division", 4.0)]));
     assert!(live_points(draw, &two, &two.params, None).is_empty());
-    assert!(live_points(draw, &two, &four.params, None).len() > live_points(draw, &four, &two.params, None).len());
+    let rises = |points: &[[f32; 2]]| points.windows(2).filter(|w| w[0][1] < 0.5 && w[1][1] >= 0.5).count();
+    let (more, fewer) = (
+        live_points(draw, &two, &four.params, None),
+        live_points(draw, &four, &two.params, None),
+    );
+    assert_eq!((rises(&more), rises(&fewer)), (3, 1), "after the rise at the left edge");
 }
 
 /// The Subharmonic's row says the sub tone the module found, from the
@@ -402,7 +406,6 @@ fn the_bit_reducer_has_one_handle_both_ways() {
     assert_eq!(picture.marks, [WaveMark::Both]);
     assert_eq!(value.curves[0].points.len(), POINTS + 1);
     assert_eq!(picture.under.len(), POINTS + 1);
-    assert_eq!(picture.tick, None);
 }
 
 /// An Oscillator into a Subharmonic on screen: the row's hertz come all the way

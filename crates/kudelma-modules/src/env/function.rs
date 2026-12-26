@@ -155,9 +155,9 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
         }
 .signed(),
         ParamSpec {
-            name: "after",
-            label: "After",
-            description: "What follows the top: Fall goes back to the input; Hold stays at 1 while Hold is chosen.",
+            name: "hold",
+            label: "Hold",
+            description: "On: stays at 1 at the top, until Hold is off. Off: goes back to the input after the rise.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -165,7 +165,7 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Fall", "Hold"]),
+        .choices(&["Off", "On"]),
         ParamSpec {
             name: "loop",
             label: "Loop",
@@ -182,8 +182,8 @@ pub static FUNCTION_GENERATOR: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(FunctionGenerator::new(config))),
     panel: Panel::new(17, 12, &[
             Widget::shape(0, 0, 17, "out", "Shape", |params, x, _| preview(params, x)),
-            Widget::select(0, 6, "time_mode").wide(7),
-            Widget::select(7, 6, "after").wide(7),
+            Widget::two_way(0, 6, "time_mode").wide(7),
+            Widget::toggle(9, 6, "hold"),
             Widget::toggle(14, 6, "loop"),
 
             // In Notes the two note lists take the place of the two knobs
@@ -234,7 +234,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
         let time = |index: usize| kudelma_core::seconds_text(f64::from(params[index]), None);
         (time(FunctionGenerator::RISE), time(FunctionGenerator::FALL))
     };
-    let after = if params[FunctionGenerator::AFTER] >= 0.5 {
+    let after = if params[FunctionGenerator::HOLD] >= 0.5 {
         "holds at the top"
     } else {
         "falls after the rise"
@@ -269,7 +269,7 @@ fn preview(params: &[f32], x: f32) -> f32 {
         (params[FunctionGenerator::RISE], params[FunctionGenerator::FALL])
     };
     let rises = |x: f32| 1.0 - fall(x, k);
-    if params[FunctionGenerator::AFTER] >= 0.5 {
+    if params[FunctionGenerator::HOLD] >= 0.5 {
         let rise_width = (rise / (rise + fall_time)).clamp(0.2, 0.8);
         return if x < rise_width { rises(x / rise_width) } else { 1.0 };
     }
@@ -326,7 +326,7 @@ impl FunctionGenerator {
     const FALL_NOTE: usize = param_index!(FUNCTION_GENERATOR, "fall_note");
     const TIME_MODE: usize = param_index!(FUNCTION_GENERATOR, "time_mode");
     const CURVE: usize = param_index!(FUNCTION_GENERATOR, "curve");
-    const AFTER: usize = param_index!(FUNCTION_GENERATOR, "after");
+    const HOLD: usize = param_index!(FUNCTION_GENERATOR, "hold");
     const LOOP: usize = param_index!(FUNCTION_GENERATOR, "loop");
 
     /// An idle generator at 0 with the default parameters.
@@ -472,10 +472,10 @@ impl Module for FunctionGenerator {
             io.param(Self::RISE_NOTE),
             io.param(Self::FALL_NOTE),
         );
-        let (time_mode, curve, after, looping) = (
+        let (time_mode, curve, hold, looping) = (
             io.param(Self::TIME_MODE),
             io.param(Self::CURVE),
-            io.param(Self::AFTER),
+            io.param(Self::HOLD),
             io.param(Self::LOOP),
         );
         let transport = ctx.transport();
@@ -498,7 +498,7 @@ impl Module for FunctionGenerator {
                 rise,
                 fall: fall_time,
                 k: power(curve.at_or(i, self.curve)),
-                hold: after.map_or(i, self.hold, |v| v >= 0.5),
+                hold: hold.map_or(i, self.hold, |v| v >= 0.5),
                 looping: looping.map_or(i, self.looping, |v| v >= 0.5),
             };
             let high = self.gate.read(trigger[i]);
@@ -519,7 +519,7 @@ impl Module for FunctionGenerator {
             Self::FALL_NOTE => self.fall_note = value,
             Self::TIME_MODE => self.notes = value >= 0.5,
             Self::CURVE => self.curve = value,
-            Self::AFTER => self.hold = value >= 0.5,
+            Self::HOLD => self.hold = value >= 0.5,
             Self::LOOP => self.looping = value >= 0.5,
             _ => {}
         }

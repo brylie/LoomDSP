@@ -35,7 +35,7 @@ Takes the input's value on a trigger and holds it. With noise on the input, it m
 11 by 9 grid units.
 
 - Time trace face
-- Select: **Mode** (`mode`)
+- Two-way box: **Mode** (`mode`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 

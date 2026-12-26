@@ -225,7 +225,7 @@ Rules:
 
 | Parameter | Range | Default | Notes |
 |---|---|---|---|
-| System (`system`) | Lorenz, Hénon | Lorenz | A select list. |
+| System (`system`) | Lorenz, Hénon | Lorenz | A two-way box. |
 | Rate (`rate`) | 0.01 to 20 Hz, logarithmic | 0.5 Hz | The own phase's rate. Ignored while Phase has a cable. |
 | Chaos (`chaos`) | 0 to 1, shown as a percent | 1 | Lorenz's ρ from 14 to 28 (σ = 10, β = 8/3): below about 24.74 every path settles on one of two still points, and 28 is Lorenz's own chaotic setting. Hénon's `a` from 0.2 to 1.4 with `b = 0.3`: a still point below about 0.37, then cycles of 2, 4, and 8, then chaos, and 1.4 is Hénon's own setting. |
 

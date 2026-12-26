@@ -565,13 +565,13 @@ impl Geometry {
 }
 
 /// Adds the clock mark of each input of `module` that follows the
-/// transport to `marks`: two hands from its centre, with no ring, since
-/// the ring with a hand is the Phase jack. In the dim text, which no
-/// family colours (visual-system.md, What stays of the family colours).
+/// transport to `marks`: a solid disc in the dim text, which no family
+/// colours, with two hands over it in the tile's colour, so they look cut
+/// out (panels.md, Clock mark on transport inputs).
 fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>) {
-    let colour = style.surfaces.text_dim;
+    let (face, hands) = (style.surfaces.text_dim, style.surfaces.tile);
     let mark = &style.canvas.clock_mark;
-    let half = mark.hand * 0.5;
+    let (half, radius) = (mark.hand * 0.5, mark.disc * 0.5);
     for index in 0..module.inputs.len() {
         let Some(c) = module.clock_mark_centre(index) else {
             continue;
@@ -585,8 +585,10 @@ fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>) {
             Point::new(c.x - half, c.y - half),
             Size::new(mark.short + half, mark.hand),
         );
-        marks.push(Shape::new(up, half, colour, Color::TRANSPARENT, 0.0));
-        marks.push(Shape::new(right, half, colour, Color::TRANSPARENT, 0.0));
+        let disc = Rect::new(Point::new(c.x - radius, c.y - radius), Size::new(mark.disc, mark.disc));
+        for (part, corner, fill) in [(disc, radius, face), (up, half, hands), (right, half, hands)] {
+            marks.push(Shape::new(part, corner, fill, Color::TRANSPARENT, 0.0));
+        }
     }
 }
 

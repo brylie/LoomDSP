@@ -352,7 +352,10 @@ impl App {
                 &self.session.hierarchy,
                 crate::scene::LiveScope::of(shown.as_deref()),
                 self.session.face_tempo.now(),
-            );
+            )
+            // Sound or a slice that moves in a slice face, and tones that
+            // ring in a stems face.
+            || (stream.is_playing() && (self.a_slice_moves() || self.a_stem_moves()));
         // While audio plays, the audio watcher reports stalled callbacks.
         // Once a device is lost, reconnection is tried by polling four
         // times a second (device-changes.md, Audio device loss).

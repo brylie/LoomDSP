@@ -3,7 +3,7 @@
 //! The app works the places out from the module's own function.
 
 use super::number_line::{End, head};
-use super::{FaceLayout, FaceValue, HANDLE_SIZE, Picture, taps::Side};
+use super::{FaceLayout, HANDLE_SIZE, Picture, taps::Side};
 use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -79,16 +79,8 @@ fn joined(wander: &[[f32; 2]]) -> Vec<[f32; 2]> {
 }
 
 /// The still picture, bottom to top: the axis, the wander's bands, the mark at
-/// 0, the fan, the tick at the amount, the dots, and the live line; and at the
-/// Full step the handle.
-pub(crate) fn build(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    picture: &FanPicture,
-    full: bool,
-    style: &Style,
-    pictures: &mut Picture<'_>,
-) {
+/// 0, the fan, the tick at the amount, the dots, and the live line.
+pub(crate) fn build(layout: &FaceLayout, picture: &FanPicture, style: &Style, pictures: &mut Picture<'_>) {
     let fan = &style.faces.fan;
     let colour = style.roles.modulation;
     let shapes = &mut pictures.shapes;
@@ -136,9 +128,6 @@ pub(crate) fn build(
             let tip = Point::new(at.x - past * clear, at.y);
             head(tip, past, style.roles.assignment, pictures.over);
         }
-    }
-    if full {
-        pictures.over.extend(super::handle_marks(layout, value, style));
     }
 }
 

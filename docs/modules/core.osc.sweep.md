@@ -34,15 +34,15 @@ A sine whose frequency moves from Start to End over a set time, for test signals
 | **End** (`end`) | 1 to 20000 Hz, logarithmic | 20000 Hz | The frequency at the end of the sweep. Below Start, it sweeps down. |
 | **Time** (`time`) | 0.01 to 60 s, logarithmic | 2 s | How long one sweep takes, when no cable sets the position. |
 | **Curve** (`curve`) | Exponential or Linear | Exponential | Exponential spends the same time on each octave. Linear spends the same time on each hertz. |
-| **Repeat** (`repeat`) | Loop or Once | Loop | Loop starts again from Start. Once sweeps once, then falls silent until a trigger. |
+| **Loop** (`loop`) | Off or On | On | On: starts again from Start. Off: sweeps once, then falls silent until a trigger. |
 
 ## Panel
 
 15 by 13 grid units.
 
 - Frequency path face, with handles on **Start** (`start`), **End** (`end`)
-- Select: **Curve** (`curve`)
-- Select: **Repeat** (`repeat`)
+- Two-way box: **Curve** (`curve`)
+- Toggle: **Loop** (`loop`)
 - Light: **Swept** (`swept`): Flashes each time the sweep reaches End.
 - Number: **Start** (`start`)
 - Number: **End** (`end`)
@@ -56,11 +56,11 @@ The face shows the path of the frequency through one sweep: time goes across, an
 
 ## How it moves
 
-With nothing patched, the sweep runs from the first frame, from **Start** to **End** over **Time**. **Loop** starts again from Start each time, and **Once** sweeps one time and then falls silent at the sine's next zero crossing, until a rising edge on **Trigger**. **Done** fires each time the sweep reaches End.
+With nothing patched, the sweep runs from the first frame, from **Start** to **End** over **Time**. With **Loop** on it starts again from Start each time. With it off it sweeps one time and then falls silent at the sine's next zero crossing, until a rising edge on **Trigger**. **Done** fires each time the sweep reaches End.
 
 The wave never jumps: a loop, a trigger, or a turn of a knob changes only the frequency, so the sweep has no click, and it has no fade at its ends. To shape its level, patch it through an envelope.
 
-For a sweep in time with the music, patch a phase into **Phase**: a bar phase gives a sweep one bar long, and **Done** fires at each bar line. **Time**, **Repeat**, and **Trigger** then do nothing.
+For a sweep in time with the music, patch a phase into **Phase**: a bar phase gives a sweep one bar long, and **Done** fires at each bar line. **Time**, **Loop**, and **Trigger** then do nothing.
 
 **Pitch** follows the sweep at 0.1 per octave, so a filter or another oscillator can track it.
 

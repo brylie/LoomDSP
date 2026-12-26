@@ -135,8 +135,8 @@ pub static QUANTISE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Quantiser::new())),
     panel: Panel::new(14, LINE_ROWS + 11, &[
             Widget::face(0, 0, 14, LINE_ROWS, &LINE),
-            Widget::select(0, LINE_ROWS, "mode").wide(7),
-            Widget::select(7, LINE_ROWS, "scale").wide(7),
+            Widget::two_way(0, LINE_ROWS, "mode").wide(7),
+            Widget::two_way(7, LINE_ROWS, "scale").wide(7),
             Widget::grid(0, LINE_ROWS + 3, "scale", &OWN_GRID).shown_when("scale", &[1]),
         ]),
     displays: &[DisplaySpec {

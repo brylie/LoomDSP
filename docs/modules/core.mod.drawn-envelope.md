@@ -37,7 +37,7 @@ An envelope you draw, segment by segment, that a gate plays over a set length, h
 15 by 10 grid units.
 
 - Curve: the points of **Shape** (`shape`), read as time and level
-- Select: **Time mode** (`time_mode`)
+- Two-way box: **Time mode** (`time_mode`)
 - Number: **Length** (`length`)
 - Select: **Length note** (`length_note`)
 

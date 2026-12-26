@@ -800,7 +800,7 @@ fn a_quality_change_crossfades_the_allpass() {
     assert!(peak(&switched) <= peak(&standard).max(peak(&high)) * 1.05);
 }
 
-/// Quality is a select list in the same row on both panels, right under
+/// Quality is a two-way box in the same row on both panels, right under
 /// the face and above the knobs, with the same choices, Standard by
 /// default, and it takes no modulation (dsp-algorithms.md, Quality).
 #[test]
@@ -812,7 +812,7 @@ fn quality_is_the_same_setting_on_both_lines() {
         assert_eq!(spec.default, 0.0);
         assert!(!spec.takes_modulation(), "{}", descriptor.id);
         let widget = descriptor.panel.widgets.iter().find(|w| w.binds("quality")).unwrap();
-        assert_eq!(widget.kind, kudelma_core::WidgetKind::Select);
+        assert_eq!(widget.kind, kudelma_core::WidgetKind::TwoWay);
         let face = descriptor
             .panel
             .widgets

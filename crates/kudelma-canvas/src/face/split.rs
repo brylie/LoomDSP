@@ -5,7 +5,7 @@
 //! a still picture, built on change.
 
 use super::taps::Side;
-use super::{FaceLayout, FaceValue, Picture};
+use super::{FaceLayout, Picture};
 use crate::trace::Segment;
 use kudelma_style::{DARK, FaceLine, SignalRole, Style};
 use kudelma_ui::paint::Shape;
@@ -85,16 +85,9 @@ fn upright(x: f32, top: f32, bottom: f32, colour: Color) -> Shape {
 }
 
 /// The still picture: the axis; the tone's stem faint at the level it goes
-/// in at, and what is left of it bright; the difference and the sum; and
-/// the handle over them. At the Reduced step (`full` false) no handle.
-pub(crate) fn build(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    picture: &SplitPicture,
-    full: bool,
-    style: &Style,
-    out: &mut Picture<'_>,
-) {
+/// in at, and what is left of it bright; and the difference and the
+/// sum. At the Reduced step (`full` false) no moved sum and no arrow.
+pub(crate) fn build(layout: &FaceLayout, picture: &SplitPicture, full: bool, style: &Style, out: &mut Picture<'_>) {
     let plot = layout.plot;
     let axis = plot.y + plot.height;
     out.shapes.push(Shape::new(
@@ -165,9 +158,8 @@ pub(crate) fn build(
             past_end(layout, tip[1], colour, out.shapes);
         }
     }
-    out.over.extend(super::handle_marks(layout, value, style));
     if picture.sides[1] > 1.0 {
-        past_end(layout, picture.level, style.roles.value, out.over);
+        past_end(layout, picture.level, style.surfaces.text_dim, out.over);
     }
 }
 

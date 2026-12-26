@@ -33,11 +33,13 @@ pub(crate) mod pitch_line;
 mod ring;
 pub(crate) mod rows;
 mod scale;
+pub(crate) mod slice;
 pub(crate) mod slopes;
 pub(crate) mod split;
 pub(crate) mod splits;
 pub(crate) mod stand;
 pub(crate) mod state_space;
+pub(crate) mod stems;
 pub(crate) mod sweep;
 pub(crate) mod taps;
 mod teeth;
@@ -83,6 +85,7 @@ pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
         } => RESET_COUNTS_HOW.to_string(),
         FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
         FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
+        FaceDraw::Taps { .. } => taps::hover(face).unwrap_or("").to_string(),
         _ => String::new(),
     }
 }
@@ -101,13 +104,13 @@ pub(crate) fn tile_view(
     }
 }
 
-/// The face's view for the scene: its size, its handles with their knob
-/// twins, whether it has a row of readouts, and its stable name.
-pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
+/// The face's handles for the scene: which way each moves, its parameters
+/// with their knob twins, and the handle that takes its place in another
+/// mode.
+fn handle_views(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Vec<HandleView> {
     let mut alternates = taps::alternates(d, face);
     alternates.extend(notes::alternates(d, face, values));
-    let handles = face
-        .handles
+    face.handles
         .iter()
         .enumerate()
         .map(|(index, handle)| HandleView {
@@ -128,7 +131,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
                 })
                 .collect(),
         })
-        .collect();
+        .collect()
+}
+
+/// The face's view for the scene: its size, its handles with their knob
+/// twins, whether it has a row of readouts, and its stable name.
+pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
+    let handles = handle_views(d, face, values);
     let (archetype, readout_rows) = match face.draws {
         // A number line has no readout row (navigator, #947 plan, question
         // 4); Divide's counts take one row under it.
@@ -234,6 +243,11 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
+        // One row: the slice's length, and what the module does
+        // (module-faces.md, The slice form).
+        FaceDraw::Slice(_) => (kudelma_canvas::Archetype::Slice, 1),
+        // One row: how long the first tone rings, and what sets its pitch.
+        FaceDraw::Stems(_) => (kudelma_canvas::Archetype::Stems, 1),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -363,6 +377,32 @@ pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<Stri
     }
 }
 
+/// The lowest sample rate a face keeps room for a held time at. Under it
+/// the short row may be cut; the hover text and the spoken line are whole.
+const LOWEST_USUAL_RATE: f64 = 44_100.0;
+
+/// True where a taps face's time in seconds, `param`, is held at one of its
+/// ends at a usual sample rate: the Diffuser's floor of 2 samples is under
+/// its shortest time there, so its row keeps no room for ", held".
+fn time_can_be_held(d: &ModuleDescriptor, face: &FaceSpec, param: &str) -> bool {
+    let FaceDraw::Taps { time, .. } = face.draws else {
+        return false;
+    };
+    let Some(index) = d.param_index(param) else {
+        return false;
+    };
+    [d.params[index].min, d.params[index].max].into_iter().any(|end| {
+        let mut params = d.default_params();
+        params[index] = end;
+        // A time in seconds follows no tempo.
+        let tempo = kudelma_core::Tempo {
+            bpm: 120.0,
+            quarters_per_bar: 4.0,
+        };
+        time(&params, tempo, LOWEST_USUAL_RATE).1
+    })
+}
+
 /// A taps face's readout lines at their widest in a narrow row, which
 /// shows each value's short form: a time that can be held, and a choice,
 /// keep ", held" (module-faces.md, The taps face, Readouts). Of the
@@ -386,7 +426,8 @@ fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
                 .map(|name| (*name).to_string())
                 .unwrap_or_default()
         };
-        let held = if spec.unit == "s" || !spec.options.choices.is_empty() {
+        let held = if !spec.options.choices.is_empty() || (spec.unit == "s" && time_can_be_held(d, face, handle.along))
+        {
             ", held"
         } else {
             ""
@@ -440,7 +481,8 @@ fn readout_widths(lines: &[String]) -> Vec<f32> {
 
 /// A face's stable name: its module, its kind of face, and its mode, such
 /// as "Ladder response curve, 24 dB slope" (module-faces.md, rule 2). Its
-/// values never enter it, so a value that moves never renames the node.
+/// values never enter it, so a value that moves never renames the node. A
+/// switch gives its name and its state: "Chance fork, Latch on".
 pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> String {
     // A lamp column drawn as keys is a key column (module-faces.md, The
     // lamp column, Keys).
@@ -457,7 +499,11 @@ pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Str
         let index = d.param_index(mode)?;
         let spec = &d.params[index];
         let choice = spec.choice_name(values.get(index).copied().unwrap_or(spec.default))?;
-        Some(format!("{choice} {}", spec.label.to_lowercase()))
+        Some(if spec.is_off_on() {
+            format!("{} {}", spec.label, choice.to_lowercase())
+        } else {
+            format!("{choice} {}", spec.label.to_lowercase())
+        })
     });
     match mode {
         Some(mode) => format!("{base}, {mode}"),
@@ -636,6 +682,13 @@ pub(crate) fn value<'c>(
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Fork(_) => return fork::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
+        // The module's own state picks the axis while a slice is caught,
+        // which the live fill reads; with no controller here it listens.
+        FaceDraw::Slice(draw) => {
+            let axis = slice::axis(&draw, &kudelma_core::SliceState::default(), &node.params, tempo);
+            return slice::value(d, face, node, tempo, axis);
+        }
+        FaceDraw::Stems(_) => return stems::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::Split(_) => return split::value(d, face, node, false, None),
@@ -1069,6 +1122,12 @@ pub(crate) struct FaceReadings {
     /// The pattern a stroke draws now and the engine does not have yet, with
     /// its module and slot: a drawn wave shows it at once.
     pub(crate) newest: Option<(ModuleId, usize, std::sync::Arc<kudelma_core::Pattern>)>,
+    /// What each slice face shows now, held between its steps, by (module,
+    /// widget) (module-faces.md, The slice form).
+    pub(crate) slices: std::collections::BTreeMap<(u32, usize), kudelma_core::SliceState>,
+    /// What each stems face shows now, held between its steps, by (module,
+    /// widget) (module-faces.md, The response curve's stems form).
+    pub(crate) stems: std::collections::BTreeMap<(u32, usize), stems::StemsShown>,
     /// True while motion is reduced: a bar face then fills its beat whole
     /// (module-faces.md, The bar form).
     pub(crate) reduced: bool,

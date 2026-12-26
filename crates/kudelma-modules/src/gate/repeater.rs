@@ -137,7 +137,7 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Repeater::new(config))),
     panel: Panel::new(14, 6, &[
-            Widget::select(0, 0, "mode").wide(7),
+            Widget::two_way(0, 0, "mode").wide(7),
             Widget::select(7, 0, "time_mode").wide(7),
 
             // At most one of the pair shows, by its mode (ADR-0030), so both

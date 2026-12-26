@@ -94,6 +94,7 @@ Read panels from the help pages' Panel list and the descriptors. For how one mod
 
 - Sibling modules (the oscillators, the filters) lay the shared controls out in the same order.
 - A named choice is a compact select list (the visual system and widget specs say which widgets exist).
+- **For every choice, ask what the player decides** (panel-widgets.md, "Which choice widget?"). "Does it do this or not" is a switch with one name, and any amount is a setting of its own. Two equal names are a two-way box. A list is for three or more. Flag every two-name list on a tile, and every list that starts with "Off" or mixes "Off" with amounts. The registry test `a_choice_widget_fits_its_choices` catches part of this. The split between a switch and a two-way box needs a reader.
 - A parameter with no widget, and a widget for a parameter a mode ignores, are worth a line.
 - Number box or knob for a whole number: one answer for one kind of value.
 

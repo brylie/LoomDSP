@@ -307,14 +307,16 @@ fn exact_text(spec: &ParamSpec, value: f32) -> String {
 
 /// The icon of each choice of parameter `spec` of the module with ID
 /// `module`, in the order of its names, or none unless every one has an
-/// icon: the choices that pick the module's icon (ADR-0110).
+/// icon: the choices that pick the module's icon (ADR-0110). Only the lines
+/// are drawn: the dot that tells an LFO from an Oscillator in a header hides
+/// the middle of the wave at a list's size (visual-system.md, Module icons).
 pub(crate) fn choice_icons(module: &str, spec: &ParamSpec) -> Vec<kudelma_style::Icon> {
     if kudelma_style::icon_param(module) != Some(spec.name) {
         return Vec::new();
     }
     spec.value_names()
         .iter()
-        .map(|name| kudelma_style::choice_icon(module, name))
+        .map(|name| kudelma_style::choice_icon(module, name).map(|(line, _)| (line, "")))
         .collect::<Option<_>>()
         .unwrap_or_default()
 }

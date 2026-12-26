@@ -76,7 +76,7 @@ fn a_shells_handle_has_no_dashed_line() {
             ..FaceValue::default()
         };
         let line = DARK.faces.cutoff_line.width;
-        crate::face::handle_marks(&layout, &value, &DARK)
+        crate::face::handle::tests::lit_marks(&layout, &value, &DARK)
             .iter()
             .filter(|mark| (mark.rect()[2] - line).abs() < 1e-4 && mark.rect()[3] > mark.rect()[2])
             .count()
@@ -86,46 +86,6 @@ fn a_shells_handle_has_no_dashed_line() {
         dashes(BodyShape::Bar) > 0,
         "a bar's line is gone, so this tests nothing"
     );
-}
-
-/// While the hand moves the shell, the overlay draws the Size handle over it,
-/// at its still place, so the filled shell never hides it; at the reduced
-/// zoom the handle is dropped, as on every body.
-#[test]
-fn the_handle_is_drawn_over_the_moving_shell() {
-    let layout = layout();
-    let shape = BodyShape::Shell { beads: 20, size: 73 };
-    let place = handle_place(shape, 0.73, true);
-    let value = FaceValue {
-        handles: vec![place],
-        picture: FacePicture::Body(BodyPicture {
-            shape,
-            ..BodyPicture::default()
-        }),
-        ..FaceValue::default()
-    };
-    let dot = layout.handle_centre(place);
-    let at_dot = |shapes: &[Shape]| {
-        shapes.iter().position(|mark| {
-            let [x, y, width, height] = mark.rect();
-            (x + width * 0.5 - dot.x).abs() < 0.5 && (y + height * 0.5 - dot.y).abs() < 0.5 && width < 40.0
-        })
-    };
-    for hand in [0.0, 0.5, 1.0] {
-        let live = BodyLive {
-            swing: 0.5,
-            moves: Some(hand),
-            ..BodyLive::default()
-        };
-        let shapes = marks(&layout, &value, &live, true, &DARK);
-        let handle = at_dot(&shapes).unwrap_or_else(|| panic!("no handle with the hand at {hand}"));
-        // After the shell, its first shape, so on top of it.
-        assert!(handle > 0, "the handle is under the shell");
-        assert!(
-            at_dot(&marks(&layout, &value, &live, false, &DARK)).is_none(),
-            "a handle at the reduced zoom"
-        );
-    }
 }
 
 /// The overlay draws the shell at the size it plays, when its Size is

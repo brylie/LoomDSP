@@ -24,7 +24,7 @@ fn with_reduced_motion_each_snapshot_says_its_age_and_why() {
     ui.app_mut()
         .session
         .controller
-        .set(meter, param!(display::METER, "view"), 1.0)
+        .set(meter, param!(display::METER, "history"), 1.0)
         .unwrap();
     ui.app_mut().commit();
     let shown = vec![scope.0, meter.0, xy.0, spectrum.0];

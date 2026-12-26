@@ -203,7 +203,7 @@ pub static DYNAMICS: ModuleDescriptor = ModuleDescriptor {
             Widget::face(0, 0, 14, 8, &face::DYNAMICS_FACE),
             Widget::meter(14, 0, "reduction").wide(4).high(8),
             Widget::select(0, 8, "mode").wide(6),
-            Widget::select(6, 8, "detect").wide(6),
+            Widget::two_way(6, 8, "detect").wide(6),
             Widget::select(12, 8, "make_up").wide(6),
             Widget::knob(3, 11, "threshold").captioned("Thresh"),
             Widget::knob(6, 11, "ratio"),

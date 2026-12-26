@@ -184,8 +184,8 @@ fn a_drag_on_the_bit_reducers_handle_moves_rate_and_bits() {
     assert_eq!(ui.app().session.positions[&REDUCER_TILE], place, "the tile stays");
 }
 
-/// The Subharmonic's handle snaps to each whole Division's place, under the
-/// pointer to the wave's end and back (module-faces.md, A whole number's
+/// The Subharmonic's handle snaps to each whole Division's place, to the left
+/// for more, as the input's first cycle gets shorter, and back (module-faces.md, A whole number's
 /// handle).
 #[test]
 fn a_drag_on_the_subharmonics_handle_steps_division() {
@@ -199,17 +199,17 @@ fn a_drag_on_the_subharmonics_handle_steps_division() {
     assert_eq!(sub.params[0].name, "division");
     assert_eq!(division(&ui), 2.0);
     let (start, _) = first_handle(&mut ui, id);
-    ui.drag(start, kudelma_ui_core::Point::new(start.x + 60.0, start.y), 12);
+    ui.drag(start, kudelma_ui_core::Point::new(start.x - 60.0, start.y), 12);
     let middle = division(&ui);
     assert!(middle > 2.0 && middle < 8.0 && middle.fract() == 0.0, "{middle}");
     ui.wait(BETWEEN_DRAGS);
     let (handle, _) = first_handle(&mut ui, id);
-    assert!((handle.x - start.x - 60.0).abs() <= 10.0, "it stays near the pointer");
-    ui.drag(handle, kudelma_ui_core::Point::new(handle.x + 300.0, handle.y), 12);
+    assert!((handle.x - start.x + 60.0).abs() <= 10.0, "it stays near the pointer");
+    ui.drag(handle, kudelma_ui_core::Point::new(handle.x - 300.0, handle.y), 12);
     assert_eq!(division(&ui), 8.0, "past the end is the highest");
     ui.wait(BETWEEN_DRAGS);
     let (handle, _) = first_handle(&mut ui, id);
-    ui.drag(handle, kudelma_ui_core::Point::new(handle.x - 300.0, handle.y), 12);
+    ui.drag(handle, kudelma_ui_core::Point::new(handle.x + 300.0, handle.y), 12);
     assert_eq!(division(&ui), 2.0, "and back");
 }
 

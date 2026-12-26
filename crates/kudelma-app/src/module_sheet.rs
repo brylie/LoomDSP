@@ -143,6 +143,8 @@ struct Pose {
     /// The face handle the pointer rests on, by widget and handle, with
     /// its hover text.
     hover_handle: Option<(usize, usize)>,
+    /// The face the pointer is in, on none of its handles.
+    in_face: Option<usize>,
 }
 
 /// One picture on the sheet.
@@ -377,7 +379,12 @@ impl Sheet {
                     ..focused
                 }));
             }
-            // With the pointer on it, so its glow shows.
+            // With the pointer in the picture and on no handle, all of them
+            // show, and then with it on each.
+            self.cells.push(Cell::new("Pointer in the picture", plain).posed(Pose {
+                in_face: Some(widget),
+                ..Pose::default()
+            }));
             for (handle, [_, label, _]) in &labels {
                 self.cells.push(Cell::new(label.clone(), plain).posed(Pose {
                     hover_handle: Some((widget, *handle)),
@@ -682,17 +689,23 @@ impl Sheet {
     /// values, in handle order.
     fn face_handles(&self) -> Option<(usize, Vec<usize>)> {
         let values = self.module.default_params();
-        self.module.panel.widgets.iter().enumerate().find_map(|(widget, spec)| {
-            let handles = spec.face_spec()?.handles;
-            let shown: Vec<usize> = (0..handles.len())
-                .filter(|&h| {
-                    self.module
-                        .param_index(handles[h].along)
-                        .is_some_and(|i| self.module.is_shown(i, &values))
-                })
-                .collect();
-            (!shown.is_empty()).then_some((widget, shown))
-        })
+        (0..self.module.panel.widgets.len())
+            .map(|widget| (widget, self.shown_handles(widget, &values)))
+            .find(|(_, shown)| !shown.is_empty())
+    }
+
+    /// The handles the face `widget` shows at `values`, in handle order;
+    /// none for a widget that is no face.
+    fn shown_handles(&self, widget: usize, values: &[f32]) -> Vec<usize> {
+        let face = self.module.panel.widgets[widget].face_spec();
+        let handles = face.map_or(&[][..], |face| face.handles);
+        (0..handles.len())
+            .filter(|&h| {
+                self.module
+                    .param_index(handles[h].along)
+                    .is_some_and(|i| self.module.is_shown(i, values))
+            })
+            .collect()
     }
 
     /// A handle's name: the label of the parameter it moves along.
@@ -869,7 +882,8 @@ impl Sheet {
                 .or_else(|| {
                     pose.hover_handle
                         .and_then(|(widget, handle)| handle_point(app, widget, handle))
-                }),
+                })
+                .or_else(|| pose.in_face.and_then(|widget| patches::clear_point(app, widget))),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
             size: bounds.size(),
@@ -894,7 +908,7 @@ impl Sheet {
             bounds,
             now,
         };
-        let (input, events) = {
+        let (mut input, events) = {
             let model = app.canvas_model().overview(None).still(still);
             let mut input = CanvasInput::still(&model, still, now);
             let mut events = Vec::new();
@@ -910,6 +924,14 @@ impl Sheet {
         for event in events {
             app.canvas_event(event);
         }
+        // A moving face takes its new picture on the canvas's next tick, so
+        // the cell waits for it, as the app does.
+        let model = app.canvas_model().overview(None).still(still);
+        let ticked = Moment {
+            now: now + kudelma_style::limits::FACE_TICK,
+            ..moment(at + DRAG)
+        };
+        input.handle(&model, &Event::Redraw, ticked);
         self.drags.push(input);
         cell.drag = Some(self.drags.len() - 1);
         self.cells.push(cell);
@@ -1001,12 +1023,13 @@ impl Sheet {
                 app.session.learn.arm((MODULE, index), None);
                 app.refresh_learn();
             }
-            // As on the focused cells: a face of one handle has no inside.
-            let inside = |widget: usize| {
-                self.module.panel.widgets[widget]
-                    .face_spec()
-                    .is_some_and(|face| face.handles.len() > 1)
-            };
+            // As on the focused cells: a face that shows one handle has no
+            // inside.
+            let graph = self.patches[patch].session.controller.graph();
+            let values = graph
+                .node(kudelma_core::ModuleId(MODULE))
+                .map_or_else(|| self.module.default_params(), |node| node.params.clone());
+            let inside = |widget: usize| self.shown_handles(widget, &values).len() > 1;
             let cell = Cell::new(case.label, patch).posed(Pose {
                 selected: focus.is_some() || control.is_some(),
                 widget: focus.map(|(widget, _)| widget).or(control),

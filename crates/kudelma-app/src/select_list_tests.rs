@@ -8,7 +8,8 @@ use crate::{Message, learn};
 use accesskit::{Action, Role};
 use kudelma_core::ParamKey;
 use kudelma_core::{ModuleId, param};
-use kudelma_modules::{clock, display, eq, filter, midi, osc, rand};
+use kudelma_modules::dynamics::DYNAMICS;
+use kudelma_modules::{clock, display, eq, filter, midi, osc};
 use kudelma_patch::ModulePath;
 use kudelma_ui_core::{Key, Modifiers, UiId};
 
@@ -213,33 +214,29 @@ fn closing_a_list_by_keys_keeps_the_focus_on_its_control() {
 /// moves on to the tile's next control.
 #[test]
 fn tab_in_an_open_list_picks_and_moves_on() {
-    let (mut ui, random) = with_module(&rand::RANDOM);
-    let (mode, shape) = (control(random, "mode"), control(random, "distribution"));
-    ui.a11y_action(&mode, Action::Focus);
+    let (mut ui, dynamics) = with_module(&DYNAMICS);
+    let (list, next) = (control(dynamics, "make_up"), control(dynamics, "threshold"));
+    ui.a11y_action(&list, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
     ui.tap(Key::Down, Modifiers::NONE);
     ui.tap(Key::Tab, Modifiers::NONE);
-    assert_eq!(value(&ui, random, param!(rand::RANDOM, "mode")), 1.0, "Walk is picked");
-    assert!(!is_open(&mut ui, &mode));
-    assert_eq!(focused(&mut ui), Some(shape));
+    assert_eq!(value(&ui, dynamics, param!(DYNAMICS, "make_up")), 1.0, "Auto is picked");
+    assert!(!is_open(&mut ui, &list));
+    assert_eq!(focused(&mut ui), Some(next));
 }
 
 /// Shift with Tab picks too, and moves back.
 #[test]
 fn shift_tab_in_an_open_list_picks_and_moves_back() {
-    let (mut ui, random) = with_module(&rand::RANDOM);
-    let (mode, shape) = (control(random, "mode"), control(random, "distribution"));
-    ui.a11y_action(&shape, Action::Focus);
+    let (mut ui, dynamics) = with_module(&DYNAMICS);
+    let (list, before) = (control(dynamics, "make_up"), control(dynamics, "detect"));
+    ui.a11y_action(&list, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
     ui.tap(Key::Down, Modifiers::NONE);
     ui.tap(Key::Tab, Modifiers::SHIFT);
-    assert_eq!(
-        value(&ui, random, param!(rand::RANDOM, "distribution")),
-        1.0,
-        "Centred is picked"
-    );
-    assert!(!is_open(&mut ui, &shape));
-    assert_eq!(focused(&mut ui), Some(mode));
+    assert_eq!(value(&ui, dynamics, param!(DYNAMICS, "make_up")), 1.0, "Auto is picked");
+    assert!(!is_open(&mut ui, &list));
+    assert_eq!(focused(&mut ui), Some(before));
 }
 
 /// A closed list steps in the order the open list shows: Down and Right to

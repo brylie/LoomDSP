@@ -71,7 +71,7 @@ The face shows what rings. The band around it is how far it swings, and it shrin
 - **A roll:** repeated gates. Each strike takes half of what still rings, as a mallet landing on a moving bar does, so a roll grows a little and then holds.
 - **A softer or harder player:** a slow random source on **Hardness** or **Position** makes no two strikes alike.
 
-**Pitch**, **Velocity**, **Hardness**, **Position**, and **Instrument** are read at the strike. The other controls act on a note that is already ringing.
+**Pitch**, **Octave**, **Velocity**, **Hardness**, **Position**, and **Instrument** are read at the strike. The other controls act on a note that is already ringing.
 
 ## Which controls show
 

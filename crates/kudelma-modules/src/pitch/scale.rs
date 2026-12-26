@@ -201,7 +201,7 @@ static SCALE_LAYOUT: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::new(14, 14, &[
             Widget::select(0, 0, "tuning").wide(14),
             Widget::grid(0, 3, "scales", &SCALES_GRID),
-            Widget::select(0, 11, "mode").wide(7),
+            Widget::two_way(0, 11, "mode").wide(7),
             Widget::number(9, 11, "scales"),
         ]),
     displays: &[DisplaySpec {

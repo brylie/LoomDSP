@@ -188,7 +188,7 @@ pub static MACRO: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::face(0, 0, LINE_COLUMNS, LINE_ROWS, &MACRO_FACE),
             Widget::knob(1, LINE_ROWS, "value"),
-            Widget::select(5, LINE_ROWS, "range").wide(6),
+            Widget::two_way(5, LINE_ROWS, "range").wide(6),
         ],
     ),
     displays: &[],

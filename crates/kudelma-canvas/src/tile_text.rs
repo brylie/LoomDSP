@@ -676,7 +676,8 @@ fn readout_texts<'a>(
     }
 }
 
-/// The room a choice's icon takes before its word in a select list: the icon,
+/// The room a choice's icon takes before its word in a select list or a
+/// two-way box: the icon,
 /// `icons.row` across, and the header's gap.
 pub(crate) fn list_icon_room(style: &Style) -> f32 {
     style.icons.row + style.canvas.header_icon_gap
@@ -712,7 +713,9 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
             };
             // A choice's icon stands before its word.
             let icon = match kind {
-                WidgetViewKind::Select { icons, .. } if !icons.is_empty() => list_icon_room(style),
+                WidgetViewKind::Select { icons, .. } | WidgetViewKind::TwoWay { icons, .. } if !icons.is_empty() => {
+                    list_icon_room(style)
+                }
                 _ => 0.0,
             };
             Some((

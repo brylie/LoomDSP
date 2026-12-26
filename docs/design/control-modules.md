@@ -45,7 +45,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply. Gate
 | Inputs | `in` (modulation, per channel, default 0). `push`, `pop`, and `clear` (gates, downmixed, default 0) |
 | Outputs | `out` (modulation): the last value taken. `empty` and `full` (gates) |
 | Parameters | `order`: Queue (default, first in first out), Stack (last in first out). `size`: 1 to 64, default 8, a whole number |
-| Panel | A select list for `order` and a number for `size` |
+| Panel | A two-way box for `order` and a number for `size` |
 
 - **On each frame, in this order: `clear`, then `pop`, then `push`.** A push stores `in` as it is on that frame. A pop takes the oldest value (Queue) or the newest (Stack) and holds it at `out` until the next pop. *Why pop before push:* a full Queue with one clock on both is then a fixed delay of `size` events, a shift register of values. A Stack with both plays its top and puts the new value in its place.
 - **A pop on an empty store changes nothing,** and `out` holds. **A push on a full store is ignored.** `empty` and `full` say which, so a patch can react.

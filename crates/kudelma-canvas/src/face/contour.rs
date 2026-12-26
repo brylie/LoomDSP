@@ -64,7 +64,7 @@ impl ContourLive {
 }
 
 /// The still picture: a baseline at 0 in the grid colour, the shape in its
-/// signal colour, and the handles over it at the Full step.
+/// signal colour, with an arrow for a handle past the edge at the Full step.
 pub(crate) fn build(
     layout: &FaceLayout,
     value: &FaceValue,
@@ -125,7 +125,6 @@ pub(crate) fn build(
         );
     }
     if full {
-        pictures.over.extend(super::handle_marks(layout, value, style));
         // A handle past the edge stays at it, with an arrow that says the
         // shape goes on.
         for place in value.handles.iter().filter(|place| place.shown && place.x > 1.0) {

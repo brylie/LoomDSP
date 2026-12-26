@@ -3,7 +3,7 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `core.gate.chance` in Follow: a gate clock, each
+/// Reference render for `core.gate.chance` with Latch off: a gate clock, each
 /// gate sent whole to A or B. The choices land on the same frames at every
 /// block size, and the same seed gives the same choices.
 #[test]
@@ -18,7 +18,7 @@ fn chance() {
         .check(reference!("chance"));
 }
 
-/// Reference render for `core.gate.chance` in Latch: each choice holds its
+/// Reference render for `core.gate.chance` with Latch on: each choice holds its
 /// output at 1 until the next trigger.
 #[test]
 fn chance_latch() {
@@ -28,7 +28,7 @@ fn chance_latch() {
             input!(rand::CHANCE, "trigger"),
             Signal::from_fn(|frame| if frame % 120 == 0 { 1.0 } else { 0.0 }),
         )
-        .param(param!(rand::CHANCE, "mode"), 1.0)
+        .param(param!(rand::CHANCE, "latch"), 1.0)
         .check(reference!("chance_latch"));
 }
 

@@ -101,7 +101,7 @@ pub static SPAN: ModuleDescriptor = ModuleDescriptor {
         7,
         &[
             Widget::face(0, 0, 13, 4, &SPAN_FACE),
-            Widget::select(0, 4, "mode"),
+            Widget::two_way(0, 4, "mode"),
             Widget::number(7, 4, "bars").wide(5),
             Widget::light(0, 0, "fired").beside("trigger"),
             Widget::light(0, 0, "ended").beside("end"),

@@ -385,7 +385,7 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
             Widget::toggle(0, 12, "learn"),
             Widget::number(4, 12, "weight").wide(4),
             Widget::momentary(9, 12, "clear"),
-            Widget::select(0, 15, "source"),
+            Widget::two_way(0, 15, "source"),
             Widget::knob(6, 15, "lowest"),
             Widget::knob(9, 15, "span"),
             Widget::knob(12, 15, "length"),

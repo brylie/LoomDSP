@@ -1,6 +1,6 @@
 //! `test.two-way`: three two-way boxes, one of them narrow, and a select
-//! list beside one, so a test and the module sheet can see the two-way box
-//! before any built-in panel has one (panel-widgets.md, Two-way box).
+//! list beside one, so a test and the module sheet see the two-way box at
+//! each width beside a list (panel-widgets.md, Two-way box).
 
 use super::*;
 

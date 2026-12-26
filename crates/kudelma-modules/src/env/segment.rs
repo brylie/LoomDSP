@@ -124,7 +124,7 @@ pub static SEGMENT_ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         10,
         &[
             Widget::curve(0, 0, "shape", &SHAPE_CURVE),
-            Widget::select(0, 7, "time_mode").wide(7),
+            Widget::two_way(0, 7, "time_mode").wide(7),
             // In Notes the note list takes the knob's place (ADR-0030).
             Widget::number(8, 7, "length").wide(7),
             Widget::select(8, 7, "length_note").wide(7),

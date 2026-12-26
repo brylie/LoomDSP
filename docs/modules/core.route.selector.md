@@ -40,7 +40,7 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 | **Mode** (`mode`) | Step, Select, or Random | Step | Step: each trigger moves to the next input. Select: a value picks it. Random: each trigger picks one. |
 | **Count** (`count`) | 2 to 8, whole numbers | 4 | How many inputs are in use. An input past this is never picked. |
 | **Fade** (`fade`) | 0, or 1 ms to 1 s, logarithmic | 0.005 s | The time a switch takes, as a linear ramp. At 0 it is instant, which clicks on audio. |
-| **Repeats** (`repeats`) | Avoid or Allow | Avoid | Avoid: a random pick is never the current input. Allow: it can be. |
+| **Allow repeats** (`allow_repeats`) | Off or On | Off | On: a random pick can be the current input again. Off: it never is. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the sequence of random picks. The same seed gives the same picks. |
 
 ## Panel

@@ -102,7 +102,7 @@ impl HoverText {
     pub fn new(label: &str, description: &str, name: &str) -> Self {
         Self {
             description: description.to_string(),
-            name: (!name.eq_ignore_ascii_case(label)).then(|| name.to_string()),
+            name: (!name.is_empty() && !name.eq_ignore_ascii_case(label)).then(|| name.to_string()),
             ..Self::default()
         }
     }
@@ -282,6 +282,9 @@ pub enum WidgetViewKind {
     TwoWay {
         /// The two choices' names, first and second.
         options: Vec<String>,
+        /// Each choice's icon, before its word, or empty, as on a select
+        /// list.
+        icons: Vec<kudelma_style::Icon>,
         /// The side its name is on.
         name: NameSide,
     },
@@ -1139,14 +1142,14 @@ impl ModuleView {
         self.position.y + HEADER + ROW * (index as f32 + 0.5)
     }
 
-    /// Centre of the clock mark of input `index`, if it shows one: at the
-    /// label's start, which moves on to make room for it (panels.md, Clock
-    /// mark).
+    /// Centre of the clock mark of input `index`, if it shows one: its
+    /// disc begins where the label would, which moves on to make room for
+    /// it (panels.md, Clock mark).
     pub fn clock_mark_centre(&self, index: usize) -> Option<Point> {
         let port = self.inputs.get(index)?;
         port.follows_transport?;
         let at = self.input_position(index);
-        let start = DARK.label_start(port.shape) + DARK.canvas.clock_mark.space * 0.5;
+        let start = DARK.label_start(port.shape) + DARK.canvas.clock_mark.disc * 0.5;
         Some(Point::new(at.x + start, at.y))
     }
 

@@ -5,7 +5,7 @@
 
 mod labels;
 
-use crate::face::handle::Outline;
+use crate::face::handle::{Outline, colour};
 use crate::scene::GRID;
 use crate::stats::{Counter, count};
 use crate::trace::Segment;
@@ -280,20 +280,26 @@ impl CurveView {
     }
 
     /// The mark of point `point` of `data` at `centre`: a circle when it is
-    /// smooth, and a square for a corner. A point the module plays is a
-    /// handle, in the value colour, with a handle's gap. Any other is in the
-    /// line's colour. A pinned end is no handle, so it is dim and has no gap.
-    pub(crate) fn point_mark(&self, data: &CurveData, point: usize, centre: Point, style: &Style) -> Vec<Shape> {
+    /// smooth, and a square for a corner, in the line's colour with a gap
+    /// round it; in the value colour while it is `lit` (module-faces.md, The
+    /// look of a handle). A pinned end is no handle, so it is dim and has no
+    /// gap.
+    pub(crate) fn point_mark(
+        &self,
+        data: &CurveData,
+        point: usize,
+        centre: Point,
+        lit: bool,
+        style: &Style,
+    ) -> Vec<Shape> {
         let outline = point_outline(centre, data.is_smooth(point), style);
         if data.is_pinned(point) {
             let dim = style.surfaces.text_dim;
             return vec![Shape::new(outline.rect, outline.radius, dim, dim, 0.0)];
         }
-        if self.signal.is_some() {
-            return outline.mark(style.surfaces.well, style).to_vec();
-        }
-        let colour = self.line_colour(style);
-        vec![Shape::new(outline.rect, outline.radius, colour, colour, 0.0)]
+        outline
+            .mark(colour(lit, self.line_colour(style), style), style.surfaces.well, style)
+            .to_vec()
     }
 }
 
@@ -547,13 +553,16 @@ pub(crate) fn curve_picture(data: &CurveData, view: &CurveView, layout: &CurveLa
     if let Some(mark) = layout.expand().filter(|_| view.expands) {
         lines.extend(expand_mark(mark, style));
     }
-    let roomy = layout.shows_points(data, style);
+    // On a tile the line shows alone, and the overlay draws the points while a
+    // player is in the picture. The larger view is open to edit, so its points
+    // always show.
+    let roomy = view.quarters && layout.shows_points(data, style);
     let mut over: Vec<Shape> = data
         .points
         .iter()
         .enumerate()
         .filter(|_| roomy)
-        .flat_map(|(point, &at)| view.point_mark(data, point, layout.to_world(at), style))
+        .flat_map(|(point, &at)| view.point_mark(data, point, layout.to_world(at), false, style))
         .collect();
     // Each marker's flag on its stem, in the dim text colour, over the line.
     let dim = style.surfaces.text_dim;

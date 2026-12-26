@@ -152,7 +152,7 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|_| Box::new(Euclid::new())),
     panel: Panel::new(13, 19, &[
             Widget::face(0, 0, 13, 10, &EUCLID_FACE),
-            Widget::select(0, 10, "source"),
+            Widget::two_way(0, 10, "source"),
             Widget::number(7, 10, "steps").wide(6),
             Widget::number(0, 13, "hits").wide(6),
             Widget::number(7, 13, "rotation").wide(6),

@@ -1548,8 +1548,9 @@ impl WidgetKind {
     /// The widget a kind of value gets when nothing else says (panels.md,
     /// Exposed controls in a sub-patch, A parameter with no control of its
     /// own inside): a toggle for a whole number from 0 to 1 with no choice
-    /// names or with exactly Off and On, a select list for any other choice
-    /// names, up to [`MAX_SELECT_VALUES`], and a knob for anything else.
+    /// names or with exactly Off and On, a two-way box for exactly two other
+    /// names, neither held back, a select list for any other choice names, up
+    /// to [`MAX_SELECT_VALUES`], and a knob for anything else.
     pub fn derived(spec: &ParamSpec) -> Self {
         if !spec.options.integer {
             return Self::Knob;
@@ -1557,6 +1558,7 @@ impl WidgetKind {
         match spec.options.choices {
             _ if spec.is_off_on() => Self::Toggle,
             [] if spec.min == 0.0 && spec.max == 1.0 => Self::Toggle,
+            [_, _] if spec.options.held_back.is_empty() => Self::TwoWay,
             choices if (1..=MAX_SELECT_VALUES).contains(&choices.len()) => Self::Select,
             _ => Self::Knob,
         }
@@ -2439,8 +2441,9 @@ impl ModuleDescriptor {
             return Err("a panel holds at most one face".to_string());
         }
         // A face that places each choice may have a handle on a choice
-        // (module-faces.md, A choice as a handle's twin).
-        let places_choices = face.choice_place().is_some();
+        // (module-faces.md, A choice as a handle's twin). A slice face places
+        // each one by the length its note gives the slice.
+        let places_choices = face.choice_place().is_some() || matches!(face.draws, FaceDraw::Slice(_));
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
@@ -2553,7 +2556,9 @@ impl ModuleDescriptor {
                 stand.param
             ));
         }
-        if face.kind == FaceKind::ResponseCurve {
+        // The stems form's one handle is a ring time, up and down, which
+        // `check_face_draws` has checked.
+        if face.kind == FaceKind::ResponseCurve && !matches!(face.draws, FaceDraw::Stems(_)) {
             for handle in face.placed_handles() {
                 let hz = self
                     .param_index(handle.along)

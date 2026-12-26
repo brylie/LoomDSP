@@ -47,7 +47,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
     - The sections are ordered from the highest damping to the lowest, so the section with a peak comes last. *Why:* the level inside the chain then never rises far above the output's, which keeps the state small and easy to check.
 12. **Low-pass and high-pass only.** An all-pass is the [All-Pass Stage](#all-pass-stage-mt-filter-12). *Why:* a player adds this filter to cut, and an all-pass cuts nothing. Slope and Cutoff would then mean something else.
 13. **No resonance.** The response is fixed at Butterworth. *Why:* the Multimode Filter and the Ladder are the resonant filters; this one is the clean, steep one. A blend of its stages to give other response shapes is out of scope, as the catalogue marks it proposed.
-14. **Face:** the [Response curve](module-faces.md), 13 × 6 units, from `butterworth::magnitude_db`: the response at the chosen slope, 3 dB down at Cutoff. One handle, Cutoff, sits on the line and moves along x. Slope has no handle: a height that jumps between six steps would not glide as every handle does. The module publishes `cutoff`, the cutoff it uses now after its input and assignments, and [the band](module-faces.md#the-band) reads it. **Spoken line:** "Slope Filter, low-pass, 24 dB per octave. Cutoff 1000 Hz."
+14. **Face:** the [Response curve](module-faces.md), 14 × 6 units, from `butterworth::magnitude_db`: the response at the chosen slope, 3 dB down at Cutoff. One handle, Cutoff, sits on the line and moves along x. Slope has no handle: a height that jumps between six steps would not glide as every handle does. The module publishes `cutoff`, the cutoff it uses now after its input and assignments, and [the band](module-faces.md#the-band) reads it. **Spoken line:** "Slope Filter, low-pass, 24 dB per octave. Cutoff 1000 Hz."
 
 ## Comb Filter (MT-FILTER-05)
 
@@ -262,7 +262,7 @@ Each panel is sized from its sibling and drawn in a module sheet before review. 
 
 | Module | Sibling | Widgets |
 |---|---|---|
-| Slope Filter | Multimode Filter | Face; Response and Slope selects; Cutoff knob; Key track switch |
+| Slope Filter | Multimode Filter | Face; Response two-way box, 8 units wide so that its longest name fits beside an icon; Slope select; Cutoff knob; Key track switch |
 | Comb Filter | Multimode Filter | Face; Form select; Frequency, Feedback or Depth, Damping knobs |
 | Low-Pass Gate | Amplifier | Mode select; Open, Decay, Resonance knobs |
 | All-Pass Stage | Gentle Filter | Order select; Frequency and Resonance knobs |

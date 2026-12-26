@@ -36,7 +36,7 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 | **Fall note** (`fall_note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/4 | The fall time as a note at the tempo. |
 | **Time mode** (`time_mode`) | Seconds or Notes | Seconds | Whether the rise and fall are set in seconds or as notes at the tempo. |
 | **Curve** (`curve`) | -1 to 1 | 0 | Bends the rise and the fall. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |
-| **After** (`after`) | Fall or Hold | Fall | What follows the top: Fall goes back to the input; Hold stays at 1 while Hold is chosen. |
+| **Hold** (`hold`) | Off or On | Off | On: stays at 1 at the top, until Hold is off. Off: goes back to the input after the rise. |
 | **Loop** (`loop`) | Off or On | Off | Starts a new rise whenever nothing runs, so the level cycles between the input and 1. An assignment on Rise and Fall makes each cycle a different length. |
 
 ## Panel
@@ -44,8 +44,8 @@ A rise to 1 and a fall back to its input, started by a trigger or looped, that s
 17 by 12 grid units.
 
 - Shape preview: **Shape** (`out`) (read-only)
-- Select: **Time mode** (`time_mode`)
-- Select: **After** (`after`)
+- Two-way box: **Time mode** (`time_mode`)
+- Toggle: **Hold** (`hold`)
 - Toggle: **Loop** (`loop`)
 - Number: **Rise** (`rise`)
 - Number: **Fall** (`fall`)

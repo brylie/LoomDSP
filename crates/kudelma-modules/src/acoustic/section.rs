@@ -174,7 +174,7 @@ pub static STRING_SECTION: ModuleDescriptor = ModuleDescriptor {
             Widget::face(0, 0, 22, 7, &FACE),
             Widget::select(0, 7, "instrument").wide(8),
             Widget::select(8, 7, "technique").wide(8),
-            Widget::select(16, 7, "bow_length"),
+            Widget::two_way(16, 7, "bow_length"),
             Widget::knob(2, 10, "speed"),
             Widget::knob(5, 10, "weight"),
             Widget::knob(8, 10, "position"),

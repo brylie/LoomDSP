@@ -99,12 +99,16 @@ pub use face::number_line::{End, Levels, LineLive, LineMark, LinePicture, MarkKi
 pub use face::parts::{MAX_PART_CELLS, PART_ROWS, PartsLive, PartsPicture, cells_in as part_cells};
 pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
 pub use face::rows::RowsPicture;
+pub use face::slice::{SliceLive, SliceStage, place as slice_place};
 pub use face::slopes::SlopesPicture;
 pub use face::split::SplitPicture;
 pub use face::splits::SplitsPicture;
 pub use face::state_space::{PathForm, ShapeLook, ShapeRun, StatePicture};
+pub use face::stems::{StemTone, StemsLive, StemsPicture, ring_height};
 pub use face::sweep::SweepPicture;
-pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};
+pub use face::taps::{
+    BEFORE_AXIS, Decade, EchoKind, EchoNames, EchoPicture, EchoStem, EchoSweep, EchoTail, MAX_COPIES, TapsLive,
+};
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
 pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
@@ -115,7 +119,7 @@ pub use face::{
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
-pub use hover::{HOVER_DELAY, HoverTarget};
+pub use hover::{HOVER_DELAY, HoverTarget, in_patch_file};
 pub use input::case_input::CASE_HINT;
 pub use input::{
     ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,

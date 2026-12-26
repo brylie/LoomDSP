@@ -183,7 +183,7 @@ pub static PHASER: ModuleDescriptor = ModuleDescriptor {
         6,
         &[
             Widget::select(0, 0, "stages").wide(7),
-            Widget::select(7, 0, "rate_mode").wide(7),
+            Widget::two_way(7, 0, "rate_mode").wide(7),
             Widget::select(15, 0, "note").wide(7),
             Widget::knob(0, 3, "rate"),
             Widget::knob(3, 3, "centre"),

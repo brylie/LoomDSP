@@ -472,9 +472,9 @@ fn memory_follows_a_modulated_mode() {
     assert_eq!(render(&mut parts, 16)[8], 1.0);
 }
 
-/// Chance in Follow, with chance 1 and a full-depth assignment of 1 on Mode,
-/// latches: after a one-frame trigger, A stays high (Latch) instead of
-/// falling with the input (Follow).
+/// Chance with Latch off, chance 1 and a full-depth assignment of 1 on Latch,
+/// latches: after a one-frame trigger, A stays high instead of
+/// falling with the input.
 #[test]
 fn chance_follows_a_modulated_mode() {
     let mut parts = engine();
@@ -501,7 +501,7 @@ fn chance_follows_a_modulated_mode() {
             amount,
             output!(test_modules::LINEAR, "out"),
             chance,
-            param!(rand::CHANCE, "mode"),
+            param!(rand::CHANCE, "latch"),
             1.0,
         )
         .unwrap();

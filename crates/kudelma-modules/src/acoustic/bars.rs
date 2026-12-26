@@ -426,7 +426,7 @@ pub static BELLS: ModuleDescriptor = ModuleDescriptor {
         12,
         &[
             Widget::face(0, 0, 17, 6, &BELL_FACE),
-            Widget::select(0, 6, "instrument").wide(7),
+            Widget::two_way(0, 6, "instrument").wide(8),
             Widget::toggle(14, 6, "let_ring"),
             Widget::knob(2, 9, "hardness"),
             Widget::knob(6, 9, "beats"),

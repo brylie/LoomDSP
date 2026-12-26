@@ -304,9 +304,9 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::new(26, 11, &[
             Widget::face(0, 0, 26, 5, &face::DELAY_FACE),
             Widget::select(0, 5, "mode"),
-            Widget::select(6, 5, "time_mode"),
+            Widget::two_way(6, 5, "time_mode"),
             Widget::select(12, 5, "note").wide(7),
-            Widget::select(19, 5, "change").wide(7),
+            Widget::two_way(19, 5, "change").wide(7),
 
             // Change's place: the two never show together (panels.md, A
             // shared place).

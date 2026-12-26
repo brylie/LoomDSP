@@ -54,7 +54,7 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
 - Select: **Technique** (`technique`)
-- Select: **Bow length** (`bow_length`)
+- Two-way box: **Bow length** (`bow_length`)
 - Knob: **Speed** (`speed`)
 - Knob: **Weight** (`weight`)
 - Knob: **Position** (`position`)

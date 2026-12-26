@@ -35,7 +35,7 @@ Blends two signals. Equal power keeps the loudness of audio steady; linear is ex
 
 11 by 6 grid units.
 
-- Select: **Curve** (`curve`)
+- Two-way box: **Curve** (`curve`)
 - Fader: **Mix** (`mix`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

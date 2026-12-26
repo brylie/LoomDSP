@@ -35,7 +35,7 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 11 by 8 grid units.
 
 - Number line face
-- Select: **Mode** (`mode`)
+- Two-way box: **Mode** (`mode`)
 - Light: **Fired** (`fired`): Flashes each time the trigger fires.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

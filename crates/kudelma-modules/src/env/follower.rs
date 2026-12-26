@@ -129,7 +129,8 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Off", "Low-pass", "Band-pass", "High-pass"]),
+        .choices(&["Off", "Low-pass", "Band-pass", "High-pass"])
+        .off_is_a_choice("The other names are three kinds of filter, not amounts of one."),
         ParamSpec {
             name: "cutoff",
             label: "Cutoff",
@@ -158,7 +159,7 @@ pub static ENVELOPE_FOLLOWER: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(EnvelopeFollower::new(config))),
     panel: Panel::new(21, 6, &[
             Widget::select(0, 0, "filter").wide(9),
-            Widget::select(9, 0, "detect").wide(9),
+            Widget::two_way(9, 0, "detect").wide(9),
             // The knobs stand under the lists that go with them: the filter's
             // cutoff, the gain, and the attack under Filter, the release and
             // the threshold under Detect.

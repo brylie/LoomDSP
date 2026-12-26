@@ -686,6 +686,16 @@ impl CanvasModel<'_> {
                         self.paint_part_names(live, &layout, (label_px, zoom, clip), to_screen, painter);
                     }
                 }
+                // What a slice face does, and what sets a stems face's
+                // pitch, at the right end of the readout row.
+                crate::face::FacePicture::Slice => {
+                    let stage = values.slice_live(module.id, widget).map(|live| live.stage);
+                    let word = stage.unwrap_or_default().word();
+                    self.paint_beside_readout(word, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                crate::face::FacePicture::Stems(picture) => {
+                    self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Rows(_)
@@ -1564,9 +1574,10 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        if let Some(name) = &hover.name {
+        let saved = hover.name.as_deref().map(crate::hover::in_patch_file);
+        if let Some(saved) = &saved {
             lines.push(line(
-                name,
+                saved,
                 self.style.canvas.hover.text - 1.0,
                 self.style.surfaces.text_dim,
                 regular,

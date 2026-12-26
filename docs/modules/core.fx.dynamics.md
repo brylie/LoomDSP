@@ -50,7 +50,7 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 - Transfer curve face, with handles on **Threshold** (`threshold`), **Ratio** (`ratio`)
 - Meter: **Reduction** (`reduction`): How far the gain has fallen.
 - Select: **Mode** (`mode`)
-- Select: **Detect** (`detect`)
+- Two-way box: **Detect** (`detect`)
 - Select: **Make-up** (`make_up`)
 - Knob: **Threshold** (`threshold`)
 - Knob: **Ratio** (`ratio`)

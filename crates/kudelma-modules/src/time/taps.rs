@@ -5,7 +5,7 @@
 use super::{ALLPASS, DELAY, note_time};
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use crate::fx::time_text::{note_words, time_text};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, TapsPicture, Tempo, param_index};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, StemKind, TapsPicture, Tempo, param_index};
 use kudelma_dsp::delay::{Allpass, DelayLine};
 
 /// The Simple Delay's Time parameter.
@@ -73,6 +73,7 @@ pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
             time: time as f32,
             level: 1.0,
             faded: false,
+            kind: StemKind::Echo,
         }],
         tail: None,
         handles: vec![[params[LINE_TIME], 1.0], [note as f32, 1.0]],
@@ -137,6 +138,8 @@ pub(super) static LINE_FACE: FaceSpec = FaceSpec {
         signed: false,
         choice_place: Some(note_place),
         band: 0,
+        direct: None,
+        sweep: None,
         edge: None,
     },
 };
@@ -170,7 +173,8 @@ fn pass_echoes(gain: f32) -> impl Iterator<Item = f32> {
 /// The Diffuser's picture: its impulse response, `-gain` at time 0, at the
 /// axis start, then each echo at k times its time; a negative one hangs
 /// below the axis. The Time handle sits at the knob's value, at the height
-/// of its first echo, `1 - gain²`.
+/// of its first echo, `1 - gain²`, and the Feedback handle on the tip of the
+/// direct sound, so it goes down as the feedback rises.
 pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture {
     let (time, held) = pass_time(params, tempo, rate);
     let gain = pass_gain(params);
@@ -178,11 +182,13 @@ pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
         time: 0.0,
         level: -gain,
         faded: false,
+        kind: StemKind::Echo,
     });
     let echoes = pass_echoes(gain).enumerate().map(|(k, level)| Stem {
         time: ((k + 1) as f64 * time) as f32,
         level,
         faded: false,
+        kind: StemKind::Echo,
     });
     // The Time handle sits on the first echo, after the stem at 0 if
     // there is one, while T is not held.
@@ -192,8 +198,8 @@ pub(super) fn pass_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
         held,
         stems: first.into_iter().chain(echoes).collect(),
         tail: None,
-        handles: vec![[params[PASS_TIME], 1.0 - gain * gain]],
-        handle_stems: vec![(!held).then_some(first_echo)],
+        handles: vec![[params[PASS_TIME], 1.0 - gain * gain], [0.0, -gain]],
+        handle_stems: vec![(!held).then_some(first_echo), first.map(|_| 0)],
         hollow: None,
     }
 }
@@ -216,11 +222,11 @@ pub(super) fn pass_words(read: &PanelRead<'_>) -> String {
 }
 
 /// The Diffuser's face: its impulse response on 0.1 ms to 200 ms, signed,
-/// with the Time handle on its first echo. Feedback has no handle: no stem's
-/// height moves one way with it.
+/// with the Time handle on its first echo and the Feedback handle on the
+/// direct sound, at minus the feedback.
 pub(super) static PASS_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Taps,
-    handles: &[Handle::along("time")],
+    handles: &[Handle::along("time"), Handle::level("feedback")],
     reads: &["time_now"],
     mode: None,
     draws: FaceDraw::Taps {
@@ -233,6 +239,8 @@ pub(super) static PASS_FACE: FaceSpec = FaceSpec {
         signed: true,
         choice_place: None,
         band: 0,
+        direct: Some("Direct"),
+        sweep: None,
         edge: None,
     },
 };

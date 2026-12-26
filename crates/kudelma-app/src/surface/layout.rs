@@ -334,6 +334,7 @@ pub(crate) fn view_kind(kind: WidgetKind, module: &str, spec: Option<&ParamSpec>
             name: NameSide::Above,
         },
         WidgetKind::TwoWay => WidgetViewKind::TwoWay {
+            icons: spec.map_or_else(Vec::new, |spec| crate::param::choice_icons(module, spec)),
             options: spec.map_or_else(Vec::new, |spec| {
                 spec.value_names()
                     .iter()

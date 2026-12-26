@@ -39,7 +39,7 @@ A queue or a stack of values: stores them on a trigger and gives them back on an
 
 9 by 3 grid units.
 
-- Select: **Order** (`order`)
+- Two-way box: **Order** (`order`)
 - Number: **Size** (`size`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

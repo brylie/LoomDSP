@@ -113,12 +113,12 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         KEY_TRACK_AMOUNT,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Slope::new(config))),
-    panel: Panel::new(13, 12, &[
-            Widget::face(0, 0, 13, 6, &FACE),
-            Widget::select(0, 6, "response").wide(7),
-            Widget::select(7, 6, "slope"),
+    panel: Panel::new(14, 12, &[
+            Widget::face(0, 0, 14, 6, &FACE),
+            Widget::two_way(0, 6, "response").wide(8),
+            Widget::select(8, 6, "slope"),
             Widget::knob(3, 9, "cutoff"),
-            Widget::toggle(7, 9, "key_track"),
+            Widget::toggle(8, 9, "key_track"),
         ])
     .spoken(spoken_line),
     displays: &[cutoff_display(24_000.0)],

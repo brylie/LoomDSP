@@ -44,8 +44,8 @@ A cellular automaton: plays a row of steps as gates, and each time round grows t
 
 - Rule squares: the 8 cases of **Rule** (`rule`), each on or off
 - Rows face
-- Select: **Source** (`source`)
-- Select: **Start** (`start`)
+- Two-way box: **Source** (`source`)
+- Two-way box: **Start** (`start`)
 - Number: **Rule** (`rule`)
 - Number: **Steps** (`steps`)
 - Knob: **Length** (`length`)

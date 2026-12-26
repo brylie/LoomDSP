@@ -89,7 +89,7 @@ fn a_skin_handle_runs_from_the_rim_to_the_middle() {
             handles: vec![handle_place(shape, 0.2, true)],
             ..FaceValue::default()
         };
-        let dashes = crate::face::handle_marks(&layout, &value, &DARK);
+        let dashes = crate::face::handle::tests::lit_marks(&layout, &value, &DARK);
         let dash = dashes.first().expect("a dashed line");
         assert!((area(dash).center().x - at(0.2).x).abs() < 1e-3);
     }
