@@ -45,10 +45,11 @@ Two to twelve bowed strings that play one part, each a whole instrument with a p
 | **Wander** (`wander`) | 0 to 1 (shown as 0% to 100%) | 100% | How far each player's bow and pitch drift, slowly, inside a held note. At 0 they hold still. |
 | **Lean** (`lean`) | 0 to 1 (shown as 0% to 100%) | 100% | How softly a slow Legato note begins: the bow starts slower and lighter, and the players come in further apart. A note soon after the last does not lean. Tip: each voice hears only its own notes, so for quick runs over several voices assign Velocity to Lean with a negative depth: a hard key then starts at once. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the hands and the hair of the players. The same seed gives the same players. New ones start with the next note, or the arm's next stroke. |
+| **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Shifts the pitch in octaves. |
 
 ## Panel
 
-22 by 15 grid units.
+22 by 16 grid units.
 
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
@@ -79,6 +80,10 @@ Pick a **Technique** first:
 - **Martelé, Staccato, and Spiccato** are short. Each stroke is played to its end, however short the key is down.
 - **Harmonic and High harmonic** sound one and two octaves up, and softer.
 - **Pizzicato** is plucked, so Speed, Weight, Hair, and Bow length do nothing. Position still changes the tone.
+
+The face shows all six instruments' strings, one above another, with their names at the left: the higher the instrument, the higher its row. The one in use is drawn whole in a taller row, with one bow for each player. The bows all move as the first player's does, though in the sound each has a bow of its own.
+
+**Octave**, in the inspector, moves the note by whole octaves, as a cello line one octave under a violin's. The bow plays notes from 30 Hz to 4,410 Hz, and a note Octave pushes past either end plays that end.
 
 **Try this:** set Difference, Vibrato, and Wander to 0, and hold a note. The players sound like one. Turn Difference up to 50%, and one player becomes many.
 

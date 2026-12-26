@@ -1631,16 +1631,17 @@ enum Interaction {
         handle: usize,
         /// Where the pointer was on screen at the last move.
         last: Point,
-        /// Each axis's twin, the piece of it the axis moves, and its
-        /// position now.
+        /// Each axis's twin, the piece of it the axis moves, and its position now.
         axes: HandleAxes,
         /// True for a falling level handle, whose value rises as the
         /// pointer moves down (module-faces.md, The level form).
         falls: bool,
-        /// For a handle on a choice: where the pointer is along the axis,
-        /// and the choices' places (module-faces.md, A choice as a
-        /// handle's twin).
+        /// For a handle on a choice: where the pointer is along the axis, and the choices' places
+        /// (module-faces.md, A choice as a handle's twin).
         choice: Option<face_input::ChoiceDrag>,
+        /// For a handle with a track: where it and the pointer were at the
+        /// press, across the plot (module-faces.md, The bells form).
+        track: Option<face_input::TrackDrag>,
     },
     Turning {
         module: u32,

@@ -8889,6 +8889,49 @@
             "kind": "size"
           }
         }
+      },
+      "bead": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A shaken shell's bead: its radius, one size at every Size, so a larger shell has more room round its beads.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "strings": {
+        "$description": "A string section's strings: the thickness of the highest and of the lowest, with the ones between in steps.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 1.5, "unit": "px" },
+          "$description": "A string section's strings: the thickness of the highest and of the lowest, with the ones between in steps.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "A string section's strings: the thickness of the highest and of the lowest, with the ones between in steps.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "mallet": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "How strongly the mallet ring shows for the softest mallet, as a share of `surfaces.text_dim`: 3:1 or more on the well, so every state of the ring reads. The hardest shows it whole.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
       }
     },
     "contour": {

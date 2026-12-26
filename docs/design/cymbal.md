@@ -56,7 +56,13 @@ There is no Pitch, as a cymbal plays no note. Size makes it higher or lower.
 
 ### Face
 
-Drawn with the module designer ([module faces](module-faces.md)). Open question.
+The body form's two plates ([module faces](module-faces.md#the-body-form)), seen from the side on the rod that holds them. The bottom plate stays. The top one hangs over it by the gap the foot leaves, which is the Pedal in use: from the cable when one is in Pedal, else from the knob. Fully open, the gap is a third of the plot's height. Closed, the rims touch. While the plates sound, a band shows how far they swing, thin at the rod and widest at the rims. The swing it shows is the square root of the plates' swing over that of the hardest stroke: the hardest reaches the band's widest, a stroke at the defaults half of it, and the largest Size about a quarter. *Why:* a bigger plate swings far less, and with the swing itself the band at the largest Size, or a ring that fades, would be too thin to see. The root keeps louder always wider and lets a fading band shrink smoothly to nothing. The sizzle is not drawn: it is heard.
+
+The top plate's right rim is Pedal's handle, a short bar, as a handle that moves only up and down is. Its whole travel is the gap. Up is open, so a drag up lowers Pedal, and the plate stays under the pointer over its whole travel. The arrow keys follow the knob twin instead, as on every handle: Up raises Pedal, so the plate comes down. A key has no pointer to follow, and the same key must move a value the same way on the handle and on its knob, so the keys never turn over. A cable in Pedal replaces the knob, so then the handle hides, and the top plate follows the cable.
+
+The readout is Pedal's, "Pedal 70%", with its ends named: "Pedal 100%  Closed" and "Pedal 0%  Open". With a cable in Pedal the row stays, empty, so the plates do not move when a cable goes in. There are no words at the top right: the module has no ring time to show. Position has no handle.
+
+The tile is 15 by 12 units, with the face on top. A patch that was made by hand before the face may now have a Cymbal over the module under it.
 
 ## Recipe
 

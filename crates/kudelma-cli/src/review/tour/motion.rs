@@ -48,7 +48,8 @@ const JUMP: f64 = 0.75;
 pub(super) fn continuous(family: &str, name: &str) -> Result<Vec<&'static ParamSpec>> {
     use kudelma_modules::acoustic;
     let descriptor = [
-        &acoustic::BARS_AND_BELLS,
+        &acoustic::BARS,
+        &acoustic::BELLS,
         &acoustic::PLUCKED_STRING,
         &acoustic::DRUM,
         &acoustic::CYMBAL,

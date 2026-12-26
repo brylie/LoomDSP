@@ -231,6 +231,7 @@ pub use descriptor::wavetable_length_choices;
 pub use descriptor::wavetable_length_problem;
 pub use descriptor::wavetable_level_samples;
 pub use descriptor::{BarDraw, BodyShape, BodyWords, Contour, ContourAxis, ContourDraw, ContourPart, ContourStage};
+pub use descriptor::{BodyTone, BodyTones};
 pub use descriptor::{CHORD_NAMES, SHARP_NAMES, note_text_in};
 pub use descriptor::{CURVE_SNAP, CurveSnap, CurveWidget};
 pub use descriptor::{ChainState, ChordKeysState};

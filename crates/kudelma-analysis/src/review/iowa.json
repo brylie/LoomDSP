@@ -2,7 +2,7 @@
   {
     "id": "marimbaC4",
     "file": "Marimba.rubber.ff.C4.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 60,
     "dynamic": "ff",
@@ -17,7 +17,7 @@
   {
     "id": "marimbaE4",
     "file": "Marimba.rubber.ff.E4.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 64,
     "dynamic": "ff",
@@ -32,7 +32,7 @@
   {
     "id": "marimbaG4",
     "file": "Marimba.rubber.ff.G4.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 67,
     "dynamic": "ff",
@@ -47,7 +47,7 @@
   {
     "id": "marimbaC5",
     "file": "Marimba.rubber.ff.C5.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 72,
     "dynamic": "ff",
@@ -62,7 +62,7 @@
   {
     "id": "marimbaC4yarn",
     "file": "Marimba.yarn.ff.C4.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 60,
     "dynamic": "ff",
@@ -77,7 +77,7 @@
   {
     "id": "marimbaC4cord",
     "file": "Marimba.cord.ff.C4.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 60,
     "dynamic": "ff",
@@ -92,7 +92,7 @@
   {
     "id": "marimbaC2yarn",
     "file": "Marimba.yarn.ff.C2.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 36,
     "dynamic": "ff",
@@ -107,7 +107,7 @@
   {
     "id": "marimbaC3yarn",
     "file": "Marimba.yarn.ff.C3.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 48,
     "dynamic": "ff",
@@ -122,7 +122,7 @@
   {
     "id": "marimbaC5yarn",
     "file": "Marimba.yarn.ff.C5.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 72,
     "dynamic": "ff",
@@ -137,7 +137,7 @@
   {
     "id": "marimbaC6yarn",
     "file": "Marimba.yarn.ff.C6.stereo.aif",
-    "module": "bars-and-bells",
+    "module": "bars",
     "voice": "Marimba",
     "key": 84,
     "dynamic": "ff",

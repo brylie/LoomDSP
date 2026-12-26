@@ -3,7 +3,9 @@
 //! (module-faces.md, H2), the thicker line of a focused curve, and the
 //! dashed line through a handle.
 
-use super::{FaceCurve, FaceLayout, FacePicture, FaceValue, HandlePlace, WELL_PADDING, contour, curve_pieces};
+use super::{
+    Archetype, FaceCurve, FaceLayout, FacePicture, FaceValue, HandlePlace, WELL_PADDING, contour, curve_pieces,
+};
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -153,7 +155,12 @@ pub(super) fn capsule(from: Point, to: Point, width: f32, colour: Color) -> Shap
 /// frequency (G9). It ties the handle to its frequency when the handle sits
 /// off the curve.
 pub(super) fn cutoff_line(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
-    let x = layout.at(place.x, 0.0).x;
+    // A round skin places its handle on its circle.
+    let x = if layout.archetype == (Archetype::Body { round: true }) {
+        layout.handle_point(place).x
+    } else {
+        layout.at(place.x, 0.0).x
+    };
     let [dash, gap] = style.faces.cutoff_line.dash;
     let width = style.faces.cutoff_line.width;
     let (top, bottom) = (layout.area.y + WELL_PADDING, layout.plot.y + layout.plot.height);

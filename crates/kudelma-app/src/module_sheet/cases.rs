@@ -816,7 +816,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 68] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 69] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -837,7 +837,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 68] = [
     (&fx::subharmonic::SUBHARMONIC, SUBHARMONIC),
     (&distort::shaper::SHAPER, SHAPER),
     (&dynamics::DYNAMICS, DYNAMICS),
-    (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
+    (&acoustic::BARS, BARS),
+    (&acoustic::BELLS, BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
     (&acoustic::STRING_SECTION, STRING_SECTION),
     (&acoustic::DRUM, DRUM),
@@ -963,12 +964,29 @@ const TRANSPORT: &[Case] = &[
     ),
 ];
 
-/// The bodies that Bars and Bells rings with, each while it swings
-/// (module-faces.md, The body form).
-const BARS_AND_BELLS: &[Case] = &[
-    Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))]).driven(),
-    Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))]).driven(),
-    Case::of("Struck: kalimba", &[("instrument", Choice("Kalimba"))]).driven(),
+/// The bodies that Bars rings with besides its bar, each while it swings
+/// (module-faces.md, The body form). Velocity is held: the test sources'
+/// velocity is often 0 where a strike at a new pitch replaces the ring, which
+/// would show a silenced bar under the name.
+const BARS: &[Case] = &[
+    Case::of("Struck: marimba", &[("instrument", Choice("Marimba"))])
+        .driven()
+        .holding("velocity", 0.8),
+    Case::of("Plucked: kalimba", &[("instrument", Choice("Kalimba"))])
+        .driven()
+        .holding("velocity", 0.8),
+];
+
+/// The bodies that Bells rings with, each just struck, so its stems stand
+/// taller than at rest (module-faces.md, The bells form, While it sounds).
+/// Velocity is held, as on Bars.
+const BELLS: &[Case] = &[
+    Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))])
+        .driven()
+        .holding("velocity", 0.8),
+    Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))])
+        .driven()
+        .holding("velocity", 0.8),
 ];
 
 /// The bow at both ends of its place and its weight, one without end, and the string
@@ -988,9 +1006,12 @@ const BOWED_STRING: &[Case] = &[
     Case::of("Pizzicato", &[("technique", Choice("Pizzicato"))]).driven(),
 ];
 
-/// The fewest players, and the most at both ends of the bow's place.
+/// The fewest players, the instruments of the top and bottom rows, and the
+/// most players at both ends of the bow's place.
 const STRING_SECTION: &[Case] = &[
     Case::of("Two players", &[("players", Choice("2"))]).driven(),
+    Case::of("Erhu, the top row", &[("instrument", Choice("Erhu"))]).driven(),
+    Case::of("Double bass, the bottom row", &[("instrument", Choice("Double bass"))]).driven(),
     Case::of(
         "Twelve players, at the bridge",
         &[("players", Choice("12")), ("position", Number(0.04))],
@@ -1021,11 +1042,19 @@ const DRUM: &[Case] = &[
     Case::of("Struck: in the middle", &[("position", Number(1.0))]).driven(),
 ];
 
-/// The hi-hat closed, half open, and open.
+/// The hi-hat closed, half open, and open: at rest, where the knob is the foot
+/// and its handle shows, and struck while it rings, the knob still the foot.
+/// Last, a cable in Pedal at half, which hides the handle.
 const CYMBAL: &[Case] = &[
-    Case::of("Closed", &[("pedal", Number(1.0))]).driven(),
-    Case::of("Half open", &[("pedal", Number(0.6))]).driven(),
-    Case::of("Open", &[("pedal", Number(0.0))]).driven(),
+    Case::of("At rest: closed", &[("pedal", Number(1.0))]),
+    Case::of("At rest: halfway", &[("pedal", Number(0.5))]),
+    Case::of("At rest: open", &[("pedal", Number(0.0))]),
+    Case::of("Struck: closed", &[("pedal", Number(1.0))]).driven(),
+    Case::of("Struck: half open", &[("pedal", Number(0.6))]).driven(),
+    Case::of("Struck: open", &[("pedal", Number(0.0))]).driven(),
+    Case::of("Struck: a cable in Pedal at half", &[])
+        .driven()
+        .holding("pedal", 0.5),
 ];
 
 /// The fewest and the most beads.
