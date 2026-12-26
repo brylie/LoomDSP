@@ -381,7 +381,7 @@ impl GridSpec {
         if reach > u8::MAX as u32 { u8::MAX } else { reach as u8 }
     }
 
-    /// Grid units of a tile's column of lane names: [`KIND_UNITS`] where the
+    /// Grid units of a tile's column of lane names: `KIND_UNITS` where the
     /// lanes say what they are for, else none (panel-widgets.md, Step grid,
     /// Lane names).
     pub const fn kind_units(&self) -> u8 {
