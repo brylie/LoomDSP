@@ -81,7 +81,14 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
             continue;
         }
         let values: [fn(&kudelma_core::ParamSpec) -> f32; 3] = [|p| p.min, |p| p.max, |p| p.default];
-        for value in values {
+        // A handle whose second axis has a stand-in in another mode is painted
+        // in both, the stand-in's own mode second.
+        let stands_in = face.handles.iter().any(|handle| handle.instead.is_some());
+        let passes = values
+            .into_iter()
+            .flat_map(|value| [(value, false), (value, true)])
+            .filter(|&(_, other)| stands_in || !other);
+        for (value, other) in passes {
             let mut app = crate::tests::app();
             let c = &mut app.session.controller;
             let module = c.add_module(d).unwrap();
@@ -94,6 +101,10 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
             if d.param_index("bands").is_some() {
                 // Crossover's High split shows with three bands.
                 c.set_param_named(module, "bands", 1.0).unwrap();
+            }
+            if other {
+                // The comb's Depth shows in Notches.
+                c.set_param_named(module, "form", 1.0).unwrap();
             }
             app.commit();
             app.refresh_values();
@@ -122,7 +133,12 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
                 let bounds = Rect::new(Point::ORIGIN, Size::new(4_000.0, 4_000.0));
                 CanvasInput::still(&model, still, app.clock.now()).paint(&model, bounds, &mut painter);
                 let node = app.session.controller.graph().node(module).unwrap();
-                for spec in handle.params().filter_map(|p| d.params.iter().find(|s| s.name == p)) {
+                let hidden = if other { handle.across } else { handle.instead };
+                for spec in handle
+                    .params()
+                    .filter(|&p| Some(p) != hidden)
+                    .filter_map(|p| d.params.iter().find(|s| s.name == p))
+                {
                     let words = value_words(spec, node.params[d.param_index(spec.name).unwrap()]);
                     let what = format!("{}: {} {words} at {zoom}", d.id, spec.label);
                     let texts: Vec<&Painted> = painter

@@ -95,27 +95,19 @@ Connects four inputs to four outputs, with a level and a mute at each crossing. 
 
 ## When to use it
 
-Use it when several signals must reach several places, and you want to change which goes where while you play. Each cell of the grid is one crossing: the row is the input and the column is the output, as the ports run down the tile's sides. A crossing behaves like one strip of a [Mixer](core.mix.mixer.md): its level, and a mute that fades over 5 ms. Drag a cell up or down to set its level, click it to mute or unmute it, and double-click it to reset it. From the keyboard, Enter goes inside the grid, the arrows move between cells, Space mutes, and Enter grabs a level so the arrows change it.
+Use the Matrix when several signals must reach several places, and you want to change which goes where while you play. The rows are the inputs, and the columns are the outputs. Each cell is one crossing, with a level and a mute:
 
-A new Matrix passes In 1 to Out 1, In 2 to Out 2, and so on. A trigger on **Rotate** moves every input one output to the right, and Out 4 wraps to Out 1. Each input takes its row of settings with it, and the grid moves those settings too, so each cell sits under the output it feeds now. A fade shows both layouts at once. Four triggers come back to the start, and **Reset** goes back at once. **Fade** is how long a rotation takes; set it to 0 for gates and pitches.
+- **Drag** a cell up or down to set its level.
+- **Click** it to mute or unmute it.
+- **Double-click** it to reset it.
 
-Three example patches show its common set-ups:
+With the keyboard, Enter goes inside the grid, the arrows move, and Space mutes. Enter grabs a level, so that the arrows change it.
 
-- `patch-library/patches/matrix-multiple.ron`: one saw to four filters, a plain multiple with a level at each copy.
-- `patch-library/patches/matrix-mutable-multiple.ron`: the same, with a mute at each copy.
-- `patch-library/patches/matrix-rotating-router.ron`: four notes of a chord, one heard at a time, turned on each beat.
-
-## On a panel
-
-The grid goes on a sub-patch's panel, or on the front panel, as one control. Inside the sub-patch, choose **Expose Crossings** from the grid's menu, press the Expose pin of the **Crossings** row at the top of the Matrix's parameters in the inspector, or Cmd-drag (Ctrl-drag on Windows and Linux) the grid onto the panel editor. Each way exposes the whole grid. To put one crossing on the panel alone, use the Expose pin on that crossing's own row in the inspector.
-
-If you exposed some crossings one by one first, exposing the whole grid takes them over. Their values, modulation, and MIDI mappings stay on the same crossings. A crossing that had a narrower range gets the full range, and its value does not change. A MIDI control mapped to that crossing then sweeps the full range, so the same turn of the control changes the level more, and the level can jump the next time you move it.
-
-Unexpose and Delete take the whole grid off the panel, and Rename renames it. To keep one crossing, unexpose the grid, then expose that crossing from its row.
+**Try this:** cable four sounds into the inputs and listen to Out 1. Send a trigger to **Rotate** on each beat, and you hear them one after the other.
 
 ## Example patch
 
-Four sines of a chord, with only Out 1 heard. The rotation on each beat brings the next note to Out 1, so the chord plays as an arpeggio.
+Four sines of a chord, with only Out 1 heard. Each beat brings the next note to Out 1, so the chord plays as an arpeggio.
 
 ```ron example
 Patch(
@@ -143,9 +135,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **A rotation takes the settings with it.** Each input keeps its own levels and mutes and moves one output to the right, from Out 4 back to Out 1. The grid moves too, so each cell stays under the output it feeds. After four triggers you are back at the start.
+- **Set Fade to 0 for gates and pitches.** A fade gives values halfway between two notes, which no one played. For sound, keep a little fade, or the jump clicks.
+- **On a sub-patch's panel, the grid is one control.** Choose **Expose Crossings** from its menu. For one crossing alone, use the pin on its row in the inspector.
+
+The [design](../design/routing.md) has every rule.
+
 ## See also
 
-- [Mixer](core.mix.mixer.md)
-- [Distributor](core.route.distributor.md)
-- [Selector](core.route.selector.md)
-- [Triggers and gates](../learn/triggers-and-gates.md)
+- [Mixer](core.mix.mixer.md), when everything goes to one place
+- [Matrix as a multiple](../../patch-library/patches/matrix-multiple.ron), one saw to four filters
+- [The same with mutes](../../patch-library/patches/matrix-mutable-multiple.ron)
+- [Rotating router](../../patch-library/patches/matrix-rotating-router.ron)

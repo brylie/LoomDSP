@@ -20,10 +20,10 @@
 )]
 
 use kudelma_canvas::{
-    End, FaceValue, HandlePlace, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, number_line,
+    End, FaceValue, HandlePlace, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds, number_line,
 };
 use kudelma_core::{FaceSpec, LineForm, ModuleDescriptor, Node, ParamKey, PortSpec, Ruler, RulerUnit, param};
-use kudelma_modules::{level, math};
+use kudelma_modules::{level, math, phase};
 use kudelma_style::SignalRole;
 
 /// How many times the image of a ruler is halved to find an output value's
@@ -198,6 +198,12 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
         LineForm::Wrap { axis, .. } => vec![Ruler {
             range: axis,
             unit: RulerUnit::Value,
+        }],
+        // Its axis follows the input (`faces::pitch_line`): round middle C
+        // here.
+        LineForm::Pitch(_) => vec![Ruler {
+            range: [-0.1, 0.1],
+            unit: RulerUnit::Pitch,
         }],
     }
 }
@@ -394,9 +400,18 @@ pub(crate) fn picture(
         offset,
         rulers: views,
         zone: matches!(form, LineForm::Wrap { .. }).then(|| [place(&first, 0.0).0, place(&first, 1.0).0]),
+        ends: matches!(form, LineForm::Wrap { .. }).then(|| {
+            let mode = param!(phase::WRAP, "mode");
+            if mode.is_of(d) && params[mode.index()] >= 0.5 {
+                ZoneEnds::TurnBack
+            } else {
+                ZoneEnds::Jump
+            }
+        }),
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
         dot_is_handle: matches!(form, LineForm::Constant { .. }),
         shared: matches!(form, LineForm::Scale { .. }),
+        octave: None,
     };
     let handles = face
         .handles
@@ -493,7 +508,8 @@ pub(crate) fn marks(d: &ModuleDescriptor, form: &LineForm, node: &Node, now: &Li
                 marks.push(mark(0, MarkKind::Dot, v, role_of(d, name), false, false));
             }
         }
-        LineForm::Constant { .. } => {}
+        // `faces::pitch_line` draws and says these.
+        LineForm::Constant { .. } | LineForm::Pitch(_) => {}
     }
     if let Some(out) = now.output.filter(|v| v.is_finite()) {
         let on = if rulers.len() > 1 { 1 } else { 0 };
@@ -667,6 +683,7 @@ pub(crate) fn live_words(d: &ModuleDescriptor, form: &LineForm, node: &Node, now
                 words.push(format!("In {}, output phase {}.", v(i), said_phase(out)));
             }
         }
+        LineForm::Pitch(_) => {}
         LineForm::Constant { .. } => {
             let Some(i) = d.params.first().map(|_| 0) else {
                 return words;

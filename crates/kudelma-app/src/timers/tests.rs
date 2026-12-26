@@ -100,6 +100,25 @@ fn a_taken_timer_moves_on_by_one_period_at_a_fixed_rate() {
     assert_eq!(timers.due(Timer::DropsDone), None, "one not running stays stopped");
 }
 
+/// The live choices' words are held for a whole period after each turn that
+/// may set one, a late turn too, so a word is never replaced right after it
+/// was set (zoom-to-icons.md, rule 20). Starting over does the same.
+#[test]
+fn a_late_turn_still_holds_the_live_words() {
+    let start = Instant::now();
+    let period = Timer::ChoiceWords.period(FRAME);
+    let mut timers = Timers::default();
+    timers.keep(Timer::ChoiceWords, true, start);
+    let late = start + period * 2 - Duration::from_millis(1);
+    timers.taken(Timer::ChoiceWords, late);
+    timers.keep(Timer::ChoiceWords, true, late);
+    assert_eq!(timers.due(Timer::ChoiceWords), Some(late + period), "a whole hold");
+    let new = late + Duration::from_millis(100);
+    timers.start_over(Timer::ChoiceWords);
+    timers.keep(Timer::ChoiceWords, true, new);
+    assert_eq!(timers.due(Timer::ChoiceWords), Some(new + period), "a new word's hold");
+}
+
 /// The deadline is the earliest timer, and its message is that timer's.
 #[test]
 fn next_gives_the_earliest_timer() {
@@ -375,6 +394,7 @@ fn all_lists_every_timer() {
         Timer::AudioPoll => 5,
         Timer::MidiGhosts => 6,
         Timer::DropsDone => 7,
+        Timer::ChoiceWords => 8,
     };
     let mut places: Vec<usize> = Timer::ALL.into_iter().map(place).collect();
     places.sort_unstable();

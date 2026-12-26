@@ -39,7 +39,7 @@ pub use group::{Describer, Group, Icon, Kind, Path, Value, Visitor};
 pub use groups::*;
 pub use jacks::{JackBox, JackShape};
 pub use metrics::DetailZooms;
-pub use module_icons::{module_icon, module_icon_ids};
+pub use module_icons::{choice_icon, choice_icons, icon_param, module_icon, module_icon_ids};
 
 #[doc(hidden)]
 pub use kudelma_ui_core::{Color as __Color, Weight as __Weight};

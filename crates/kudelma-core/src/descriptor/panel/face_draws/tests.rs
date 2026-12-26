@@ -29,7 +29,11 @@ const fn face(reads: &'static [&'static str], steps: &'static str) -> FaceSpec {
         handles: &[],
         reads,
         mode: None,
-        draws: FaceDraw::Bar(BarDraw::Steps { step: "step", steps }),
+        draws: FaceDraw::Bar(BarDraw::Steps {
+            step: "step",
+            steps,
+            fires: None,
+        }),
     }
 }
 
@@ -57,4 +61,51 @@ fn a_bar_of_steps_reads_its_step_and_counts_by_a_whole_number() {
     assert!(error.contains("so it must read it"), "{error}");
     let error = check(&FREE).unwrap_err();
     assert!(error.contains("a whole number from 1"), "{error}");
+}
+
+/// A count of pulses lets a whole number from 0 through, and its handles
+/// are the count and that number: a number from 1 has no first pulse, and
+/// a handle on any other parameter has no place on the row.
+#[test]
+fn a_bar_of_pulses_has_handles_for_its_count_and_the_one_through() {
+    static PULSES: [ParamSpec; 3] = [
+        param("steps", 1.0, 64.0, 4.0, "").integer(),
+        param("offset", 0.0, 63.0, 0.0, "").integer(),
+        param("late", 1.0, 64.0, 1.0, "").integer(),
+    ];
+    /// A face that lets `fires` through, with `handles`.
+    const fn pulses(fires: &'static str, handles: &'static [Handle]) -> FaceSpec {
+        FaceSpec {
+            handles,
+            draws: FaceDraw::Bar(BarDraw::Steps {
+                step: "step",
+                steps: "steps",
+                fires: Some(fires),
+            }),
+            ..face(&["step"], "steps")
+        }
+    }
+    static GOOD: FaceSpec = pulses("offset", &[Handle::along("steps"), Handle::along("offset")]);
+    static FROM_ONE: FaceSpec = pulses("late", &[]);
+    static ELSEWHERE: FaceSpec = pulses("offset", &[Handle::along("late")]);
+    let check = |face: &'static FaceSpec| {
+        let widgets: &'static [Widget] = Box::leak(Box::new([
+            Widget::face(0, 0, 12, 4, face),
+            Widget::number(0, 4, "steps").wide(4),
+            Widget::number(4, 4, "offset").wide(4),
+            Widget::number(8, 4, "late").wide(4),
+        ]));
+        ModuleDescriptor {
+            displays: &STEP,
+            params: &PULSES,
+            panel: Panel::new(12, 7, widgets),
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&GOOD), Ok(()));
+    let error = check(&FROM_ONE).unwrap_err();
+    assert!(error.contains("a whole number from 0"), "{error}");
+    let error = check(&ELSEWHERE).unwrap_err();
+    assert!(error.contains("a bar face's handles are its count"), "{error}");
 }

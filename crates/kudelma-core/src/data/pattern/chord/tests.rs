@@ -102,7 +102,7 @@ fn every_known_shape_maps_to_theory() {
 }
 
 /// A new shape lowers the inversion to its highest when it has fewer notes,
-/// keeps it otherwise, and never raises it; Module setting and a shape this
+/// keeps it otherwise, and never raises it; Auto and a shape this
 /// build does not know keep theirs.
 #[test]
 fn a_new_shape_lowers_the_inversion_to_fit() {

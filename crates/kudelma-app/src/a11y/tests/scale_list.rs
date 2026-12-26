@@ -493,13 +493,18 @@ fn the_quantiser_shows_its_own_scale() {
     };
     let mut patch = quantiser("Patch");
     let mut own = quantiser("Own");
-    assert_eq!((size(&patch), size(&own)), ((14, 3), (14, 11)));
+    assert_eq!((size(&patch), size(&own)), ((14, 7), (14, 15)));
     assert!(
         !patch.a11y_tree().has_part_under(&grid),
         "no grid while it follows the patch"
     );
     ui_plays(&mut own, 4.0);
-    let playing = own.app().session.values.grid_playing(1, 2).expect("a playing note");
+    let playing = own
+        .app()
+        .session
+        .values
+        .grid_playing(1, quantiser_grid())
+        .expect("a playing note");
     assert_eq!(playing.steps, [Some(3)]);
     own.a11y_action(&grid.clone().with("expand"), Action::Click);
     settle(&mut own);
@@ -517,10 +522,17 @@ fn the_quantiser_shows_its_own_scale() {
     assert!(!pattern.step(0, 1).on && pattern.step(0, 0).on);
 }
 
+/// The place of the quantiser's own scale grid among its panel's widgets.
+fn quantiser_grid() -> usize {
+    let widgets = kudelma_modules::pitch::QUANTISE.panel.widgets;
+    let grid = widgets.iter().position(|w| w.data_slot() == Some("scale"));
+    grid.expect("the grid of its own scale")
+}
+
 /// Says the quantiser holds the note its display counts as `note`.
 fn ui_plays(ui: &mut Ui, note: f32) {
     let app = ui.app_mut();
-    app.session.lights.insert((1, 2, 0), note);
+    app.session.lights.insert((1, quantiser_grid(), 0), note);
     app.refresh_values();
     let _ = ui.redraw();
 }

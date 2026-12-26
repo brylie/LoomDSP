@@ -7,6 +7,7 @@
 //! input voice it came on. The sounding notes and their ends wait in a fixed
 //! list, so nothing is allocated while the module runs.
 
+pub(crate) mod picture;
 #[cfg(test)]
 mod tests;
 
@@ -16,7 +17,7 @@ use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_para
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
+    PortRange, PortSpec, ProcessContext, SignalType, Tempo, Widget, input_index, output_index, param_index,
 };
 use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId, Waiting};
 
@@ -115,16 +116,19 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
         mode_param(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Hold::new(config))),
-    panel: Panel::new(22, 3, &[
-            Widget::select(0, 0, "length_mode").wide(7),
+    panel: Panel::new(16, 10, &[
+            Widget::face(0, 0, 16, 4, &picture::HOLD_FACE),
+            Widget::select(0, 4, "length_mode").wide(8),
+            Widget::select(8, 4, "mode").wide(8),
 
-            // At most one of the three knobs shows, by the mode (ADR-0030).
-            Widget::knob(7, 0, "length"),
-            Widget::knob(7, 0, "note").captioned("Length"),
-            Widget::knob(7, 0, "factor"),
-            Widget::toggle(10, 0, "latch"),
-            Widget::number(13, 0, "voices").wide(3),
-            Widget::select(16, 0, "mode"),
+            // At most one of the three shows, by the mode (ADR-0030). Note
+            // is a list, since a face's handle on a choice needs one
+            // (module-faces.md, A choice as a handle's twin).
+            Widget::knob(0, 7, "length"),
+            Widget::select(0, 7, "note").wide(8).captioned("Length"),
+            Widget::knob(0, 7, "factor"),
+            Widget::number(8, 7, "voices").wide(4),
+            Widget::toggle(13, 7, "latch"),
         ]),
     displays: &[],
     data: &[],
@@ -150,6 +154,32 @@ impl LengthMode {
             _ => Self::FromInput,
         }
     }
+}
+
+/// The length `mode` sets for a note on its rise, in frames and at least
+/// one: `length` seconds, or the note length `note`. `None` where the key
+/// decides, on its release.
+fn set_length(mode: LengthMode, length: f32, note: f32, tempo: Tempo, sample_rate: f32) -> Option<u64> {
+    let seconds = match mode {
+        LengthMode::Seconds => {
+            let seconds = if length.is_finite() {
+                length
+            } else {
+                HOLD.params[Hold::LENGTH].default
+            };
+            f64::from(seconds.clamp(0.001, 10.0))
+        }
+        LengthMode::Notes => rate_seconds(rate_index(note), tempo.bpm, tempo.quarters_per_bar),
+        LengthMode::FromInput | LengthMode::Scaled => return None,
+    };
+    // A cast from a float to an integer holds at the ends, and NaN gives 0.
+    Some(((seconds * f64::from(sample_rate)).round() as u64).max(1))
+}
+
+/// The length of a note whose key was down for `pressed` frames, `factor`
+/// times as long and at least one frame.
+fn scaled_length(pressed: u64, factor: f64) -> u64 {
+    ((pressed as f64 * factor).round() as u64).max(1)
 }
 
 /// One note the module plays.
@@ -284,12 +314,6 @@ impl Hold {
         }
     }
 
-    /// A time in seconds as whole samples, at least one.
-    fn samples(&self, seconds: f64) -> u64 {
-        // A cast from a float to an integer holds at the ends, and NaN gives 0.
-        ((seconds * f64::from(self.sample_rate)).round() as u64).max(1)
-    }
-
     /// The note a held entry plays, with input voice `voice`'s values.
     fn note_of(&self, id: NoteId, voice: usize) -> Note {
         Note {
@@ -383,8 +407,7 @@ impl Module for Hold {
                 for held in self.notes.iter_mut().flatten().filter(|h| h.input == Some(voice)) {
                     held.input = None;
                     if held.end.is_none() {
-                        let pressed = (now - held.rise) as f64;
-                        held.end = Some(held.rise + ((pressed * held.factor).round() as u64).max(1));
+                        held.end = Some(held.rise + scaled_length(now - held.rise, held.factor));
                     }
                 }
             }
@@ -421,22 +444,17 @@ impl Module for Hold {
                     self.release_latched(hold);
                 }
                 let mode = length_mode.map_or(frame, self.length_mode, LengthMode::from_value);
-                let length = match mode {
-                    LengthMode::Seconds => {
-                        let seconds = length.at_or(frame, self.length);
-                        let seconds = if seconds.is_finite() {
-                            seconds
-                        } else {
-                            Self::default_of(Self::LENGTH)
-                        };
-                        Some(self.samples(f64::from(seconds.clamp(0.001, 10.0))))
-                    }
-                    LengthMode::Notes => {
-                        let rate = rate_index(note.map_or(frame, self.note, |value| value));
-                        Some(self.samples(rate_seconds(rate, transport.tempo(), transport.quarters_per_bar())))
-                    }
-                    LengthMode::FromInput | LengthMode::Scaled => None,
+                let tempo = Tempo {
+                    bpm: transport.tempo(),
+                    quarters_per_bar: transport.quarters_per_bar(),
                 };
+                let length = set_length(
+                    mode,
+                    length.at_or(frame, self.length),
+                    note.map_or(frame, self.note, |value| value),
+                    tempo,
+                    self.sample_rate,
+                );
                 let factor = match mode {
                     LengthMode::Scaled => {
                         let value = factor.at_or(frame, self.factor);
