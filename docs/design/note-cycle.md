@@ -7,7 +7,7 @@ A module that plays one phrase of notes, by itself, from a trigger, or along a p
 - **Decision behind it:** [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md). Builds on [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md), [ADR-0043](../adr/0043-unpatched-means-normalled.md), and [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md).
 - **Use cases and requirements:** UC10; FR-LIB-19, FR-LIB-20.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md).
-- **Issue:** [#52](https://github.com/brylie/LoomDSP/issues/52).
+- **Issue:** [#52](https://github.com/brylie/Kudelma/issues/52).
 - **Related:** [Phrase Sequencer](phrase-sequencer.md), [note editor](note-editor.md), [stored notes](module-data.md#notes), [arrangement](arrangement.md).
 
 ## Goal

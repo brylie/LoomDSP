@@ -63,15 +63,15 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "retrigger",
             label: "Retrigger",
-            description: "Restart: its time starts again and the gate stays high. Ignore: the new gate is dropped.",
+            description: "On: a new gate starts the time again, and the output stays high. Off: a gate that comes due while another plays is dropped.",
             min: 0.0,
             max: 1.0,
-            default: 0.0,
+            default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Restart", "Ignore"]),
+        .choices(&["Off", "On"]),
         ParamSpec {
             name: "length",
             label: "Length",
@@ -140,7 +140,7 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             Widget::select(0, 0, "length_mode").wide(7),
 
             Widget::select(7, 0, "delay_mode").wide(7),
-            Widget::select(14, 0, "retrigger").wide(7),
+            Widget::toggle(15, 0, "retrigger").wide(5),
 
             // At most one knob for each time shows, by its mode (ADR-0030),
             // so the tile can call them all by the same short name.
@@ -233,7 +233,8 @@ struct Shaper {
     sample_rate: f64,
     length_mode: LengthMode,
     delay_mode: DelayMode,
-    ignore: bool,
+    /// Whether a gate that comes due restarts the one that plays.
+    retrigger: bool,
     length: f32,
     delay: f32,
     /// A rate of the Clock.
@@ -274,7 +275,7 @@ impl Shaper {
             sample_rate: f64::from(config.sample_rate),
             length_mode: LengthMode::Seconds,
             delay_mode: DelayMode::Seconds,
-            ignore: false,
+            retrigger: SHAPER.params[Self::RETRIGGER].default >= 0.5,
             length_note: SHAPER.params[Self::LENGTH_NOTE].default,
             delay_note: SHAPER.params[Self::DELAY_NOTE].default,
             length: SHAPER.params[Self::LENGTH].default,
@@ -391,7 +392,7 @@ impl Module for Shaper {
             if ended {
                 self.playing = None;
             }
-            let ignore = retrigger.map_or(i, self.ignore, |v| v >= 0.5);
+            let ignore = !retrigger.map_or(i, self.retrigger, |v| v >= 0.5);
             let mut started = false;
             while let Some(gate) = self.waiting.due(self.now) {
                 started |= self.begin(gate, ignore);
@@ -438,7 +439,7 @@ impl Module for Shaper {
         match index {
             Self::LENGTH_MODE => self.length_mode = LengthMode::from_value(value),
             Self::DELAY_MODE => self.delay_mode = DelayMode::from_value(value),
-            Self::RETRIGGER => self.ignore = value >= 0.5,
+            Self::RETRIGGER => self.retrigger = value >= 0.5,
             Self::LENGTH => self.length = value,
             Self::DELAY => self.delay = value,
             Self::LENGTH_NOTE => self.length_note = value,

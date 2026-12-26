@@ -40,9 +40,10 @@ A buffer repeat: it loops a slice of the sound while its Repeat gate is high, fo
 
 ## Panel
 
-17 by 6 grid units.
+17 by 11 grid units.
 
-- Select: **Time mode** (`time_mode`)
+- Slice face, with handles on **Length** (`length`), **Note length** (`note`)
+- Two-way box: **Time mode** (`time_mode`)
 - Select: **Note length** (`note`)
 - Toggle: **Reverse** (`reverse`)
 - Knob: **Length** (`length`)
@@ -57,6 +58,10 @@ A buffer repeat: it loops a slice of the sound while its Repeat gate is high, fo
 Use Stutter to play with a sound live. While its **Repeat** gate is high, it plays a short slice again and again. While its **Stop** gate is high, it slows the sound to a halt, as when a turntable loses power. Hold a pad to start, and let go to come back.
 
 **Try this:** hold Repeat and turn Length down. The loop gets shorter each time it starts, so the stutter speeds up into a buzz.
+
+## Reading the picture
+
+The faint waves at the left are the sound you just heard. The bracket shows how long a slice is, before you press anything: point at the picture and drag the dot to change it. When Repeat goes high, the slice fills in behind a white line. Then the bracket turns white, the slice lights up, and the line goes round it, backwards with Reverse on. The word at the right says what the module does: Listening, Catching, or Repeating.
 
 ## Example patch
 

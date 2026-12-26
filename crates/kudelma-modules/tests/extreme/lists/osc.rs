@@ -6,7 +6,6 @@ use kudelma_modules::osc;
 
 /// The osc set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
-    (input!(osc::ADDITIVE, "phase"), ADDITIVE_DRIFTS),
     (input!(osc::ADDITIVE, "pitch"), OWN_PHASE_PITCH),
     (input!(osc::ADDITIVE, "sync"), SYNC_RESTARTS),
     (input!(osc::OSCILLATOR, "pitch"), OWN_PHASE_PITCH),
@@ -24,7 +23,7 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         module: osc::ADDITIVE.id,
         inputs: Inputs::Busy,
         settings: &[],
-        reason: ADDITIVE_DRIFTS,
+        reason: DRIFT_MOVES_ON,
     },
     AllInputException {
         module: osc::SWEEP.id,
@@ -40,6 +39,11 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     },
 ];
 
+/// Why a huge phase leaves the Additive's partials at other offsets.
+const DRIFT_MOVES_ON: &str = "With Drift up, each partial moves by a share of every step of the phase. A huge phase \
+                              makes other steps while it lasts, so the partials come back at other offsets, as an \
+                              oscillator does after a huge pitch. With Drift at 0 the wave recovers.";
+
 /// Why a huge trigger leaves the Swept Sine different from a clean render.
 const SWEEP_RESTARTS: &str = "A huge trigger is a real rising edge, so the sweep really starts again from Start, \
                               and runs on from another moment than the clean render.";
@@ -48,12 +52,6 @@ const SWEEP_RESTARTS: &str = "A huge trigger is a real rising edge, so the sweep
 const SWEEP_MOVES: &str = "A huge phase sets the position, so the sine plays another frequency for those frames, \
                            and its wave, which never jumps (sound-sources.md, Swept sine, rule 3), comes back at \
                            another point in its cycle, as an oscillator does after a huge pitch.";
-
-/// Why a huge phase leaves the Additive's partials a little moved.
-const ADDITIVE_DRIFTS: &str = "A huge phase is a real jump of the phase. With Drift on, as it is by default, each \
-                               partial's offset moves by its own share of every step, so after the jumps the \
-                               partials sit a little apart from where a clean render has them (sound-sources.md, \
-                               Additive oscillator, rules 4 and 6).";
 
 /// Why a huge `in` or `strike` leaves the Resonant Body ringing.
 const MODAL_RINGS: &str = "A huge strike is a real rising edge, and a huge input, held at the filters' ringing \

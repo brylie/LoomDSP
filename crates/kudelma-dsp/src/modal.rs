@@ -252,6 +252,13 @@ pub fn decay_rate(decay: f64, damping: f64, ratio: f64) -> f64 {
     LN_1000 / decay * (1.0 - damping + damping * ratio * ratio)
 }
 
+/// How long mode `ratio` takes to fall 60 dB, in seconds, for a first mode
+/// that takes `decay`: what [`decay_rate`] means for the ear.
+#[inline]
+pub fn ring_seconds(decay: f64, damping: f64, ratio: f64) -> f64 {
+    LN_1000 / decay_rate(decay, damping, ratio)
+}
+
 /// What a [`Bank`] rings like.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
@@ -321,6 +328,49 @@ impl Bank {
     #[inline]
     pub fn live(&self) -> usize {
         self.live
+    }
+
+    /// How loud the loudest mode of a strike rings, before the scale.
+    #[inline]
+    fn loudest(&self) -> f64 {
+        self.gain.iter().fold(0.0_f64, |most, gain| most.max(gain.abs()))
+    }
+
+    /// How loud a strike makes each mode ring into `out`, the first mode
+    /// first, where 1 is the loudest. A mode that cannot ring is 0.
+    #[inline]
+    pub fn strike_levels(&self, out: &mut [f32]) {
+        out.fill(0.0);
+        let loudest = self.loudest();
+        if loudest <= 0.0 {
+            return;
+        }
+        for (out, gain) in out.iter_mut().zip(&self.gain).take(self.live) {
+            *out = (gain.abs() / loudest) as f32;
+        }
+    }
+
+    /// How loud each mode rings now into `out`, the first mode first, where 1
+    /// is the loudest mode of one strike. A mode that does not ring is 0.
+    ///
+    /// Between strikes a mode is `A rⁿ sin(θn + φ)`. Its last two frames give
+    /// the sine part and the cosine part of that turn, and so its height,
+    /// wherever in the turn it is. So the level falls smoothly and never
+    /// swings with the wave.
+    #[inline]
+    pub fn levels(&self, out: &mut [f32]) {
+        out.fill(0.0);
+        let loudest = self.loudest();
+        if loudest <= 0.0 {
+            return;
+        }
+        for (k, out) in out.iter_mut().enumerate().take(self.live) {
+            let r = self.a2[k].sqrt();
+            let sine = self.y1[k];
+            let cosine = (sine * self.a1[k] / (2.0 * r) - r * self.y2[k]) / self.b[k];
+            let level = sine.hypot(cosine) * self.gain[k].abs() / loudest;
+            *out = if level.is_finite() { level as f32 } else { 0.0 };
+        }
     }
 
     /// Stops every mode.

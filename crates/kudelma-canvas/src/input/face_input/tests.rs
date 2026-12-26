@@ -53,6 +53,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     ModuleView {
@@ -667,6 +668,7 @@ fn the_legend_names_each_drawn_response_in_its_slot() {
         name: String::new(),
         output,
         points: crate::face::FaceCurve::even(&[0.5; 9]),
+        columns: Vec::new(),
     };
     values.set(
         1,
@@ -1101,7 +1103,7 @@ fn a_number_line_with_more_than_one_voice_says_voice_1() {
         let mut module = face_module(Vec::new());
         module.voices = voices;
         if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-            face.archetype = crate::face::Archetype::NumberLine;
+            face.archetype = crate::face::Archetype::NumberLine { named: false };
             face.readout_rows = 0;
         }
         let scene = Scene::new(vec![module], Vec::new());
@@ -1164,7 +1166,7 @@ fn a_small_number_line_shows_its_live_words_as_text() {
     use kudelma_ui::paint::testing::{Painted, Recorder};
     let mut module = face_module(Vec::new());
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::NumberLine;
+        face.archetype = crate::face::Archetype::NumberLine { named: false };
         face.readout_rows = 0;
         // Narrower than a number line's 120 px.
         face.width = 4;
@@ -1636,8 +1638,7 @@ fn a_handle_gets_the_expose_tip_and_the_face_does_not() {
 }
 
 /// A hovered handle's hover text names it by its parameter, "Feedback", as
-/// its knob's does, and the
-/// overlay draws it again on top of the others (module-faces.md, Handles
+/// its knob's does, and the overlay draws it on top of the others (module-faces.md, Handles
 /// that overlap).
 #[test]
 fn a_hovered_handle_is_named_and_drawn_on_top() {
@@ -1667,7 +1668,7 @@ fn a_hovered_handle_is_named_and_drawn_on_top() {
             .overlay(state, &LinesCache::default())
             .shapes
             .iter()
-            .filter(|s| s.fill() == value)
+            .filter(|s| s.fill() == value && s.radius() > 0.0)
             .count()
     };
     assert_eq!(drawn(&state), 0, "nothing at rest");
@@ -1676,7 +1677,7 @@ fn a_hovered_handle_is_named_and_drawn_on_top() {
         widget: 0,
         handle: 1,
     });
-    assert_eq!(drawn(&state), 1, "the hovered handle, once more, on top");
+    assert_eq!(drawn(&state), 1, "the hovered handle, on top");
 }
 
 /// A handle a mode hides hands its focus, and its grab, to its alternate,
@@ -1727,6 +1728,29 @@ fn a_hidden_handle_hands_its_focus_and_grab_to_its_alternate() {
         Some(FaceFocus { handle: 1, grab: true }),
         "the alternate, still grabbed"
     );
+}
+
+/// A face a mode hides shows no handle, though its twin's knob still shows,
+/// as the Chaotic Source's Chaos does on Lorenz: a focus on the handle goes
+/// (module-faces.md, The split picture).
+#[test]
+fn a_hidden_face_lets_go_of_its_handles_focus() {
+    use super::super::focus::FaceFocus;
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE, MIDDLE]);
+    let mut module = face_module(vec![handle(1, None), handle(2, None)]);
+    module.panel.widgets[0].hidden = true;
+    let scene = Scene::new(vec![module], Vec::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    assert!(!canvas.handle_shown(1, 0, 0));
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    state.focus.set_face_handle(Some(FaceFocus { handle: 0, grab: true }));
+    let press = key(Key::Character('q'), Modifiers::NONE, None, false);
+    drive(&canvas, &mut state, &press, Point::ORIGIN, Instant::now());
+    assert_eq!(state.focus.face_handle(), None);
 }
 
 /// A readout row too narrow for "1/8 dotted, 375 ms" first drops what
@@ -2075,7 +2099,11 @@ fn a_handles_hover_text_says_its_readout() {
 
 mod handle_look;
 mod level_handles;
+mod shared_axis;
+mod standing;
+mod sweep_handles;
 mod thicker_curve;
+mod track_handles;
 
 /// Of two handles in one place, the later takes a press, unless it gives
 /// way, as an envelope's hold of no length does on the attack's peak. Where

@@ -544,3 +544,61 @@ fn a_read_from_zero_has_no_step_at_one_sample() {
         "{below} {at} {above}"
     );
 }
+
+/// Every whole-sample read of `line`, at each age it can read before a write.
+fn all_reads(line: &DelayLine) -> Vec<f32> {
+    (2..=line.max_samples()).map(|age| line.read(age as f64)).collect()
+}
+
+/// A line that has wrapped with noise in it reads 0 everywhere after a
+/// reset, equals a new line, and plays on as a new line does, bit for bit,
+/// though the reset clears no sample.
+#[test]
+fn a_reset_line_plays_as_a_new_one() {
+    let mut used = noisy_line();
+    let mut new = DelayLine::with_samples(used.max_samples());
+    for i in 0..3 * used.max_samples() {
+        used.write((i as f32 * 0.7).sin());
+    }
+    assert!(all_reads(&used).iter().all(|&x| x != 0.0), "full of sound");
+    used.reset();
+    assert!(all_reads(&used).iter().all(|&x| x == 0.0));
+    assert_eq!(used, new);
+    for i in 0..3 * new.max_samples() {
+        let x = (i as f32 * 0.31).cos();
+        let delay = 1.0 + (i as f64 * 1.37) % new.max_samples() as f64;
+        for how in [Interpolation::CatmullRom, Interpolation::Lagrange6] {
+            assert_eq!(
+                used.read_with(delay, how).to_bits(),
+                new.read_with(delay, how).to_bits()
+            );
+        }
+        assert_eq!(used.tick(x, delay).to_bits(), new.tick(x, delay).to_bits(), "{i}");
+        assert_eq!(all_reads(&used), all_reads(&new), "{i}");
+    }
+}
+
+/// A copy over a line full of other sound reads as its source, whether the
+/// source has just started, has written its last slot, or has wrapped, and
+/// plays on as it does.
+#[test]
+fn a_copy_reads_as_its_source_at_every_fill() {
+    let length = 32;
+    for written in 0..3 * length {
+        let mut source = DelayLine::with_samples(length);
+        for i in 0..written {
+            source.write((i + 1) as f32);
+        }
+        let mut copy = DelayLine::with_samples(length);
+        for i in 0..2 * length {
+            copy.write(-((i + 1) as f32));
+        }
+        assert!(copy.copy_from(&source));
+        assert_eq!(copy, source, "{written} written");
+        for i in 0..2 * length {
+            assert_eq!(all_reads(&copy), all_reads(&source), "{written} written, then {i}");
+            copy.write(i as f32);
+            source.write(i as f32);
+        }
+    }
+}

@@ -211,3 +211,51 @@ fn peaks_are_linear_below_the_knee() {
         assert_eq!(b.tick(2.0 * x, settings), 2.0 * a.tick(x, settings));
     }
 }
+
+/// The places where the magnitude turns come by turns, a peak then a floor,
+/// each at the highest or lowest level between its neighbours, and stop at
+/// the highest frequency asked for. Without damping they are the multiples
+/// of half the comb's frequency.
+#[test]
+fn the_turns_are_the_peaks_and_the_floors() {
+    for (form, f, amount) in [
+        (Form::Peaks, 220.0, 0.9),
+        (Form::Peaks, 220.0, -0.9),
+        (Form::Notches, 700.0, 1.0),
+        (Form::Peaks, 5_000.0, 0.5),
+    ] {
+        let plain: Vec<f32> = turns(form, f, amount, 0.0, RATE, 20_000.0).collect();
+        assert_eq!(plain.len(), (2.0 * 20_000.0 / f) as usize, "{form:?} at {f}");
+        for (i, hz) in plain.iter().enumerate() {
+            let expected = 0.5 * f * (i + 1) as f32;
+            assert!((hz - expected).abs() < 1e-4 * expected, "{hz}, not {expected}");
+        }
+        // The first turn is half a cycle on: a floor where the sum is
+        // positive, and a peak where it is negative.
+        let floor_first = !(form == Form::Peaks && amount < 0.0);
+        for damping in [0.0, 0.3, 0.9] {
+            let level = |hz: f32| magnitude_db(form, f, amount, damping, hz, RATE);
+            let places: Vec<f32> = turns(form, f, amount, damping, RATE, 20_000.0).collect();
+            assert!(places.windows(2).all(|pair| pair[0] < pair[1]), "low to high");
+            // Damping moves a wide turn a little, so a level near it may
+            // pass the turn's own by a little.
+            let slack = if damping == 0.0 { 1e-3 } else { 0.5 };
+            for (i, near) in places.windows(3).enumerate() {
+                let is_floor = (i + 1) % 2 == usize::from(!floor_first);
+                for step in 0..=40 {
+                    let hz = near[0] + (near[2] - near[0]) * step as f32 / 40.0;
+                    let over = if is_floor {
+                        level(near[1]) - level(hz)
+                    } else {
+                        level(hz) - level(near[1])
+                    };
+                    assert!(
+                        over <= slack,
+                        "{form:?} {f} Hz, {amount}, damping {damping}: {hz} Hz passes the turn at {} by {over} dB",
+                        near[1]
+                    );
+                }
+            }
+        }
+    }
+}

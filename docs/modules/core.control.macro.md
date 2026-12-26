@@ -34,7 +34,7 @@ None.
 
 - Number line face, with handles on **Value** (`value`)
 - Knob: **Value** (`value`)
-- Select: **Range** (`range`)
+- Two-way box: **Range** (`range`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 

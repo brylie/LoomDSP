@@ -432,8 +432,8 @@ fn without_positions(text: &str) -> String {
 }
 
 /// A level with no saved positions has every tile it draws placed by the
-/// one flow rule, structural tiles included: its Patch input tiles, which
-/// are sources, in the first column; its Patch output tile, a sink, in the
+/// one flow rule, structural tiles included: its Sub-patch Input tiles, which
+/// are sources, in the first column; its Sub-patch Output tile, a sink, in the
 /// last; its slots by flow; none on another; and each slot's part at its
 /// slot's place (auto-placement.md).
 #[test]
@@ -445,7 +445,7 @@ fn a_level_places_its_port_tiles_and_slots_by_flow() {
     let mut args = crate::tests::app_args();
     args.patch = Some(path);
     let mut app = crate::App::new(args);
-    // Inside the Synth voice instance: three Patch inputs, a Patch output,
+    // Inside the Synth voice instance: three Sub-patch Inputs, a Sub-patch Output,
     // and five slots.
     let instance = app
         .session
@@ -473,8 +473,8 @@ fn a_level_places_its_port_tiles_and_slots_by_flow() {
     let outputs = x_of(&|t| matches!(t, Some(Tile::Port(Direction::Output, _))));
     let slots = x_of(&|t| matches!(t, Some(Tile::Slot(_))));
     let rightmost = scene.modules().iter().map(|m| m.position.x).fold(0.0, f32::max);
-    assert_eq!(inputs, [0.0; 3], "the Patch inputs start the flow");
-    assert_eq!(outputs, [rightmost], "the Patch output ends it");
+    assert_eq!(inputs, [0.0; 3], "the Sub-patch Inputs start the flow");
+    assert_eq!(outputs, [rightmost], "the Sub-patch Output ends it");
     assert_eq!(slots.len(), 5);
     assert!(slots.iter().all(|&x| x > 0.0 && x < rightmost), "{slots:?}");
     let tiles = scene.modules();

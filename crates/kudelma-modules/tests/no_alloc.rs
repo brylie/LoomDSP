@@ -450,12 +450,13 @@ fn queued_mapped_controls_never_allocate_on_the_audio_thread() {
         channel: 0,
         controller: 74,
     };
-    parts.controller.map_midi(control, target, 0).unwrap();
+    let value = param!(math::CONSTANT, "value").index();
+    parts.controller.map_midi(control, target, value).unwrap();
     parts.controller.commit().unwrap();
     parts.midi.send(MidiEvent::control_change(7, 0, 74, 127));
     on_audio_thread(|| parts.engine.process(&mut [0.0; 17], &mut [0.0; 17]));
     on_audio_thread(|| parts.engine.process(&mut [0.0; 64], &mut [0.0; 64]));
-    assert_eq!(parts.controller.sync_midi(), [(target, 0)]);
+    assert_eq!(parts.controller.sync_midi(), [(target, value)]);
 }
 
 /// Overflowed releases advance across callbacks without allocation, including

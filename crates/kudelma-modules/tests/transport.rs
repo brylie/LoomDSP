@@ -8,7 +8,7 @@ use kudelma_core::{
     EngineConfig, EngineParts, InputRef, KudelmaError, ModuleId, OutputKey, OutputSafety, TRANSPORT_GRID, input,
     output, param,
 };
-use kudelma_modules::{io, level, lfo, mix, osc, phase, transport, ui};
+use kudelma_modules::{io, lfo, math, mix, osc, phase, transport, ui};
 
 /// Frames in one bar at 120 BPM in 4/4 and 48 kHz.
 const BAR: usize = 96_000;
@@ -610,16 +610,11 @@ fn a_run_keeps_its_quarters_over_a_new_signature_and_tempo() {
             let span = c.add_module(&phase::SPAN).unwrap();
             c.set(span, param!(phase::SPAN, "mode"), 1.0).unwrap();
             c.set(span, param!(phase::SPAN, "bars"), 1.0).unwrap();
-            let level = c.add_module(&level::CONSTANT).unwrap();
-            c.set(level, param!(level::CONSTANT, "level"), -60.0).unwrap();
-            c.connect_ports(
-                level,
-                output!(level::CONSTANT, "out"),
-                span,
-                input!(phase::SPAN, "start"),
-            )
-            .unwrap();
-            start = Some(level);
+            let gate = c.add_module(&math::CONSTANT).unwrap();
+            c.set(gate, param!(math::CONSTANT, "value"), 0.0).unwrap();
+            c.connect_ports(gate, output!(math::CONSTANT, "out"), span, input!(phase::SPAN, "start"))
+                .unwrap();
+            start = Some(gate);
             listen(
                 c,
                 (span, output!(phase::SPAN, "phase")),
@@ -630,7 +625,7 @@ fn a_run_keeps_its_quarters_over_a_new_signature_and_tempo() {
         let (phase, end) = render_with(&mut parts, 160 * 1024, block, &[], |frame, parts| {
             let c = &mut parts.controller;
             if frame == START {
-                c.set(start, param!(level::CONSTANT, "level"), 0.0).unwrap();
+                c.set(start, param!(math::CONSTANT, "value"), 1.0).unwrap();
             }
             if frame == EDIT {
                 // 7/8: "8" is the fourth choice.

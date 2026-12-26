@@ -142,11 +142,20 @@ pub(crate) struct PatchSession {
     /// While motion is reduced, each face's range over the last second, by
     /// module, widget, and handle parameter (module-faces.md, The band).
     pub(crate) face_ranges: crate::scene::FaceRanges,
+    /// What each face of voice cells shows, by module, as the light thread
+    /// last woke it (module-faces.md, The voice cells).
+    pub(crate) voice_cells: BTreeMap<u32, crate::faces::voice_cells::Shown>,
+    /// What each face of part cells shows, by module (module-faces.md, The
+    /// part cells).
+    pub(crate) part_cells: BTreeMap<u32, crate::faces::parts::Shown>,
     /// While motion is reduced, the last second of the faces whose band
     /// follows a modulated parameter, which no light reading brings: EQ's
     /// and Crossover's. A face that reads a display value keeps its ring on
     /// the light thread (`lights.rs`).
     pub(crate) band_rings: std::collections::HashMap<(u32, usize, usize), crate::faces::BandRing>,
+    /// When each response curve's live curve was last apart from the solid
+    /// one (module-faces.md, The live curve).
+    pub(crate) held_curves: crate::faces::HeldCurves,
     /// The live positions taken at the last 250 ms boundary, while motion is
     /// reduced (module-faces.md, Reduced motion). Empty in full motion.
     pub(crate) held_positions: scene::HeldPositions,
@@ -170,8 +179,14 @@ pub(crate) struct PatchSession {
     pub(crate) line_lasts: BTreeMap<kudelma_core::OutputRef, f32>,
     /// The 250 ms boundaries those steps fall on.
     pub(crate) line_step: crate::motion::Gate,
+    /// While motion is reduced, what each note picture shows of its module,
+    /// with the reading of its light that it was read at, by (module,
+    /// widget).
+    pub(crate) note_steps: BTreeMap<(u32, usize), (Option<f32>, crate::faces::notes::Playing)>,
     /// The 250 ms boundaries the time traces' live words are said on.
     pub(crate) trace_words: crate::motion::Gate,
+    /// The 250 ms boundaries the state space faces' live words are said on.
+    pub(crate) path_words: crate::motion::Gate,
     /// The tempo the taps faces draw at, which a live change moves at most
     /// every 100 ms (module-faces.md, The taps face, Drawing).
     pub(crate) face_tempo: crate::faces::FaceTempo,
@@ -181,6 +196,12 @@ pub(crate) struct PatchSession {
     pub(crate) ring_steps: crate::faces::phase_ring::RingSteps,
     /// When each phase of a ring of runners last started a cycle.
     pub(crate) runner_fires: crate::faces::phase_ring::RunnerFires,
+    /// What each slice face shows, held between its steps (module-faces.md,
+    /// The slice form).
+    pub(crate) slice_steps: crate::faces::slice::SliceSteps,
+    /// What each stems face shows, held between its steps (module-faces.md,
+    /// The response curve's stems form).
+    pub(crate) stems_steps: crate::faces::stems::StemsSteps,
     /// The traces of the scopes on screen (`docs/design/panels.md`, Drawing
     /// the scope trace).
     pub(crate) traces: kudelma_canvas::ScopeTraces,
@@ -252,6 +273,41 @@ pub(crate) struct Started {
 /// The next session's number.
 static NEXT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
+/// What a session shows when it starts: the root level's scene, its map,
+/// and the panel values, each read from the loaded patch.
+struct FirstViews {
+    scene: Scene,
+    patch_map: crate::patch_map::PatchMap,
+    mode_key: Vec<(u32, usize, i64)>,
+    values: PanelValues,
+    data_widgets: crate::data_widgets::DataWidgets,
+}
+
+impl FirstViews {
+    /// Builds the root level's views from the loaded patch.
+    fn new(
+        controller: &Controller,
+        hierarchy: &Hierarchy,
+        positions: &BTreeMap<u32, (f32, f32)>,
+        sizes: &BTreeMap<u32, (u8, u8)>,
+    ) -> Self {
+        let scene = scene::build(controller, hierarchy, &ModulePath::root(), positions, sizes);
+        let patch_map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
+        let mode_key = scene::mode_key(controller);
+        let mut values = PanelValues::new();
+        scene::update_panel_values(&mut values, controller, hierarchy, &BTreeMap::new());
+        let data_widgets = crate::data_widgets::DataWidgets::new(controller, hierarchy);
+        data_widgets.fill_pickers(&mut values, controller, hierarchy);
+        Self {
+            scene,
+            patch_map,
+            mode_key,
+            values,
+            data_widgets,
+        }
+    }
+}
+
 impl PatchSession {
     /// Attaches audio and MIDI to a loaded patch. The only way to build a
     /// session: each field is named here, so a new one must say how it starts.
@@ -315,13 +371,7 @@ impl PatchSession {
             Err(e) => (None, None, format!("no audio ({e})"), Some(engine)),
         };
 
-        let scene = scene::build(&controller, &hierarchy, &ModulePath::root(), &positions, &sizes);
-        let patch_map = crate::patch_map::PatchMap::new(&controller, &hierarchy, &ModulePath::root(), &scene);
-        let mode_key = scene::mode_key(&controller);
-        let mut values = PanelValues::new();
-        scene::update_panel_values(&mut values, &controller, &hierarchy, &BTreeMap::new());
-        let data_widgets = crate::data_widgets::DataWidgets::new(&controller, &hierarchy);
-        data_widgets.fill_pickers(&mut values, &controller, &hierarchy);
+        let views = FirstViews::new(&controller, &hierarchy, &positions, &sizes);
         // The loaded patch may already have a cable on run, before any
         // commit of the app's own (#413 review).
         let run_driven = run_is_driven(&controller);
@@ -352,20 +402,23 @@ impl PatchSession {
             matrix: matrix::State::default(),
             run_driven,
             one_module: false,
-            scene,
+            scene: views.scene,
             pane: crate::pane::Pane::default(),
             larger: crate::larger::Larger::default(),
             holds: Vec::new(),
-            patch_map,
+            patch_map: views.patch_map,
             outline: crate::outline::State::default(),
-            mode_key,
-            values,
-            data_widgets,
+            mode_key: views.mode_key,
+            values: views.values,
+            data_widgets: views.data_widgets,
             grid_cells: crate::grid_current::GridCells::default(),
             chord_lists: crate::chord_lists::ChordLists::default(),
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
+            voice_cells: BTreeMap::new(),
+            part_cells: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
+            held_curves: Default::default(),
             held_positions: scene::HeldPositions::default(),
             wave_captures: BTreeMap::new(),
             meter_levels: std::collections::HashMap::new(),
@@ -373,8 +426,12 @@ impl PatchSession {
             count_resets: BTreeMap::new(),
             line_lasts: BTreeMap::new(),
             line_step: crate::motion::Gate::default(),
+            note_steps: BTreeMap::new(),
             trace_words: crate::motion::Gate::default(),
+            path_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),
+            slice_steps: Default::default(),
+            stems_steps: Default::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
             runner_fires: crate::faces::phase_ring::RunnerFires::default(),
             traces: kudelma_canvas::ScopeTraces::new(),

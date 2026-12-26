@@ -5,7 +5,7 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 - **Kind:** living specification.
 - **Status:** Agreed. Not built.
 - **Decisions behind it:** [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) (the modules, and the editor in the dock), [ADR-0079](../adr/0079-data-editors-live-in-an-editor-host-with-two-placements.md) (the editor host).
-- **Issue:** [#681](https://github.com/brylie/LoomDSP/issues/681).
+- **Issue:** [#681](https://github.com/brylie/Kudelma/issues/681).
 - **Related:** [Note Cycle](note-cycle.md), [Phrase Sequencer](phrase-sequencer.md), [stored notes](module-data.md#notes), [Automation lanes](automation-lanes.md#the-dock).
 
 ## Where it opens
@@ -25,8 +25,8 @@ The piano roll: where a player draws and changes the notes of a Note Cycle or a 
 - **The title row:** the tile, the letters, Length, Snap, Rows, Below, Hear, and Follow. Snap and Follow mean what they mean for the lanes.
 - **A strip of the whole loop,** with a window you drag to move the view.
 - **A ruler** in bars and beats, a column of keys, and the notes. The "now" line is white. A sounding note is green, and so is its key.
-- **Rows:** All, or Scale, which shows only the scale's rows. A row with a note always stays, darker, so no note is ever hidden. Rows follow the patch's tuning.
-- **Below the notes:** a bar for each velocity, or for each chance. A note is also filled up to its chance.
+- **Rows:** a [two-way box](panel-widgets.md#two-way-box), All or Scale. Scale shows only the scale's rows. A row with a note always stays, darker, so no note is ever hidden. Rows follow the patch's tuning.
+- **Below the notes:** a bar for each velocity, or for each chance. Below, a two-way box, chooses which. A note is also filled up to its chance.
 - **Number fields** for the selected notes: note, start, length, velocity, and chance. *Why:* every drag needs another way (WCAG 2.2, SC 2.5.7).
 - **After the end of the loop,** notes stay, dim and silent. Drag the end line to change the length.
 

@@ -56,7 +56,7 @@ pub static SUBHARMONIC: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "division",
             label: "Division",
-            description: "The sub tone is the input's frequency divided by this: 2 is an octave down, 3 an octave and a fifth.",
+            description: "The sub tone is the input's frequency divided by this: 2 is an octave down, 3 an octave and a fifth. On the picture, drag to the left for more.",
             min: 2.0,
             max: 8.0,
             default: 2.0,
@@ -78,11 +78,12 @@ pub static SUBHARMONIC: ModuleDescriptor = ModuleDescriptor {
         .smooth(GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Subharmonic::new(config))),
-    // A unit of margin each side, so the edge labels fit. Division is a
-    // count, so a number tile, level with the knob's dial, as on the Delay.
-    panel: Panel::new(7, 3, &[
-            Widget::number(0, 0, "division").wide(3),
-            Widget::knob(4, 0, "mix"),
+    // The picture first, then its controls, centred. Division is a count,
+    // so a number tile, level with the knob's dial, as on the Delay.
+    panel: Panel::new(11, 8, &[
+            Widget::face(0, 0, 11, 5, &face::FACE),
+            Widget::number(2, 5, "division").wide(3),
+            Widget::knob(6, 5, "mix"),
         ])
     .spoken(spoken_line),
     displays: &[DisplaySpec {
@@ -196,5 +197,6 @@ impl Module for Subharmonic {
     }
 }
 
+mod face;
 #[cfg(test)]
 mod tests;

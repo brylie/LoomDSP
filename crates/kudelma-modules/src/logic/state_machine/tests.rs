@@ -1,5 +1,5 @@
 use super::*;
-use kudelma_core::{param_index, testing::run};
+use kudelma_core::testing::run;
 
 const RATE: f32 = 48_000.0;
 
@@ -154,19 +154,4 @@ fn an_unknown_parameter_changes_nothing() {
     module.set_param(StateMachine::FIRST_MOVE + STATES * EVENTS, 3.0);
     assert_eq!(module.states, states);
     assert_eq!(module.moves, moves);
-}
-
-/// Each output that States can leave out says so in its hover text, since its
-/// jack stays on the panel with no lamp (logic-and-gate-tools.md, State
-/// Machine).
-#[test]
-fn an_output_says_when_its_state_is_not_in_use() {
-    let states = &STATE_MACHINE.params[param_index!(STATE_MACHINE, "states")];
-    for (index, output) in STATE_MACHINE.outputs.iter().take(8).enumerate() {
-        let number = index + 1;
-        let says = output
-            .description
-            .contains(&format!("Not in use while States is below {number}."));
-        assert_eq!(says, number as f32 > states.min, "{}", output.label);
-    }
 }

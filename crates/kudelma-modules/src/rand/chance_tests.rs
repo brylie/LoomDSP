@@ -226,13 +226,13 @@ fn another_module_gives_no_state_to_copy() {
     assert!(!chance(&[]).copy_state_from(other.as_ref()));
 }
 
-/// In Latch, a one-frame trigger holds the chosen output at 1 until the
+/// With Latch on, a one-frame trigger holds the chosen output at 1 until the
 /// next trigger, and exactly one side is high after the first.
 #[test]
 fn latch_holds_the_choice_until_the_next_trigger() {
     let trigger = clock(4_000, 400);
     let out = render(
-        chance(&[(param!(CHANCE, "mode"), 1.0)]).as_mut(),
+        chance(&[(param!(CHANCE, "latch"), 1.0)]).as_mut(),
         &trigger,
         None,
         4_000,
@@ -249,14 +249,14 @@ fn latch_holds_the_choice_until_the_next_trigger() {
     }
 }
 
-/// Latch makes the same choices as Follow: only what the outputs carry
+/// Latch on makes the same choices as off: only what the outputs carry
 /// between triggers changes.
 #[test]
 fn latch_makes_the_same_choices_as_follow() {
     let trigger = clock(4_000, 100);
     let f = render(chance(&[]).as_mut(), &trigger, None, 4_000, 64);
     let l = render(
-        chance(&[(param!(CHANCE, "mode"), 1.0)]).as_mut(),
+        chance(&[(param!(CHANCE, "latch"), 1.0)]).as_mut(),
         &trigger,
         None,
         4_000,
@@ -267,7 +267,7 @@ fn latch_makes_the_same_choices_as_follow() {
     }
 }
 
-/// In Latch, a reset drops both outputs until the next choice, and Latch
+/// With Latch on, a reset drops both outputs until the next choice, and Latch
 /// gives the same output at any block size.
 #[test]
 fn latch_reset_drops_the_outputs_and_block_size_does_not_matter() {
@@ -275,7 +275,7 @@ fn latch_reset_drops_the_outputs_and_block_size_does_not_matter() {
     let mut reset = vec![0.0; 2_000];
     reset[700] = 1.0;
     let out = render(
-        chance(&[(param!(CHANCE, "mode"), 1.0), (param!(CHANCE, "chance"), 1.0)]).as_mut(),
+        chance(&[(param!(CHANCE, "latch"), 1.0), (param!(CHANCE, "chance"), 1.0)]).as_mut(),
         &trigger,
         Some(&reset),
         2_000,
@@ -285,14 +285,14 @@ fn latch_reset_drops_the_outputs_and_block_size_does_not_matter() {
     assert_eq!(fired(&out.a[700..1_000]), 0);
     assert_eq!(fired(&out.a[1_000..]), 1_000);
     let one = render(
-        chance(&[(param!(CHANCE, "mode"), 1.0)]).as_mut(),
+        chance(&[(param!(CHANCE, "latch"), 1.0)]).as_mut(),
         &trigger,
         Some(&reset),
         2_000,
         1,
     );
     let many = render(
-        chance(&[(param!(CHANCE, "mode"), 1.0)]).as_mut(),
+        chance(&[(param!(CHANCE, "latch"), 1.0)]).as_mut(),
         &trigger,
         Some(&reset),
         2_000,
@@ -300,4 +300,120 @@ fn latch_reset_drops_the_outputs_and_block_size_does_not_matter() {
     );
     assert_eq!(one.a, many.a);
     assert_eq!(one.b, many.b);
+}
+
+/// What the face reads now: A's gate, B's gate, and the last choice. A
+/// read takes each gate's latch, as the light watcher's does.
+fn shown(m: &dyn Module) -> [f32; 3] {
+    let mut values = [0.0; 3];
+    m.displays(&mut values);
+    values
+}
+
+/// Before any trigger nothing is lit and no choice is made
+/// (module-faces.md, The fork form).
+#[test]
+fn before_any_trigger_the_face_shows_no_choice() {
+    let mut m = chance(&[]);
+    render(m.as_mut(), &[0.0; 64], None, 64, 64);
+    assert_eq!(shown(m.as_ref()), [0.0, 0.0, 0.0]);
+}
+
+/// With Latch off the chosen way is lit while its gate is high and dark after,
+/// and the last choice stays; a choice of B lights only B.
+#[test]
+fn in_follow_the_way_is_lit_while_its_gate_is_high() {
+    let mut m = chance(&[(param!(CHANCE, "chance"), 1.0)]);
+    let gate: Vec<f32> = (0..40).map(|i| if i < 20 { 1.0 } else { 0.0 }).collect();
+    render(m.as_mut(), &gate[..10], None, 10, 4);
+    assert_eq!(shown(m.as_ref()), [1.0, 0.0, 1.0], "while the gate is high");
+    render(m.as_mut(), &gate[10..], None, 30, 4);
+    assert_eq!(
+        shown(m.as_ref()),
+        [1.0, 0.0, 1.0],
+        "the gate was high early in the block"
+    );
+    render(m.as_mut(), &[0.0; 10], None, 10, 4);
+    assert_eq!(
+        shown(m.as_ref()),
+        [0.0, 0.0, 1.0],
+        "after the gate: dark, and the choice stays"
+    );
+    let mut m = chance(&[(param!(CHANCE, "chance"), 0.0)]);
+    render(m.as_mut(), &gate[..10], None, 10, 4);
+    assert_eq!(shown(m.as_ref()), [0.0, 1.0, 2.0], "a choice of B");
+}
+
+/// A trigger one sample long still lights its way until the next read
+/// (telemetry.md, Gate values).
+#[test]
+fn a_one_sample_trigger_lights_its_way() {
+    let mut m = chance(&[(param!(CHANCE, "chance"), 1.0)]);
+    render(m.as_mut(), &clock(64, 1000), None, 64, 64);
+    assert_eq!(shown(m.as_ref()), [1.0, 0.0, 1.0]);
+    assert_eq!(shown(m.as_ref()), [0.0, 0.0, 1.0], "a read takes the latch");
+}
+
+/// With Latch on the chosen way stays lit until the next choice.
+#[test]
+fn in_latch_the_way_stays_lit() {
+    let mut m = chance(&[(param!(CHANCE, "chance"), 1.0), (param!(CHANCE, "latch"), 1.0)]);
+    render(m.as_mut(), &clock(64, 1000), None, 64, 64);
+    assert_eq!(shown(m.as_ref()), [1.0, 0.0, 1.0]);
+    render(m.as_mut(), &[0.0; 64], None, 64, 64);
+    assert_eq!(shown(m.as_ref()), [1.0, 0.0, 1.0], "held after the trigger");
+}
+
+/// With Latch off a reset during a held gate keeps its way lit and its choice
+/// until the gate ends, then the choice goes to 0, so the face never says
+/// "No choice yet" beside a lit way (module-faces.md, The fork form, A
+/// reset).
+#[test]
+fn in_follow_a_reset_keeps_the_held_gates_choice_until_it_ends() {
+    let mut m = chance(&[(param!(CHANCE, "chance"), 1.0)]);
+    let mut reset = vec![0.0; 20];
+    reset[5] = 1.0;
+    render(m.as_mut(), &[1.0; 20], Some(&reset), 20, 4);
+    assert_eq!(shown(m.as_ref()), [1.0, 0.0, 1.0], "the gate still held");
+    render(m.as_mut(), &[0.0; 20], Some(&[0.0; 20]), 20, 4);
+    assert_eq!(shown(m.as_ref()), [0.0, 0.0, 0.0], "the gate has ended");
+}
+
+/// Without a reset, the choice outlives the gate; with one while no gate
+/// is held, it goes to 0 at once.
+#[test]
+fn in_follow_a_reset_between_gates_forgets_the_choice_at_once() {
+    let mut m = chance(&[(param!(CHANCE, "chance"), 1.0)]);
+    render(m.as_mut(), &clock(20, 1000), Some(&[0.0; 20]), 20, 4);
+    assert_eq!(shown(m.as_ref())[2], 1.0);
+    let mut reset = vec![0.0; 20];
+    reset[5] = 1.0;
+    render(m.as_mut(), &[0.0; 20], Some(&reset), 20, 4);
+    assert_eq!(shown(m.as_ref()), [0.0, 0.0, 0.0]);
+}
+
+/// With Latch on a reset drops both outputs, so the way, the lamp, and the
+/// choice all go dark at once.
+#[test]
+fn in_latch_a_reset_darkens_everything_at_once() {
+    let mut m = chance(&[(param!(CHANCE, "chance"), 1.0), (param!(CHANCE, "latch"), 1.0)]);
+    render(m.as_mut(), &clock(20, 1000), Some(&[0.0; 20]), 20, 4);
+    assert_eq!(shown(m.as_ref()), [1.0, 0.0, 1.0]);
+    let mut reset = vec![0.0; 20];
+    reset[0] = 1.0;
+    let out = render(m.as_mut(), &[0.0; 20], Some(&reset), 20, 4);
+    assert_eq!(fired(&out.a), 0);
+    assert_eq!(shown(m.as_ref()), [0.0, 0.0, 0.0]);
+}
+
+/// The last choice survives a schedule swap, and `reset` returns it to 0.
+#[test]
+fn the_choice_survives_a_swap_and_a_reset_clears_it() {
+    let mut m = chance(&[(param!(CHANCE, "chance"), 0.0)]);
+    render(m.as_mut(), &clock(20, 1000), None, 20, 4);
+    let mut copy = chance(&[]);
+    assert!(copy.copy_state_from(m.as_ref()));
+    assert_eq!(shown(copy.as_ref())[2], 2.0);
+    copy.reset();
+    assert_eq!(shown(copy.as_ref()), [0.0, 0.0, 0.0]);
 }

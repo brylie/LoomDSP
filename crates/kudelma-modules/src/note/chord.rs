@@ -695,6 +695,7 @@ impl Module for ChordPlayer {
                     octave: at(octave, Self::OCTAVE, i32::from(self.octave)) as i8,
                     inversion: at(inversion, Self::INVERSION, i32::from(self.inversion)) as u8,
                     spread: at(spread, Self::SPREAD, i32::from(self.spread)) as u8,
+                    ..Voicing::default()
                 };
                 let leading = at(voice_leading, Self::VOICE_LEADING, i32::from(self.voice_leading)) == 1;
                 self.entry = if leading {

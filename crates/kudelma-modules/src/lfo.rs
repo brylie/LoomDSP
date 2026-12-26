@@ -15,8 +15,8 @@ use kudelma_core::{
     ProcessContext, SignalType, Widget, data_index, display_index, input_index, param_index,
 };
 use kudelma_core::{
-    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, SlotData, WaveCapture, WaveformDraw, roles,
-    seconds_text,
+    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, SlotData, WaveCapture, WaveCycle,
+    WaveformDraw, roles, seconds_text,
 };
 use kudelma_dsp::oscillator::{SlowWave, skew_corner, skew_phase};
 use kudelma_dsp::phase::{LAST, Phasor};
@@ -49,7 +49,7 @@ pub static LFO: ModuleDescriptor = ModuleDescriptor {
         SKEW_PARAM,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Lfo::new(config))),
-    panel: Panel::new(19, 12, WIDGETS),
+    panel: Panel::new(20, 12, WIDGETS),
     displays: &[
         DisplaySpec {
             name: "read_position",
@@ -355,7 +355,7 @@ const WAVETABLE_SHAPE: u32 = 5;
 const POSITION_PARAM: ParamSpec = ParamSpec {
     name: "position",
     label: "Position",
-    description: "Which frame of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed.",
+    description: "Which wave of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed.",
     min: 0.0,
     max: 1.0,
     default: 0.0,
@@ -370,20 +370,22 @@ const POSITION_PARAM: ParamSpec = ParamSpec {
 /// Rate, Time, or Cycles, then Amount, Offset, Skew, and Position on the
 /// Wavetable shape only (module-faces.md, The Waveform face).
 const WIDGETS: &[Widget] = &[
-    Widget::face(0, 0, 19, 6, &LFO_FACE),
+    Widget::face(0, 0, 20, 6, &LFO_FACE),
     Widget::select(0, 6, "rate_mode").wide(5),
     Widget::select(5, 6, "note").wide(7),
-    Widget::select(12, 6, "shape").wide(7),
+    // 8 units wide, so "Ramp down" is not cut beside its icon.
+    Widget::select(12, 6, "shape").wide(8),
     // One of these shows, by the rate mode (ADR-0030), so the knobs beside
-    // it keep their places. It is 5 units wide, so "23 h 59 min" is not cut,
-    // and Skew 4, so "+100%" keeps its unit (designer, 2026-12-21).
-    Widget::symbol(0, 9, "rate", SYMBOL_RATE).wide(5),
-    Widget::symbol(0, 9, "time", SYMBOL_RATE).wide(5),
-    Widget::symbol(0, 9, "cycles", SYMBOL_RATE).wide(5),
-    Widget::symbol(5, 9, "amount", SYMBOL_AMOUNT),
-    Widget::symbol(8, 9, "offset", SYMBOL_OFFSET),
-    Widget::symbol(11, 9, "skew", SYMBOL_SKEW).wide(4),
-    Widget::symbol(15, 9, "position", SYMBOL_POSITION).wide(4),
+    // it keep their places. It is 6 units wide, so "23 h 59 min" is not cut
+    // and the row fills the panel on the Wavetable shape, and Skew 4, so
+    // "+100%" keeps its unit (designer, 2026-12-21).
+    Widget::symbol(0, 9, "rate", SYMBOL_RATE).wide(6),
+    Widget::symbol(0, 9, "time", SYMBOL_RATE).wide(6),
+    Widget::symbol(0, 9, "cycles", SYMBOL_RATE).wide(6),
+    Widget::symbol(6, 9, "amount", SYMBOL_AMOUNT),
+    Widget::symbol(9, 9, "offset", SYMBOL_OFFSET),
+    Widget::symbol(12, 9, "skew", SYMBOL_SKEW).wide(4),
+    Widget::symbol(16, 9, "position", SYMBOL_POSITION).wide(4),
 ];
 
 /// The LFO's face: one cycle of what Out sends, in its real range, with
@@ -395,7 +397,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
     reads: &["phase_now"],
     mode: Some("shape"),
     draws: FaceDraw::Waveform(WaveformDraw {
-        wave: lfo_cycle,
+        wave: WaveCycle::Params(lfo_cycle),
         handle: lfo_handle,
         start: lfo_start,
         range: [-1.0, 1.0],
@@ -404,6 +406,9 @@ static LFO_FACE: FaceSpec = FaceSpec {
         notes: None,
         row: has_words,
         words: Some(table_text),
+        words_left: false,
+        under: None,
+        note: None,
         place: Some(place_text),
         said: &["rate", "time", "note", "cycles", "amount", "offset", "skew"],
         capture: Some(WaveCapture {
@@ -411,6 +416,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
             phase: "phase",
             out: "out",
         }),
+        stack: None,
     }),
 };
 

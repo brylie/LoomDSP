@@ -13,7 +13,8 @@ use kudelma_patch::Hierarchy;
 pub(crate) fn driven_toggle(controller: &Controller, id: ModuleId, w: &Widget) -> Option<(f32, String)> {
     let (display, port) = driven_ports(controller.graph(), id, w)?;
     let on = controller.display(id, display).is_some_and(|state| state >= 0.5);
-    let label = controller.graph().node(id)?.descriptor.inputs[port].label;
+    let node = controller.graph().node(id)?;
+    let label = node.descriptor.input_label(port, &node.params);
     Some((f32::from(u8::from(on)), format!("Set by the cable in {label}")))
 }
 

@@ -18,6 +18,7 @@ use kudelma_core::{
 use kudelma_dsp::random::Rng;
 use kudelma_dsp::voice::{MAX_VOICES, NoteId};
 
+pub(crate) mod picture;
 #[cfg(test)]
 mod tests;
 
@@ -76,12 +77,13 @@ pub static STRUM: ModuleDescriptor = ModuleDescriptor {
         mode_param(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Strum::new(config))),
-    panel: Panel::new(12, 6, &[
-            Widget::select(0, 0, "direction"),
-            Widget::select(6, 0, "mode"),
-            Widget::knob(0, 3, "time"),
-            Widget::number(3, 3, "seed"),
-            Widget::number(9, 3, "voices").wide(3),
+    panel: Panel::new(12, 12, &[
+            Widget::face(0, 0, 12, 6, &picture::STRUM_FACE),
+            Widget::select(0, 6, "direction"),
+            Widget::select(6, 6, "mode"),
+            Widget::knob(0, 9, "time"),
+            Widget::number(3, 9, "seed"),
+            Widget::number(9, 9, "voices").wide(3),
         ]),
     displays: &[],
     data: &[],
@@ -110,6 +112,41 @@ impl Direction {
             _ => Self::Up,
         }
     }
+}
+
+/// Orders `chord`, whose notes have the pitches `pitch` gives: low first, or
+/// high first when `down`, with equal pitches in the order they came. With
+/// `shuffle`, that order is then shuffled, with one draw per note.
+fn order_chord(chord: &mut [usize], pitch: impl Fn(usize) -> f32, down: bool, shuffle: Option<&mut Rng>) {
+    // An insertion sort: stable, so equal pitches keep their order both
+    // ways, and at most 16 notes.
+    for i in 1..chord.len() {
+        let mut j = i;
+        while j > 0 && {
+            let (a, b) = (pitch(chord[j - 1]), pitch(chord[j]));
+            if down { a < b } else { a > b }
+        } {
+            chord.swap(j - 1, j);
+            j -= 1;
+        }
+    }
+    if let Some(rng) = shuffle {
+        // Fisher-Yates, one draw per note, from the last place down.
+        for i in (1..chord.len()).rev() {
+            let j = ((rng.draw() * (i + 1) as f32) as usize).min(i);
+            chord.swap(i, j);
+        }
+        // The first note's place is fixed once the others are, but it still
+        // takes its draw, so a chord of n notes draws n.
+        if !chord.is_empty() {
+            rng.draw();
+        }
+    }
+}
+
+/// How many frames after the chord the note at `place` of its order starts.
+fn start_delay(time: f32, place: usize, sample_rate: f32) -> u64 {
+    (f64::from(time) * place as f64 * f64::from(sample_rate)).round() as u64
 }
 
 /// Strum's state, all fixed-size (hard rule 1).
@@ -245,33 +282,13 @@ impl Strum {
                 down
             }
         };
-        let pitch = |voice: usize, reader: &NoteReader| reader.note(voice).pitch;
-        // An insertion sort by pitch, low first or high first: stable, so
-        // equal pitches keep input voice order both ways, and at most 16
-        // notes.
-        for i in 1..chord.len() {
-            let mut j = i;
-            while j > 0 && {
-                let (a, b) = (pitch(chord[j - 1], &self.reader), pitch(chord[j], &self.reader));
-                if down { a < b } else { a > b }
-            } {
-                chord.swap(j - 1, j);
-                j -= 1;
-            }
-        }
-        if direction == Direction::Random {
-            // Fisher-Yates over the Up order, one draw per note, from the
-            // last place down.
-            for i in (1..chord.len()).rev() {
-                let j = ((self.rng.draw() * (i + 1) as f32) as usize).min(i);
-                chord.swap(i, j);
-            }
-            // The first note's place is fixed once the others are, but it
-            // still takes its draw, so a chord of n notes draws n.
-            if !chord.is_empty() {
-                self.rng.draw();
-            }
-        }
+        let reader = &self.reader;
+        order_chord(
+            chord,
+            |voice| reader.note(voice).pitch,
+            down,
+            (direction == Direction::Random).then_some(&mut self.rng),
+        );
     }
 }
 
@@ -332,7 +349,7 @@ impl Module for Strum {
                 let time = STRUM.params[Self::TIME].clamp(time);
                 self.order(&mut chord, len, direction);
                 for (place, &voice) in chord[..len].iter().enumerate() {
-                    let delay = (f64::from(time) * place as f64 * f64::from(self.sample_rate)).round() as u64;
+                    let delay = start_delay(time, place, self.sample_rate);
                     if delay == 0 {
                         let note = self.reader.note(voice);
                         self.writer.allocator().note_on(note);

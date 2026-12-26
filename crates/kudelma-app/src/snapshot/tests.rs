@@ -190,6 +190,49 @@ fn the_example_patches_cut_only_these_labels() {
     assert_eq!(cut, expected);
 }
 
+/// No module and no built-in cuts the label of an input that follows the
+/// transport to make room for its clock mark (panels.md, Clock mark on
+/// transport inputs).
+#[test]
+fn a_clock_mark_cuts_no_label() {
+    let mut app = crate::tests::app();
+    let mut added = Vec::new();
+    for kind in kudelma_modules::registry().iter() {
+        match app.session.controller.add_module(kind) {
+            // The new patch has its one Transport already.
+            Ok(id) | Err(kudelma_core::KudelmaError::SecondTransport(id)) => added.push((kind.id, id.0)),
+            Err(error) => panic!("{}: {error}", kind.id),
+        }
+    }
+    app.commit();
+    for (i, builtin) in crate::builtin::ALL.iter().enumerate() {
+        let at = kudelma_ui_core::Point::new(i as f32 * 1_000.0, -5_000.0);
+        app.insert_builtin(builtin, kudelma_canvas::BrowserPlacement::Pointer(at));
+    }
+    let tiles = app.ui_snapshot().tiles;
+    for (kind, id) in added {
+        assert!(tiles.iter().any(|t| t.id == id), "{kind} is on the canvas");
+    }
+    for builtin in &crate::builtin::ALL {
+        assert!(
+            tiles.iter().any(|t| t.title == builtin.name),
+            "{} is on the canvas",
+            builtin.name
+        );
+    }
+    let (mut marked, mut cut) = (0, Vec::new());
+    for tile in &tiles {
+        for input in tile.inputs.iter().filter(|p| p.follows_transport.is_some()) {
+            marked += 1;
+            if let Some(shown) = &input.shown {
+                cut.push(format!("{}: {} -> {shown}", tile.title, input.label));
+            }
+        }
+    }
+    assert!(marked > 0, "no input shows the mark");
+    assert_eq!(cut, Vec::<String>::new());
+}
+
 /// With no audio the stats show the label and zero load, and the
 /// snapshot has no pointer: nothing drew one.
 #[test]

@@ -180,3 +180,69 @@ fn all_pass_is_flat_with_the_theory_phase() {
         assert!((at_cutoff + core::f32::consts::PI).abs() < 1e-4, "{at_cutoff}");
     }
 }
+
+/// The magnitude of a sum of bands is what the running filters give summed,
+/// where the bands overlap, where they stand apart, and between them.
+#[test]
+fn band_sum_db_matches_the_running_filters() {
+    for (cutoffs, damping) in [
+        (&[110.0, 155.6, 220.0, 311.1, 440.0][..], 0.5),
+        (&[1_000.0, 1_070.0][..], 0.1),
+        (&[300.0, 3_000.0, 15_000.0][..], 0.05),
+        (&[500.0][..], 1.0),
+    ] {
+        let gains: Vec<f32> = cutoffs.iter().map(|&hz| prewarp(hz, SAMPLE_RATE)).collect();
+        for hz in [
+            60.0,
+            110.0,
+            190.0,
+            440.0,
+            500.0,
+            1_000.0,
+            1_035.0,
+            3_000.0,
+            9_000.0,
+            18_000.0,
+        ] {
+            let mut bands: Vec<(Svf, Coefficients)> = cutoffs
+                .iter()
+                .map(|&cutoff| (Svf::new(), Coefficients::new(cutoff, damping, SAMPLE_RATE)))
+                .collect();
+            let measured = tone_gain(f64::from(hz), 1.0, |x| {
+                bands
+                    .iter_mut()
+                    .map(|(filter, coefficients)| damping * filter.tick(x, *coefficients).band)
+                    .sum()
+            });
+            let measured = 20.0 * measured.max(1e-12).log10();
+            let computed = f64::from(band_sum_db(&gains, damping, hz, SAMPLE_RATE));
+            if measured > -40.0 {
+                assert!(
+                    (measured - computed).abs() < 0.05,
+                    "{cutoffs:?} at {hz} Hz: {measured} against {computed}"
+                );
+            }
+        }
+    }
+}
+
+/// One band alone is the band-pass at 0 dB on its cutoff, and a sum of the
+/// levels alone would be wrong: midway between two bands their phases differ,
+/// so the sum is below the two levels added.
+#[test]
+fn band_sum_db_adds_with_the_phases() {
+    let damping = 0.2;
+    let gain = |hz| prewarp(hz, SAMPLE_RATE);
+    let alone = |cutoff, hz| magnitude_db(Response::Band, cutoff, damping, hz, SAMPLE_RATE) + 20.0 * damping.log10();
+    assert!(band_sum_db(&[gain(700.0)], damping, 700.0, SAMPLE_RATE).abs() < 1e-3);
+    let one = band_sum_db(&[gain(700.0)], damping, 900.0, SAMPLE_RATE);
+    assert!((one - alone(700.0, 900.0)).abs() < 1e-3, "{one}");
+    let middle = 700.0_f32 * 2.0_f32.sqrt();
+    let both = band_sum_db(&[gain(700.0), gain(1_400.0)], damping, middle, SAMPLE_RATE);
+    let added = 20.0 * (2.0 * 10.0_f32.powf(alone(700.0, middle) / 20.0)).log10();
+    assert!(both < added - 3.0, "{both} against {added}");
+    assert!(
+        band_sum_db(&[], damping, 700.0, SAMPLE_RATE) < -200.0,
+        "no band is silence"
+    );
+}

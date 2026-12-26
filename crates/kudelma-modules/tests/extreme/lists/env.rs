@@ -35,7 +35,7 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: env::FUNCTION_GENERATOR.id,
         inputs: Inputs::Default,
-        settings: &[(param!(env::FUNCTION_GENERATOR, "after"), 1.0)],
+        settings: &[(param!(env::FUNCTION_GENERATOR, "hold"), 1.0)],
         reason: "In Hold, the huge trigger's rise rightly holds at 1 until the next trigger, which default inputs never send.",
     },
     AllInputException {

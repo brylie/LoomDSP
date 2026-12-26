@@ -32,7 +32,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 |---|---|---|---|
 | **Length mode** (`length_mode`) | Seconds, Notes, From input, or Percent | Seconds | Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's. Percent: each lasts a share of the time from one gate to the next, measured from the last two gates. The first gate has nothing to measure yet, so it lasts as long as the Seconds length. |
 | **Delay mode** (`delay_mode`) | Seconds, Notes, or Off | Seconds | Seconds: Delay says how much later each gate starts. Notes: Note delay does, at the tempo. Off: each gate starts at once. |
-| **Retrigger** (`retrigger`) | Restart or Ignore | Restart | Restart: its time starts again and the gate stays high. Ignore: the new gate is dropped. |
+| **Retrigger** (`retrigger`) | Off or On | On | On: a new gate starts the time again, and the output stays high. Off: a gate that comes due while another plays is dropped. |
 | **Length** (`length`) | 0.001 to 10 s, logarithmic | 0.01 s | How long each gate lasts. |
 | **Delay** (`delay`) | 0, or 1 ms to 2 s, logarithmic | 0 s | How much later each gate starts. |
 | **Note length** (`note`) | 4 bars, 4 bars dotted, 4 bars triplet, 2 bars, 2 bars dotted, 2 bars triplet, 1 bar, 1 bar dotted, 1 bar triplet, 1/2, 1/2 dotted, 1/2 triplet, 1/4, 1/4 dotted, 1/4 triplet, 1/8, 1/8 dotted, 1/8 triplet, 1/16, 1/16 dotted, 1/16 triplet, 1/32, 1/32 dotted, or 1/32 triplet | 1/16 | How long each gate lasts, as a note length at the tempo when the input rises. |
@@ -45,7 +45,7 @@ Gives each gate a set length, delays it, or both. It also fires when the gate st
 
 - Select: **Length mode** (`length_mode`)
 - Select: **Delay mode** (`delay_mode`)
-- Select: **Retrigger** (`retrigger`)
+- Toggle: **Retrigger** (`retrigger`)
 - Knob: **Length** (`length`)
 - Knob: **Length percent** (`percent`)
 - Knob: **Note length** (`note`)
@@ -78,8 +78,8 @@ Set **Length mode** or **Delay mode** to Notes, and that time follows the tempo.
 
 ## When gates meet
 
-- **Restart:** the time of the gate starts again. The output stays high, and the gate lasts its full length from there. An envelope on **Gate** sees no new edge, so it does not play again. To play it again on each one, patch **Start** into the envelope and set the envelope's **Mode** to AD. **Start** is one sample long, so in ADSR the envelope would let go before its attack ends. Two starts on neighbouring samples count as one, because **Start** does not go low between them.
-- **Ignore:** a new gate is dropped while one plays. This is judged when the gate would start, after the delay.
+- **On:** the time of the gate starts again. The output stays high, and the gate lasts its full length from there. An envelope on **Gate** sees no new edge, so it does not play again. To play it again on each one, patch **Start** into the envelope and set the envelope's **Mode** to AD. **Start** is one sample long, so in ADSR the envelope would let go before its attack ends. Two starts on neighbouring samples count as one, because **Start** does not go low between them.
+- **Off:** a new gate is dropped while one plays. This is judged when the gate would start, after the delay.
 
 A gate exactly as long as the time between gates never goes low: one ends on the sample the next starts. **End** and **Start** both fire there, but a module that counts rising edges sees one long gate. Make the gate a little shorter to leave a gap.
 

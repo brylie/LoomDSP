@@ -49,7 +49,7 @@ Holds the patch's tuning and up to eight scales, and switches the active scale o
 
 - Select: **Tuning** (`tuning`)
 - Step grid: **Scale notes** (`scales`), lanes Scale, Scale, Scale, Scale, Scale, Scale, Scale, Scale
-- Select: **Mode** (`mode`)
+- Two-way box: **Mode** (`mode`)
 - Number: **Scales** (`scales`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

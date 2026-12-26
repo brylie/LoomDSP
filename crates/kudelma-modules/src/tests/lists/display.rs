@@ -6,7 +6,7 @@ use kudelma_core::{ParamKey, param};
 /// The display set's part of [`super::INSPECTOR_ONLY`].
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(display::SCOPE, "edge"),
-    param!(display::METER, "view"),
+    param!(display::METER, "history"),
     param!(display::METER, "window"),
     param!(display::SPECTRUM, "tilt"),
     param!(display::SPECTRUM, "peak_hold"),

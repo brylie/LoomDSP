@@ -1,11 +1,10 @@
 //! What is said of a wavetable build the player waits on
 //! (`docs/design/wavetables.md`, Words, and the criterion The words).
 
-use super::table::{app_with_table, choose_length, choose_table, row};
+use super::table::{app_with_table, choose_length, row};
 use super::*;
 use crate::clock::Clock;
 use crate::files::fake as files;
-use kudelma_core::Builtin;
 use std::time::Duration;
 
 /// An app with a table of 64 frames of 1,024 loaded in frames of 2,048, its
@@ -42,22 +41,20 @@ fn a_short_build_says_nothing() {
 }
 
 /// A longer build says `Building "wavetable"`, then `Built "wavetable"`, as
-/// spoken info. Its deadline is just past 250 ms after the change.
+/// spoken info. Its deadline is just past 250 ms after the change. The build is
+/// of audio: another test can have built a built-in table already.
 #[test]
 fn a_long_build_says_its_two_messages() {
     let (mut app, module, slot, _held) = app_with_file();
     let start = app.clock.now();
-    choose_table(&mut app, module, slot, 1);
+    choose_length(&mut app, module, slot, 1_024);
     assert_eq!(app.build_deadline(), Some(start + Duration::from_millis(251)));
     wait(&mut app, 251);
     assert_eq!(app.alerts.status(), "Building \"wavetable\"");
     assert!(app.build_deadline().is_none(), "said once");
     assert!(app.run_held_work(0));
     assert_eq!(app.alerts.status(), "Built \"wavetable\"");
-    assert!(matches!(
-        super::table::held(&app, module, slot),
-        SlotData::Builtin(Builtin::Harmonics)
-    ));
+    assert_eq!(row(&app, module, slot).0, "64 frames of 1,024, mono");
 }
 
 /// A build that a second change of frame length replaces says nothing: only

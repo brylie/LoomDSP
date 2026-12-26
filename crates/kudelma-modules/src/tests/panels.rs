@@ -33,6 +33,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::CHORD_SEQUENCER, "division"),
             param!(note::CHORD_SEQUENCER, "steps"),
             param!(note::CHORD_SEQUENCER, "inversion"),
+            param!(pitch::CHORD, "inversion"),
+            param!(pitch::CHORD, "spread"),
             param!(seq::LANES, "division"),
             param!(distort::shaper::SHAPER, "harmonic"),
             param!(voice::ASSIGN, "voices"),
@@ -145,24 +147,27 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(level::SLEW, "rise"),
             param!(level::SLEW, "fall"),
             param!(note::CHORD_SEQUENCER, "octave"),
+            param!(pitch::CHORD, "octave"),
             param!(osc::OSCILLATOR, "octave"),
             param!(osc::WAVETABLE, "octave"),
             param!(osc::SWEEP, "start"),
             param!(osc::SWEEP, "end"),
             param!(osc::SWEEP, "time"),
             param!(osc::MODAL, "octave"),
+            // Beside an input, where a knob has no room.
+            param!(osc::ADDITIVE, "tune"),
             param!(osc::ADDITIVE, "octave"),
             param!(phase::PHASE, "octave"),
             param!(transport::TRANSPORT, "beats"),
         ],
         Number { symbol: None },
     ),
-    // The three constants hold one plain value each: it is dragged,
+    // The two constants show one plain value at a time: it is dragged,
     // typed, and modulated like a knob (ADR-0094).
     (
         &[
             param!(math::CONSTANT, "value"),
-            param!(level::CONSTANT, "level"),
+            param!(math::CONSTANT, "level"),
             param!(math::PITCH_CONSTANT, "semitones"),
         ],
         Number { symbol: None },
@@ -304,6 +309,8 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&gate::SHAPER, &env::ENVELOPE_FOLLOWER], &["gate"]),
     (&[&gate::REPEATER], &["fired"]),
     (&[&logic::STATE_MACHINE], &["changed"]),
+    (&[&rand::CHANCE], &["a", "b"]),
+    (&[&logic::LOGIC], &["out"]),
     (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
     (&[&phys::BOUNCE], &["landed"]),
     (&[&field::VORONOI], &["cross"]),
@@ -319,7 +326,17 @@ const METERS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&dynamics::DYNAMICS], &["reduction"]),
     (&[&env::ENVELOPE_FOLLOWER], &["out"]),
     (&[&mix::MIXER, &mix::STEREO_MIXER], &["out"]),
+    // In the row of their one port (module-faces.md, The meter in a port row).
+    (&[&crate::io::AUDIO_OUT], &["in"]),
+    (&[&crate::io::AUDIO_IN], &["out"]),
 ];
+
+/// True for a widget that sets a choice: a switch, a select list, or a
+/// two-way box.
+fn is_choice(kind: kudelma_core::WidgetKind) -> bool {
+    use kudelma_core::WidgetKind as K;
+    matches!(kind, K::Toggle | K::Select | K::TwoWay)
+}
 
 #[test]
 fn panels_follow_the_spec() {
@@ -366,10 +383,10 @@ fn panels_follow_the_spec() {
                 );
                 continue;
             }
-            // The amplifier's response is a list, not a knob.
+            // The amplifier's response is a two-way box, not a knob.
             if descriptor.id == level::AMP.id && param.name == "response" {
                 assert!(
-                    matches!(widget.map(|w| w.kind), Some(kudelma_core::WidgetKind::Select)),
+                    matches!(widget.map(|w| w.kind), Some(kudelma_core::WidgetKind::TwoWay)),
                     "amp.response"
                 );
                 continue;
@@ -396,10 +413,7 @@ fn panels_follow_the_spec() {
             let non_knob = NON_KNOB;
             if non_knob.contains(&key) {
                 assert!(
-                    matches!(
-                        widget.map(|w| w.kind),
-                        Some(kudelma_core::WidgetKind::Toggle | kudelma_core::WidgetKind::Select)
-                    ),
+                    widget.is_some_and(|w| is_choice(w.kind)),
                     "{}.{}",
                     descriptor.id,
                     param.name
@@ -507,8 +521,8 @@ fn panels_put_the_view_first_then_choices_then_knobs() {
     assert!(wrong.is_empty(), "should come first:\n{}", wrong.join("\n"));
 }
 
-/// Every named choice a built-in tile shows is a select list, or a toggle
-/// when its names are exactly Off and On. The knobs are the ones the
+/// Every named choice a built-in tile shows is a select list or a two-way
+/// box, or a toggle when its names are exactly Off and On. The knobs are the ones the
 /// spec names, with their reasons (panels.md, Panel layout, principle 6).
 /// Every toggle and button holds a parameter named Off and On, so the
 /// inspector shows it as a switch (module audit A-21).
@@ -549,7 +563,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
                 continue;
             }
             match w.kind {
-                K::Select => lists += 1,
+                K::Select | K::TwoWay => lists += 1,
                 K::Knob => knobs.push((d.id, param.name)),
                 _ => panic!("{}.{} is a {:?}", d.id, param.name, w.kind),
             }
@@ -561,8 +575,6 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         param!(gate::REPEATER, "note"),
         param!(gate::SHAPER, "delay_note"),
         param!(gate::SHAPER, "note"),
-        param!(note::HOLD, "note"),
-        param!(note::REPEAT, "note"),
     ]
     .map(|key| (key.descriptor().id, key.name()));
     expected.sort_unstable();
@@ -572,6 +584,60 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         switches.is_empty(),
         "not a Toggle or a Button on the tile: {switches:?}"
     );
+}
+
+/// The choice widget on every built-in tile fits its choices
+/// (panel-widgets.md, Which choice widget?): two names are a two-way box and
+/// not a list that opens to show one other name, Off and On are a switch, and
+/// a list that starts with "Off" says why, since "Off" beside amounts is a
+/// switch and a setting. Only a reader can tell a thing or not, such as Loop
+/// or Once, from two equal choices, such as Peak or RMS.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from each descriptor's own panel (ADR-0080)"
+)]
+fn a_choice_widget_fits_its_choices() {
+    use kudelma_core::WidgetKind as K;
+    let mut wrong = Vec::new();
+    let mut boxes = 0;
+    for d in crate::registry().iter() {
+        for w in d.panel.widgets {
+            if !matches!(w.kind, K::Select | K::TwoWay) {
+                continue;
+            }
+            let Some(param) = d.param_index(w.bind()).map(|index| &d.params[index]) else {
+                continue;
+            };
+            let choices = param.options.choices;
+            let at = format!("{}.{} {choices:?}", d.id, param.name);
+            if param.is_off_on() {
+                wrong.push(format!("{at}: a switch"));
+            } else if w.kind == K::TwoWay {
+                boxes += 1;
+            } else if choices.len() == 2 {
+                wrong.push(format!("{at}: a two-way box, or a switch"));
+            }
+            let off_first = choices.len() > 2 && choices[0] == "Off";
+            match param.options.off_reason {
+                None if off_first => wrong.push(format!("{at}: a switch and a setting, or `off_is_a_choice`")),
+                Some(why) if why.is_empty() || !off_first => wrong.push(format!("{at}: a reason with no use")),
+                _ => {}
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "the wrong widget:\n{}", wrong.join("\n"));
+    assert!(boxes >= 40, "{boxes} two-way boxes");
+}
+
+/// True when every widget of `d`'s panel stands on its port rows, as part
+/// cells do: the panel's width is then the tile's, which the cells and the
+/// labels beside them need (module-faces.md, The part cells).
+fn on_port_rows(d: &kudelma_core::ModuleDescriptor) -> bool {
+    d.panel.widgets.iter().all(|w| {
+        w.face_spec()
+            .is_some_and(|face| matches!(face.draws, kudelma_core::FaceDraw::Parts(_)))
+    })
 }
 
 /// No built-in panel is more than one grid unit wider than its widest
@@ -587,7 +653,7 @@ fn panels_are_no_wider_than_their_rows() {
             .max()
             .unwrap_or(0);
         assert!(
-            d.panel.width <= widest + 1 || d.panel.widgets.is_empty(),
+            d.panel.width <= widest + 1 || d.panel.widgets.is_empty() || on_port_rows(d),
             "{}: the panel is {} wide, its widest row {widest}",
             d.id,
             d.panel.width

@@ -27,10 +27,11 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
         )"#,
     )
     .unwrap();
-    // Two constants, Join, two Amplifier instances and the automatic Transport.
+    // Two constants, Join, two Amplifier instances, Audio Out, and the
+    // automatic Transport.
     let config = EngineConfig {
         command_capacity: 1,
-        max_modules: 6,
+        max_modules: 7,
         output_safety: OutputSafety::Off,
         ..EngineConfig::default()
     };
@@ -69,18 +70,18 @@ fn detached_load_at_the_slot_limit_plays_both_stereo_sides() {
     assert_eq!((left, right), (want_left, want_right));
 
     let too_small = EngineConfig {
-        max_modules: 5,
+        max_modules: 6,
         ..config
     };
     assert!(matches!(
         patch.prepare(registry, too_small, None),
-        Err(PatchError::Engine(KudelmaError::TooManyModules(5)))
+        Err(PatchError::Engine(KudelmaError::TooManyModules(6)))
     ));
 }
 
 /// A patch with more modules than the engine holds is refused before any is
-/// built, also when a sub-patch has them. Slots, ports, the
-/// Audio Out, and modules of a sub-patch that nothing uses do not count.
+/// built, also when a sub-patch has them. Slots, ports,
+/// and modules of a sub-patch that nothing uses do not count.
 #[test]
 fn too_many_modules_are_refused_first() {
     let modules = |count: u32| -> String {
@@ -114,15 +115,15 @@ fn too_many_modules_are_refused_first() {
         modules(5),
         modules(7)
     );
-    assert!(prepare(&nested, 5).is_ok());
+    assert!(prepare(&nested, 6).is_ok());
     assert!(matches!(
-        prepare(&nested, 4),
-        Err(PatchError::Engine(KudelmaError::TooManyModules(4)))
+        prepare(&nested, 5),
+        Err(PatchError::Engine(KudelmaError::TooManyModules(5)))
     ));
 }
 
-/// A patch that fills the engine to its last module opens: a placeholder takes
-/// a place there, and the Audio Out takes none. One more module is refused.
+/// A patch that fills the engine to its last module opens: a placeholder
+/// takes a place there, and so does the Audio Out, for its Level. One more module is refused.
 #[test]
 fn a_patch_with_every_module_the_engine_holds_opens() {
     let patch = Patch::from_ron(
@@ -142,9 +143,9 @@ fn a_patch_with_every_module_the_engine_holds_opens() {
         };
         patch.clone().prepare(kudelma_modules::registry(), config, None)
     };
-    assert_eq!(prepare(4).unwrap().parts.controller.free_module_slots(), 0);
+    assert_eq!(prepare(5).unwrap().parts.controller.free_module_slots(), 0);
     assert!(matches!(
-        prepare(3),
-        Err(PatchError::Engine(KudelmaError::TooManyModules(3)))
+        prepare(4),
+        Err(PatchError::Engine(KudelmaError::TooManyModules(4)))
     ));
 }

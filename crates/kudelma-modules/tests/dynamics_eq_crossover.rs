@@ -385,6 +385,7 @@ fn the_dynamics_curve_agrees_with_the_sound() {
     else {
         panic!("Dynamics draws a transfer face");
     };
+    let form = draw.form.level().expect("the level form");
     for (mode, level) in [(0.0f32, -6.0f32), (1.0, -3.0), (2.0, -30.0), (3.0, -30.0), (4.0, -3.0)] {
         // A slow release holds a compressor at the sine's peak. Expand, Gate,
         // and Duck sit at their range, so they can settle fast.
@@ -412,7 +413,7 @@ fn the_dynamics_curve_agrees_with_the_sound() {
         // Duck's curve is the gain it applies; every other mode's is the
         // level that leaves.
         let gain = db(peak(render.output(output!(DYNAMICS, "factor")), 4_800));
-        let measured = if (draw.gain)(&values) { gain } else { level + gain };
+        let measured = if (form.gain)(&values) { gain } else { level + gain };
         let drawn = (draw.curve)(&values, level);
         assert!(
             (measured - drawn).abs() < 0.1,

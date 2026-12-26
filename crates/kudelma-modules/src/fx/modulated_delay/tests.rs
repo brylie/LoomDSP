@@ -231,3 +231,69 @@ fn mode_values_are_held() {
     assert_eq!(copy_count(f32::NAN), 3);
     assert_eq!(copy_count(9.0), MOST_COPIES);
 }
+
+/// The display values after `frames` of silence in blocks of `block`.
+fn shown(changes: &[(usize, f32)], frames: usize, block: usize) -> [f32; 7] {
+    let mut module = module(changes);
+    let _ = render_in_blocks(&mut module, &vec![0.0; frames], block);
+    let mut values = [f32::NAN; 7];
+    module.displays(&mut values);
+    values
+}
+
+/// The display values say Delay and where each left copy reads: a quarter
+/// of a cycle in, a sine's copy is at Delay times one plus Depth, a copy the
+/// mode does not make is 0, and the block size changes nothing.
+#[test]
+fn the_displays_say_where_each_copy_reads() {
+    let set = [
+        (ModulatedDelay::RATE, 1.0),
+        (ModulatedDelay::DELAY, 0.02),
+        (ModulatedDelay::DEPTH, 0.5),
+    ];
+    let quarter = RATE as usize / 4;
+    let values = shown(&set, quarter, 480);
+    assert!((values[0] - 0.02).abs() < 1e-6);
+    assert!((values[1] - face::place(0.03)).abs() < 1e-3, "{values:?}");
+    assert_eq!(values[2..], [0.0; 5], "Chorus has one copy a side");
+    assert_eq!(values, shown(&set, quarter, 1));
+
+    let four = [(ModulatedDelay::MODE, 1.0), (ModulatedDelay::COPIES, 4.0)];
+    let values = shown(&four, quarter, 480);
+    assert!(values[1..5].iter().all(|at| *at > 0.0), "{values:?}");
+    assert_eq!(values[5..], [0.0; 2]);
+}
+
+/// In Through-zero the copy and the late dry sound add where they meet: at
+/// Mix 50% a steady tone is there at its full level, and it is quiet only
+/// beside the meeting, where the copy is half a cycle off (rule 3).
+#[test]
+fn through_zero_is_loud_where_the_copy_meets_the_dry_sound() {
+    let delay = 0.002;
+    let mut module = module(&[
+        (ModulatedDelay::MODE, 3.0),
+        (ModulatedDelay::DELAY, delay),
+        (ModulatedDelay::DEPTH, 1.0),
+        (ModulatedDelay::RATE, 0.5),
+        (ModulatedDelay::MIX, 0.5),
+        (ModulatedDelay::OUTPUT, 1.0),
+    ]);
+    // 1 kHz, a whole cycle every 48 frames: the copy is half a cycle off
+    // at 0.5 ms from the meeting.
+    let input = sine_wave(1_000.0, 96_000);
+    let full = 0.5 / 2.0_f64.sqrt();
+    let mut seen = Vec::new();
+    for block in input.chunks(48) {
+        let out = render(&mut module, block);
+        let mut shown = [0.0; 7];
+        module.displays(&mut shown);
+        let level = (out.iter().map(|&y| f64::from(y).powi(2)).sum::<f64>() / 48.0).sqrt();
+        let away = (shown[1] - face::place(delay)).abs();
+        seen.push((away, 20.0 * (level / full).max(1e-6).log10()));
+    }
+    let settled = &seen[100..];
+    let meeting = settled.iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap();
+    let quietest = settled.iter().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap();
+    assert!(meeting.1.abs() < 0.1, "at the meeting: {} dB", meeting.1);
+    assert!(quietest.1 < -30.0, "half a cycle off: {} dB", quietest.1);
+}

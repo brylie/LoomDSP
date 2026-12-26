@@ -109,7 +109,7 @@ Examples: Audio Cycle and Phrase Sequencer default their bar phase input to the 
   - **Phase Generator and LFO.** Each is heard as it moves, so a restart in the middle of a cycle clicks. An LFO that follows the bar is in line with bar 1 already.
   - **Clock Quantise, Repeater, and Gate Shaper.** Each holds events, and a restart drops them. A launch made while the song is stopped must still play on bar 1.
 - The Transport's own `reset` is a switch jack: a cable takes over from its button (ADR-0076).
-- **To keep a module going over a return to bar 1,** patch a Constant at 0 into its `reset`.
+- **To keep a module going over a return to bar 1,** patch a Constant at 0 into its `reset`. Note Cycle and Phrase Sequencer go back all the same, because their place is the song's position ([Phrase Sequencer](phrase-sequencer.md#the-place), rule 4).
 - **Only a return to bar 1 resets.** A new time signature or a new song position does not, though both are jumps.
 - **The reset comes before a trigger on the same frame,** so a clock on bar 1 plays the first step, not the second ([edges](p2-modules.md#rules-for-all-modules-here)).
 - **A new module with a `reset` input follows this rule,** and its spec gives the reason when it does not. A test lists every `reset` input with its default (`every_reset_input_has_a_decided_default`).

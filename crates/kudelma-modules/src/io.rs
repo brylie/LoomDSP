@@ -49,7 +49,7 @@ pub static AUDIO_OUT: ModuleDescriptor = ModuleDescriptor {
     name: "Audio Out",
     category: "I/O",
     family: kudelma_core::Family::Interface,
-    description: "Sends a mono or stereo signal to the audio output.",
+    description: "Sends a mono or stereo signal to the audio output, at the level you set.",
     inputs: &[PortSpec {
         name: "in",
         label: "In",
@@ -60,13 +60,92 @@ pub static AUDIO_OUT: ModuleDescriptor = ModuleDescriptor {
         channels: Channels::Stereo,
     }],
     outputs: &[],
-    params: &[],
-    role: ModuleRole::AudioOutput,
-    panel: Panel::EMPTY,
+    params: &[kudelma_core::ParamSpec {
+        name: "level",
+        label: "Level",
+        description: "How loud this module plays, before output safety. At 0 dB the sound is unchanged.",
+        min: 0.0,
+        max: 2.0,
+        default: 1.0,
+        // Set in decibels, kept as a linear gain, as Audio In's Gain is.
+        unit: "",
+        options: kudelma_core::ParamOptions::DEFAULT,
+    }
+    .decibels()
+    .smooth(0.005)],
+    role: ModuleRole::AudioOutput(Some(|config| {
+        Box::new(AudioOut {
+            level: kudelma_rt::Smoothed::new(
+                AUDIO_OUT.params[AudioOut::LEVEL].default,
+                config.sample_rate,
+                AUDIO_OUT.params[AudioOut::LEVEL].options.smooth_seconds,
+            ),
+            frames: vec![1.0; config.max_block].into_boxed_slice(),
+            len: 0,
+        })
+    })),
+    // Its level, in the row of its one jack, so the tile stays as it was
+    // (module-faces.md, The meter in a port row).
+    panel: Panel::new(0, 0, &[kudelma_core::Widget::port_meter("in")]),
     displays: &[],
     data: &[],
     roles: &[],
 };
+
+/// The level Audio Out plays at. The engine reads the cable itself and
+/// multiplies it by [`output_level`](kudelma_core::Module::output_level), so
+/// this adds no copy and no delay (output-safety.md, rule 12).
+struct AudioOut {
+    level: kudelma_rt::Smoothed,
+    /// The level of each frame of the last call, `len` of them.
+    frames: Box<[f32]>,
+    len: usize,
+}
+
+impl AudioOut {
+    const LEVEL: usize = param_index!(AUDIO_OUT, "level");
+}
+
+impl kudelma_core::Module for AudioOut {
+    fn process(&mut self, _: &kudelma_core::ProcessContext<'_>, io: &mut kudelma_core::PortIo<'_>) {
+        let level = io.param(Self::LEVEL);
+        self.len = io.frames().min(self.frames.len());
+        for (i, out) in self.frames[..self.len].iter_mut().enumerate() {
+            *out = level.at_or(i, self.level.tick());
+        }
+    }
+
+    fn output_level(&self) -> &[f32] {
+        &self.frames[..self.len]
+    }
+
+    fn set_param(&mut self, index: usize, value: f32) {
+        if index == Self::LEVEL {
+            self.level.set_target(value);
+        }
+    }
+
+    fn param_glide(&self, index: usize) -> Option<f32> {
+        if index == Self::LEVEL {
+            self.level.gliding()
+        } else {
+            None
+        }
+    }
+
+    fn reset(&mut self) {
+        self.level.reset(self.level.target());
+    }
+
+    fn copy_state_from(&mut self, other: &dyn kudelma_core::Module) -> bool {
+        // By hand: the frames are a buffer, and a new block fills them.
+        let Some(other) = other.as_any().downcast_ref::<Self>() else {
+            return false;
+        };
+        self.level.clone_from(&other.level);
+        true
+    }
+}
 
 /// `core.io.audio-in`: brings the selected input pair into a patch.
 pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
@@ -148,6 +227,8 @@ pub static AUDIO_IN: ModuleDescriptor = ModuleDescriptor {
             kudelma_core::Widget::light(5, 0, "active"),
             kudelma_core::Widget::knob(8, 0, "gain"),
             kudelma_core::Widget::toggle(11, 0, "mute").lettered("Mute").high(3),
+            // After Gain and Mute, in the row of `out`.
+            kudelma_core::Widget::port_meter("out"),
         ],
     ),
     displays: &[kudelma_core::DisplaySpec {

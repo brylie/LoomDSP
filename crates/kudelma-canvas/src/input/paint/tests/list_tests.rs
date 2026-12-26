@@ -188,3 +188,54 @@ fn a_list_shows_its_choices_icons() {
     assert_eq!(rows[0].1.x, rows[1].1.x, "the icons have a column");
     assert_eq!(rows[0].3, rows[1].3, "and so have the words");
 }
+
+/// A two-way box whose choices have icons draws the chosen one before its
+/// word, at a list's size and gap, and the word still keeps clear of the
+/// pips. A click swaps the icon with the word (panel-widgets.md, Two-way
+/// box, Icons).
+#[test]
+fn a_two_way_box_shows_its_choices_icons() {
+    let icons: Vec<kudelma_style::Icon> = vec![("M1 1L15 15", ""), ("M1 15L15 1", "")];
+    let scene = scene(vec![widget(
+        WidgetViewKind::TwoWay {
+            icons: icons.clone(),
+            name: crate::NameSide::Above,
+            options: vec!["Low".into(), "High".into()],
+        },
+        "response",
+    )]);
+    let selected = BTreeSet::from([1]);
+    let style = &kudelma_style::DARK;
+    for (chosen, (icon, word)) in icons.iter().zip(["Low", "High"]).enumerate() {
+        let mut values = PanelValues::new();
+        values.set(
+            1,
+            0,
+            WidgetValue {
+                position: chosen as f32,
+                ..WidgetValue::default()
+            },
+        );
+        let model = CanvasModel::new(&scene, &selected).values(&values);
+        let input = still(&model, Still::default());
+        let pieces = painted(&model, &input).painted;
+        let drawn: Vec<_> = pieces
+            .iter()
+            .filter_map(|piece| match piece {
+                Painted::Icon(run) if icons.iter().any(|icon| icon.0 == run.icon.stroke) => Some(run),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(drawn.len(), 1, "the chosen one alone");
+        assert_eq!(drawn[0].icon.stroke, icon.0);
+        assert_eq!(drawn[0].colour, style.surfaces.text_dim);
+        assert!((drawn[0].rect.width - style.icons.row).abs() < 0.01);
+        let run = pieces.iter().find_map(|piece| match piece {
+            Painted::Text { text, run } if text == word => Some(run),
+            _ => None,
+        });
+        let run = run.expect("its word");
+        let gap = run.anchor.x - (drawn[0].rect.x + drawn[0].rect.width);
+        assert!((gap - style.canvas.header_icon_gap).abs() < 0.01, "{gap}");
+    }
+}

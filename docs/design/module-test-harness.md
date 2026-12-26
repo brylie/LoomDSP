@@ -242,7 +242,7 @@ Known limits, so nobody assumes more than these runs show:
 
 - `Signal::non_finite_busy` holds below 95,600 Hz. Its edges are fixed in frames, but the recovery time scales with the rate, so at 96 kHz the next edge overwrites a bad value before the check looks. The shared runs use 48 kHz. A test records this limit.
 - Clock has no inputs, so `check_non_finite_recovery` has nothing to send it, and passes without testing anything.
-- Choices vary one at a time, so combinations are not covered by these shared runs. For example, the busy copy runs use a changed baseline with Allow repeats for Selector. They do not exercise Random with Avoid, which the focused `selector()` tests cover. The playing copy baseline can select that pair but has no step edges to make random draws.
+- Choices vary one at a time, so combinations are not covered by these shared runs. For example, the busy copy runs use a changed baseline with Allow repeats on for Selector. They do not exercise Random with it off, which the focused `selector()` tests cover. The playing copy baseline can select that pair but has no step edges to make random draws.
 
 ## Changes during a render
 

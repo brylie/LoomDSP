@@ -9,9 +9,17 @@ use kudelma_ui::access::{Access, Action, Role, Value};
 /// The slider of axis `n` of the face `widget`, counted across its
 /// handles: named "Cutoff handle", with its knob twin's value, range, and
 /// step, so what it says and what an arrow does cannot differ. `None` for
-/// an axis the face has not, or whose twin a mode hides.
+/// an axis the face has not, whose twin a mode hides, that sets nothing now,
+/// or whose handle has nowhere to stand.
 pub(super) fn access(tile: &Tile, ids: &WidgetIds, (widget, detail): (&Widget, &Detail), n: usize) -> Option<Access> {
     let axis = crate::a11y::tree::face_axes(&detail.kind).get(n).copied()?;
+    if crate::a11y::tree::is_still(widget, &detail.kind, n) {
+        return None;
+    }
+    let handle = crate::a11y::tree::face_handle_of_axis(&detail.kind, n)?;
+    if widget.handles.get(handle).is_some_and(|target| target.width <= 0.0) {
+        return None;
+    }
     let twin = tile.widgets.get(axis.twin).filter(|twin| !twin.hidden)?;
     let twin_detail = ids.detail(tile.id, axis.twin);
     let kind = twin_detail.map_or(&detail.kind, |d| &d.kind);
@@ -45,9 +53,7 @@ pub(super) fn access(tile: &Tile, ids: &WidgetIds, (widget, detail): (&Widget, &
     };
     // A level handle adds what its height means: "40%, the
     // height of the second repeat".
-    let meaning = crate::a11y::tree::face_handle_of_axis(&detail.kind, n)
-        .and_then(|handle| widget.handle_meanings.get(handle))
-        .map_or("", String::as_str);
+    let meaning = widget.handle_meanings.get(handle).map_or("", String::as_str);
     let words = match (words.is_empty(), meaning.is_empty()) {
         (_, true) => words.to_string(),
         (true, false) => meaning.to_string(),

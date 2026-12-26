@@ -358,7 +358,7 @@ fn the_transport_alone_makes_no_sub_patch() {
     assert_eq!(app.ui_snapshot().status, kudelma_patch::hierarchy::NOTHING_TO_COLLAPSE);
 }
 
-/// Inside a sub-patch the Transport is refused, and a Patch input from the
+/// Inside a sub-patch the Transport is refused, and a Sub-patch Input from the
 /// browser becomes a port of the sub-patch, which its tile shows outside.
 #[test]
 fn inside_a_sub_patch_the_transport_is_refused_and_a_patch_input_is_a_port() {
@@ -396,7 +396,7 @@ fn inside_a_sub_patch_the_transport_is_refused_and_a_patch_input_is_a_port() {
             "in".to_string()
         ))
     );
-    assert_eq!(app.ui_snapshot().undo.as_deref(), Some("add Patch input"));
+    assert_eq!(app.ui_snapshot().undo.as_deref(), Some("add Sub-patch Input"));
     app.show_level(&ModulePath::root());
     let tile = app
         .ui_snapshot()
@@ -724,7 +724,7 @@ fn a_direct_cable_replaces_a_record_from_an_unfed_port() {
     let mut app = nested_app();
     app.show_level(&voice());
     let sine = app.session.hierarchy.id_at(&voice(), 2).unwrap();
-    // A new Patch input, unconnected outside, into the sine's phase.
+    // A new Sub-patch Input, unconnected outside, into the sine's phase.
     let input = app
         .modules
         .iter()

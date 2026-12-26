@@ -125,6 +125,11 @@ pub struct ParamOptions {
     /// play something other than the input's default. Set with
     /// [`ParamSpec::unplugged`] (ADR-0066).
     pub unplugged: Option<Unplugged>,
+    /// The labels of the module's inputs whose job changes with this
+    /// choice, one entry per input. Set with [`ParamSpec::input_labels`],
+    /// read with [`crate::ModuleDescriptor::input_label`]
+    /// (`docs/design/port-and-parameter-text.md`, A label that follows a mode).
+    pub input_labels: &'static [InputLabels],
     /// The display value of the same module that reads where the thing this
     /// parameter sets is now, in the parameter's own unit. The inspector's
     /// row then has a "Set to now" button, which copies it. Set with
@@ -140,6 +145,11 @@ pub struct ParamOptions {
     /// [`ParamSpec::percent`] for a share of a whole, saved 0 to 1 or -1 to 1
     /// (port-and-parameter-text.md, Levels and saved values).
     pub percent: bool,
+    /// The way a percent is a share of, said after it on hover and to a
+    /// screen reader, such as Chance's "A" in "70% A", or `None`. The
+    /// field shows the percent alone. Set with [`ParamSpec::share_of`]
+    /// (module-faces.md, The fork form).
+    pub way: Option<&'static str>,
     /// True when values read and are typed as a percent of `min` to `max`:
     /// the place in the range, not the value. The app sets it, with
     /// [`ParamSpec::as_share`], on a surface control with a narrower range
@@ -194,9 +204,16 @@ pub struct ParamOptions {
     /// True for a bipolar value, one whose range runs below 0: the screen
     /// shows its sign at 0 and above as well as below, "+0.50", "+0.00",
     /// "−0.50", so a crossing of zero never hides (module-faces.md, rule 8;
-    /// panel-widgets.md, Number). A value that cannot be negative never
+    /// panel-widgets.md, Number). A whole number shows none at 0, "0 oct",
+    /// as it is exactly 0 there. A value that cannot be negative never
     /// shows a plus. Set with [`ParamSpec::signed`].
     pub signed: bool,
+    /// Why a select list may start with "Off", or `None`. "Off" beside
+    /// amounts of one thing is a switch and a setting of its own, so a list
+    /// that keeps it says why here, where a reviewer reads it. The screen
+    /// never shows it. Set with [`ParamSpec::off_is_a_choice`]
+    /// (panel-widgets.md, Which choice widget?).
+    pub off_reason: Option<&'static str>,
 }
 
 /// The words for a parameter whose range runs from a negative end through
@@ -273,6 +290,16 @@ pub struct BoundsPerChoice {
     pub param: &'static str,
     /// The bounds for each choice, by index from 0.
     pub spans: &'static [(f32, f32)],
+}
+
+/// The label of one input for each choice of a mode parameter, such as
+/// Memory's "Set", "Toggle", and "Data". Its saved name stays the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InputLabels {
+    /// The input's name.
+    pub input: &'static str,
+    /// The label for each choice, from the first.
+    pub labels: &'static [&'static str],
 }
 
 /// What a cable in an input does when a mode picks the input's unplugged
@@ -352,9 +379,11 @@ impl ParamOptions {
         default_range: None,
         shown_when: None,
         unplugged: None,
+        input_labels: &[],
         now: None,
         key_step: None,
         percent: false,
+        way: None,
         share_of_range: false,
         centred: None,
         mix_words: None,
@@ -369,6 +398,7 @@ impl ParamOptions {
         transient: false,
         unmodulated: false,
         signed: false,
+        off_reason: None,
     };
 }
 
@@ -1056,6 +1086,26 @@ impl ParamSpec {
         self
     }
 
+    /// Reads as a percent, as [`ParamSpec::percent`] does, of the way
+    /// `way` names: the field shows "70%", and its hover text and spoken
+    /// value "70% A", since a percent alone does not say which way. The
+    /// ends read the same, "0% A" and "100% A" (module-faces.md, The fork
+    /// form).
+    pub const fn share_of(mut self, way: &'static str) -> Self {
+        self.options.percent = true;
+        self.options.way = Some(way);
+        self
+    }
+
+    /// The value in the words a hover text and a screen reader say: the
+    /// shown `text` and, for a share of a way, that way: "70% A".
+    pub fn value_words(&self, text: &str) -> String {
+        match self.options.way {
+            Some(way) => format!("{text} {way}"),
+            None => text.to_string(),
+        }
+    }
+
     /// Shows the value's sign at 0 and above too, "+0.50", for a bipolar
     /// value whose range runs below 0, such as an LFO's offset
     /// ([`ParamOptions::signed`]). The registry refuses it on a range that
@@ -1127,6 +1177,14 @@ impl ParamSpec {
         self.options.transient
     }
 
+    /// Says why a select list of this choice starts with "Off"
+    /// ([`ParamOptions::off_reason`]). A registry test refuses such a list
+    /// without a reason (`a_choice_widget_fits_its_choices`).
+    pub const fn off_is_a_choice(mut self, why: &'static str) -> Self {
+        self.options.off_reason = Some(why);
+        self
+    }
+
     /// Names each value of a whole-number parameter, from `min` up: one name
     /// per value, so `max - min + 1` names. The registry refuses names on a
     /// parameter that is not whole-number, a count that does not match, and
@@ -1181,32 +1239,6 @@ impl ParamSpec {
     /// Spec: `docs/design/panels.md`, Choice names.
     pub fn is_off_on(&self) -> bool {
         self.options.integer && self.min == 0.0 && self.max == 1.0 && self.options.choices == ["Off", "On"]
-    }
-
-    /// Shows the parameter's widget only while the choice parameter `param`
-    /// holds one of `choices`, counted from 0 (ADR-0030). The inspector
-    /// still lists it. The registry refuses a `param` that is missing or
-    /// has no choice names, and a choice it does not have.
-    pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
-        self.options.shown_when = Some(ShownWhen::new(param, choices));
-        self
-    }
-
-    /// Shows the parameter's widget under a second condition too: while the
-    /// choice parameter `param` holds one of `choices`, whatever the
-    /// condition of [`ParamSpec::shown_when`] says. It comes after that
-    /// call, and the registry checks it the same way.
-    ///
-    /// # Panics
-    ///
-    /// At compile time, with no [`ParamSpec::shown_when`] before it: a
-    /// widget with no condition always shows.
-    pub const fn or_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
-        let Some(when) = &mut self.options.shown_when else {
-            panic!("`or_when` comes after `shown_when`");
-        };
-        when.or = Some((param, choices));
-        self
     }
 
     /// Says what `input` plays while unplugged under each choice of this
@@ -1551,69 +1583,11 @@ impl ParamSpec {
     }
 }
 
-/// Maps a control's position to a parameter's value, as
-/// [`ParamSpec::denormalize`] does. Made by [`ParamSpec::mapper`], which takes the
-/// one logarithm a mapping needs, so each sample pays for one power only.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ParamMapper {
-    /// The parameter, with the bounds of its selected range.
-    spec: ParamSpec,
-    /// Where a decibel or time mapping's curve starts: in dB for a decibel
-    /// one, in seconds for a time one. `None` for the other mappings, and
-    /// for a narrowed range mapped linearly (`ParamSpec::decibel_low`,
-    /// `ParamSpec::time_low`).
-    low: Option<f32>,
-    /// The whole travel: in the parameter's units for a linear mapping or a
-    /// narrowed range mapped linearly, in octaves for a logarithmic one and a
-    /// time one (from where its curve starts), and in dB for a decibel one.
-    /// Octaves need the double precision: a rounding step there is multiplied
-    /// by the value, so a wide range in single precision is off by more than a
-    /// millionth. The others hold an `f32` exactly.
-    span: f64,
-}
-
-impl ParamMapper {
-    /// The parameter it maps, with the bounds of its selected range.
-    #[inline]
-    pub fn spec(&self) -> &ParamSpec {
-        &self.spec
-    }
-
-    /// The value at `position`. See [`ParamSpec::denormalize`].
-    #[inline]
-    pub fn denormalize(&self, position: f32) -> f32 {
-        let spec = &self.spec;
-        if position.is_nan() {
-            return spec.default;
-        }
-        let t = position.clamp(0.0, 1.0);
-        let value = match spec.options.mapping {
-            ParamMapping::Linear => spec.min + t * self.span as f32,
-            // The ends of the travel are exactly the bounds, with no rounding
-            // from going through octaves or dB and back.
-            ParamMapping::Logarithmic if t == 0.0 => spec.min,
-            ParamMapping::Logarithmic if t == 1.0 => spec.max,
-            ParamMapping::Logarithmic => spec.min * kudelma_dsp::exact::exp2_wide(f64::from(t) * self.span),
-            ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 0.0 => spec.min,
-            ParamMapping::Decibels { .. } | ParamMapping::Time { .. } if t == 1.0 => spec.max,
-            ParamMapping::Decibels { .. } => match self.low {
-                Some(low) => db_to_gain(low + t * self.span as f32),
-                None => spec.min + t * self.span as f32,
-            },
-            ParamMapping::Time { .. } => match self.low {
-                Some(low) => low * kudelma_dsp::exact::exp2_wide(f64::from(t) * self.span),
-                None => spec.min + t * self.span as f32,
-            },
-            ParamMapping::Fader if t == 1.0 => spec.max,
-            ParamMapping::Fader => fader_gain(t, spec.max),
-        };
-        spec.clamp(value)
-    }
-}
-
 mod check;
+mod mapper;
 mod shown_when;
 
+pub use mapper::ParamMapper;
 pub use shown_when::ShownWhen;
 
 #[cfg(test)]

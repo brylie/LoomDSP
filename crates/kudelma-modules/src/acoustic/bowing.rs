@@ -8,7 +8,7 @@ use kudelma_core::{
 };
 use kudelma_dsp::bowed::{Bowed, Instrument, Play, Settings, Technique};
 
-use super::{BOWED_STRING, GLIDE, Knobs, LONGEST, bounded, note, strength};
+use super::{BOWED_STRING, GLIDE, Knobs, LONGEST, bounded, note, octave_at, shifted, strength};
 
 /// The player's inputs, in this order on both modules.
 pub(super) const INPUTS: [PortSpec; 4] = [
@@ -301,7 +301,9 @@ pub(super) struct Player {
     bow_length: f32,
     /// One for each of [`GLIDING`].
     knobs: Knobs<KNOBS>,
-    /// The last pitch read, and its note in hertz.
+    /// Octave, in whole octaves, which its module sets.
+    octave: f32,
+    /// The last pitch read, with Octave added, and its note in hertz.
     pitch: f32,
     hz: f32,
     /// The last place of the arm that was a number.
@@ -320,6 +322,7 @@ impl Player {
             technique: default(TECHNIQUE),
             bow_length: default(BOW_LENGTH),
             knobs: Knobs::new(&SPECS, GLIDING, sample_rate),
+            octave: 0.0,
             pitch: 0.0,
             hz: pitch::to_hz(0.0),
             arm: 0.0,
@@ -327,13 +330,15 @@ impl Player {
         }
     }
 
-    /// What the instrument is told in frame `i`, from the modulated `params` and the
-    /// `inputs`, which are in the order of [`PLAYER`] and [`INPUTS`].
+    /// What the instrument is told in frame `i`, from the modulated `params`, its
+    /// module's `octave`, and the `inputs`, which are in the order of [`PLAYER`]
+    /// and [`INPUTS`].
     #[inline]
     pub(super) fn tick(
         &mut self,
         i: usize,
         params: &[Param<'_>; CONTROLS],
+        octave: &Param<'_>,
         inputs: &[&[f32]; INPUTS.len()],
     ) -> (Settings, Play) {
         let read = |index: usize, own: f32| bounded(&SPECS[index], params[index].at_or(i, own));
@@ -341,8 +346,9 @@ impl Player {
         let [speed, weight, place, body, mute, hair] = core::array::from_fn(|k| read(GLIDING[k], own[k]));
         let [pitch_in, gate, velocity, arm] = inputs;
         // A pitch that holds still is worked out once.
-        if pitch_in[i] != self.pitch {
-            self.pitch = pitch_in[i];
+        let played = shifted(pitch_in[i], octave_at(octave, i, self.octave));
+        if played != self.pitch {
+            self.pitch = played;
             self.hz = note(self.pitch, self.hz);
         }
         if arm[i].is_finite() {
@@ -388,6 +394,12 @@ impl Player {
             BOW_LENGTH => self.bow_length = value,
             _ => {}
         }
+    }
+
+    /// Takes `octaves` for Octave, which each module that plays a player has
+    /// at its own place.
+    pub(super) fn set_octave(&mut self, octaves: f32) {
+        self.octave = octaves.round();
     }
 
     /// Where control `index` is on its way, if it glides.

@@ -497,6 +497,11 @@ fn shown_numbers_take_the_true_minus_sign() {
     assert_eq!(note_text(-0.12 / 120.0), "C4 \u{2212}12¢");
     assert_eq!(note_text(0.12 / 120.0), "C4 +12¢");
     assert_eq!(note_text(-60.0 / 120.0), "C\u{2212}1");
+    assert_eq!(near_note_text(-60.0 / 120.0), "C\u{2212}1");
+    assert_eq!(near_note_text(0.05 / 120.0), "C4", "5 cents off");
+    assert_eq!(near_note_text(-0.05 / 120.0), "C4", "5 cents below");
+    assert_eq!(near_note_text(0.06 / 120.0), "C4 +6¢");
+    assert_eq!(near_note_text(-0.12 / 120.0), "C4 \u{2212}12¢");
     assert_eq!(format::read_note_name("C\u{2212}1"), Some(-60.0));
     assert_eq!(format::read_note_name("C-1"), Some(-60.0));
     assert_eq!(crate::seconds_text(-0.0124, None), "\u{2212}12.4 ms");
@@ -541,4 +546,17 @@ fn a_hidden_lamp_does_not_widen_the_outputs() {
     assert!(!LAMPED.has_port_lamp(&[]), "hidden at the default mode");
     assert!(!LAMPED.has_port_lamp(&[0.0]));
     assert!(LAMPED.has_port_lamp(&[1.0]));
+}
+
+/// One note text with any spelling: the sharps by default, and a table of
+/// names when a chord spells its notes, in the same form, with the true
+/// minus and the cents.
+#[test]
+fn a_note_text_takes_its_names() {
+    let flats = format::CHORD_NAMES;
+    assert_eq!(note_text(3.0 / 120.0), "D#4");
+    assert_eq!(format::note_text_in(3.0 / 120.0, &flats), "Eb4");
+    assert_eq!(format::note_text_in(-62.0 / 120.0, &flats), "Bb\u{2212}2");
+    assert_eq!(format::note_text_in(10.14 / 120.0, &flats), "Bb4 +14¢");
+    assert_eq!(format::note_text_in(0.0, &format::SHARP_NAMES), note_text(0.0));
 }

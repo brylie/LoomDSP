@@ -184,14 +184,14 @@ A built-in abstraction that fades a signal, usually the whole patch before Audio
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Fade button | `core.control.button` | Momentary | gate into Cue or press `in2` |
-| Cue or press | `core.logic.logic` | Or | Patch input `cue` into `in1`; out into Faded out `a` |
-| Faded out | `core.logic.memory` | Toggle | out into Faded in `in1` |
+| Fade button | `core.control.button` | Momentary | gate into Cue or press `b` |
+| Cue or press | `core.logic.logic` | Or | Sub-patch Input `cue` into `a`; out into Faded out `a` |
+| Faded out | `core.logic.memory` | Toggle | out into Faded in `a` |
 | Faded in | `core.logic.logic` | Or, Invert on | out into Fade level `gate` |
 | Fade level | `core.mod.envelope` | AR, attack 4 s, release 8 s | into Fader `level` and Sounding `a` |
-| Fader | `core.level.amplifier` | Exponential | Patch input `in` into `in`; out into Patch output `out` |
+| Fader | `core.level.amplifier` | Exponential | Sub-patch Input `in` into `in`; out into Sub-patch Output `out` |
 | Silence | `core.math.constant` | 0.0001 | into Sounding `b` |
-| Sounding | `core.logic.compare` | Above | into Patch output `recording` |
+| Sounding | `core.logic.compare` | Above | into Sub-patch Output `recording` |
 
 - **Ports:** inputs `in` (mono or stereo, as every cable is) and `cue`; outputs `out` and `recording`.
 - **Surface, in order:** `fade in` (In, 0.01 to 10 s, default 4 s), `fade out` (Out, 0.01 to 10 s, default 8 s), `fade` (the Fade button), the `faded out` light, and a meter on the sound. In and Out are numbers, so the panel shows their times. *Why two times:* a set often opens with a short fade in and closes with a long fade out.
@@ -217,7 +217,7 @@ A built-in abstraction that fades a signal, usually the whole patch before Audio
 | Module data (FR-LIB-19, OQ-17) | Cycles store patterns and audio. | [#50](https://github.com/brylie/LoomDSP/issues/50), M3 |
 | Sub-patches (FR-ENCAP-*) | Without them the example is about 30 tiles; with them each part is one tile. | [#51](https://github.com/brylie/LoomDSP/issues/51), M2 |
 | Trigger convention (OQ-19) | Counters and dividers count triggers. | Decided in [ADR-0007](../adr/0007-polymorphic-signal-model.md#triggers) ([#47](https://github.com/brylie/LoomDSP/issues/47)) |
-| Clock and transport (FR-LIB-16, [clock specification](clock.md)) | Cycles follow the transport's position with no cable. | [#41](https://github.com/brylie/LoomDSP/issues/41) |
+| Clock and transport (FR-LIB-16, [clock specification](clock.md)) | Cycles follow the transport's position with no cable. | [#41](https://github.com/brylie/Kudelma/issues/41) |
 
 ## Performance note
 

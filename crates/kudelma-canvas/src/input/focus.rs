@@ -62,7 +62,8 @@ pub(super) enum FocusMode {
     /// The keyboard is inside a step grid, on one cell (panel-widgets.md,
     /// Step grid, Keyboard).
     Grid(GridFocus),
-    /// The roving key of a Keys widget, from C (panel-widgets.md, Keys).
+    /// The roving key of a Keys widget, from C (panel-widgets.md, Keys), or
+    /// the roving square of rule squares, from the left (Rule squares).
     /// The widget has no inside mode: this is set on a press or an arrow,
     /// and browsing a Keys widget means its key last used.
     Keys(u8),
@@ -466,7 +467,9 @@ impl CanvasModel<'_> {
                         _ => false,
                     })
             }
-            FocusMode::Keys(_) => widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Keys)),
+            FocusMode::Keys(_) => {
+                widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Keys | WidgetViewKind::Cases))
+            }
             // A part stays selected while its curve shows on the selected
             // tile with data: one moved past the end moves below.
             FocusMode::Curve(_) => {

@@ -60,6 +60,10 @@ pub enum TextKind {
     /// The status line under the readout at this widget index. Its text
     /// lives in the panel values, as a box's does.
     Status(usize),
+    /// A line, from 0, in the well of the readout at this widget index. Its
+    /// text lives in the panel values, as a box's does (panel-widgets.md,
+    /// Lines in a well).
+    Line(usize, usize),
     /// The mark between the joined box at this widget index and the box
     /// to its right, such as "/" in "4 / 4" (panel-widgets.md, Joined
     /// boxes).
@@ -244,9 +248,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
     // A caption keeps the clear gap from the tile's edge, as from other text.
     let (inner_left, inner_right) = (tile.x + TEXT_GAP, tile.x + tile.width - TEXT_GAP);
     for (index, widget) in module.panel.widgets.iter().enumerate() {
-        // A lamp beside a jack has no caption: its port's label names it
-        // (module-faces.md, A lamp beside one jack).
-        if matches!(widget.kind, WidgetViewKind::Light { beside: Some(_), .. }) {
+        if named_by_its_port(&widget.kind) {
             continue;
         }
         let Some(rect) = module.widget_bounds(index) else {
@@ -269,6 +271,9 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 size: LABEL_SIZE,
                 width,
             });
+            continue;
+        }
+        if port_row_texts(index, widget, (rect, y), style, &mut f) {
             continue;
         }
         // A symbol draws no caption. Its place, over the symbol, holds the
@@ -351,17 +356,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 width,
             });
         }
-        if let WidgetViewKind::Readout { status: true, .. } = widget.kind {
-            // The status line, centred in the row under the box.
-            f(TextItem {
-                kind: TextKind::Status(index),
-                content: Cow::Borrowed(VALUE_STAND_IN),
-                anchor: Point::new(rect.center_x(), rect.y + rect.height - GRID * 0.5),
-                align: Align::Center,
-                size: LABEL_SIZE,
-                width: rect.width,
-            });
-        }
+        readout_texts(index, widget, rect, style, &mut f);
         if let WidgetViewKind::Grid(view) = &widget.kind {
             // Each lane's name, in the column left of its cells or in the
             // middle of its rings, cut with "…" to fit: the app gives the
@@ -433,23 +428,32 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
 
 impl TextItem<'_> {
     /// Fits the MIDI mapping or focused value that replaces this caption.
-    /// A mapping shown in learn mode takes precedence over a value.
+    /// A mapping shown in learn mode takes precedence over a value. While
+    /// two values show, as a dragged handle's do, each keeps to its own
+    /// control's width, so neither covers the other.
     pub fn caption_replacement<'text>(
         &self,
         module: &ModuleView,
         style: &Style,
-        active: Option<(usize, &'text str)>,
+        active: &[(usize, &'text str)],
         learn: Option<&'text crate::LearnView>,
     ) -> Option<Cow<'text, str>> {
         if let Some(label) = crate::input::learned_label(learn, module.id, self.kind) {
             return Some(fit_label(label, self.width, self.size));
         }
-        let (index, value) = active?;
-        if self.kind != TextKind::Caption(index) {
-            return None;
-        }
+        let &(index, value) = active
+            .iter()
+            .find(|(index, _)| self.kind == TextKind::Caption(*index))?;
         let widget = &module.panel.widgets[index];
         if widget.value_replaces_caption() {
+            if active.len() > 1 {
+                let width = module.widget_bounds(index).map_or(self.width, |cell| cell.width);
+                return Some(Cow::Owned(keep_words(
+                    &short_value(value, width, self.size),
+                    width,
+                    self.size,
+                )));
+            }
             return Some(self.fit_value(module, style, value));
         }
         // A symbol's name shows over it while it has the focus or is held,
@@ -601,7 +605,79 @@ fn room_in_ring(inner: Rect, radius: f32, (top, bottom): (f32, f32)) -> f32 {
     inner.width - 2.0 * corner
 }
 
-/// The room a choice's icon takes before its word in a select list: the icon,
+/// The texts of a number in a port row: its name to its left, ending at
+/// its box, and its value. False, with nothing drawn, for any other widget.
+fn port_row_texts<'a>(
+    index: usize,
+    widget: &'a crate::WidgetView,
+    (rect, y): (Rect, f32),
+    style: &Style,
+    f: &mut impl FnMut(TextItem<'a>),
+) -> bool {
+    let NameSide::InPortRow(_) = widget.kind.name_side() else {
+        return false;
+    };
+    let (end, width) = row_caption(&widget.kind, rect, style);
+    f(TextItem {
+        kind: TextKind::Caption(index),
+        content: fit_label(&widget.label, width, LABEL_SIZE),
+        anchor: Point::new(end, y),
+        align: Align::Right,
+        size: LABEL_SIZE,
+        width,
+    });
+    if let Some((anchor, align, width)) = value_text_place(&widget.kind, rect, style) {
+        f(TextItem {
+            kind: TextKind::Value(index),
+            content: Cow::Borrowed(VALUE_STAND_IN),
+            anchor,
+            align,
+            size: LABEL_SIZE,
+            width,
+        });
+    }
+    true
+}
+
+/// The texts of a readout besides its value: its lines, a row each, in the
+/// middle of their well, and its status line, centred in the row under its box
+/// (panel-widgets.md, Readout). No other widget has any.
+fn readout_texts<'a>(
+    index: usize,
+    widget: &crate::WidgetView,
+    rect: Rect,
+    style: &Style,
+    f: &mut impl FnMut(TextItem<'a>),
+) {
+    let WidgetViewKind::Readout { lines, status, .. } = widget.kind else {
+        return;
+    };
+    let pad = style.faces.well.padding;
+    let top = rect.center_y() - f32::from(lines) * 0.5 * GRID;
+    for line in 0..usize::from(lines) {
+        f(TextItem {
+            kind: TextKind::Line(index, line),
+            content: Cow::Borrowed(VALUE_STAND_IN),
+            anchor: Point::new(rect.x + pad, top + (line as f32 + 0.5) * GRID),
+            align: Align::Left,
+            size: READOUT_SIZE,
+            width: rect.width - 2.0 * pad,
+        });
+    }
+    if status {
+        f(TextItem {
+            kind: TextKind::Status(index),
+            content: Cow::Borrowed(VALUE_STAND_IN),
+            anchor: Point::new(rect.center_x(), rect.y + rect.height - GRID * 0.5),
+            align: Align::Center,
+            size: LABEL_SIZE,
+            width: rect.width,
+        });
+    }
+}
+
+/// The room a choice's icon takes before its word in a select list or a
+/// two-way box: the icon,
 /// `icons.row` across, and the header's gap.
 pub(crate) fn list_icon_room(style: &Style) -> f32 {
     style.icons.row + style.canvas.header_icon_gap
@@ -637,7 +713,9 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
             };
             // A choice's icon stands before its word.
             let icon = match kind {
-                WidgetViewKind::Select { icons, .. } if !icons.is_empty() => list_icon_room(style),
+                WidgetViewKind::Select { icons, .. } | WidgetViewKind::TwoWay { icons, .. } if !icons.is_empty() => {
+                    list_icon_room(style)
+                }
                 _ => 0.0,
             };
             Some((
@@ -649,6 +727,8 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
                 box_rect.width - controls.box_text.iter().sum::<f32>() - wider - icon,
             ))
         }
+        // Its lines have places of their own.
+        WidgetViewKind::Readout { lines: 1.., .. } => None,
         WidgetViewKind::Readout { status, .. } => {
             let box_rect = readout_box(rect, *status, style);
             let at = box_rect.center();
@@ -677,8 +757,10 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
         WidgetViewKind::Number { .. } => {
             let controls = &style.canvas.controls;
             let box_rect = control_box(rect, kind.name_side(), style);
-            // A box as narrow as a knob starts its text nearer its side.
-            let before = if rect.width <= 3.0 * GRID {
+            // A box as narrow as a knob, or as low as a port row, starts its
+            // text nearer its side.
+            let in_row = matches!(kind.name_side(), NameSide::InPortRow(_));
+            let before = if in_row || rect.width <= 3.0 * GRID {
                 controls.box_text_narrow
             } else {
                 controls.box_text[0]
@@ -780,6 +862,7 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } | WidgetViewKind::Number { .. } => {
                 control_box(rect, widget.kind.name_side(), style)
             }
+            WidgetViewKind::Readout { lines: 1.., .. } => rect,
             WidgetViewKind::Readout { status, .. } => readout_box(rect, *status, style),
             _ => rect,
         };
@@ -789,12 +872,17 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             text: false,
             grows: false,
         });
-        let span = caption_span(module, owner, widget, rect);
+        let mut span = caption_span(module, owner, widget, rect);
         let caption = if unnamed(widget, rect) {
             0.0
         } else {
             text_width(&widget.label, LABEL_SIZE)
         };
+        if let NameSide::InPortRow(_) = widget.kind.name_side() {
+            let (end, width) = row_caption(&widget.kind, rect, style);
+            let width = caption.min(width);
+            span = Rect::new(Point::new(end - width, rect.y), Size::new(width, rect.height));
+        }
         boxes.push(PanelBox {
             owner,
             bounds: line_box(
@@ -828,9 +916,10 @@ const EVEN_SHIFT: f32 = DARK.chrome.space.tight;
 /// cell, and a box in a cell that holds the box alone.
 fn unnamed(widget: &crate::WidgetView, rect: Rect) -> bool {
     match widget.kind {
+        _ if matches!(widget.kind.name_side(), NameSide::InPortRow(_)) => false,
         WidgetViewKind::Shape { .. } | WidgetViewKind::Curve(_) | WidgetViewKind::XyPad { .. } => true,
-        // Its own text says what it is, and its status line what it lacks.
-        WidgetViewKind::Readout { status: true, .. } => true,
+        // Its own lines of text say what it is.
+        WidgetViewKind::Readout { lines: 1.., .. } => true,
         WidgetViewKind::Number { .. }
         | WidgetViewKind::Select { .. }
         | WidgetViewKind::TwoWay { .. }
@@ -866,6 +955,23 @@ fn joiner_place<'a>(
     Some((mark, Point::new(x, left.center_y())))
 }
 
+/// Whether a widget has no caption because its port's label names it: a lamp
+/// beside a jack or a meter in a port row (module-faces.md, A lamp beside one
+/// jack; The meter in a port row).
+fn named_by_its_port(kind: &WidgetViewKind) -> bool {
+    matches!(
+        kind,
+        WidgetViewKind::Light { beside: Some(_), .. } | WidgetViewKind::PortMeter { .. }
+    )
+}
+
+/// Where the name of a number in a port row ends, a word gap before its
+/// box, and the room it has from the tile's middle.
+fn row_caption(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (f32, f32) {
+    let end = control_box(rect, kind.name_side(), style).x - style.chrome.space.gap;
+    (end, (end - rect.x).max(0.0))
+}
+
 /// Where a widget's caption sits, as the vertical centre of its text.
 fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
     match kind {
@@ -873,6 +979,8 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         _ if kind.name_side() == NameSide::OnFace => {
             rect.y + style.chrome.space.row + style.canvas.controls.button_height / 2.0
         }
+        // Level with the names of the ports.
+        _ if matches!(kind.name_side(), NameSide::InPortRow(_)) => rect.center_y(),
         WidgetViewKind::Knob { .. } => rect.y + style.canvas.knob.caption,
         // A symbol has no caption: its name, at the focus, stands where it is.
         WidgetViewKind::Number { symbol: Some(_), .. } => crate::controls::symbol_area(rect, style).center_y(),
@@ -918,10 +1026,12 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         WidgetViewKind::Crossings(_) => rect.center_y(),
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
-        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) => rect.center_y(),
+        // A meter in a port row has no caption either.
+        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) | WidgetViewKind::PortMeter { .. } => rect.center_y(),
         // No caption: the name on the C key says where the keys are
         // (panel-widgets.md, Keys).
-        WidgetViewKind::Keys => rect.y + rect.height - GRID * 0.5,
+        // Nor on rule squares: the Rule number under them has the name.
+        WidgetViewKind::Keys | WidgetViewKind::Cases => rect.y + rect.height - GRID * 0.5,
     }
 }
 

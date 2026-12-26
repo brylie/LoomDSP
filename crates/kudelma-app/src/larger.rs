@@ -499,6 +499,14 @@ impl App {
                     at,
                 ))
             }),
+            kudelma_canvas::CurvePart::Segment(segment) if data.is_shaped(segment) => {
+                let last = count.saturating_sub(1);
+                format!(
+                    "Segment {} of {last}. {}",
+                    segment + 1,
+                    crate::canvas::access::SHAPED_SAID
+                )
+            }
             kudelma_canvas::CurvePart::Segment(segment) => data.bends.get(segment).map_or_else(String::new, |bend| {
                 format!("Segment {} of {}, bend {bend:.2}", segment + 1, count.saturating_sub(1))
             }),

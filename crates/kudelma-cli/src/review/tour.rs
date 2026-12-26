@@ -18,8 +18,10 @@ use kudelma_host_desktop::opening::ReadPatch;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
-/// The module of struck bars and bells.
-pub const BARS: &str = "bars-and-bells";
+/// The module of struck bars and tines.
+pub const BARS: &str = "bars";
+/// The module of bells and bowls.
+pub const BELLS: &str = "bells";
 /// The module of one bowed string instrument.
 pub const BOW: &str = "bowed-string";
 /// The module of a section of them.
@@ -36,19 +38,23 @@ pub const STRINGS: [(&str, u16); 6] = [
 ];
 
 /// Each struck bar or bell and the MIDI key its phrase starts on.
-const BAR_VOICES: [(&str, u16); 8] = [
+const BAR_VOICES: [(&str, u16); 6] = [
     ("Marimba", 60),
     ("Xylophone", 72),
     ("Vibraphone", 65),
     ("Glockenspiel", 84),
-    ("Tubular bells", 60),
-    ("Singing bowl", 55),
-    ("Kalimba", 67),
     ("Celesta", 72),
+    ("Kalimba", 67),
 ];
 
-/// The key each bar or bell is struck on for the ringing test.
-const BAR_KEYS: [u16; 8] = [60, 72, 60, 79, 60, 55, 67, 72];
+/// The key each bar is struck on for the ringing test.
+const BAR_KEYS: [u16; 6] = [60, 72, 60, 79, 72, 67];
+
+/// The instruments of Bells and their home keys.
+const BELL_VOICES: [(&str, u16); 2] = [("Tubular bells", 60), ("Singing bowl", 55)];
+
+/// The key each bell is struck on for the ringing test.
+const BELL_KEYS: [u16; 2] = [60, 55];
 
 /// One note of the dynamics test, measured.
 #[derive(Debug, Clone, Copy)]
@@ -98,6 +104,7 @@ pub fn families() -> Vec<(&'static str, Vec<(&'static str, u16)>)> {
     let at_60 = |names: &[&'static str]| names.iter().map(|&n| (n, 60)).collect::<Vec<_>>();
     vec![
         (BARS, BAR_VOICES.to_vec()),
+        (BELLS, BELL_VOICES.to_vec()),
         (
             "plucked-string",
             vec![
@@ -588,15 +595,20 @@ impl<'a> Tour<'a> {
             params: json!({ "let_ring": "On" }),
             ..Play::default()
         };
-        for ((name, _), key) in BAR_VOICES.iter().zip(BAR_KEYS) {
+        let bars = BAR_VOICES.iter().zip(BAR_KEYS).map(|(voice, key)| (BARS, voice, key));
+        let bells = BELL_VOICES
+            .iter()
+            .zip(BELL_KEYS)
+            .map(|(voice, key)| (BELLS, voice, key));
+        for (family, (name, _), key) in bars.chain(bells) {
             let first: Event = vec![100, key, 115, 190];
-            let (a, mut first_meta) = self.play(BARS, name, std::slice::from_ref(&first), 2500, &ring())?;
+            let (a, mut first_meta) = self.play(family, name, std::slice::from_ref(&first), 2500, &ring())?;
             let name_slug = slug(name);
             self.store(&format!("{name_slug}-first"), &Sound::mono(a.clone()), &mut first_meta)?;
             for step in [0, 7, 12] {
                 let second: Event = vec![700, key + step, 85, 320];
-                let (b, mut second_meta) = self.play(BARS, name, std::slice::from_ref(&second), 2500, &ring())?;
-                let (pair, mut meta) = self.play(BARS, name, &[first.clone(), second], 2500, &ring())?;
+                let (b, mut second_meta) = self.play(family, name, std::slice::from_ref(&second), 2500, &ring())?;
+                let (pair, mut meta) = self.play(family, name, &[first.clone(), second], 2500, &ring())?;
                 let label = format!("{name_slug}-{step}");
                 self.store(&format!("{label}-second"), &Sound::mono(b.clone()), &mut second_meta)?;
                 let left: Vec<f64> = pair.iter().zip(&b).map(|(p, b)| p - b).collect();

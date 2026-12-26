@@ -240,7 +240,8 @@ pub(crate) fn focus_ring(place: Rect, style: &Style) -> Rect {
 pub(super) fn shapes(view: &GridView, data: &GridData, at: GridPlace, size: (u8, u8), style: &Style) -> Vec<Shape> {
     let (levels, value) = (&style.faces.levels, style.roles.value);
     let plain = |rect: Rect, colour: Color| Shape::new(rect, 0.0, colour, colour, 0.0);
-    let mut shapes: Vec<Shape> = (0..view.blocks())
+    let wells = if view.under_face { 0 } else { view.blocks() };
+    let mut shapes: Vec<Shape> = (0..wells)
         .map(|block| {
             let well = well(view, at.origin, size, block);
             Shape::new(

@@ -4,7 +4,7 @@
 
 use crate::common::{Note, load_raw, render};
 use kudelma_core::safety::DC_CUTOFF_HZ;
-use kudelma_core::{TimeSignature, TransportSettings, input, output, param};
+use kudelma_core::{input, output, param};
 use kudelma_dsp::echo::{KNEE, soft_limit};
 use kudelma_dsp::filter::dc_blocker::DcBlocker;
 use kudelma_dsp::filter::svf::{self, Response};
@@ -12,6 +12,7 @@ use kudelma_modules::fx::delay::DELAY;
 use kudelma_modules::{fx, io, level};
 use kudelma_test::{Harness, Render, Signal};
 
+mod notes;
 mod taps;
 
 const RATE: f32 = 48_000.0;
@@ -667,24 +668,6 @@ fn a_long_glide_never_runs_backward() {
         let pitch = RATE / (pair[1] - pair[0]) as f32 / hz;
         assert!((0.45..=1.55).contains(&pitch), "pitch {pitch} at frame {}", pair[0]);
     }
-}
-
-/// In Notes, the time is the note at the tempo, and a time past 8 s is held:
-/// at 120 BPM a dotted eighth is 0.375 s.
-#[test]
-fn notes_follow_the_tempo() {
-    let at = |tempo: f64| TransportSettings {
-        tempo,
-        time_signature: TimeSignature::FOUR_FOUR,
-        running: false,
-    };
-    let render = both(plain(0.5), impulse(1.0), impulse(1.0))
-        .param(param!(DELAY, "time_mode"), 1.0)
-        .transport(at(120.0))
-        .render();
-    let left = side(&render, 0);
-    assert!(left[..18_000].iter().all(|&x| x == 0.0));
-    assert_eq!(left[18_000], blocked_impulse(1.0, 1)[0]);
 }
 
 /// Every mode gives the same output at block sizes 1, 77, and 512, while

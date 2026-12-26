@@ -2,7 +2,7 @@
 
 use super::super::*;
 use kudelma_core::{input, param};
-use kudelma_modules::fx;
+use kudelma_modules::{fx, time};
 
 /// The fx set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
@@ -52,6 +52,12 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     delay_holds_at(21.0),
     delay_holds_at(22.0),
     delay_holds_at(23.0),
+    AllInputException {
+        module: time::DELAY.id,
+        inputs: Inputs::Any,
+        settings: &[(param!(time::DELAY, "time_mode"), 1.0)],
+        reason: LINE_NOTE_HOLDS,
+    },
     AllInputException {
         module: fx::reverb::REVERB.id,
         inputs: Inputs::Busy,

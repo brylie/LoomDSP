@@ -12,6 +12,7 @@ fn layout(two: bool) -> FaceLayout {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Phase Ratio phase ring".to_string(),
     };
     FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 100.0)), &face)
@@ -29,6 +30,7 @@ fn sized(two: bool, size: Option<f32>, (width, height): (u8, u8)) -> FaceLayout 
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Ring".to_string(),
     };
     let size = size.map_or(
@@ -352,6 +354,7 @@ fn a_ring_of_steps_has_no_arc_over_its_cells() {
 /// tall, with `rows` rows under the ring.
 fn worded(room: RingRoom, rows: u8, height: u8) -> FaceLayout {
     let face = FaceView {
+        bars_below: 0,
         archetype: Archetype::PhaseRing(room),
         width: 11,
         height,
@@ -563,8 +566,7 @@ fn a_ring_of_parts_lights_one_and_says_its_number() {
     };
     let mut still = Vec::new();
     build(&layout, &ratio, true, style, &mut still);
-    let dots = filled(&still, style.roles.phase_text);
-    assert_eq!(dots, 3);
+    assert_eq!(filled(&still, style.roles.phase_text), 3, "a tick at each start");
     assert_eq!(words(&layout, &ratio, &RingLive::default())[0].text, "3/2");
 }
 
@@ -598,7 +600,7 @@ fn a_ring_that_follows_fills_the_well_with_no_cable() {
 
 /// Phase Ratio's ring stands in the middle of its well at one size, and its
 /// longest words stand inside it, the turn under the ratio, clear of the
-/// dots and of the handle wherever it stands, at each size text is drawn in
+/// ticks and of the handle wherever it stands, at each size text is drawn in
 /// (module-faces.md, Which phase ring is which).
 #[test]
 fn a_ratios_longest_words_stand_inside_its_ring() {
@@ -625,7 +627,7 @@ fn a_ratios_longest_words_stand_inside_its_ring() {
     assert_eq!(past.len(), 2, "a turn past the set ones stands inside too");
     let both = said("16 of 16");
     assert_eq!(both.len(), 2);
-    let clear = ring - super::super::HANDLE_SIZE.max(RING.mark) * 0.5;
+    let clear = ring - super::super::HANDLE_SIZE * 0.5;
     let mut middles = Vec::new();
     for word in &both {
         let size = if word.main {

@@ -4,49 +4,13 @@
 
 use super::{CLEAN, DIFFUSE, Delay, INTERVALS, MODES, NOTE_NAMES, REVERSE, SHIMMER, TAPPED};
 use crate::clock::rate_seconds;
-use crate::fx::time_text::time_text;
+use crate::fx::time_text::{note_words, time_text};
 use kudelma_core::PanelRead;
 use kudelma_dsp::echo::MOST_TAPS;
 
 /// The note a time-note value names.
 fn note_name(value: f32) -> &'static str {
     NOTE_NAMES[(value.round().max(0.0) as usize).min(NOTE_NAMES.len() - 1)]
-}
-
-/// A note's name in spoken words: "1/8 dotted" is "a dotted eighth".
-fn note_words(name: &str) -> String {
-    let (length, kind) = match name.split_once(' ') {
-        Some((length, rest)) if length.contains('/') => (length, rest),
-        _ => (name, ""),
-    };
-    let length = match (length, name) {
-        ("1/2", _) => "half",
-        ("1/4", _) => "quarter",
-        ("1/8", _) => "eighth",
-        ("1/16", _) => "sixteenth",
-        ("1/32", _) => "thirty-second",
-        (_, bar) => {
-            return match bar.strip_prefix("1 bar").map(str::trim) {
-                Some("dotted") => "a dotted bar".to_string(),
-                Some("triplet") => "a bar triplet".to_string(),
-                _ => "1 bar".to_string(),
-            };
-        }
-    };
-    match kind {
-        "dotted" => format!("a dotted {length}"),
-        "triplet" => format!("{} {length} triplet", article(length)),
-        _ => format!("{} {length}", article(length)),
-    }
-}
-
-/// "an" before a vowel sound, else "a".
-fn article(word: &str) -> &'static str {
-    if word.starts_with(['a', 'e', 'i', 'o', 'u']) {
-        "an"
-    } else {
-        "a"
-    }
 }
 
 /// The readout: the time, with the note in Notes and "held at" when held

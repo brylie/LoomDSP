@@ -415,7 +415,8 @@ fn struct_select() {
 /// Every module with a reference render above. Add a test above, and its
 /// module here, when you add a module to `ALL`.
 static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
-    &acoustic::BARS_AND_BELLS,
+    &acoustic::BARS,
+    &acoustic::BELLS,
     &acoustic::CYMBAL,
     &acoustic::DRUM,
     &acoustic::PLUCKED_STRING,
@@ -434,7 +435,6 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &filter::LADDER,
     &phase::WRAP,
     &math::PITCH_CONSTANT,
-    &level::CONSTANT,
     &level::CLAMP,
     &level::SCALE,
     &level::REMAP,
@@ -492,6 +492,7 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &voice::SPLIT,
     &voice::SPREAD,
     &voice::ASSIGN,
+    &voice::PARTS,
     &note::CHORD_SEQUENCER,
     &note::FILTER,
     &note::VARIATION,
@@ -549,6 +550,7 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &pitch::SCALE,
     &pitch::QUANTISE,
     &pitch::MATH,
+    &pitch::CHORD,
     &display::SPECTRUM,
     &display::XY,
     &structure::INPUT,

@@ -180,7 +180,13 @@ impl Plan {
                     self.steps.push(StepSpec::Tap(tap));
                 }
             }
-            ModuleRole::AudioOutput => self.output_nodes.push(v),
+            ModuleRole::AudioOutput(create) => {
+                // Its instance works out the level the engine plays it at.
+                if create.is_some() {
+                    self.steps.push(StepSpec::Module(v));
+                }
+                self.output_nodes.push(v);
+            }
         }
     }
 
@@ -214,7 +220,7 @@ impl Plan {
                     }
                 }
                 // Has no outputs, so it can never be part of a cycle.
-                ModuleRole::AudioOutput => {}
+                ModuleRole::AudioOutput(_) => {}
             }
         }
 

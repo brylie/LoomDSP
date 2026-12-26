@@ -1,5 +1,7 @@
 //! GPU data and the custom wgpu primitive that draws the canvas.
 
+mod images;
+
 use crate::camera::Camera;
 use crate::controls::ControlGeometry;
 use crate::scene::{ModuleView, PortShape, Scene};
@@ -460,6 +462,9 @@ impl Geometry {
                 let patched = patched.contains(&(module.id, output, index));
                 let drawn = if module.unknown {
                     jack(centre, PortShape::Circle, style.surfaces.text_dim, false, style)
+                } else if port.unused && !patched {
+                    // Past its module's count: its own shape, in dim text.
+                    jack(centre, port.shape, style.surfaces.text_dim, false, style)
                 } else {
                     jack(centre, port.shape, style.signal(port.signal), patched, style)
                 };
@@ -560,13 +565,13 @@ impl Geometry {
 }
 
 /// Adds the clock mark of each input of `module` that follows the
-/// transport to `marks`: two hands from its centre, with no ring, since
-/// the ring with a hand is the Phase jack. In the dim text, which no
-/// family colours (visual-system.md, What stays of the family colours).
+/// transport to `marks`: a solid disc in the dim text, which no family
+/// colours, with two hands over it in the tile's colour, so they look cut
+/// out (panels.md, Clock mark on transport inputs).
 fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>) {
-    let colour = style.surfaces.text_dim;
+    let (face, hands) = (style.surfaces.text_dim, style.surfaces.tile);
     let mark = &style.canvas.clock_mark;
-    let half = mark.hand * 0.5;
+    let (half, radius) = (mark.hand * 0.5, mark.disc * 0.5);
     for index in 0..module.inputs.len() {
         let Some(c) = module.clock_mark_centre(index) else {
             continue;
@@ -580,8 +585,10 @@ fn clock_marks(module: &ModuleView, style: &Style, marks: &mut Vec<Shape>) {
             Point::new(c.x - half, c.y - half),
             Size::new(mark.short + half, mark.hand),
         );
-        marks.push(Shape::new(up, half, colour, Color::TRANSPARENT, 0.0));
-        marks.push(Shape::new(right, half, colour, Color::TRANSPARENT, 0.0));
+        let disc = Rect::new(Point::new(c.x - radius, c.y - radius), Size::new(mark.disc, mark.disc));
+        for (part, corner, fill) in [(disc, radius, face), (up, half, hands), (right, half, hands)] {
+            marks.push(Shape::new(part, corner, fill, Color::TRANSPARENT, 0.0));
+        }
     }
 }
 
@@ -753,6 +760,8 @@ pub struct CanvasRenderer {
     tiles: u32,
     markers: u32,
     plan: DrawPlan,
+    /// Faces' images, between their wells and their lines.
+    images: images::ImageRenderer,
     /// Painted text and boxes, drawn last.
     paint: PaintRenderer,
 }
@@ -828,11 +837,7 @@ impl CanvasRenderer {
                     ..Default::default()
                 },
                 depth_stencil: None,
-                multisample: wgpu::MultisampleState {
-                    count: 1,
-                    mask: !0,
-                    alpha_to_coverage_enabled: false,
-                },
+                multisample: wgpu::MultisampleState::default(),
                 multiview: None,
                 cache: None,
             })
@@ -928,7 +933,23 @@ impl CanvasRenderer {
             tiles: 0,
             markers: 0,
             plan: DrawPlan::default(),
+            images: images::ImageRenderer::new(device, format, &layout),
             paint: PaintRenderer::new(device, format),
+        }
+    }
+}
+
+/// One layer of the canvas: its pipeline, its instances, and how many
+/// vertices each has.
+type Layer<'a> = (&'a wgpu::RenderPipeline, &'a InstanceBuffer, u32, std::ops::Range<u32>);
+
+/// Draws each layer that has something in it, in order.
+fn draw_layers<'a>(pass: &mut wgpu::RenderPass<'_>, layers: impl IntoIterator<Item = Layer<'a>>) {
+    for (render, buffer, vertices, instances) in layers {
+        if !instances.is_empty() {
+            pass.set_pipeline(render);
+            pass.set_vertex_buffer(0, buffer.slice());
+            pass.draw(0..vertices, instances);
         }
     }
 }
@@ -1001,6 +1022,7 @@ impl CanvasRenderer {
             self.control_shapes.upload(device, queue, &controls.shapes);
             self.control_lines.upload(device, queue, &controls.lines);
             self.control_over.upload(device, queue, &controls.over);
+            self.images.prepare(device, queue, &controls.images);
             stats::count(Counter::ControlUploads);
             self.controls_uploaded = Some(controls.key);
         }
@@ -1084,7 +1106,7 @@ impl CanvasRenderer {
         // selection, hover, and focus outlines.
         let tiles = self.tiles.min(self.scene_shapes.len());
         let markers = self.markers.min(self.scene_shapes.len());
-        let (arcs, controls, lines, over) = if plan.controls {
+        let (arcs, controls, lines, over_lines) = if plan.controls {
             (
                 self.control_arcs.len(),
                 self.control_shapes.len(),
@@ -1117,7 +1139,8 @@ impl CanvasRenderer {
                 bars.start.min(markers)..bars.end.min(markers),
             )
         });
-        let layers = [
+        // A face's image lies over its well and under its lines.
+        let under = [
             (
                 &self.cables,
                 &self.scene_cables,
@@ -1138,8 +1161,14 @@ impl CanvasRenderer {
             (&self.shapes, &self.scene_shapes, 4, markers..self.scene_shapes.len()),
             (&self.arcs, &self.control_arcs, 4, 0..arcs),
             (&self.shapes, &self.control_shapes, 4, 0..controls),
+        ]);
+        draw_layers(pass, under);
+        if plan.controls {
+            self.images.draw(pass);
+        }
+        let over = [
             (&self.traces, &self.control_lines, 4, 0..lines),
-            (&self.shapes, &self.control_over, 4, 0..over),
+            (&self.shapes, &self.control_over, 4, 0..over_lines),
             (&self.shapes, &self.data_shapes, 4, 0..data),
             (&self.arcs, &self.data_arcs, 4, 0..data_arcs),
             (&self.traces, &self.data_lines, 4, 0..data_lines),
@@ -1148,14 +1177,8 @@ impl CanvasRenderer {
             (&self.traces, &self.trace_segments, 4, 0..traces),
             (&self.arcs, &self.overlay_arcs, 4, 0..self.overlay_arcs.len()),
             (&self.shapes, &self.overlay_shapes, 4, 0..self.overlay_shapes.len()),
-        ]);
-        for (render, buffer, vertices, instances) in layers {
-            if !instances.is_empty() {
-                pass.set_pipeline(render);
-                pass.set_vertex_buffer(0, buffer.slice());
-                pass.draw(0..vertices, instances);
-            }
-        }
+        ];
+        draw_layers(pass, over);
         // Text and floating boxes over everything, in the order painted.
         self.paint.draw(pass);
     }

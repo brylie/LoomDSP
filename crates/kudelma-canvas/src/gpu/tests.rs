@@ -42,6 +42,7 @@ fn port() -> PortView {
         shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
+        unused: false,
     }
 }
 
@@ -242,7 +243,7 @@ fn only_a_small_title_leaves_a_bar() {
     assert_eq!(colours(geometry.bars(HeaderAndJacks, true, Some(2))), vec![title]);
 }
 
-/// A transport input gets a clock mark, two hands, with its port row: at
+/// A transport input gets a clock mark, a solid clock, with its port row: at
 /// Full and Reduced, and at the header-and-jacks step only on the focused
 /// tile. Ports keep their markers.
 #[test]
@@ -268,21 +269,24 @@ fn a_clock_mark_shows_with_the_port_rows() {
     let plain = build(module(vec![port(), port()]));
     let marked = build(module(vec![port(), followed]));
     assert_eq!(plain.clock_marks[0].range.len(), 0);
-    assert_eq!(marked.clock_marks[0].range.len(), 2);
-    assert_eq!(marked.shapes.len(), plain.shapes.len() + 2);
+    assert_eq!(marked.clock_marks[0].range.len(), 3);
+    assert_eq!(marked.shapes.len(), plain.shapes.len() + 3);
     use crate::Detail::{Full, HeaderAndJacks, Reduced};
-    // Only the mark's two hands, filled in the dim text, with no ring,
-    // since the ring with a hand is the Phase jack (criterion 942), and at
-    // least a mark wide.
+    // Only the mark: a disc in the dim text, then its two hands over it in
+    // the tile's colour, each at least a mark wide.
     let close = marked.bars(Full, false, None);
     assert_eq!(close, vec![marked.clock_marks[0].range.clone()]);
     assert_eq!(marked.bars(Reduced, false, None), close);
     assert!(marked.bars(HeaderAndJacks, false, None).is_empty());
     assert_eq!(marked.bars(HeaderAndJacks, false, Some(1)), close);
     let close = close[0].clone();
-    for hand in &marked.shapes[close.start as usize..close.end as usize] {
-        assert_eq!(hand.fill(), packed(style.surfaces.text_dim));
-        assert_eq!(hand.border_width(), 0.0, "no ring");
+    let mark = &marked.shapes[close.start as usize..close.end as usize];
+    assert_eq!(mark[0].fill(), packed(style.surfaces.text_dim));
+    let [_, _, w, h] = mark[0].rect();
+    assert_eq!([w, h], [style.canvas.clock_mark.disc; 2]);
+    assert!(mark.iter().all(|part| part.border_width() == 0.0), "no ring");
+    for hand in &mark[1..] {
+        assert_eq!(hand.fill(), packed(style.surfaces.tile));
         let [_, _, w, h] = hand.rect();
         assert!(
             w.min(h) >= kudelma_style::floors::MARK_WIDTH - 0.01,
@@ -843,4 +847,62 @@ fn more_contrast_never_hides_an_unknown_tiles_dashes() {
         0.0,
         "no solid outline on an unknown tile"
     );
+}
+
+/// The image shader is valid with the paint shaders before it, and
+/// translates to Metal, as the canvas's does.
+#[test]
+fn the_image_shader_is_valid() {
+    let module = naga::front::wgsl::parse_str(&images::shader()).expect("WGSL parses");
+    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::empty())
+        .validate(&module)
+        .expect("WGSL validates");
+    let options = naga::back::msl::Options::default();
+    let pipeline = naga::back::msl::PipelineOptions::default();
+    naga::back::msl::write_string(&module, &info, &options, &pipeline).expect("translates to Metal");
+}
+
+/// A port that its module does not use as it is set draws its own shape,
+/// hollow, in dim text. With a cable it is filled in its signal's colour, as
+/// any patched jack is (visual-system.md, Jacks).
+#[test]
+fn an_unused_jack_is_dim_until_it_has_a_cable() {
+    let style = &kudelma_style::DARK;
+    let mut unused = port();
+    unused.signal = kudelma_style::SignalRole::Modulation;
+    unused.shape = PortShape::Diamond;
+    unused.unused = true;
+    let module = |id, x| ModuleView {
+        size: None,
+        unknown: false,
+        voices: 1,
+        id,
+        title: String::new(),
+        hover: crate::scene::HoverText::default(),
+        icon: None,
+        choice_icon: None,
+        position: Point::new(x, 0.0),
+        inputs: vec![unused.clone()],
+        outputs: vec![port()],
+        panel: crate::scene::PanelView::default(),
+    };
+    let cable = CableView {
+        from: (2, 0),
+        to: (1, 0),
+        signal: kudelma_style::SignalRole::Modulation,
+        width: crate::CableWidth::Mono,
+        delayed: false,
+    };
+    for (cables, colour, patched) in [
+        (vec![], style.surfaces.text_dim, false),
+        (vec![cable], style.signal(kudelma_style::SignalRole::Modulation), true),
+    ] {
+        let scene = Scene::new(vec![module(1, 0.0), module(2, 300.0)], cables);
+        let geometry = Geometry::build(&scene, style);
+        let centre = scene.module(1).unwrap().input_position(0);
+        for part in jack(centre, PortShape::Diamond, colour, patched, style) {
+            let same = |shape: &Shape| bytemuck::bytes_of(shape) == bytemuck::bytes_of(&part);
+            assert!(geometry.shapes.iter().any(same), "patched: {patched}");
+        }
+    }
 }

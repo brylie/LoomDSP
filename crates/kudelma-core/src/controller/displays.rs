@@ -30,6 +30,14 @@ impl Controller {
         fresh
     }
 
+    /// A module's read-out store, to watch how often the engine writes it
+    /// from another thread ([`crate::ReadoutStore::writes`]). `None` for a
+    /// module with no read-out. The words are read with
+    /// [`Controller::readout`] alone.
+    pub fn readout_store(&self, module: ModuleId) -> Option<Arc<crate::ReadoutStore>> {
+        self.readouts.get(&module).cloned()
+    }
+
     /// The live value of a modulated parameter: the last frame of the
     /// latest block, as a position from 0 to 1, before any module input
     /// adds to it. `None` when the parameter is not modulated, has no cell
@@ -126,12 +134,22 @@ impl Controller {
     /// Probes are view state: they are not part of the graph and are not
     /// saved in patches. Removing the module removes its probes.
     ///
-    /// `target` is an output, or the transport's bar or beat phase
-    /// ([`ProbeTarget`]); an [`OutputRef`] converts into one.
+    /// `target` is an output, the transport's bar or beat phase, or what an
+    /// audio output module plays, as a meter only ([`ProbeTarget`]); an
+    /// [`OutputRef`] converts into one.
     pub fn add_probe(&mut self, target: impl Into<ProbeTarget>, kind: ProbeKind) -> Result<ProbeId, KudelmaError> {
         let target = target.into();
-        if let ProbeTarget::Output(output) = target {
-            self.check_output(output)?;
+        match target {
+            ProbeTarget::Output(output) => self.check_output(output)?,
+            ProbeTarget::Played(module) => {
+                if !matches!(self.node(module)?.descriptor.role, crate::ModuleRole::AudioOutput(_)) {
+                    return Err(KudelmaError::NotAnAudioOutput(module));
+                }
+                if kind.scope() {
+                    return Err(KudelmaError::PlayedIsMeterOnly(module));
+                }
+            }
+            ProbeTarget::BarPhase | ProbeTarget::BeatPhase => {}
         }
         let id = self.probes.add(target, kind);
         self.mark_dirty();
@@ -261,10 +279,9 @@ impl Probes {
         &self.pairs
     }
 
-    /// Stops every probe on a module's outputs, for a removed module.
+    /// Stops every probe on a module, for a removed module.
     pub(super) fn remove_on(&mut self, module: ModuleId) {
-        self.watched
-            .retain(|_, (target, _)| target.output().is_none_or(|from| from.module != module));
+        self.watched.retain(|_, (target, _)| target.module() != Some(module));
         self.pairs.retain(|_, pair| pair.modules().all(|m| m != module));
     }
 

@@ -65,10 +65,10 @@ fn parameters_in_hz_and_seconds_are_logarithmic() {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
-            // Bars and Bells' beats reach 0, where a pair stands still, and
+            // Bells' beats reach 0, where a pair stands still, and
             // are counted by the second like a tempo, not heard as a pitch
             // (bars-and-bells.md, Controls).
-            if listed(&[param!(acoustic::BARS_AND_BELLS, "beats")], descriptor, param.name) {
+            if listed(&[param!(acoustic::BELLS, "beats")], descriptor, param.name) {
                 assert_eq!(param.options.mapping, ParamMapping::Linear);
                 continue;
             }
@@ -261,7 +261,7 @@ fn literal_shares_and_trims_are_in_their_saved_unit() {
 /// parameter labelled Gain, Level, or Output reads in dB, with the decibel
 /// mapping or as a number of dB. A number of dB is allowed only where the
 /// value is itself a boost or a level of a made signal: an EQ band's gain
-/// and Level Constant's level.
+/// and Constant's level.
 #[test]
 fn saved_values_follow_their_unit() {
     let mut problems = Vec::new();

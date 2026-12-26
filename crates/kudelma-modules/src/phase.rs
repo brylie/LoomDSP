@@ -90,7 +90,7 @@ pub static WRAP: ModuleDescriptor = ModuleDescriptor {
         8,
         &[
             Widget::face(0, 0, 11, 5, &WRAP_FACE),
-            Widget::select(3, 5, "mode").wide(5),
+            Widget::two_way(3, 5, "mode").wide(5),
             fired_light(),
         ],
     ),

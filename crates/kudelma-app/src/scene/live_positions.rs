@@ -1,8 +1,11 @@
 //! Where a refresh of the panel values reads a modulated parameter's live
 //! position (`docs/design/modulation.md`, Live value).
 //!
-//! In full motion it reads the engine. With reduced motion on it reads
-//! [`HeldPositions`], the positions taken at the last 250 ms boundary, so
+//! In full motion it reads the engine, except for a parameter with named
+//! choices: that one it holds for 250 ms, as with reduced motion. A curve
+//! that slides can be followed at any rate, but a mark that jumps between a
+//! few places at the refresh rate would flicker (module-faces.md, A live
+//! choice). With reduced motion on it reads [`HeldPositions`], the positions taken at the last 250 ms boundary, so
 //! every mark that follows a modulated value steps together, whichever
 //! refresh draws it (module-faces.md, Reduced motion).
 //!
@@ -27,9 +30,9 @@ pub(crate) struct HeldPositions {
 }
 
 impl HeldPositions {
-    /// Where a refresh at `now` reads: the engine itself, or, while motion
-    /// is `reduced`, these positions, taken again first if a boundary has
-    /// passed. `engine` is the engine's number: positions read from another
+    /// Where a refresh at `now` reads: these positions, taken again first if
+    /// a boundary has passed. They hold every modulated parameter while
+    /// motion is `reduced`, and else only the ones with named choices. `engine` is the engine's number: positions read from another
     /// are forgotten.
     ///
     /// A boundary takes the position of every parameter with an enabled
@@ -43,10 +46,6 @@ impl HeldPositions {
         engine: u64,
         now: Instant,
     ) -> LiveSource<'_> {
-        if !reduced {
-            self.positions.clear();
-            return LiveSource::Now;
-        }
         if self.engine != engine {
             self.engine = engine;
             self.positions.clear();
@@ -55,21 +54,34 @@ impl HeldPositions {
             self.positions = controller
                 .graph()
                 .assignments()
-                .filter(|(_, a)| a.enabled)
+                .filter(|(_, a)| a.enabled && (reduced || has_choices(controller, a.target, a.param)))
                 .filter_map(|(_, a)| Some(((a.target, a.param), controller.modulated(a.target, a.param)?)))
                 .collect();
         }
-        LiveSource::Held(self)
+        LiveSource::Held { held: self, reduced }
     }
+}
+
+/// True for a parameter that picks one of a few named things.
+fn has_choices(controller: &Controller, module: ModuleId, param: usize) -> bool {
+    let node = controller.graph().node(module);
+    node.and_then(|node| node.descriptor.params.get(param))
+        .is_some_and(|spec| !spec.options.choices.is_empty())
 }
 
 /// Where a refresh reads live positions.
 #[derive(Debug)]
 pub(crate) enum LiveSource<'a> {
-    /// The engine, as it is now: full motion.
+    /// The engine, as it is now: a still picture, and a test of one refresh.
     Now,
-    /// The positions of the last boundary: reduced motion.
-    Held(&'a mut HeldPositions),
+    /// The app's own refreshes.
+    Held {
+        /// The positions of the last boundary.
+        held: &'a mut HeldPositions,
+        /// True while motion is reduced: every parameter is held, not only
+        /// the ones with choices.
+        reduced: bool,
+    },
 }
 
 impl LiveSource<'_> {
@@ -78,9 +90,12 @@ impl LiveSource<'_> {
     /// never taken is read once, and held from then.
     pub(crate) fn position(&mut self, controller: &Controller, module: ModuleId, param: usize) -> Option<f32> {
         let now = controller.modulated(module, param);
-        let Self::Held(held) = self else {
+        let Self::Held { held, reduced } = self else {
             return now;
         };
+        if !*reduced && !has_choices(controller, module, param) {
+            return now;
+        }
         let key = (module, param);
         match now {
             Some(now) => Some(*held.positions.entry(key).or_insert(now)),

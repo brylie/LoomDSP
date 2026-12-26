@@ -37,9 +37,10 @@ A short tuned delay that boosts or cuts a series of harmonics; with feedback nea
 
 ## Panel
 
-11 by 6 grid units.
+13 by 12 grid units.
 
-- Select: **Form** (`form`)
+- Response curve face, with handles on **Frequency** (`frequency`), **Feedback** (`feedback`), **Depth** (`depth`)
+- Two-way box: **Form** (`form`)
 - Knob: **Frequency** (`frequency`)
 - Knob: **Feedback** (`feedback`)
 - Knob: **Depth** (`depth`)

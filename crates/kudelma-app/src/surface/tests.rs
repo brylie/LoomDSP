@@ -107,9 +107,20 @@ fn a_parameter_with_no_control_inside_gets_the_widget_its_value_kind_gets() {
         WidgetKind::derived(&spec(0.0, 1.0, true, &["Off", "On"])),
         WidgetKind::Toggle
     );
+    for choices in [&["On", "Off"][..], &["Seconds", "Notes"]] {
+        assert_eq!(
+            WidgetKind::derived(&spec(0.0, 1.0, true, choices)),
+            WidgetKind::TwoWay,
+            "{choices:?}"
+        );
+    }
+    assert_eq!(
+        WidgetKind::derived(&spec(0.0, 1.0, true, &["Seconds", "Notes"]).held_back(&[1])),
+        WidgetKind::Select,
+        "a box must offer both"
+    );
     for choices in [
-        &["On", "Off"][..],
-        &["Off", "12", "24"],
+        &["Off", "12", "24"][..],
         &["a", "b", "c", "d", "e"],
         &["a", "b", "c", "d", "e", "f"],
     ] {
@@ -932,12 +943,14 @@ fn a_drawn_widget_is_as_large_as_its_place() {
                 empty: None,
                 status: None,
                 strip: false,
+                lines: 0,
             },
             WidgetViewKind::Readout {
                 width: 3,
                 height: 2,
                 status: false,
                 strip: false,
+                lines: 0,
             },
         ),
         (

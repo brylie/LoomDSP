@@ -10,7 +10,7 @@ use super::*;
 impl Hierarchy {
     /// Collapses the selected tiles of `level` into a new sub-patch
     /// (Collapsing, points 1 to 7). The Transport, the Scale and Tuning
-    /// module, the ports of this level, and Patch input and output modules
+    /// module, the ports of this level, and Sub-patch Input and Output modules
     /// at the top count as outside. Nothing in the graph changes; the caller places the new
     /// tiles and syncs.
     pub fn collapse(&mut self, graph: &Graph, level: &ModulePath, selection: &[u32]) -> Result<Collapsed, String> {
@@ -372,11 +372,18 @@ impl Hierarchy {
         let Some(node) = self.ids.get(&path).and_then(|id| graph.node(id)) else {
             return end.1.clone();
         };
-        let spec = match direction {
-            Direction::Input => node.input_index(&end.1).and_then(|i| node.descriptor.inputs.get(i)),
-            Direction::Output => node.output_index(&end.1).and_then(|i| node.descriptor.outputs.get(i)),
+        let d = node.descriptor;
+        let label = match direction {
+            Direction::Input => node
+                .input_index(&end.1)
+                .filter(|&i| i < d.inputs.len())
+                .map(|i| d.input_label(i, &node.params)),
+            Direction::Output => node
+                .output_index(&end.1)
+                .and_then(|i| d.outputs.get(i))
+                .map(|spec| spec.label),
         };
-        spec.map_or_else(|| end.1.clone(), |spec| spec.label.to_string())
+        label.map_or_else(|| end.1.clone(), str::to_string)
     }
 
     /// Puts an instance's inside back into its level (the reverse of

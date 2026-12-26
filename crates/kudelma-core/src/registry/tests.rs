@@ -1,6 +1,7 @@
 use super::*;
 
 mod fixed_voices;
+mod input_labels;
 mod pattern_slots;
 mod set_to_now;
 
@@ -984,7 +985,7 @@ fn refuses_ignored_input_defaults_on_delay_and_output_roles() {
         }],
         outputs: &[],
         params: &[],
-        role: ModuleRole::AudioOutput,
+        role: ModuleRole::AudioOutput(None),
         panel: crate::Panel::EMPTY,
         displays: &[],
         data: &[],
@@ -1485,6 +1486,49 @@ const fn slot_of(kind: crate::DataKind, default: crate::DataDefault) -> crate::D
     }
 }
 
+/// A curve slot pins its ends inside the curve, at one height when it repeats,
+/// and turned around the centre with odd symmetry.
+#[test]
+fn a_curve_slot_pins_its_ends_where_they_can_be() {
+    use crate::{CurveSpec, DataDefault, DataKind};
+    // Level, so that a curve that repeats takes it too.
+    static LEVEL: &[crate::CurvePoint] = &[crate::CurvePoint::new(0.0, 0.5), crate::CurvePoint::new(1.0, 0.5)];
+    const fn slot(wrap: bool, odd: bool, pins: [f32; 2]) -> crate::DataSlotSpec {
+        let kind = DataKind::Curve(CurveSpec {
+            wrap,
+            odd,
+            pins: Some(pins),
+            markers: &[],
+        });
+        slot_of(kind, DataDefault::Curve(LEVEL))
+    }
+    static FINE: [&[crate::DataSlotSpec]; 3] = [
+        &[slot(false, false, [0.0, 0.7])],
+        &[slot(true, false, [0.5, 0.5])],
+        &[slot(false, true, [0.0, 1.0])],
+    ];
+    for fine in FINE {
+        assert_eq!(refused(fine), None, "{fine:?}");
+    }
+    static BAD: [(&[crate::DataSlotSpec], &str); 3] = [
+        (
+            &[slot(false, false, [0.0, 1.5])],
+            "a curve slot pins its ends from 0 to 1",
+        ),
+        (
+            &[slot(true, false, [0.0, 1.0])],
+            "a curve that repeats pins both its ends at one height",
+        ),
+        (
+            &[slot(false, true, [0.0, 0.0])],
+            "a curve with odd symmetry pins its ends turned around the centre",
+        ),
+    ];
+    for (bad, why) in BAD {
+        assert_eq!(refused(bad).as_deref(), Some(why));
+    }
+}
+
 /// A curve slot's options are checked, and its default must fit them.
 #[test]
 fn curve_slots_need_sensible_limits() {
@@ -1493,6 +1537,7 @@ fn curve_slots_need_sensible_limits() {
         DataKind::Curve(CurveSpec {
             wrap,
             odd: false,
+            pins: None,
             markers,
         })
     }
@@ -1610,7 +1655,7 @@ fn engine_run(
     displays: &'static [crate::DisplaySpec],
 ) -> &'static ModuleDescriptor {
     let (inputs, outputs): (&'static [crate::PortSpec], &'static [crate::PortSpec]) = match role {
-        ModuleRole::AudioOutput => {
+        ModuleRole::AudioOutput(_) => {
             static STEREO_IN: [crate::PortSpec; 1] = [crate::PortSpec {
                 channels: Channels::Stereo,
                 ..port("in", crate::SignalType::Audio)
@@ -1648,7 +1693,7 @@ fn engine_run(
 fn engine_run_roles_take_no_parameters_or_display_values() {
     static GAIN: [crate::ParamSpec; 1] = [param("gain", 0.0, 1.0, 1.0, "")];
     static LEVEL: [crate::DisplaySpec; 1] = [display("level")];
-    for role in [ModuleRole::UnitDelay, ModuleRole::AudioOutput] {
+    for role in [ModuleRole::UnitDelay, ModuleRole::AudioOutput(None)] {
         assert!(Registry::new().register(engine_run(role, &[], &[])).is_ok());
         for (params, displays) in [(&GAIN[..], &[][..]), (&[][..], &LEVEL[..])] {
             let text = Registry::new()

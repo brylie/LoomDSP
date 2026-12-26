@@ -45,13 +45,13 @@ Passes gates or values down a chain of stages on each trigger, and adds the firs
 
 ## Panel
 
-17 by 5 grid units.
+17 by 7 grid units.
 
 - Readout: **Stages** (`stages`): Stages 1 to 8: as bits, stage 1 first, in Gates mode, and as the stepped value in Values mode.
-- Select: **Mode** (`mode`)
-- Select: **Source** (`source`)
-- Number: **Length** (`length`)
 - Knob: **Change** (`change`)
+- Two-way box: **Mode** (`mode`)
+- Two-way box: **Source** (`source`)
+- Number: **Length** (`length`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 

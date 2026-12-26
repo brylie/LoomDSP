@@ -5,9 +5,11 @@ use lists::ROWS_OFF_CENTRE;
 
 mod closing_up;
 mod displays;
+mod fork_layout;
 mod labels_and_types;
 mod layout;
 mod live_values;
+mod parts_layout;
 
 /// Builds a descriptor's panel at its declared parameter defaults.
 fn panel_view(d: &ModuleDescriptor) -> PanelView {
@@ -76,12 +78,12 @@ fn tile_of(d: &'static kudelma_core::ModuleDescriptor, values: &[f32]) -> Module
         inputs: d
             .inputs
             .iter()
-            .map(|spec| port_view(spec, d, &[], kudelma_core::Width::MONO))
+            .map(|spec| port_view(spec.label, spec, d, &[], kudelma_core::Width::MONO))
             .collect(),
         outputs: d
             .outputs
             .iter()
-            .map(|spec| port_view(spec, d, &[], kudelma_core::Width::MONO))
+            .map(|spec| port_view(spec.label, spec, d, &[], kudelma_core::Width::MONO))
             .collect(),
         panel: panel_for(d, values),
     }

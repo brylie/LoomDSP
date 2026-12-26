@@ -155,13 +155,17 @@ pub struct TextSpec {
 }
 
 /// The options of a curve slot (`docs/design/panel-widgets.md`, Curve).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CurveSpec {
     /// Whether the curve repeats, so it ends where it starts.
     pub wrap: bool,
     /// Whether the left half is the right one turned upside down around the
     /// centre.
     pub odd: bool,
+    /// The heights the first and the last point are pinned at, from 0 to 1,
+    /// until the player unpins them (panel-widgets.md, Curve, Pinned ends).
+    /// `None` for a curve whose ends always move.
+    pub pins: Option<[f32; 2]>,
     /// The points the module reads, such as a hold point.
     pub markers: &'static [CurveMarker],
 }
@@ -402,6 +406,17 @@ impl CurveSpec {
         }
         if self.markers.iter().any(|marker| marker.label.trim().is_empty()) {
             return Some("each marker of a curve slot needs a label");
+        }
+        if let Some(pins) = self.pins {
+            if !pins.iter().all(|pin| (0.0..=1.0).contains(pin)) {
+                return Some("a curve slot pins its ends from 0 to 1");
+            }
+            if self.wrap && pins[0] != pins[1] {
+                return Some("a curve that repeats pins both its ends at one height");
+            }
+            if self.odd && pins[0] != 1.0 - pins[1] {
+                return Some("a curve with odd symmetry pins its ends turned around the centre");
+            }
         }
         None
     }

@@ -26,8 +26,8 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
         module: rand::CHANCE.id,
         inputs: Inputs::Default,
-        settings: &[(param!(rand::CHANCE, "mode"), 1.0)],
-        reason: "In Latch, a huge trigger is a real rising edge, so it makes a choice, and the lane holds that choice until its next edge.",
+        settings: &[(param!(rand::CHANCE, "latch"), 1.0)],
+        reason: "With Latch on, a huge trigger is a real rising edge, so it makes a choice, and the lane holds that choice until its next edge.",
     },
     AllInputException {
         module: rand::RANDOM.id,

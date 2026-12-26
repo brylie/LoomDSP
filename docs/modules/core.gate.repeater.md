@@ -41,7 +41,7 @@ Repeats a gate while it is high, or splits one gate into a quick run, a ratchet.
 
 14 by 6 grid units.
 
-- Select: **Mode** (`mode`)
+- Two-way box: **Mode** (`mode`)
 - Select: **Time mode** (`time_mode`)
 - Knob: **Time** (`time`)
 - Knob: **Note length** (`note`)

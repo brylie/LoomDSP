@@ -34,15 +34,16 @@ Small random changes to each note: whether it plays, how late it starts, its vel
 |---|---|---|---|
 | **Chance** (`chance`) | 0 to 1 (shown as 0% to 100%) | 100% | How likely each note is to play. |
 | **Delay** (`delay`) | 0, or 1 ms to 0.25 s, logarithmic | 0 s | Each note starts up to this much later. |
-| **Velocity** (`velocity`) | 0 to 1 (shown as 0% to 100%) | 0% | Lowers each note's velocity by up to this share. |
+| **Velocity** (`velocity`) | 0 to 1 (shown as 0% to 100%) | 25% | Lowers each note's velocity by up to this share. |
 | **Scale steps** (`scale_steps`) | 0 to 7, whole numbers | 0 | Moves each note by up to this many notes of the scale, up or down. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the sequence of changes. The same seed plays the same way each time. |
 | **Scale** (`scale`) | Patch or Own | Patch | Patch: scale steps follow the patch's scale. Own: this module's own scale, over the patch tuning. |
 
 ## Panel
 
-18 by 3 grid units.
+19 by 9 grid units.
 
+- Note picture face, with handles on **Delay** (`delay`)
 - Knob: **Chance** (`chance`)
 - Knob: **Delay** (`delay`)
 - Knob: **Velocity** (`velocity`)
@@ -58,7 +59,8 @@ Put it after a note source to make a part less exact: some notes drop out, some 
 - **Each note is decided when its gate rises,** and keeps its changes until it ends. A turned knob reaches the next note.
 - **Chance** is how likely each note is to play. A note that does not play leaves every output as it was. Every note draws all four of its random numbers, so lowering Chance does not change the notes that still play.
 - **Delay** starts each note up to this much later, and ends it the same time later, so it keeps its length. If a late note is still sounding when the next one starts, it ends first, with a one-sample gap, so an envelope after it starts again.
-- **Velocity** lowers each note's velocity by up to this share. It never makes a note louder.
+- **For a loose chord with a steady line,** leave Delay at 0 and put [Strum](core.note.strum.md) before this module, with a Time of a few milliseconds and Direction on Random. Strum keeps the first note of each chord on time and never delays a single note. A chord played by hand is already loose, so Strum leaves it as it is.
+- **Velocity** lowers each note's velocity by up to this share. It never makes a note louder. A new Note Variation has it at 25% and changes nothing else.
 - **Scale steps** moves each note up or down by up to this many notes of the scale. **Scale** picks the patch's scale or an own one, as on [Pitch Math](core.pitch.math.md). The Pitch output moves when the input note rises, before a late note's gate.
 - **Reset** starts the random choices again from the seed, so a pattern can repeat each bar. It does not end a note.
 - With Chance at 100% and every other amount at 0, the outputs are the inputs, so the module can wait in a patch until a part needs it.

@@ -54,7 +54,7 @@ Patch(
         widgets: [
             Widget(kind: Knob, at: (1, 0), bind: "note", caption: Some("Note")),
             Widget(kind: Light, at: (5, 0), bind: "fired", caption: Some("Step")),
-            Widget(kind: Select, at: (9, 0), bind: "mode", caption: Some("Move")),
+            Widget(kind: TwoWay, at: (9, 0), bind: "mode", caption: Some("Move")),
             Widget(kind: Knob, at: (0, 3), bind: "lowest", caption: Some("Lowest")),
             Widget(kind: Knob, at: (4, 3), bind: "span", caption: Some("Span")),
             Widget(kind: Knob, at: (8, 3), bind: "walk size", caption: Some("Walk")),

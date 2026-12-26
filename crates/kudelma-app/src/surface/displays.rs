@@ -38,6 +38,17 @@ impl TileDisplay<'_> {
             port,
         })
     }
+
+    /// What a meter reads: its output, or for a meter in the row of an audio
+    /// output module's input, what that module plays. `None` for a meter on
+    /// a display value.
+    pub fn metered(&self) -> Option<kudelma_core::ProbeTarget> {
+        let plays = self.widget.beside.is_some() && self.node.descriptor.input_index(self.widget.bind()).is_some();
+        match self.output() {
+            Some(output) => Some(output.into()),
+            None => plays.then_some(kudelma_core::ProbeTarget::Played(self.module)),
+        }
+    }
 }
 
 /// The displays on the panels of `tiles`: a module's own, and the ones on a

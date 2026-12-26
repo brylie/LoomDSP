@@ -1,7 +1,7 @@
 use super::*;
 use crate::filter::test_support::{CONFIG, RATE, amplitude_at, params_with, process, sine, spoken, with_params};
-use kudelma_core::ScaleTables;
 use kudelma_core::scale::{Scale, ScaleSet, Tuning};
+use kudelma_core::{ResponseContext, ScaleTables};
 
 /// C major's classes in a 12-note tuning.
 const MAJOR: [usize; 7] = [0, 2, 4, 5, 7, 9, 11];
@@ -222,11 +222,91 @@ fn the_spoken_line() {
     let params = params_with(BANK.params, &[]);
     assert_eq!(
         spoken(spoken_line, &params),
-        "Filter Bank, 8 bands, spaced half an octave from 110 Hz. Resonance 30%."
+        "Filter Bank. 8 bands, spaced half an octave from 110 Hz. Resonance 30%."
     );
     let harmonic = params_with(BANK.params, &[(Bank::TUNING, 1.0), (Bank::BANDS, 1.0)]);
     assert_eq!(
         spoken(spoken_line, &harmonic),
-        "Filter Bank, 1 band, on the harmonics of 110 Hz. Resonance 30%."
+        "Filter Bank. 1 band, on the harmonics of 110 Hz. Resonance 30%."
     );
+}
+
+/// Rule 40: the face's curve is the sound, in every tuning: at a band, between
+/// two bands, below the first, and where the top bands are silent.
+#[test]
+fn the_sound_matches_the_face() {
+    let top = HIGHEST_SHARE * RATE;
+    for (tuning, base) in [(SPACED, 220.0), (HARMONIC, 220.0), (HARMONIC, 3_000.0)] {
+        let set = [
+            (Bank::TUNING, tuning as f32),
+            (Bank::FREQUENCY, base),
+            (Bank::RESONANCE, 0.4),
+        ];
+        let params = params_with(BANK.params, &set);
+        let face = face::Settled::new(&params, &RATE.into());
+        assert!(face.hz.iter().all(|&hz| hz < top));
+        if base > 1_000.0 {
+            assert!(face.hz.len() < 8, "the top bands are silent: {:?}", face.hz);
+        }
+        for hz in [base * 0.7, base, face.hz[1], (face.hz[1] * face.hz[2]).sqrt()] {
+            let drawn = f64::from(face.levels(&[hz], RATE)[0]);
+            let heard = gain_db(&set, f64::from(hz));
+            assert!(
+                (drawn - heard).abs() < 0.3,
+                "tuning {tuning}, {hz} Hz: drawn {drawn}, heard {heard}"
+            );
+        }
+    }
+}
+
+/// Rule 40: in Scale the face follows the scale it is given: from 450 Hz it
+/// starts at A in C major, and at G# in C minor.
+#[test]
+fn the_face_follows_the_scale() {
+    let tables = tables();
+    let set = [(Bank::TUNING, SCALE as f32), (Bank::FREQUENCY, 450.0)];
+    let params = params_with(BANK.params, &set);
+    let first = |scale| {
+        let context = ResponseContext {
+            sample_rate: RATE,
+            scale: tables.view(scale),
+        };
+        face::Settled::new(&params, &context).hz[0]
+    };
+    assert!((f64::from(first(0)) - 440.0).abs() < 0.1, "{}", first(0));
+    assert!((f64::from(first(1)) - equal(-1.0)).abs() < 0.1, "{}", first(1));
+}
+
+/// The display value is the frequency in use, with the input's pitch in it.
+#[test]
+fn the_frequency_in_use_is_published() {
+    let mut module = bank(&[(Bank::FREQUENCY, 440.0)]);
+    process(&mut module, &[&[0.0; 64], &[0.1; 64]], 1, 64);
+    let mut values = [0.0];
+    module.displays(&mut values);
+    assert!((values[0] - 880.0).abs() < 0.5, "{}", values[0]);
+}
+
+/// Rule 40: the Spacing handle stands on the highest band the face shows, in
+/// Spaced with two or more in sight, and on the band a drag holds wherever
+/// that went.
+#[test]
+fn the_spacing_handle_stands_on_the_highest_band_in_sight() {
+    let stands = |set: &[(usize, f32)], held| {
+        let stand = face::FACE.stand().expect("the Spacing handle");
+        (stand.at)(&params_with(BANK.params, set), &RATE.into(), held)
+    };
+    let near = |got: Option<(usize, f32)>, band: usize, hz: f32| {
+        let (at, place) = got.expect("a handle");
+        assert_eq!(at, band);
+        assert!((place / hz - 1.0).abs() < 1e-3, "{place} Hz, not {hz}");
+    };
+    near(stands(&[], None), 7, 110.0 * 3.5f32.exp2());
+    // Bands past 20 kHz are out of sight: 2,000 Hz and an octave each.
+    let high = [(Bank::FREQUENCY, 2_000.0), (Bank::SPACING, 1.0)];
+    near(stands(&high, None), 3, 16_000.0);
+    near(stands(&high, Some(5)), 5, 64_000.0);
+    assert_eq!(stands(&[(Bank::BANDS, 1.0)], None), None, "one band has no distance");
+    assert_eq!(stands(&[(Bank::TUNING, HARMONIC as f32)], None), None);
+    assert_eq!(stands(&[(Bank::TUNING, SCALE as f32)], Some(3)), None);
 }

@@ -51,7 +51,7 @@ How the Envelope follower, the Function generator, the Segment envelope, Note va
 
 ### Panel
 
-A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a meter on `out` (an output meter, so it reads the level in dB from the bottom), select lists for Detect and Filter, knobs for Attack, Release, Gain, Threshold, and Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Face: none yet; it takes the Time trace archetype ([module faces](module-faces.md#the-archetypes)), input faint, output bright, the threshold dashed. Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." Reduced motion: the meter keeps its ballistics, as every meter does.
+A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a meter on `out` (an output meter, so it reads the level in dB from the bottom), a two-way box for Detect, a select list for Filter, knobs for Attack, Release, Gain, Threshold, and Cutoff, which hides while Filter is Off ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Face: none yet; it takes the Time trace archetype ([module faces](module-faces.md#the-archetypes)), input faint, output bright, the threshold dashed. Spoken line: "Envelope follower. Peak, attack 10 ms, release 150 ms. Gate open." Reduced motion: the meter keeps its ballistics, as every meter does.
 
 ## Function generator (MT-ENV-03)
 
@@ -71,17 +71,17 @@ A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a 
 | `fall_note` | the note lengths | 1/4 | Notes |
 | `time_mode` | Seconds, Notes | Seconds | always |
 | `curve` | −1 to 1 | 0 | always |
-| `after` | Fall, Hold | Fall | always |
+| `hold` | Off, On | Off | always |
 | `loop` | Off, On | Off | always |
 
 ### Rules
 
 1. **A rising edge on `trigger` starts a rise** from the present level to 1, over the full rise time. It reads through the gate thresholds (ADR-0068). A rise that starts at 1 ends on its first frame. A rise that starts above 1, from an input above 1, moves down to 1 over the rise time, as a jump would click.
 2. **At the top, while `trigger` is still high,** the level holds 1 and `rising` stays high. *Why:* a held key sustains, as on Envelope's AR.
-3. **After the top,** with `after` set to Fall, a fall starts from 1 towards the present value of `in`, over the fall time. With `after` set to Hold, the level stays at 1 until a trigger starts a new rise.
-4. **A retrigger starts a rise from the present level,** during a rise, a fall, or the slew. In Hold, a trigger at the top therefore starts nothing new: the rise ends at once and the level holds. *Why:* a jump down to 0 would click on an amplitude path, and Envelope retriggers the same way (navigator, plan round 1, ruling 6).
+3. **After the top,** with `hold` off, a fall starts from 1 towards the present value of `in`, over the fall time. With `hold` on, the level stays at 1 until a trigger starts a new rise.
+4. **A retrigger starts a rise from the present level,** during a rise, a fall, or the slew. With `hold` on, a trigger at the top therefore starts nothing new: the rise ends at once and the level holds. *Why:* a jump down to 0 would click on an amplitude path, and Envelope retriggers the same way (navigator, plan round 1, ruling 6).
 5. **The fall's target moves with `in`.** Each frame it is `in`'s value then, so a fall towards a moving input still ends on it.
-6. **A fall that reaches its target fires `end`** for one frame. With `loop` on, a new rise starts whenever nothing runs: on the frame a fall ends, and on the first frame after Loop turns on. So the module cycles between `in` and 1 with no trigger: an LFO whose up and down times differ. With `after` set to Hold, a loop rises once and holds.
+6. **A fall that reaches its target fires `end`** for one frame. With `loop` on, a new rise starts whenever nothing runs: on the frame a fall ends, and on the first frame after Loop turns on. So the module cycles between `in` and 1 with no trigger: an LFO whose up and down times differ. With `hold` on, a loop rises once and holds.
 7. **While nothing runs, `out` follows `in`, smoothed by a slew,** linear, rising by 1 per rise time and falling by 1 per fall time (`kudelma_dsp::slew::Slew`). `curve` does not apply. *Why:* a curve needs a start and an end, and a moving input has neither.
 8. **The curve** bends the rise and the fall with Envelope's rule ([envelope, curve](envelope.md#curve)): `k = 2^(3·curve)`, a fast start with a slow tail above 0, the mirror below 0, straight at 0.
 9. **Times.** In Seconds, a stage reads its time on every frame, as Envelope does. In Notes, a stage time is the note length in seconds at the transport's tempo, read every frame, so it follows a tempo change and holds its length while the transport is stopped, as Delay's Notes does ([delay, time](delay-effect.md#time)).
@@ -90,7 +90,7 @@ A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, a 
 
 ### Panel
 
-A shape preview from the parameters, as Envelope's ([panel widgets](panel-widgets.md#read-only-shape-preview)): the rise, a short hold at the top, then the fall, or a flat top in Hold. Select lists for Time, After, and the toggle Loop; knobs for Rise, Fall, and Curve, or Rise note and Fall note in Notes. Face: none yet; it takes the Transfer curve archetype. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." In Notes the times are note lengths, Hold says "holds at the top", Loop adds "loops", and the last word is the stage. Reduced motion: no change needed, the preview is still.
+A shape preview from the parameters, as Envelope's ([panel widgets](panel-widgets.md#read-only-shape-preview)): the rise, a short hold at the top, then the fall, or a flat top with Hold on. A two-way box for Time mode, toggles for Hold and Loop; knobs for Rise, Fall, and Curve, or Rise note and Fall note in Notes. Face: none yet; it takes the Transfer curve archetype. Spoken line: "Function generator. Rise 10 ms, fall 200 ms, falls after the rise. Rising." In Notes the times are note lengths, Hold says "holds at the top", Loop adds "loops", and the last word is the stage. Reduced motion: no change needed, the preview is still.
 
 ## Segment envelope (MT-ENV-02)
 
@@ -128,7 +128,7 @@ A shape preview from the parameters, as Envelope's ([panel widgets](panel-widget
 
 ### Panel
 
-The curve widget bound to `shape`, with `position` as its live position and the axis words "time" and "level", in the colour of the Out output, as Curve's is; a select list for Time; a knob for Length, or for Length note in Notes. Spoken line: "Segment envelope. Length 1.0 s. Running." In Notes the length is a note name. The last word is the stage: At rest, Running, Holding, Looping, or Releasing. The curve's own text names its points ([panel widgets, Curve](panel-widgets.md#curve)). *Why not the points here:* the spoken line reads parameters and display values only, and the curve already speaks for itself. Reduced motion: the position line follows the curve widget's rule. Face: none yet.
+The curve widget bound to `shape`, with both its ends [pinned](panel-widgets.md#pinned-ends) at 0 until a player unpins them, with `position` as its live position and the axis words "time" and "level", in the colour of the Out output, as Curve's is; a select list for Time; a knob for Length, or for Length note in Notes. Spoken line: "Segment envelope. Length 1.0 s. Running." In Notes the length is a note name. The last word is the stage: At rest, Running, Holding, Looping, or Releasing. The curve's own text names its points ([panel widgets, Curve](panel-widgets.md#curve)). *Why not the points here:* the spoken line reads parameters and display values only, and the curve already speaks for itself. Reduced motion: the position line follows the curve widget's rule. Face: none yet.
 
 It does not take the Envelope role. *Why:* the role requires `attack` and `release`, which a drawn curve does not have.
 
@@ -167,13 +167,13 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Delay and fade | `core.mod.envelope` | mode AR, delay 0.3 s, attack 0.5 s, release 0.05 s | Patch input `gate` into `gate`; out to Fade `level` |
+| Delay and fade | `core.mod.envelope` | mode AR, delay 0.3 s, attack 0.5 s, release 0.05 s | Sub-patch Input `gate` into `gate`; out to Fade `level` |
 | LFO | `core.mod.lfo` | rate 5.5 Hz, sine | out to Fade `in` |
 | Fade | `core.level.amplifier` | gain 1 | out to Depth `in` |
-| Depth | `core.level.amplifier` | gain 1 | Patch input `depth` into `level` (normal 1: full depth unpatched); out to Width `a` |
+| Depth | `core.level.amplifier` | gain 1 | Sub-patch Input `depth` into `level` (normal 1: full depth unpatched); out to Width `a` |
 | Span | `core.pitch.constant` | 1 semitone (1/120 in pitch units) | out to Amount `in` |
 | Amount | `core.level.depth-offset` | factor 0.25 | out to Width `b` |
-| Width | `core.math.multiply` | | out to Patch output `out` |
+| Width | `core.math.multiply` | | out to Sub-patch Output `out` |
 
 - **Surface, in order:** `rate` (range 2 to 10 Hz), `amount` (range 0 to 1, a share of one semitone each way), `delay` (0 to 2 s), `fade in` (0.001 to 3 s).
 - **Defaults and why:** a sung or bowed vibrato moves at about 5 to 7 cycles a second, so the rate is 5.5 Hz, and its width ranges from about a tenth of a semitone on a string instrument to about a semitone in opera singing, so the default swings a quarter of a semitone each way (J. Sundberg, *The Science of the Singing Voice*, 1987, ch. 8; E. Prame, "Measurements of the vibrato rate of ten singers", JASA 96(4), 1994). A player adds vibrato to a note that is already sounding, so it waits 0.3 s and fades in over 0.5 s. A short release lets the wobble stop with the note.

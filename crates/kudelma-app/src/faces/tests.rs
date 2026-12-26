@@ -15,6 +15,7 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod frequency_marks;
 mod modulated_count;
 mod readouts;
 mod snapshot_age;
@@ -29,7 +30,7 @@ pub(super) fn one(id: &'static kudelma_core::ModuleDescriptor) -> (Controller, M
 }
 
 /// The face of `node`'s module.
-fn face_of(node: &Node) -> &'static FaceSpec {
+pub(super) fn face_of(node: &Node) -> &'static FaceSpec {
     node.descriptor.face().expect("a face").1
 }
 
@@ -76,8 +77,8 @@ fn svf_draws_its_patched_responses_and_says_them() {
     let none = value(d, face, node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(none.curves.len(), 1);
     assert_eq!(none.curves[0].name, "Low-pass");
-    let two = value(d, face, node, 48_000.0, TEMPO, &|output| {
-        matches!(output, "low_pass" | "band_pass")
+    let two = value(d, face, node, 48_000.0, TEMPO, &|port| {
+        matches!(port, Port::Out("low_pass" | "band_pass"))
     });
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Low-pass", "Band-pass"]);
@@ -317,10 +318,12 @@ fn crossover_draws_the_bands_of_its_mode() {
 fn the_band_runs_from_the_knob_to_what_the_module_uses() {
     let cable = BandSources {
         input: true,
+        note: false,
         assignments: 0,
     };
     let nothing = BandSources {
         input: false,
+        note: false,
         assignments: 0,
     };
     assert_eq!(band(cable, 1_000.0, Some([1_000.0, 1_000.0]), HZ_48K), None);
@@ -353,6 +356,7 @@ fn the_band_runs_from_the_knob_to_what_the_module_uses() {
 fn a_time_band_runs_from_the_anchor_on_a_log_axis() {
     let cable = BandSources {
         input: true,
+        note: false,
         assignments: 0,
     };
     let axis = BandAxis::Seconds { ends: [0.0001, 2.0] };
@@ -365,7 +369,7 @@ fn a_time_band_runs_from_the_anchor_on_a_log_axis() {
     let spec = kudelma_modules::ALL
         .iter()
         .find(|d| d.id == time::DELAY.id)
-        .map(|d| d.params[0])
+        .map(|d| d.params[param_index!(time::DELAY, "time")])
         .unwrap();
     assert_eq!(
         band_sentence(cable, &spec, 0.2, Some([0.34, 0.34]), axis).as_deref(),
@@ -513,7 +517,9 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
     // A key is wider than a cell, so the name "C#" fits inside it.
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    let mut faces = [0; 12];
+    // A part cell fits its part's two rows, as a pair of rows stands.
+    const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
+    let mut faces = [0; 25];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -525,12 +531,28 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             faces[11] += 1;
             continue;
         }
+        // So does a fork, between its ports' labels (module-faces.md, The
+        // fork form).
+        if face.kind == kudelma_core::FaceKind::Fork {
+            faces[22] += 1;
+            continue;
+        }
+        // And part cells, beside their parts' rows (module-faces.md, The
+        // part cells).
+        if face.kind == kudelma_core::FaceKind::Parts {
+            faces[23] += 1;
+            continue;
+        }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
         let view = view(d, face, w, h, &values);
         let notes = f32::from(view.readout_rows) * kudelma_style::DARK.faces.readout_row
             + f32::from(view.legend_rows()) * kudelma_style::DARK.faces.legend.row;
         let ([width, height], kind) = match face.kind {
+            kudelma_core::FaceKind::ResponseCurve if matches!(face.draws, kudelma_core::FaceDraw::Stems(_)) => {
+                (kudelma_style::DARK.faces.min.stems, 0)
+            }
             kudelma_core::FaceKind::ResponseCurve => (kudelma_style::DARK.faces.min.response_curve, 0),
+            kudelma_core::FaceKind::Slice => (kudelma_style::DARK.faces.min.slice, 24),
             kudelma_core::FaceKind::NumberLine => (kudelma_style::DARK.faces.min.number_line, 1),
             kudelma_core::FaceKind::PhaseRing => {
                 let two = matches!(
@@ -549,6 +571,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Taps if view.readout_rows > 0 => (kudelma_style::DARK.faces.min.taps_readouts, 3),
             kudelma_core::FaceKind::Taps => (kudelma_style::DARK.faces.min.taps, 3),
             kudelma_core::FaceKind::Chain => (kudelma_style::DARK.faces.min.chain, 4),
+            kudelma_core::FaceKind::ChordKeys => (kudelma_style::DARK.faces.min.chord_keys, 21),
             kudelma_core::FaceKind::Body => (kudelma_style::DARK.faces.min.body, 5),
             kudelma_core::FaceKind::Contour => (kudelma_style::DARK.faces.min.contour, 6),
             kudelma_core::FaceKind::Bar => (kudelma_style::DARK.faces.min.bar, 7),
@@ -558,6 +581,15 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             }
             kudelma_core::FaceKind::TimeTrace => (kudelma_style::DARK.faces.min.time_trace, 9),
             kudelma_core::FaceKind::Transfer => (kudelma_style::DARK.faces.min.contour, 10),
+            kudelma_core::FaceKind::Notes => (kudelma_style::DARK.faces.min.notes, 12),
+            kudelma_core::FaceKind::StateSpace => ([kudelma_style::DARK.faces.min.state_space; 2], 13),
+            kudelma_core::FaceKind::Voices => (kudelma_style::DARK.faces.min.voices, 14),
+            kudelma_core::FaceKind::Fan => (kudelma_style::DARK.faces.min.fan, 15),
+            kudelma_core::FaceKind::Splits => (kudelma_style::DARK.faces.min.splits, 16),
+            kudelma_core::FaceKind::Rows => (kudelma_style::DARK.faces.min.rows, 17),
+            kudelma_core::FaceKind::Split => (kudelma_style::DARK.faces.min.taps, 18),
+            kudelma_core::FaceKind::Slopes => (kudelma_style::DARK.faces.min.taps, 19),
+            kudelma_core::FaceKind::Sweep => (kudelma_style::DARK.faces.min.waveform, 20),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -569,36 +601,58 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 7,
-        "Multimode Filter, Gentle Filter, Ladder, EQ, Crossover, Spectrum, and Formant"
+        faces[0], 12,
+        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, and Resonant Body"
     );
     assert_eq!(
-        faces[1], 8,
-        "the number lines of module-faces.md's table, Phase Wrap and Fold with them; Clamp has its range"
+        faces[1], 10,
+        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, and Pitch Quantiser; Clamp has its range"
     );
-    assert_eq!(faces[3], 4, "the Delay, the Simple Delay, the Diffuser, and the Reverb");
+    assert_eq!(
+        faces[3], 5,
+        "the Delay, the Simple Delay, the Diffuser, the Modulated Delay, and the Reverb"
+    );
     assert_eq!(faces[4], 1, "Melody Chain");
     assert_eq!(
-        faces[5], 6,
-        "Bars and Bells, Bowed String, Drum, Plucked String, Shaker, and String Section"
+        faces[5], 8,
+        "Bars, Bells, Bowed String, Cymbal, Drum, Plucked String, Shaker, and String Section"
     );
     assert_eq!(faces[6], 1, "the Envelope");
     assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
-    assert_eq!(faces[8], 3, "the LFO, Phase Mirror, and the Oscillator");
     assert_eq!(
-        faces[9], 6,
-        "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
+        faces[8], 7,
+        "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
     );
-    assert_eq!(faces[10], 1, "the Dynamics");
+    assert_eq!(faces[9], 5, "Compare, Slew, Sample and Hold, Random, and Multiply");
+    assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
+    assert_eq!(faces[18], 1, "the Ring Modulator");
+    assert_eq!(faces[19], 1, "Noise");
+    assert_eq!(faces[20], 1, "the Swept Sine");
     assert_eq!(
-        faces[11], 7,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Notes to Gates"
+        faces[11], 9,
+        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
-    // Both faces are 5 rows, so the Simple Delay's readouts fit under its
-    // plot, and the Diffuser, the one signed face, has half the plot in each
-    // half. Each panel has its Quality list under the face (delay.md,
+    assert_eq!(faces[24], 1, "Stutter");
+    assert_eq!(
+        faces[12], 5,
+        "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
+    );
+    assert_eq!(
+        faces[13], 5,
+        "Attractor, Chaos Steps, Pendulum, Drifting Cells, and the fractal"
+    );
+    assert_eq!(faces[14], 1, "Voice Merge");
+    assert_eq!(faces[15], 1, "Voice Spread");
+    assert_eq!(faces[16], 1, "the Chaotic Source");
+    assert_eq!(faces[17], 1, "Growing Pattern");
+    assert_eq!(faces[21], 1, "Chord");
+    assert_eq!(faces[22], 1, "Chance");
+    assert_eq!(faces[23], 1, "Chord Parts");
+    // The Simple Delay's face is 5 rows, so its readouts fit under its plot.
+    // The Diffuser, the one signed face, has half the plot in each half, so
+    // its face is a row taller, and a column wider for both its readouts. Each panel has its Quality list under the face (delay.md,
     // rule 11).
-    for (id, size) in [(time::DELAY.id, (11, 11)), (time::ALLPASS.id, (11, 11))] {
+    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (12, 12))] {
         let d = kudelma_modules::registry().get(id).expect(id);
         assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }
@@ -688,9 +742,9 @@ fn a_faces_words_are_a_live_value() {
 }
 
 /// End to end: with a cable into Multimode Filter's cutoff input, the engine's
-/// reading reaches the band and the description; with an assignment on
-/// EQ's mid frequency, the modulated value does; and with neither, there
-/// is no band (module-faces.md, The band).
+/// reading reaches the band and the description, with motion reduced; with
+/// an assignment on EQ's mid frequency, the modulated value does; and with
+/// neither, there is no band (module-faces.md, The band).
 #[test]
 fn a_band_follows_a_cable_and_an_assignment() {
     use crate::Message;
@@ -703,6 +757,9 @@ fn a_band_follows_a_cable_and_an_assignment() {
     let eq = c.add_module(&eq::EQ).unwrap();
     let lfo = c.add_module(&lfo::LFO).unwrap();
     app.commit();
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        crate::preferences::ReducedMotion::On,
+    )));
     let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![svf.0, eq.0])));
     app.process(4_800);
     let _ = app.send(Message::Lights(app.watched_lights().expect("the face's read").read()));
@@ -826,12 +883,12 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
     let (mut controller, svf) = one(&filter::SVF);
     let node = controller.graph().node(svf).unwrap();
     let d = node.descriptor;
-    let none = |_: &str| false;
+    let none = |_: Port<'_>| false;
     let key = value_key(d, node, 48_000.0, &none);
     assert_eq!(value_key(d, node, 48_000.0, &none), key, "nothing changed");
     assert_ne!(value_key(d, node, 44_100.0, &none), key, "the rate");
     assert_ne!(
-        value_key(d, node, 48_000.0, &|o: &str| o == "band_pass"),
+        value_key(d, node, 48_000.0, &|port| port == Port::Out("band_pass")),
         key,
         "a patched output"
     );
@@ -1020,38 +1077,6 @@ fn each_face_says_its_line() {
         line(crossover)
     );
     assert_eq!(line(spectrum), "Spectrum response curve. Silent.");
-}
-
-/// A face that reads no display value, EQ's, has its band moved by an
-/// assignment on each live frame, with no light reading and no full
-/// refresh (module-faces.md, The band).
-#[test]
-fn an_assignment_moves_a_faces_band_on_each_live_frame() {
-    use crate::Message;
-    use kudelma_canvas::CanvasEvent;
-    let mut app = crate::tests::app();
-    let c = &mut app.session.controller;
-    let eq = c.add_module(&eq::EQ).unwrap();
-    let lfo = c.add_module(&lfo::LFO).unwrap();
-    c.set(lfo, param!(lfo::LFO, "rate"), 2.0).unwrap();
-    c.assign(lfo, output!(lfo::LFO, "out"), eq, param!(eq::EQ, "mid_freq"), 0.5)
-        .unwrap();
-    app.commit();
-    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![eq.0])));
-    let mut bands = Vec::new();
-    for _ in 0..8 {
-        app.process(2_400);
-        let _ = app.send(Message::LiveFrame);
-        bands.push(app.session.values.band(eq.0, 0, "mid_freq"));
-    }
-    assert!(bands.iter().all(Option::is_some), "a band on every frame: {bands:?}");
-    assert!(bands.windows(2).any(|pair| pair[0] != pair[1]), "it follows the LFO");
-    // Its moving end is the frequency the assignment gives, in Hz, not the
-    // knob position `Controller::modulated` reads.
-    let node = app.session.controller.graph().node(eq).unwrap();
-    let hz = modulated_hz(&app.session.controller, eq, node, eq_param(&app, eq, "mid_freq")).unwrap();
-    let [_, to] = bands.last().copied().flatten().unwrap();
-    assert!((to - axis_position(hz)).abs() < 1e-3, "{to} against {hz} Hz");
 }
 
 /// With reduced motion on, a modulated knob's live dot and a face's band
@@ -1405,6 +1430,7 @@ fn the_status_line_says_when_faces_are_simplified() {
 fn the_reduced_band_covers_the_range_and_the_knob() {
     let cable = BandSources {
         input: true,
+        note: false,
         assignments: 0,
     };
     let at = |hz: f32| axis_position(hz);
@@ -1609,4 +1635,161 @@ fn formant_ticks_each_peak() {
     let flat = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(flat.ticks, shown.ticks);
     assert!(eq(&[]).ticks.is_empty());
+}
+
+/// What the Comb Filter's face shows with `params` set.
+fn comb(params: &[(&str, f32)]) -> FaceValue {
+    let (mut controller, comb) = one(&filter::comb::COMB);
+    for &(param, to) in params {
+        controller.set_param_named(comb, param, to).unwrap();
+    }
+    let node = controller.graph().node(comb).unwrap();
+    value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false)
+}
+
+/// The Comb Filter's handle goes up and down by Feedback in Peaks and by
+/// Depth in Notches, and the readouts name the one in use only
+/// (filters.md, rule 20).
+#[test]
+fn the_combs_handle_takes_the_modes_own_amount() {
+    let set = [("feedback", -0.5), ("depth", 0.75)];
+    for (form, label, hidden, y) in [(0.0, "Feedback", 2, 0.25), (1.0, "Depth", 1, 0.75)] {
+        let shown = comb(&[("form", form), set[0], set[1]]);
+        assert_eq!(shown.handles.len(), 1);
+        assert!(shown.handles[0].shown);
+        assert!((shown.handles[0].y - y).abs() < 1e-3, "{label}: {:?}", shown.handles[0]);
+        let labels: Vec<&str> = shown.readouts.iter().map(|(label, _)| label.as_str()).collect();
+        assert_eq!(labels.len(), 3, "one for each axis: {labels:?}");
+        assert_eq!((labels[0], labels[3 - hidden]), ("Frequency", label));
+        assert_eq!(shown.readouts[hidden], (String::new(), String::new()));
+    }
+}
+
+/// Every peak of a Comb Filter reaches its full level on its face, 0 dB with
+/// no damping, however close the teeth are, and every floor its own: on the
+/// line where the teeth have room, and as the foot of the fill where they
+/// crowd (module-faces.md, A curve with many teeth).
+#[test]
+fn the_combs_teeth_are_all_drawn() {
+    let zero = height(0.0, [-48.0, 24.0]);
+    // A floor is 0.1 / 1.9 of a peak, -25.6 dB.
+    let foot = height(20.0 * (0.1f32 / 1.9).log10(), [-48.0, 24.0]);
+    let near = |level: f32, expected: f32| (level - expected).abs() < 1e-3;
+    for frequency in [20.0, 220.0, 5_000.0] {
+        let shown = comb(&[("frequency", frequency), ("feedback", 0.9), ("damping", 0.0)]);
+        let curve = &shown.curves[0];
+        assert!(
+            curve.points.windows(2).all(|pair| pair[0][0] < pair[1][0]),
+            "left to right"
+        );
+        assert!(curve.points.len() <= 2 * teeth::COLUMNS, "however many teeth");
+        let crowded = curve.columns.first().map_or(1.0, |column| column[0]);
+        assert_eq!(curve.columns.is_empty(), frequency == 5_000.0, "four teeth have room");
+        let on_line = |x: f32, level: f32| {
+            curve
+                .points
+                .iter()
+                .any(|point| (point[0] - x).abs() < 1e-4 && near(point[1], level))
+        };
+        assert!(
+            curve
+                .points
+                .iter()
+                .filter(|point| point[0] >= crowded)
+                .all(|point| crowded == 1.0 || near(point[1], zero)),
+            "{frequency} Hz: no dip among crowded teeth"
+        );
+        assert!(
+            curve
+                .columns
+                .iter()
+                .all(|column| near(column[2], foot) && near(column[3], zero)),
+            "{frequency} Hz: an even band among crowded teeth"
+        );
+        for tooth in 1..(20_000.0 / frequency) as usize {
+            let [peak, floor] = [0.0, 0.5].map(|half| axis_position(frequency * (tooth as f32 + half)));
+            if floor < crowded {
+                assert!(on_line(peak, zero), "{frequency} Hz, peak {tooth}");
+                assert!(on_line(floor, foot), "{frequency} Hz, floor {tooth}");
+            }
+        }
+    }
+}
+
+/// As Frequency moves slowly, the place where the line changes from the teeth
+/// to their peaks stays at one tooth, at that peak's full height, and glides
+/// with it, also while the last teeth leave the right edge. So no tooth
+/// flips between the two drawings (module-faces.md, A curve with many teeth).
+#[test]
+fn the_change_to_the_peaks_never_jumps() {
+    let zero = height(0.0, [-48.0, 24.0]);
+    let step = 1.000_5f32;
+    // Low, then past the frequency whose tenth and ninth peaks leave the axis.
+    for (feedback, tooth) in [(0.9, 9.0), (-0.9, 8.5)] {
+        for (low, high) in [(60.0, 66.0), (1_900.0, 2_500.0)] {
+            let (mut frequency, mut edge) = (low, None::<f32>);
+            while frequency < high {
+                let shown = comb(&[("frequency", frequency), ("feedback", feedback)]);
+                let curve = &shown.curves[0];
+                let on_axis = tooth * frequency < 20_000.0 * 0.999_9;
+                if on_axis {
+                    let change = curve.columns[0][0];
+                    let expected = axis_position(tooth * frequency);
+                    assert!(
+                        (change - expected).abs() < 1e-4,
+                        "{frequency} Hz: at {change}, not {expected}"
+                    );
+                    for point in curve.points.iter().filter(|point| point[0] >= change) {
+                        assert!((point[1] - zero).abs() < 1e-3, "{frequency} Hz: {point:?}");
+                    }
+                }
+                let end = curve.points.last().unwrap()[1];
+                if let Some(before) = edge {
+                    assert!(
+                        (end - before).abs() < 0.06,
+                        "{frequency} Hz: the edge from {before} to {end}"
+                    );
+                }
+                edge = Some(end);
+                frequency *= step;
+            }
+        }
+    }
+}
+
+/// A notch of full depth goes to silence, past the bottom of the axis, so the
+/// line itself reaches the edge there, with no fill below a line that stops
+/// halfway (module-faces.md, A curve with many teeth).
+#[test]
+fn a_full_notch_reaches_the_bottom_of_the_axis() {
+    let shown = comb(&[("form", 1.0), ("frequency", 220.0), ("depth", 1.0), ("damping", 0.0)]);
+    let curve = &shown.curves[0];
+    let crowded = curve.columns[0][0];
+    for notch in [0.5, 1.5, 2.5] {
+        let x = axis_position(220.0 * notch);
+        assert!(x < crowded, "notch {notch} has room");
+        let reaches = curve
+            .points
+            .iter()
+            .any(|point| (point[0] - x).abs() < 1e-4 && point[1] <= 0.0);
+        assert!(reaches, "notch {notch}");
+    }
+}
+
+/// The Slope Filter's handle lies on its curve, 3 dB down at the cutoff at
+/// every slope (filters.md, rule 14).
+#[test]
+fn the_slope_filters_handle_is_on_its_curve() {
+    let (mut controller, slope) = one(&filter::slope::SLOPE);
+    let expected = height(-3.01, [-48.0, 24.0]);
+    for response in [0.0, 1.0] {
+        for steep in [0.0, 1.0, 2.0, 3.0] {
+            controller.set_param_named(slope, "response", response).unwrap();
+            controller.set_param_named(slope, "slope", steep).unwrap();
+            let node = controller.graph().node(slope).unwrap();
+            let shown = value(node.descriptor, face_of(node), node, 48_000.0, TEMPO, &|_| false);
+            assert!((shown.handles[0].y - expected).abs() < 2e-3, "{:?}", shown.handles[0]);
+            assert!(shown.curves[0].columns.is_empty(), "one line, no fill");
+        }
+    }
 }

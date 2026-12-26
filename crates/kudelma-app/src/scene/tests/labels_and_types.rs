@@ -2,7 +2,7 @@
 
 use super::*;
 use kudelma_core::{param, param_index};
-use kudelma_modules::{distort, dynamics, env, eq, io, lfo, logic, osc, structure, test_modules, time};
+use kudelma_modules::{distort, dynamics, env, eq, filter, io, lfo, logic, osc, structure, test_modules, time};
 
 /// A tile's header names its family's icon, not a colour, and its hover
 /// text names the family first and the type ID as the name (ADR-0029,
@@ -154,7 +154,13 @@ fn tiles_show_labels_not_names() {
     assert_eq!(knob.label, "Division");
     assert_eq!(knob.hover.description, "How many clocks make one firing.");
     assert_eq!(knob.hover.name, None, "`division` reads the same as \"Division\"");
-    let reset = port_view(&divide.inputs[1], divide, &[], kudelma_core::Width::MONO);
+    let reset = port_view(
+        divide.inputs[1].label,
+        &divide.inputs[1],
+        divide,
+        &[],
+        kudelma_core::Width::MONO,
+    );
     assert_eq!(reset.label, "Reset");
     assert_eq!(reset.hover.name, None, "`reset` reads the same as \"Reset\"");
     assert!(reset.hover.description.contains("Usually 0 to 1."));
@@ -491,37 +497,34 @@ fn a_short_captions_hover_text_starts_with_the_full_name() {
     assert!(titles.iter().all(|t| t.chars().count() > 1), "{titles:?}");
 }
 
-/// An Oscillator's header has the icon of the Shape that is set, a new one
-/// at once, and its hover text and family word stay. Every other header
-/// keeps its family icon (ADR-0110).
+/// The header of an Oscillator, an LFO, and a Slope Filter has the icon of
+/// the choice that is set, a new one at once, and its hover text and family
+/// word stay. Every other header keeps its family icon (ADR-0110).
 #[test]
 fn the_header_shows_the_set_shape() {
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
     let controller = &mut parts.controller;
-    let oscillator = controller.add_module(&osc::OSCILLATOR).unwrap();
-    let other = controller.add_module(&lfo::LFO).unwrap();
-    let shapes = osc::OSCILLATOR.params[param_index!(osc::OSCILLATOR, "shape")]
-        .options
-        .choices;
+    let other = controller.add_module(&env::ENVELOPE).unwrap();
     let mut key = None;
-    for (value, shape) in shapes.iter().enumerate() {
-        controller
-            .set(oscillator, param!(osc::OSCILLATOR, "shape"), value as f32)
-            .unwrap();
-        let scene = build_flat(controller, &BTreeMap::new(), &BTreeMap::new());
-        let tile = scene.module(oscillator.0).unwrap();
-        let icon = kudelma_style::choice_icon(osc::OSCILLATOR.id, shape);
-        assert!(icon.is_some(), "{shape}");
-        assert_eq!(tile.choice_icon, icon, "{shape}");
-        assert_eq!(tile.icon, Some(kudelma_core::Family::Sources.icon()));
-        assert!(
-            tile.hover
-                .description
-                .starts_with(kudelma_core::Family::Sources.label())
-        );
-        assert_eq!(scene.module(other.0).unwrap().choice_icon, None);
-        let now = Some(mode_key(controller));
-        assert_ne!(now, key, "the app builds the tiles again for {shape}");
-        key = now;
+    for (d, picks) in [
+        (&osc::OSCILLATOR, param!(osc::OSCILLATOR, "shape")),
+        (&lfo::LFO, param!(lfo::LFO, "shape")),
+        (&filter::slope::SLOPE, param!(filter::slope::SLOPE, "response")),
+    ] {
+        let module = controller.add_module(d).unwrap();
+        for (value, choice) in d.params[picks.index()].options.choices.iter().enumerate() {
+            controller.set(module, picks, value as f32).unwrap();
+            let scene = build_flat(controller, &BTreeMap::new(), &BTreeMap::new());
+            let tile = scene.module(module.0).unwrap();
+            let icon = kudelma_style::choice_icon(d.id, choice);
+            assert!(icon.is_some(), "{d} {choice}");
+            assert_eq!(tile.choice_icon, icon, "{d} {choice}");
+            assert_eq!(tile.icon, Some(d.family.icon()));
+            assert!(tile.hover.description.starts_with(d.family.label()));
+            assert_eq!(scene.module(other.0).unwrap().choice_icon, None);
+            let now = Some(mode_key(controller));
+            assert_ne!(now, key, "the app builds the tiles again for {d} {choice}");
+            key = now;
+        }
     }
 }

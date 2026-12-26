@@ -20,15 +20,19 @@ use kudelma_canvas::{
 use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output};
 use kudelma_modules::lfo::LFO;
 use kudelma_modules::transport;
-use kudelma_patch::{NoLibrary, Patch, PatchModulation, PatchModule};
+use kudelma_patch::{NoLibrary, Patch, PatchCable, PatchModulation, PatchModule};
 use kudelma_style::measure::Vision;
 use kudelma_ui_core::{Event, Point, PointerButton, PointerEvent, Rect, Size, TextMeasure, Vector};
+use patches::{handle_point, modulated, with_case};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod cases;
 mod draw;
+mod extras;
+mod patches;
+mod smooth;
 
 /// How far the dragged cell moves its handle from where it pressed, in
 /// logical pixels: right and up, so a handle with two axes moves on both,
@@ -44,8 +48,6 @@ const RUN: usize = 52_800;
 /// With no run at all, nothing is measured, so a ring has no hand and a face
 /// says no reading, which the running app never shows.
 const STILL: usize = 12_000;
-/// How deep each assignment of the Modulated cell goes.
-const DEPTH: f32 = 0.25;
 /// How far below the Reduced step's edge the Header and jacks cell is.
 const HEADER_SHARE: f32 = 0.75;
 /// How many even steps each parameter's text is tried at.
@@ -134,11 +136,15 @@ struct Pose {
     curve: Option<kudelma_canvas::CurvePart>,
     /// The widget the pointer rests on, with its hover text.
     hover: Option<usize>,
+    /// The pointer rests on a curve's line, not in its empty space.
+    on_line: bool,
     /// The focused select list's list is open, as after Enter.
     open: bool,
     /// The face handle the pointer rests on, by widget and handle, with
     /// its hover text.
     hover_handle: Option<(usize, usize)>,
+    /// The face the pointer is in, on none of its handles.
+    in_face: Option<usize>,
 }
 
 /// One picture on the sheet.
@@ -252,6 +258,7 @@ impl Sheet {
         sheet.add_driven(frames)?;
         sheet.add_attributes(plain, frames)?;
         sheet.add_markers(frames)?;
+        sheet.add_smooth(frames)?;
         Ok(sheet)
     }
 
@@ -325,6 +332,13 @@ impl Sheet {
                     hover: Some(widget),
                     ..Pose::default()
                 }));
+            // On the line itself the text says the bend.
+            self.cells
+                .push(Cell::new(format!("{label} line hover text"), plain).posed(Pose {
+                    hover: Some(widget),
+                    on_line: true,
+                    ..Pose::default()
+                }));
         }
         // Where every control is a mode or a button, the first one, as it comes.
         let widest = self.widest_control(|_| true).map(|(widget, wide)| {
@@ -365,7 +379,12 @@ impl Sheet {
                     ..focused
                 }));
             }
-            // With the pointer on it, so its glow shows.
+            // With the pointer in the picture and on no handle, all of them
+            // show, and then with it on each.
+            self.cells.push(Cell::new("Pointer in the picture", plain).posed(Pose {
+                in_face: Some(widget),
+                ..Pose::default()
+            }));
             for (handle, [_, label, _]) in &labels {
                 self.cells.push(Cell::new(label.clone(), plain).posed(Pose {
                     hover_handle: Some((widget, *handle)),
@@ -411,6 +430,12 @@ impl Sheet {
                 curve: Some(kudelma_canvas::CurvePart::Point(1)),
                 ..focused
             }));
+            // Its first section, whose bend handle shows.
+            self.cells.push(Cell::new("Curve section focused", plain).posed(Pose {
+                widget: Some(curve),
+                curve: Some(kudelma_canvas::CurvePart::Segment(0)),
+                ..focused
+            }));
         }
         if let Some((port, name)) = self.first_port() {
             self.cells
@@ -419,9 +444,35 @@ impl Sheet {
                     ..focused
                 }));
         }
+        self.add_fork_ports(plain, focused);
         self.cells
             .push(Cell::new("Selected and focused", plain).posed(Pose { tile: true, ..focused }));
         Ok(())
+    }
+
+    /// On a fork every port row ends at the path, so each input's focus box
+    /// is drawn, not just the first: a cell for each input after the first,
+    /// focused as `focused` is (module-faces.md, The fork form).
+    fn add_fork_ports(&mut self, plain: usize, focused: Pose) {
+        if !self
+            .module
+            .face()
+            .is_some_and(|(_, face)| face.kind == kudelma_core::FaceKind::Fork)
+        {
+            return;
+        }
+        for (index, spec) in self.module.inputs.iter().enumerate().skip(1) {
+            let port = PortRef {
+                module: MODULE,
+                output: false,
+                index,
+            };
+            self.cells
+                .push(Cell::new(format!("{} port focused", spec.label), plain).posed(Pose {
+                    port: Some(port),
+                    ..focused
+                }));
+        }
     }
 
     /// The cells with other values, and the Modulated cell.
@@ -493,9 +544,9 @@ impl Sheet {
                 ..driven.clone()
             });
         }
-        // A display shown only for some choices, such as Attractor's scope
-        // for Hénon, is seen at work too: one driven cell for each choice
-        // that shows a display the default hides.
+        // A display shown only for some choices, and a state space of
+        // another system, such as Attractor's Hénon, are seen at work too:
+        // one driven cell for each choice the default does not draw.
         for (param, value) in shown_choices(self.module) {
             let spec = &self.module.params[param];
             let mut patch = module_view::driven(self.module);
@@ -638,17 +689,23 @@ impl Sheet {
     /// values, in handle order.
     fn face_handles(&self) -> Option<(usize, Vec<usize>)> {
         let values = self.module.default_params();
-        self.module.panel.widgets.iter().enumerate().find_map(|(widget, spec)| {
-            let handles = spec.face_spec()?.handles;
-            let shown: Vec<usize> = (0..handles.len())
-                .filter(|&h| {
-                    self.module
-                        .param_index(handles[h].along)
-                        .is_some_and(|i| self.module.is_shown(i, &values))
-                })
-                .collect();
-            (!shown.is_empty()).then_some((widget, shown))
-        })
+        (0..self.module.panel.widgets.len())
+            .map(|widget| (widget, self.shown_handles(widget, &values)))
+            .find(|(_, shown)| !shown.is_empty())
+    }
+
+    /// The handles the face `widget` shows at `values`, in handle order;
+    /// none for a widget that is no face.
+    fn shown_handles(&self, widget: usize, values: &[f32]) -> Vec<usize> {
+        let face = self.module.panel.widgets[widget].face_spec();
+        let handles = face.map_or(&[][..], |face| face.handles);
+        (0..handles.len())
+            .filter(|&h| {
+                self.module
+                    .param_index(handles[h].along)
+                    .is_some_and(|i| self.module.is_shown(i, values))
+            })
+            .collect()
     }
 
     /// A handle's name: the label of the parameter it moves along.
@@ -664,7 +721,7 @@ impl Sheet {
     fn handle_of(&self, name: &str) -> Option<(usize, usize)> {
         self.module.panel.widgets.iter().enumerate().find_map(|(widget, spec)| {
             let handles = spec.face_spec()?.handles;
-            let handle = handles.iter().position(|h| h.along == name || h.across == Some(name))?;
+            let handle = handles.iter().position(|h| h.params().any(|param| param == name))?;
             Some((widget, handle))
         })
     }
@@ -819,10 +876,14 @@ impl Sheet {
             handle: pose.handle,
             cell: pose.cell,
             curve: pose.curve,
-            pointer: pose.hover.and_then(|widget| hover_point(app, widget)).or_else(|| {
-                pose.hover_handle
-                    .and_then(|(widget, handle)| handle_point(app, widget, handle))
-            }),
+            pointer: pose
+                .hover
+                .and_then(|widget| hover_point(app, widget, pose.on_line))
+                .or_else(|| {
+                    pose.hover_handle
+                        .and_then(|(widget, handle)| handle_point(app, widget, handle))
+                })
+                .or_else(|| pose.in_face.and_then(|widget| patches::clear_point(app, widget))),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
             size: bounds.size(),
@@ -847,7 +908,7 @@ impl Sheet {
             bounds,
             now,
         };
-        let (input, events) = {
+        let (mut input, events) = {
             let model = app.canvas_model().overview(None).still(still);
             let mut input = CanvasInput::still(&model, still, now);
             let mut events = Vec::new();
@@ -863,6 +924,14 @@ impl Sheet {
         for event in events {
             app.canvas_event(event);
         }
+        // A moving face takes its new picture on the canvas's next tick, so
+        // the cell waits for it, as the app does.
+        let model = app.canvas_model().overview(None).still(still);
+        let ticked = Moment {
+            now: now + kudelma_style::limits::FACE_TICK,
+            ..moment(at + DRAG)
+        };
+        input.handle(&model, &Event::Redraw, ticked);
         self.drags.push(input);
         cell.drag = Some(self.drags.len() - 1);
         self.cells.push(cell);
@@ -909,7 +978,15 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() || case.driven || case.in_major {
+            let frames = (case.seconds).map_or(frames, |seconds| (seconds * SAMPLE_RATE) as usize);
+            let played = case.played || case.swept.is_some() || case.playing.is_some();
+            let patch = if case.voices.is_some() {
+                let patch = self.add_played(patch, frames)?;
+                // A short second run, so a note that starts in it shows as
+                // new.
+                self.patches[patch].run_engine(NEW_NOTE_FRAMES);
+                patch
+            } else if case.assigned.is_some() || played || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -946,12 +1023,13 @@ impl Sheet {
                 app.session.learn.arm((MODULE, index), None);
                 app.refresh_learn();
             }
-            // As on the focused cells: a face of one handle has no inside.
-            let inside = |widget: usize| {
-                self.module.panel.widgets[widget]
-                    .face_spec()
-                    .is_some_and(|face| face.handles.len() > 1)
-            };
+            // As on the focused cells: a face that shows one handle has no
+            // inside.
+            let graph = self.patches[patch].session.controller.graph();
+            let values = graph
+                .node(kudelma_core::ModuleId(MODULE))
+                .map_or_else(|| self.module.default_params(), |node| node.params.clone());
+            let inside = |widget: usize| self.shown_handles(widget, &values).len() > 1;
             let cell = Cell::new(case.label, patch).posed(Pose {
                 selected: focus.is_some() || control.is_some(),
                 widget: focus.map(|(widget, _)| widget).or(control),
@@ -1000,8 +1078,11 @@ pub(crate) fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     let config = EngineConfig::with_sample_rate(SAMPLE_RATE);
     // The caller has checked that the module may be drawn, so the test
     // modules can load.
-    let loaded = Loaded::read_now(config, true, Source::Recovered(Box::new(patch)), &NoLibrary)?;
+    let mut loaded = Loaded::read_now(config, true, Source::Recovered(Box::new(patch)), &NoLibrary)?;
     loaded.log();
+    // A sheet does not run in real time, so its tables are ready before the
+    // first block (wavetables.md, rule 15), and a face can draw their waves.
+    crate::audio_data::load_now(&mut loaded);
     let mut rig = settings::Rig::empty();
     let mut preferences = rig.store.saved().clone();
     preferences.reduced_motion = motion;
@@ -1113,7 +1194,8 @@ fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Pa
 }
 
 /// The choices, other than the default, that show a display widget the
-/// default hides: each as its parameter's index and the choice's value.
+/// default hides, or another system on a state space face: each as its
+/// parameter's index and the choice's value.
 fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
     let mut found: Vec<(usize, f32)> = Vec::new();
     for shown in module.panel.widgets.iter().filter_map(|widget| widget.shown_when) {
@@ -1131,150 +1213,24 @@ fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
             }
         }
     }
+    let system = module
+        .face()
+        .filter(|(_, face)| face.state_space().is_some())
+        .and_then(|(_, face)| module.param_index(face.mode?));
+    if let Some(index) = system {
+        let spec = &module.params[index];
+        found.extend(
+            choices(spec)
+                .filter(|&value| value != spec.default)
+                .map(|value| (index, value)),
+        );
+    }
     found
 }
 
-/// A Scale and Tuning module playing C major, for a case played in it.
-const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), modules: [
-    PatchModule(id: 1, kind: "core.pitch.scale@1", data: {
-        "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
-    }),
-])"#;
-
-/// The module with a case's values, tempo, and assignment.
-fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Patch, String> {
-    let unknown = |what: &str| format!("{}: case \"{}\": {what}", module.id, case.label);
-    let mut values = Vec::new();
-    for &(name, set) in case.values {
-        let index = module
-            .param_index(name)
-            .ok_or_else(|| unknown(&format!("no parameter {name}")))?;
-        let spec = &module.params[index];
-        let value = match set {
-            cases::Set::Number(value) if (spec.min..=spec.max).contains(&value) => value,
-            cases::Set::Number(value) => return Err(unknown(&format!("{name} {value} is out of range"))),
-            cases::Set::Choice(word) => choices(spec)
-                .find(|&value| param::format(spec, value) == word)
-                .ok_or_else(|| unknown(&format!("{name} has no choice {word}")))?,
-        };
-        values.push((index, value));
-    }
-    let mut patch = if case.driven {
-        let mut patch = module_view::driven(module);
-        let own = patch
-            .modules
-            .iter_mut()
-            .find(|m| m.id == module_view::MODULE)
-            .ok_or_else(|| unknown("no module in its driven patch"))?;
-        for &(index, value) in &values {
-            let spec = &module.params[index];
-            own.params.insert(spec.name.to_owned(), spec.saved(value));
-        }
-        patch
-    } else {
-        with_values(module, &values)
-    };
-    if let Some(tempo) = case.tempo {
-        let transport = patch
-            .modules
-            .iter_mut()
-            .find(|m| m.kind == transport::TRANSPORT.kind())
-            .ok_or_else(|| unknown("no Transport to set the tempo on"))?;
-        transport
-            .params
-            .insert(crate::TRANSPORT_TEMPO.name().to_owned(), tempo.into());
-    }
-    if let Some(target) = case.assigned {
-        module
-            .param_index(target)
-            .ok_or_else(|| unknown(&format!("no parameter {target}")))?;
-        with_lfo(&mut patch, [target]);
-    }
-    // Companions sit far off, in no cell, with ids no other module of the
-    // patch takes.
-    for (at, companion) in (100..).zip(case.companions) {
-        let id = if companion.first { 0 } else { at };
-        let mut module = kudelma_patch::PatchModule::new(id, companion.module.kind());
-        module.position = Some((
-            module_view::sources::FAR,
-            f32::from(u16::try_from(at).unwrap_or(0)) * 200.0,
-        ));
-        patch.modules.push(module);
-    }
-    if let Some((input, value)) = case.held {
-        module
-            .inputs
-            .iter()
-            .find(|port| port.name == input)
-            .ok_or_else(|| unknown(&format!("no input {input}")))?;
-        module_view::sources::hold(&mut patch, input, value);
-    }
-    if case.in_major {
-        let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
-        let mut module = scale.modules.remove(0);
-        module.id = patch.modules.iter().map(|m| m.id).max().unwrap_or(0) + 1;
-        patch.modules.push(module);
-    }
-    Ok(patch)
-}
-
-/// Where a face's handle is, in world coordinates, as it is drawn at the
-/// Full step; `None` when the widget is no face or the handle is not on it.
-fn handle_point(app: &App, widget: usize, handle: usize) -> Option<Point> {
-    let module = app.session.scene.module(MODULE)?;
-    let face = module.panel.widgets.get(widget)?.face()?;
-    let bounds = module.widget_bounds(widget)?;
-    let place = *app
-        .session
-        .values
-        .get(MODULE, widget)?
-        .face
-        .as_ref()?
-        .handles
-        .get(handle)?;
-    Some(FaceLayout::new(bounds, face).handle_centre(place))
-}
-
-/// The module with an LFO on every parameter whose control takes modulation
-/// ([`kudelma_core::control_takes_modulation`]). `None` when no control does.
-fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {
-    let targets: BTreeSet<&'static str> = module
-        .params
-        .iter()
-        .filter(|spec| {
-            module
-                .panel
-                .widgets
-                .iter()
-                .any(|widget| widget.binds(spec.name) && kudelma_core::control_takes_modulation(&widget.kind, spec))
-        })
-        .map(|spec| spec.name)
-        .collect();
-    if targets.is_empty() {
-        return None;
-    }
-    let mut patch = module_view::hollow(module);
-    with_lfo(&mut patch, targets);
-    Some(patch)
-}
-
-/// Adds an LFO far from the module, assigned to each of these parameters
-/// of it at depth [`DEPTH`].
-fn with_lfo<'a>(patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
-    let source = sources::FIRST;
-    let mut lfo = PatchModule::new(source, LFO.kind());
-    lfo.position = Some((-sources::FAR, sources::APART));
-    patch.modules.push(lfo);
-    patch
-        .modulation
-        .extend(targets.into_iter().map(|target| PatchModulation {
-            source: (source, output!(LFO, "out").name().to_owned()),
-            target: (MODULE, target.to_owned()),
-            depth: DEPTH,
-            polarity: None,
-            enabled: true,
-        }));
-}
+/// How long the second run of a case with voices is, in frames: about as
+/// long as a new note's ring shows.
+const NEW_NOTE_FRAMES: usize = 4_800;
 
 /// The parameters that decide which controls, choices, or graph show, or
 /// which span a value reads in.
@@ -1393,13 +1349,17 @@ mod tests;
 
 /// Where the pointer rests to show widget `widget`'s hover text: its
 /// centre, or on a crossing grid the centre of its first cell, the one its
-/// name names.
-fn hover_point(app: &App, widget: usize) -> Option<kudelma_ui_core::Point> {
+/// name names. On a curve it is empty space over the line's right half, so
+/// the section there shows its handle, or with `on_line` the line's middle.
+fn hover_point(app: &App, widget: usize, on_line: bool) -> Option<kudelma_ui_core::Point> {
     let tile = app.session.scene.module(MODULE)?;
     let bounds = tile.widget_bounds(widget)?;
     match &tile.panel.widgets.get(widget)?.kind {
         kudelma_canvas::WidgetViewKind::Crossings(view) => {
             Some(kudelma_canvas::crossing_rect(bounds, view, 0, 0, crate::canvas::canvas_style()).center())
+        }
+        kudelma_canvas::WidgetViewKind::Curve(_) if !on_line => {
+            Some(kudelma_canvas::CurveLayout::new(bounds, crate::canvas::canvas_style()).to_world([0.75, 0.95]))
         }
         _ => Some(bounds.center()),
     }

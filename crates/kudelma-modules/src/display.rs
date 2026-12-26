@@ -41,9 +41,9 @@ pub static METER: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[
         ParamSpec {
-            name: "view",
-            label: "View",
-            description: "Shows the meter alone, or with its level over the last seconds beside it.",
+            name: "history",
+            label: "History",
+            description: "Shows the level over the last seconds beside the meter.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -51,7 +51,7 @@ pub static METER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Meter", "Meter and history"]),
+        .choices(&["Off", "On"]),
         ParamSpec {
             name: "window",
             label: "Window",
@@ -73,7 +73,7 @@ pub static METER: ModuleDescriptor = ModuleDescriptor {
             Widget::meter(0, 0, "out").captioned(""),
             Widget::level_history(3, 0, "out")
                 .captioned("")
-                .shown_when("view", &[1]),
+                .shown_when("history", &[1]),
         ],
     ),
     displays: &[],
@@ -253,7 +253,7 @@ pub static SPECTRUM: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "tilt",
             label: "Tilt",
-            description: "Lifts the high frequencies on the display, so a full mix reads closer to level.",
+            description: "Lifts the high frequencies by 4.5 dB per octave on the display, so a full mix reads closer to level.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -261,7 +261,7 @@ pub static SPECTRUM: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Flat", "+4.5 dB per octave"]),
+        .choices(&["Off", "On"]),
         ParamSpec {
             name: "peak_hold",
             label: "Peak hold",

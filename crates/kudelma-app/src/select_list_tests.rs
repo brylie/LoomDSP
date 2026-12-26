@@ -8,7 +8,8 @@ use crate::{Message, learn};
 use accesskit::{Action, Role};
 use kudelma_core::ParamKey;
 use kudelma_core::{ModuleId, param};
-use kudelma_modules::{clock, display, eq, filter, midi, osc, rand};
+use kudelma_modules::dynamics::DYNAMICS;
+use kudelma_modules::{clock, display, eq, filter, midi, osc};
 use kudelma_patch::ModulePath;
 use kudelma_ui_core::{Key, Modifiers, UiId};
 
@@ -213,33 +214,29 @@ fn closing_a_list_by_keys_keeps_the_focus_on_its_control() {
 /// moves on to the tile's next control.
 #[test]
 fn tab_in_an_open_list_picks_and_moves_on() {
-    let (mut ui, random) = with_module(&rand::RANDOM);
-    let (mode, shape) = (control(random, "mode"), control(random, "distribution"));
-    ui.a11y_action(&mode, Action::Focus);
+    let (mut ui, dynamics) = with_module(&DYNAMICS);
+    let (list, next) = (control(dynamics, "make_up"), control(dynamics, "threshold"));
+    ui.a11y_action(&list, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
     ui.tap(Key::Down, Modifiers::NONE);
     ui.tap(Key::Tab, Modifiers::NONE);
-    assert_eq!(value(&ui, random, param!(rand::RANDOM, "mode")), 1.0, "Walk is picked");
-    assert!(!is_open(&mut ui, &mode));
-    assert_eq!(focused(&mut ui), Some(shape));
+    assert_eq!(value(&ui, dynamics, param!(DYNAMICS, "make_up")), 1.0, "Auto is picked");
+    assert!(!is_open(&mut ui, &list));
+    assert_eq!(focused(&mut ui), Some(next));
 }
 
 /// Shift with Tab picks too, and moves back.
 #[test]
 fn shift_tab_in_an_open_list_picks_and_moves_back() {
-    let (mut ui, random) = with_module(&rand::RANDOM);
-    let (mode, shape) = (control(random, "mode"), control(random, "distribution"));
-    ui.a11y_action(&shape, Action::Focus);
+    let (mut ui, dynamics) = with_module(&DYNAMICS);
+    let (list, before) = (control(dynamics, "make_up"), control(dynamics, "detect"));
+    ui.a11y_action(&list, Action::Focus);
     ui.tap(Key::Space, Modifiers::NONE);
     ui.tap(Key::Down, Modifiers::NONE);
     ui.tap(Key::Tab, Modifiers::SHIFT);
-    assert_eq!(
-        value(&ui, random, param!(rand::RANDOM, "distribution")),
-        1.0,
-        "Centred is picked"
-    );
-    assert!(!is_open(&mut ui, &shape));
-    assert_eq!(focused(&mut ui), Some(mode));
+    assert_eq!(value(&ui, dynamics, param!(DYNAMICS, "make_up")), 1.0, "Auto is picked");
+    assert!(!is_open(&mut ui, &list));
+    assert_eq!(focused(&mut ui), Some(before));
 }
 
 /// A closed list steps in the order the open list shows: Down and Right to
@@ -294,8 +291,8 @@ fn a_closed_list_steps_in_the_order_the_open_list_shows() {
 }
 
 /// With no pointer, and no Home, End, or Page key (some keyboards have
-/// none): Tab to the tile, Enter into its controls, Space, Down and Up, and
-/// Enter choose an option, and a closed list steps up and down.
+/// none): Tab to the tile, Enter into its face, Tab to the list under it,
+/// Space, Down and Up, and Enter choose an option, and a closed list steps up and down.
 #[test]
 fn a_list_is_worked_by_plain_keys_alone() {
     let (mut ui, noise) = with_module(&osc::NOISE);
@@ -311,7 +308,10 @@ fn a_list_is_worked_by_plain_keys_alone() {
     }
     assert!(ui.app().session.selection.contains(&noise), "Tab reaches the tile");
     ui.tap(Key::Enter, none);
-    assert_eq!(focused(&mut ui), Some(id.clone()), "Enter goes to its control");
+    let face = Some(tile_id(noise).with("face"));
+    assert_eq!(focused(&mut ui), face, "Enter goes to its first control");
+    ui.tap(Key::Tab, none);
+    assert_eq!(focused(&mut ui), Some(id.clone()), "Tab goes on to the list");
     ui.tap(Key::Space, none);
     assert!(is_open(&mut ui, &id));
     for key in [Key::Down, Key::Down, Key::Up] {
@@ -382,7 +382,9 @@ fn an_inert_list_does_not_open_and_says_why() {
     let id = control(noise, "colour");
     let mut scene = ui.app().session.scene.modules().to_vec();
     let tile = scene.iter_mut().find(|tile| tile.id == noise).unwrap();
-    tile.panel.widgets[0].inert = true;
+    let mut widgets = tile.panel.widgets.iter_mut();
+    let list = widgets.find(|w| matches!(w.kind, kudelma_canvas::WidgetViewKind::Select { .. }));
+    list.expect("a list").inert = true;
     ui.app_mut().session.scene = kudelma_canvas::Scene::new(scene, Vec::new());
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&id);

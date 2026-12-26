@@ -1970,22 +1970,26 @@ fn audio_restart_imports_midi_feedback_before_rebuilding() {
     let mut app = start(args(&dir), &fake);
     let controller = &mut app.session.controller;
     let module = controller.add_module(&math::CONSTANT).unwrap();
+    let value = kudelma_core::param!(math::CONSTANT, "value").index();
     let control = kudelma_core::MidiControl {
         channel: 0,
         controller: 7,
     };
-    controller.map_midi(control, module, 0).unwrap();
-    let before = controller.graph().node(module).unwrap().params[0];
+    controller.map_midi(control, module, value).unwrap();
+    let before = controller.graph().node(module).unwrap().params[value];
     controller.commit().unwrap();
     tape.step(256);
     fake.play("Keys", &[0xB0, 7, 127]);
     tape.step(256);
-    assert_eq!(app.session.controller.graph().node(module).unwrap().params[0], before);
+    assert_eq!(
+        app.session.controller.graph().node(module).unwrap().params[value],
+        before
+    );
 
     app.preferences(Message::Audio(Change::Rate(RateChoice::Hz(44_100))));
 
     assert_eq!(app.rig.output.playing.as_ref().unwrap().rate, 44_100);
-    assert_eq!(app.session.controller.graph().node(module).unwrap().params[0], 1.0);
+    assert_eq!(app.session.controller.graph().node(module).unwrap().params[value], 1.0);
 }
 
 /// Turning off a port while the queue is full reserves its ID until the

@@ -102,12 +102,14 @@ fn surface_widget(
             height,
             status,
             strip,
+            lines,
             ..
         } => WidgetViewKind::Readout {
             width,
             height,
             status: status.is_some(),
             strip,
+            lines,
         },
         WidgetKind::Scope => WidgetViewKind::Scope {
             signal: shown_signal(graph, hierarchy, instance, item),
@@ -314,6 +316,7 @@ pub(crate) fn view_kind(kind: WidgetKind, module: &str, spec: Option<&ParamSpec>
             name: NameSide::Above,
         },
         WidgetKind::Button { .. } => WidgetViewKind::Button,
+        WidgetKind::Cases => WidgetViewKind::Cases,
         WidgetKind::Toggle => WidgetViewKind::Toggle {
             letter: None,
             name: NameSide::Above,
@@ -331,6 +334,7 @@ pub(crate) fn view_kind(kind: WidgetKind, module: &str, spec: Option<&ParamSpec>
             name: NameSide::Above,
         },
         WidgetKind::TwoWay => WidgetViewKind::TwoWay {
+            icons: spec.map_or_else(Vec::new, |spec| crate::param::choice_icons(module, spec)),
             options: spec.map_or_else(Vec::new, |spec| {
                 spec.value_names()
                     .iter()

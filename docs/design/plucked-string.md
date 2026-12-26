@@ -41,6 +41,7 @@ Plucked String, `core.acoustic.plucked-string`, in the category Acoustic.
 | Damp | 0 to 100% | 0% | The hand on the strings |
 | Body | 0 to 100% | 75% | From the string alone to the body alone |
 | Let ring | Off, On | On | Off: the string stops when the gate ends |
+| Octave | −4 to 4 | 0 | Shifts the pitch in octaves. In the inspector only. |
 
 ### Rules
 
@@ -48,12 +49,12 @@ Plucked String, `core.acoustic.plucked-string`, in the category Acoustic.
 2. **Instrument, Hardness, Position, Technique, and Body act at the next pluck.** The others act at once, with no click.
 3. **A finger lands on the string before it plucks,** for 2 ms, and stops what rang. A string that is stopped takes the body's sound with it.
 4. **One voice is one string.** Two notes on one voice cut each other off. Strings that ring together need more voices.
-5. **Every note is equally loud at the defaults** over the instrument's range. Notes outside it play too, from B0 (31 Hz) to D8 (4,699 Hz), where the pitch stops.
+5. **Every note is equally loud at the defaults** over the instrument's range. Notes outside it play too, from B0 (31 Hz) to D8 (4,699 Hz), where the pitch stops. Octave adds whole octaves to the note, on the pitch as it is read, so a slide still follows. It acts at once, as Pitch does, and a note it pushes past B0 or D8 stops there.
 6. **Names and tunings of the koto and the kora come from their own traditions.** The kora's body and strings are our own numbers, and its help page says so plainly.
 
 ### Face
 
-The string from bridge to nut, with a dot where it is plucked, which is Position. The words at the top right are how long it rings, with Ring and Damp counted in. The string swings as wide as it sounds, and the body behind it glows with the share that Body gives it. The drawing is the [body form](module-faces.md#the-body-form).
+The string from bridge to nut, with a dot where it is plucked, which is Position, and a ring round the dot for Hardness: wide and faint for a soft pluck, small and bright for a hard one. The words at the top right are how long it rings, with Ring and Damp counted in. The string bends at the dot, as deep as it sounds, and is straight at rest. The body behind it glows with the share that Body gives it. The readout is Position alone. The drawing is the [body form](module-faces.md#the-body-form).
 
 ## Recipe
 
@@ -100,6 +101,7 @@ use the VCSL 1.2.2-RC concert harp from B1 to B6 at two strengths.
 - [x] Harmonic sounds an octave above the note (`a_harmonic_sounds_an_octave_up`).
 - [x] A note has no steady part: its mean is under a hundredth of its level (`a_note_has_no_steady_part`).
 - [x] Output is the same for every block size and every run (`any_block_size_plays_the_same`).
+- [ ] Octave 0 plays as before, bit for bit; Octave −1 on middle C plays the C below, within 1 cent where the instrument is in tune; and a note pushed past the range plays as the range rule says.
 
 ## Out of scope
 

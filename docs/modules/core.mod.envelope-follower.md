@@ -41,7 +41,7 @@ Follows how loud a sound is and gives the level out as a control signal, with a 
 21 by 6 grid units.
 
 - Select: **Filter** (`filter`)
-- Select: **Detect** (`detect`)
+- Two-way box: **Detect** (`detect`)
 - Knob: **Cutoff** (`cutoff`)
 - Knob: **Gain** (`gain`)
 - Knob: **Attack** (`attack`)

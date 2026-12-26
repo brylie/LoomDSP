@@ -9,8 +9,8 @@ use kudelma_core::{
 };
 use kudelma_dsp::bowed::Bowed;
 
-use super::bounded;
 use super::bowing::{self, CONTROLS, DISPLAYS, INPUTS, OUT, PLAYER, Player, starts};
+use super::{OCTAVE, bounded};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
 
@@ -28,7 +28,9 @@ static FACE: FaceSpec = FaceSpec {
         rings: "lasts",
         rattle: None,
         moves: Some("bow_used"),
+        hardness: None,
         words: bowing::words,
+        tones: None,
     },
 };
 
@@ -39,7 +41,7 @@ const NATURAL_VIBRATO: f32 = 12.0;
 
 /// The controls: the player's, the seed of the hair's noise, and the hand's
 /// vibrato.
-const PARAMS: [ParamSpec; CONTROLS + 2] = {
+const PARAMS: [ParamSpec; CONTROLS + 3] = {
     let [a, b, c, d, e, f, g, h, i] = PLAYER;
     let seed = seed_param(
         "Picks the noise of the hair and how the hand drifts. The same seed gives the same noise. A new one starts with the next note, or the arm's next stroke.",
@@ -59,7 +61,7 @@ const PARAMS: [ParamSpec; CONTROLS + 2] = {
         unit: "cents",
         options: ParamOptions::DEFAULT,
     };
-    [a, b, c, d, e, f, g, h, i, seed, vibrato]
+    [a, b, c, d, e, f, g, h, i, seed, vibrato, OCTAVE]
 };
 
 /// `core.acoustic.bowed-string` (MT-ACOUS-03): one player for each voice.
@@ -104,7 +106,7 @@ pub static BOWED_STRING: ModuleDescriptor = ModuleDescriptor {
             Widget::face(0, 0, 26, 6, &FACE),
             Widget::select(0, 6, "instrument").wide(9),
             Widget::select(9, 6, "technique").wide(9),
-            Widget::select(18, 6, "bow_length").wide(8),
+            Widget::two_way(18, 6, "bow_length").wide(8),
             Widget::knob(0, 9, "speed"),
             Widget::knob(3, 9, "weight"),
             Widget::knob(6, 9, "position"),
@@ -144,6 +146,7 @@ struct BowedString {
 impl BowedString {
     const SEED: usize = param_index!(BOWED_STRING, "seed");
     const VIBRATO: usize = param_index!(BOWED_STRING, "vibrato");
+    const OCTAVE: usize = param_index!(BOWED_STRING, "octave");
 
     /// A string at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
@@ -191,10 +194,11 @@ impl Module for BowedString {
         let params = core::array::from_fn(|index| io.param(index));
         let seed = io.param(Self::SEED);
         let vibrato = io.param(Self::VIBRATO);
+        let octave = io.param(Self::OCTAVE);
         let (inputs, [out, bow, turn]) = io.split::<{ INPUTS.len() }, 3>();
         for i in 0..out.len() {
             let next = seed.map_or(i, self.seed, seed_from);
-            let (mut settings, play) = self.player.tick(i, &params, &inputs);
+            let (mut settings, play) = self.player.tick(i, &params, &octave, &inputs);
             settings.vibrato = bounded(&PARAMS[Self::VIBRATO], vibrato.at_or(i, self.vibrato));
             if next != self.active && starts(&play, &self.string) {
                 self.reseed(next);
@@ -211,6 +215,8 @@ impl Module for BowedString {
             self.seed = seed_from(value);
         } else if index == Self::VIBRATO {
             self.vibrato = value;
+        } else if index == Self::OCTAVE {
+            self.player.set_octave(value);
         } else {
             self.player.set(index, value);
         }

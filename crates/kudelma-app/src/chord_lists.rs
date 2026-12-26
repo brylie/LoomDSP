@@ -386,7 +386,7 @@ pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId, active: f32)
 
 /// The Scale module `id`'s active scale, as its `active` display shows it,
 /// counted from 1: 0 before the engine runs.
-fn active_scale(controller: &Controller, id: ModuleId) -> f32 {
+pub(crate) fn active_scale(controller: &Controller, id: ModuleId) -> f32 {
     let Some(node) = controller.graph().node(id) else {
         return 0.0;
     };
@@ -477,9 +477,21 @@ impl ScaleInputs {
     }
 }
 
+/// The patch's tuning and its active scale, as the Scale module's `active`
+/// display shows it. A patch with no Scale module plays 12 equal steps, all
+/// of them in. Builds the scale's tables.
+pub(crate) fn patch_scale(controller: &Controller) -> (kudelma_core::scale::Tuning, kudelma_core::scale::Scale) {
+    let graph = controller.graph();
+    let tables = graph.scale_tables();
+    let active = graph.scale_module().map_or(0.0, |id| active_scale(controller, id));
+    // It counts from 1, and reads 0 before the engine runs.
+    let index = (active.round() as usize).saturating_sub(1);
+    (tables.tuning, *tables.view(index).scale)
+}
+
 /// The classes an own-scale pattern holds: a cell that is on puts its class
 /// in, as the module reads it.
-fn own_bits(pattern: &Pattern) -> u64 {
+pub(crate) fn own_bits(pattern: &Pattern) -> u64 {
     (0..64).fold(0u64, |bits, class| {
         bits | (u64::from(pattern.step(0, class).on) << class)
     })

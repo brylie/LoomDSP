@@ -14,7 +14,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(rand::SAMPLE_HOLD, "mode"),
     param!(rand::RANDOM, "mode"),
     param!(rand::RANDOM, "distribution"),
-    param!(rand::CHANCE, "mode"),
+    param!(rand::CHANCE, "latch"),
 ];
 
 /// The rand set's part of [`super::TIMES_FROM_0`].

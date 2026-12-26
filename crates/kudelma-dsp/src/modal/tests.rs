@@ -303,3 +303,83 @@ fn a_very_low_mode_stays_bounded() {
         assert!(y.is_finite() && y.abs() <= 1.0, "frame {i}: {y}");
     }
 }
+
+/// Each mode's level falls smoothly at its own rate after a strike, and
+/// never swings with the wave: a mode is 60 dB down after its own time.
+#[test]
+fn each_mode_falls_at_its_own_rate() {
+    let settings = Settings {
+        modes: 5,
+        damping: 0.3,
+        position: 0.2,
+        ..one_mode()
+    };
+    let shapes: Vec<f64> = (0..5).map(|k| Body::String.shape(k, 0.2).abs()).collect();
+    let loudest = shapes.iter().fold(0.0_f64, |m, v| m.max(*v));
+    let mut bank = Bank::new();
+    bank.set(settings, RATE);
+    let mut levels = [0.0; MOST_MODES];
+    for i in 0..12_000 {
+        bank.tick(0.0, i == 0);
+        bank.levels(&mut levels);
+        for (k, shape) in shapes.iter().enumerate() {
+            let rate = decay_rate(settings.decay, settings.damping, Body::String.ratio(k));
+            let expected = shape / loudest * (-rate * f64::from(i) / RATE).exp();
+            assert!(
+                (f64::from(levels[k]) - expected).abs() < 1e-6,
+                "mode {k}, frame {i}: {} for {expected}",
+                levels[k]
+            );
+        }
+    }
+    assert!(levels[5..].iter().all(|&level| level == 0.0), "no other mode rings");
+}
+
+/// A bank at rest, one with no settings yet, and one cleared show no level,
+/// and a list shorter than the modes takes the first ones.
+#[test]
+fn a_silent_bank_has_no_levels() {
+    let mut levels = [1.0; MOST_MODES];
+    let mut bank = Bank::new();
+    bank.levels(&mut levels);
+    assert_eq!(levels, [0.0; MOST_MODES], "no settings yet");
+    bank.set(Settings { modes: 8, ..one_mode() }, RATE);
+    bank.levels(&mut levels);
+    assert_eq!(levels, [0.0; MOST_MODES], "at rest");
+    bank.tick(0.0, true);
+    let mut few = [0.0; 1];
+    bank.levels(&mut few);
+    assert!((few[0] - 1.0).abs() < 1e-6, "struck: {}", few[0]);
+    bank.clear();
+    bank.levels(&mut levels);
+    assert_eq!(levels, [0.0; MOST_MODES], "cleared");
+}
+
+/// A strike starts every mode at its strike level, and a mode's ring time is
+/// Decay for the first, the same for all with no Damping, and shorter for a
+/// higher mode with some.
+#[test]
+fn a_strike_starts_each_mode_at_its_strike_level() {
+    let mut bank = Bank::new();
+    let (mut strike, mut now) = ([0.0; MOST_MODES], [0.0; MOST_MODES]);
+    bank.strike_levels(&mut strike);
+    assert_eq!(strike, [0.0; MOST_MODES], "no settings yet");
+    bank.set(
+        Settings {
+            modes: 12,
+            ..one_mode()
+        },
+        RATE,
+    );
+    bank.strike_levels(&mut strike);
+    bank.tick(0.0, true);
+    bank.levels(&mut now);
+    for (k, (strike, now)) in strike.iter().zip(&now).enumerate() {
+        assert!((strike - now).abs() < 1e-5, "mode {k}: {strike} and {now}");
+    }
+    assert_eq!(strike.iter().fold(0.0_f32, |most, &level| most.max(level)), 1.0);
+    let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+    assert!(close(ring_seconds(1.5, 0.5, 1.0), 1.5));
+    assert!(close(ring_seconds(1.5, 0.0, 9.0), 1.5));
+    assert!(close(ring_seconds(1.5, 0.5, 2.0), 0.6), "1.5 / (0.5 + 0.5 * 4)");
+}

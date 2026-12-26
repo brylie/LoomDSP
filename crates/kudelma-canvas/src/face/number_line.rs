@@ -10,8 +10,7 @@
 //! Places along a ruler run from 0 at its left end to 1 at its right. A
 //! value past an end sits at that end with an arrow pointing out (G23).
 
-use super::handle::Outline;
-use super::{FaceLayout, HANDLE_SIZE, HandlePlace, Lift};
+use super::{FaceLayout, HANDLE_MARGIN, HANDLE_SIZE, HandlePlace, Lift};
 use kudelma_style::{DARK, FaceLine, SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -24,8 +23,13 @@ pub const LEVELS_TWO: [f32; 2] = DARK.faces.line.levels_two;
 /// The heights of two rulers on one scale, labelled once under the lower
 /// (Scale, G26).
 pub const LEVELS_SHARED: [f32; 2] = DARK.faces.line.levels_shared;
+/// The heights of two rulers with a band on each.
+pub const LEVELS_BANDS: [f32; 2] = DARK.faces.line.levels_bands;
 /// A tick's length below its ruler: layout, since its label sits under it.
 pub const TICK: f32 = DARK.faces.line.tick;
+/// How far over its ruler a raised dot sits: the lane of a second input's
+/// arrow.
+const RAISED: f32 = DARK.faces.line.raised;
 /// The line's geometry: its widths, dots, arrows, brackets, and dashes.
 /// Layout, read from `DARK`, so the room the labels keep and the marks it
 /// keeps room for are one source (visual-system.md, Layout, not look). Its
@@ -36,6 +40,19 @@ const LINE: FaceLine = DARK.faces.line;
 /// shows voice 1 only until displays carry each voice (module-faces.md,
 /// One voice).
 pub const VOICE_ONE: &str = "voice 1";
+
+/// How high two rulers stand in the plot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Levels {
+    /// Each with its own scale and labels: [`LEVELS_TWO`].
+    #[default]
+    Two,
+    /// On one scale that only the lower labels (Scale, G26):
+    /// [`LEVELS_SHARED`].
+    Shared,
+    /// With a band on each (Remap): [`LEVELS_BANDS`].
+    Bands,
+}
 
 /// The still part of a number line, from the parameters and the patch:
 /// built on change, never per frame.
@@ -51,16 +68,50 @@ pub struct LinePicture {
     pub ends: Option<ZoneEnds>,
     /// Divide's guard line at zero, as a place on the first ruler (G25).
     pub zero: Option<f32>,
-    /// True when the output's dot is the handle, as on a constant: at the
-    /// Full step the handle shows it, so the live dot is not drawn over it.
-    pub dot_is_handle: bool,
     /// The offset as the orange arrow it adds, from 0 to the offset along a
     /// ruler, with the handle at its head: the ruler, and the two places
     /// (module-faces.md, the number line's handles table; Add and Scale).
     pub offset: Option<(u8, [f32; 2])>,
-    /// True when the two rulers share one scale and only the lower labels
-    /// its ticks (Scale, G26): they sit at [`LEVELS_SHARED`].
-    pub shared: bool,
+    /// How high its rulers stand.
+    pub levels: Levels,
+    /// The octave of the C in the middle of a pitch line's axis, counted
+    /// from middle C's, which the next refresh starts from.
+    pub octave: Option<i32>,
+    /// The band along each ruler, as its first end's place and its second's,
+    /// with a dashed line from each end to the same end of the band below
+    /// (Remap). A flipped band's lines cross.
+    pub bands: Vec<[f32; 2]>,
+    /// Each ruler's name, in the column at its left, or empty.
+    pub names: Vec<&'static str>,
+}
+
+/// The width of the column for the rulers' names, "Out" the widest.
+pub(crate) fn name_column() -> f32 {
+    crate::scene::text_width("Out", crate::tile_text::LABEL_SIZE) + DARK.canvas.tile.grid
+}
+
+/// The plot of two named rulers with a handle on each band end, from the
+/// face's `plot` and the `well` it is drawn in:
+///
+/// - It keeps a column at its left for the names, so a handle at a low end
+///   covers no word.
+/// - It ends a handle's margin inside the well, so a focused handle at the
+///   high end keeps its whole ring in it.
+pub(crate) fn band_plot(plot: Rect, well: Rect) -> Rect {
+    let left = plot.x + name_column().min(plot.width);
+    let right = (plot.x + plot.width).min(well.x + well.width - HANDLE_MARGIN);
+    Rect::new(
+        Point::new(left, plot.y),
+        Size::new((right - left).max(0.0), plot.height),
+    )
+}
+
+/// Each ruler's name and where it starts: at the face's left, level with its
+/// ruler.
+pub fn names<'a>(layout: &'a FaceLayout, picture: &'a LinePicture) -> impl Iterator<Item = (&'a str, Point)> + 'a {
+    let left = layout.plot.x - name_column();
+    let rulers = picture.names.iter().enumerate();
+    rulers.map(move |(index, name)| (*name, Point::new(left, point(layout, picture, index, 0.0).y)))
 }
 
 /// What a zone does with a value past one of its ends.
@@ -140,6 +191,19 @@ pub enum MarkKind {
         /// Where it starts on the first ruler.
         from: f32,
     },
+    /// A hollow dot over its place: a pitch before it is snapped.
+    Raised,
+    /// A line from over `from`, where a raised dot is, to its place on the
+    /// ruler.
+    Drop {
+        /// Where it starts, over the ruler.
+        from: f32,
+    },
+    /// A small, dim tick over the ruler, where the output moves on. It is
+    /// left out where it would touch a tick.
+    Threshold,
+    /// A small dot beside the result.
+    Small,
 }
 
 /// An end of a ruler.
@@ -169,25 +233,29 @@ pub fn place(value: f32, [low, high]: [f32; 2]) -> (f32, Option<End>) {
 }
 
 /// The height of ruler `ruler` of `rulers` in the plot, from its bottom (0)
-/// to its top (1): where a handle on it sits. `shared` is
-/// [`LinePicture::shared`].
-pub fn level(ruler: usize, rulers: usize, shared: bool) -> f32 {
+/// to its top (1): where a handle on it sits. `levels` is
+/// [`LinePicture::levels`].
+pub fn level(ruler: usize, rulers: usize, levels: Levels) -> f32 {
     if rulers > 1 {
-        let levels = if shared { LEVELS_SHARED } else { LEVELS_TWO };
-        levels[ruler.min(1)]
+        let heights = match levels {
+            Levels::Two => LEVELS_TWO,
+            Levels::Shared => LEVELS_SHARED,
+            Levels::Bands => LEVELS_BANDS,
+        };
+        heights[ruler.min(1)]
     } else {
         LEVEL_ONE
     }
 }
 
 /// A handle's place on ruler `ruler` of `rulers`, at `at` along it, with
-/// `shared` as [`LinePicture::shared`]. It hangs under its point, in the
+/// `levels` as [`LinePicture::levels`]. It hangs under its point, in the
 /// row of the tick labels, so it stays in view under the output's dot and at
 /// its true place across (module-faces.md, The number line).
-pub fn handle_place(at: f32, ruler: usize, rulers: usize, shared: bool) -> HandlePlace {
+pub fn handle_place(at: f32, ruler: usize, rulers: usize, levels: Levels) -> HandlePlace {
     HandlePlace {
         x: at,
-        y: level(ruler, rulers, shared),
+        y: level(ruler, rulers, levels),
         shown: true,
         lifted: Some(Lift::Below),
     }
@@ -195,7 +263,7 @@ pub fn handle_place(at: f32, ruler: usize, rulers: usize, shared: bool) -> Handl
 
 /// The world point at `at` along ruler `ruler`.
 fn point(layout: &FaceLayout, picture: &LinePicture, ruler: usize, at: f32) -> Point {
-    layout.at(at, level(ruler, picture.rulers.len().max(1), picture.shared))
+    layout.at(at, level(ruler, picture.rulers.len().max(1), picture.levels))
 }
 
 /// A line from `from` to `to`, `width` wide, as one turned capsule.
@@ -231,14 +299,7 @@ pub(super) fn head(tip: Point, direction: f32, colour: Color, shapes: &mut Vec<S
 /// its ticks, the guard line, and the handles (brackets or round). At the
 /// Reduced step (`full` false) only the axis: the main mark is the
 /// output's dot, in the overlay (rule 7).
-pub(crate) fn build(
-    layout: &FaceLayout,
-    picture: &LinePicture,
-    handles: &[HandlePlace],
-    full: bool,
-    style: &Style,
-    shapes: &mut Vec<Shape>,
-) {
+pub(crate) fn build(layout: &FaceLayout, picture: &LinePicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     let plot = layout.plot;
     let line = &LINE;
     if let Some([from, to]) = picture.zone.filter(|_| full) {
@@ -280,6 +341,21 @@ pub(crate) fn build(
     if let (Some(zone), Some(ends)) = (picture.zone, picture.ends.filter(|_| full)) {
         zone_ends(layout, picture, zone, ends, style, shapes);
     }
+    // Each band over its ruler, and the lines that join their ends.
+    let ends = |index: usize, band: [f32; 2]| band.map(|at| point(layout, picture, index, at));
+    for (index, band) in picture.bands.iter().enumerate() {
+        let [from, to] = ends(index, *band);
+        shapes.push(segment(from, to, line.dot, style.trace_faint(SignalRole::Modulation)));
+    }
+    if let [above, below] = picture.bands[..]
+        && full
+    {
+        // Shorter by the round ends, so the gaps stay open.
+        let dash = [line.dash[0] - line.tick_width, line.dash[1] + line.tick_width];
+        for (from, to) in ends(0, above).into_iter().zip(ends(1, below)) {
+            dashed(from, to, dash, line.tick_width, style.surfaces.text_dim, shapes);
+        }
+    }
     // Divide's guard line is part of its main mark, so it draws at the
     // Reduced step too (#947 fixes, item 8). It stops over its tick's label.
     if let Some(zero) = picture.zero {
@@ -302,13 +378,9 @@ pub(crate) fn build(
             point(layout, picture, usize::from(ruler), to),
         );
         if (tip.x - tail.x).abs() > line.arrow_head {
-            shapes.push(segment(tail, tip, line.arrow_width, style.roles.value));
-            head(tip, (tip.x - tail.x).signum(), style.roles.value, shapes);
+            shapes.push(segment(tail, tip, line.arrow_width, style.surfaces.text_dim));
+            head(tip, (tip.x - tail.x).signum(), style.surfaces.text_dim, shapes);
         }
-    }
-    for place in handles.iter().filter(|place| full && place.shown) {
-        shapes.extend(super::handle::tie(layout, *place, style));
-        shapes.extend(Outline::dot(layout.handle_rect(*place)).mark(style.surfaces.face_well, style));
     }
 }
 
@@ -394,14 +466,7 @@ pub(crate) fn marks(
     // Arrows walk just above the axis, so they never hide a dot on it; a
     // second input's one lane higher.
     let lane = line.dot;
-    let shown = |mark: &&LineMark| {
-        mark.at.is_finite()
-            && if full {
-                !(mark.main && picture.dot_is_handle)
-            } else {
-                mark.main
-            }
-    };
+    let shown = |mark: &&LineMark| mark.at.is_finite() && (full || mark.main);
     // The second input first, so the first draws over it.
     let mut order: Vec<&LineMark> = marks.iter().filter(shown).collect();
     order.sort_by_key(|mark| !mark.second);
@@ -433,7 +498,7 @@ pub(crate) fn marks(
                 let (tail, tip) = (Point::new(tail.x, tail.y - lift), Point::new(at.x, at.y - lift));
                 if (tip.x - tail.x).abs() > line.arrow_head {
                     if mark.second {
-                        dashed(tail, tip, colour, &mut shapes);
+                        dashed(tail, tip, line.dash, line.arrow_width, colour, &mut shapes);
                     } else {
                         shapes.push(segment(tail, tip, line.arrow_width, colour));
                     }
@@ -448,6 +513,28 @@ pub(crate) fn marks(
                         colour,
                     ));
                 }
+            }
+            MarkKind::Raised => {
+                let over = Point::new(at.x, at.y - RAISED);
+                shapes.push(round(over, line.dot, style.surfaces.face_well, colour, line.tick_width));
+            }
+            MarkKind::Drop { from } => {
+                let start = point(layout, picture, ruler, from);
+                let over = Point::new(start.x, start.y - RAISED);
+                shapes.push(segment(over, at, line.tick_width, colour));
+            }
+            MarkKind::Threshold => {
+                let ticks = picture.rulers.get(ruler).into_iter().flat_map(|ruler| &ruler.ticks);
+                let clear = |tick: &Tick| (point(layout, picture, ruler, tick.at).x - at.x).abs() > line.threshold_gap;
+                if ticks.into_iter().all(clear) {
+                    let size = Size::new(line.tick_width, TICK);
+                    let from = Point::new(at.x - size.width * 0.5, at.y - size.height);
+                    let bar = Rect::new(from, size);
+                    shapes.push(Shape::new(bar, 0.0, style.surfaces.text_dim, Color::TRANSPARENT, 0.0));
+                }
+            }
+            MarkKind::Small => {
+                shapes.push(round(at, line.small_dot, colour, Color::TRANSPARENT, 0.0));
             }
             MarkKind::Link { from } => {
                 let start = point(layout, picture, 0, from);
@@ -467,15 +554,24 @@ pub(crate) fn marks(
             // A handle that hangs there keeps its place: the arrow stands
             // on its inner side.
             let room = HANDLE_SIZE * 0.5 + style.faces.handle.gap + inset;
-            if let Some(handle) = hanging(layout, picture, ruler)
-                && (handle - x).abs() < room + line.arrow_head
+            let raised = mark.kind == MarkKind::Raised;
+            if !raised
+                && let Some(handle) =
+                    hanging(layout, picture, ruler).find(|handle| (handle - x).abs() < room + line.arrow_head)
             {
                 x = handle - direction * room;
             }
             // Under the output's ring, or as low as the well has room.
             let under = at.y + line.output_dot * 0.5 + inset + line.arrow_head;
             let lowest = well.y + well.height - inset - line.arrow_head;
-            let tip = Point::new(x, under.min(lowest));
+            let tip = if raised {
+                // A raised dot stands over the end itself, so its arrow is
+                // beside it on the inner side, as for a handle.
+                let beside = line.dot * 0.5 + style.faces.handle.gap + line.arrow_width * 0.5;
+                Point::new(at.x - direction * beside, at.y - RAISED)
+            } else {
+                Point::new(x, under.min(lowest))
+            };
             head(tip, direction, colour, &mut shapes);
         }
     }
@@ -495,7 +591,7 @@ fn round(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32) -> Sha
 
 /// Where the "voice 1" label sits: its centre, in the tick labels' row
 /// under the axis, beside the output's dot, a label gap from it. It takes
-/// the side away from the offset's handle first, or with no handle the side
+/// the side away from the nearest handle first, or with no handle the side
 /// with more room, if the label fits there inside the ruler and clear of
 /// both end labels. With neither side free it sits at the place nearest the
 /// dot that is, and with no such place it is not drawn. Below the axis it
@@ -530,8 +626,8 @@ pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark
     if low > high {
         return None;
     }
-    let handle = hanging(layout, picture, ruler);
-    let right_first = match handle {
+    let nearest_handle = hanging(layout, picture, ruler).min_by(|a, b| (a - at.x).abs().total_cmp(&(b - at.x).abs()));
+    let right_first = match nearest_handle {
         Some(handle) => handle <= at.x,
         None => out.at <= 0.5,
     };
@@ -540,36 +636,39 @@ pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark
     } else {
         [at.x - reach, at.x + reach]
     };
-    // The handle hangs in the same row, so the label keeps clear of it too:
-    // with no room beside the dot, on the other side of the handle.
+    // The handles hang in the same row, so the label keeps clear of them
+    // too: with no room beside the dot, on the other side of a handle.
     let apart = half + label_gap() + HANDLE_SIZE * 0.5;
-    let clear = |x: &f32| (low..=high).contains(x) && handle.is_none_or(|handle| (handle - x).abs() >= apart - 1e-3);
+    let clear = |x: &f32| {
+        (low..=high).contains(x) && hanging(layout, picture, ruler).all(|handle| (handle - x).abs() >= apart - 1e-3)
+    };
     let nearest = at.x.clamp(low, high);
-    let past = handle.map(|handle| [handle - apart, handle + apart]);
-    let x = sides
-        .into_iter()
-        .chain([nearest])
-        .chain(past.into_iter().flatten())
-        .find(clear)?;
+    let past = hanging(layout, picture, ruler).flat_map(|handle| [handle - apart, handle + apart]);
+    let x = sides.into_iter().chain([nearest]).chain(past).find(clear)?;
     Some(Point::new(x, label_row(picture, at)))
 }
 
-/// Where across the offset's handle hangs in the label row of ruler `ruler`,
-/// for a ruler that has one.
-fn hanging(layout: &FaceLayout, picture: &LinePicture, ruler: usize) -> Option<f32> {
-    let (on, [_, to]) = picture.offset?;
-    (usize::from(on) == ruler).then(|| point(layout, picture, ruler, to).x)
+/// Where across the handles hang in the label row of ruler `ruler`: the
+/// offset's, or the two ends of its band.
+fn hanging(layout: &FaceLayout, picture: &LinePicture, ruler: usize) -> impl Iterator<Item = f32> {
+    let offset = picture.offset.filter(|(on, _)| usize::from(*on) == ruler);
+    let band = picture.bands.get(ruler).copied();
+    offset
+        .map(|(_, [_, to])| to)
+        .into_iter()
+        .chain(band.into_iter().flatten())
+        .map(move |at| point(layout, picture, ruler, at).x)
 }
 
-/// Whether the offset's handle hangs over the tick label `width` wide
-/// centred at `anchor`, or closer to it than a label gap.
+/// Whether a handle hangs over the tick label `width` wide centred at
+/// `anchor`, or closer to it than a label gap.
 fn under_handle(layout: &FaceLayout, picture: &LinePicture, anchor: Point, width: f32) -> bool {
-    let Some((on, [_, to])) = picture.offset else {
-        return false;
-    };
-    let at = point(layout, picture, usize::from(on), to);
     let reach = (width + HANDLE_SIZE) * 0.5 + label_gap();
-    (anchor.y - label_row(picture, at)).abs() < crate::tile_text::LABEL_SIZE && (anchor.x - at.x).abs() < reach
+    (0..picture.rulers.len()).any(|ruler| {
+        let row = label_row(picture, point(layout, picture, ruler, 0.0));
+        (anchor.y - row).abs() < crate::tile_text::LABEL_SIZE
+            && hanging(layout, picture, ruler).any(|x| (anchor.x - x).abs() < reach)
+    })
 }
 
 /// The least room between two labels in a row: half the label size, about
@@ -590,7 +689,8 @@ fn label_gap() -> f32 {
 ///   (D3a look review, navigator, 2026-12-06). With marks
 ///   at a zone's ends the row is below them, clear of every dot, so there
 ///   each label stands still;
-/// - any one the offset's handle hangs over, in the same way.
+/// - any one a handle hangs over, in the same way: the offset's, or a
+///   band's end. The handle's place stands for it.
 pub fn shown_tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
@@ -669,9 +769,10 @@ fn label_row(picture: &LinePicture, at: Point) -> f32 {
     at.y + marks + crate::tile_text::LABEL_SIZE * 0.6
 }
 
-/// A dashed line from `from` to `to`, for a second input (G24).
-fn dashed(from: Point, to: Point, colour: Color, shapes: &mut Vec<Shape>) {
-    let [dash, gap] = LINE.dash;
+/// A dashed line from `from` to `to`, `width` wide: a second input's arrow
+/// (G24), and the lines between two bands. Each dash's round ends reach half
+/// the width past it.
+fn dashed(from: Point, to: Point, [dash, gap]: [f32; 2], width: f32, colour: Color, shapes: &mut Vec<Shape>) {
     let delta = to - from;
     let length = delta.x.hypot(delta.y);
     if length <= 0.0 || dash <= 0.0 {
@@ -683,7 +784,7 @@ fn dashed(from: Point, to: Point, colour: Color, shapes: &mut Vec<Shape>) {
         let end = (along + dash).min(length);
         let a = Point::new(from.x + step.0 * along, from.y + step.1 * along);
         let b = Point::new(from.x + step.0 * end, from.y + step.1 * end);
-        shapes.push(segment(a, b, LINE.arrow_width, colour));
+        shapes.push(segment(a, b, width, colour));
         along += dash + gap;
     }
 }

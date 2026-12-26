@@ -34,9 +34,10 @@ Passes every frequency at the same level and shifts their phase around a chosen 
 
 ## Panel
 
-7 by 6 grid units.
+13 by 12 grid units.
 
-- Select: **Order** (`order`)
+- Response curve face, with handles on **Frequency** (`frequency`)
+- Two-way box: **Order** (`order`)
 - Knob: **Frequency** (`frequency`)
 - Knob: **Resonance** (`resonance`)
 

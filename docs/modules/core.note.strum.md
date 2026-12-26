@@ -45,8 +45,9 @@ Spreads the notes of a chord in time, from low to high or high to low.
 
 ## Panel
 
-12 by 6 grid units.
+12 by 12 grid units.
 
+- Note picture face, with handles on **Time** (`time`)
 - Select: **Direction** (`direction`)
 - Select: **Mode** (`mode`)
 - Knob: **Time** (`time`)

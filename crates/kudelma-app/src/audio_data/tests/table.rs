@@ -3,7 +3,8 @@
 //! length, and the Patch file and inspector criteria).
 
 use super::*;
-use kudelma_core::{Builtin, data_index};
+use kudelma_core::{BufferSpec, Builtin, DataKind, DataSlotSpec, ModuleDescriptor, data_index};
+use kudelma_modules::osc::WAVETABLE;
 
 /// An app with one `test.wavetable`, its levels built, and no history.
 pub(super) fn app_with_table() -> (App, ModuleId, usize) {
@@ -473,4 +474,55 @@ fn the_unknown_table_warning_names_the_slot_by_its_label() {
         "{}",
         app.alerts.status()
     );
+}
+
+/// The Wavetable, with a slot that takes files too. The built-in tables are
+/// built once for the process, so any test can have built one already, and
+/// only audio is sure to wait for its levels.
+static FILE_WAVETABLE: ModuleDescriptor = ModuleDescriptor {
+    id: "test.file-wavetable",
+    data: &[DataSlotSpec {
+        kind: DataKind::Buffer(BufferSpec {
+            channels: 1,
+            max_seconds: 1.0,
+            frame_length: Some(2_048),
+            wavetable: true,
+            files: true,
+        }),
+        ..WAVETABLE.data[0]
+    }],
+    ..WAVETABLE
+};
+
+/// The Wavetable's face draws the table that plays: the old one while a
+/// new table's levels are built, and the new one as soon as they arrive
+/// (`docs/design/module-faces.md`, A table's waves).
+#[test]
+fn the_face_changes_when_the_new_table_plays() {
+    let mut registry = kudelma_core::Registry::new();
+    registry.register(&FILE_WAVETABLE).unwrap();
+    let mut parts = kudelma_core::create_engine(Arc::new(registry), kudelma_core::EngineConfig::default());
+    let module = parts.controller.add_module(&FILE_WAVETABLE).unwrap();
+    let mut app = crate::tests::app_with_text("Patch(version: 1, modules: [])");
+    app.session.controller = parts.controller;
+    app.commit();
+    let _ = app.send(AppMessage::Tick);
+    app.refresh_values();
+    let (index, _) = FILE_WAVETABLE.face().unwrap();
+    let line = |app: &App| {
+        let value = app.session.values.get(module.0, index).and_then(|v| v.face.as_ref());
+        value.expect("a face").line.clone()
+    };
+    assert!(line(&app).ends_with("Basic, wave 1 of 4."), "{}", line(&app));
+    let held = crate::dialogs::fake::hold_work();
+    let audio = Buffer::new(vec![vec![0.5; 4_096]], 48_000.0).with_frame_length(Some(2_048));
+    let slot = data_index!(FILE_WAVETABLE, "table");
+    app.set_module_data(module, slot, SlotData::Buffer(Arc::new(audio)))
+        .unwrap();
+    let _ = app.send(AppMessage::Tick);
+    app.refresh_values();
+    assert!(line(&app).ends_with("Basic, wave 1 of 4."), "{}", line(&app));
+    assert!(app.run_held_work(0), "its levels are built");
+    assert!(line(&app).ends_with("From file, wave 1 of 2."), "{}", line(&app));
+    drop(held);
 }

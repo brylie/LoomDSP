@@ -207,7 +207,7 @@ pub fn exp2_wide(x: f64) -> f32 {
 /// below 128. Tests check it in `f64` too, where every term of the series
 /// shows.
 #[inline]
-fn exp2_unrounded(x: f64) -> f64 {
+pub(crate) fn exp2_unrounded(x: f64) -> f64 {
     let n = x.floor();
     let h = (x - n - 0.5) * core::f64::consts::LN_2;
     let series = TAYLOR.iter().rev().fold(0.0, |sum, &c| sum * h + c);

@@ -4,6 +4,10 @@
 //! The algorithms are in `kudelma_dsp::systems`; these modules add ports,
 //! parameters, and guards.
 
+mod face;
+mod source_face;
+mod steps_face;
+
 use crate::osc::stream_channel;
 use crate::own_phase::{
     self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, SYNC_PORT,
@@ -25,15 +29,6 @@ use kudelma_dsp::systems::iterated_map::IteratedMap as Map;
 /// Lorenz steps per cycle of the phase: 128 steps of 1/128 is one unit of
 /// Lorenz's time, about one turn round a lobe.
 const LORENZ_STEPS_PER_CYCLE: f64 = 1.0 / LORENZ_STEP;
-
-/// How many cycles of the phase the scope shows: about 16 turns round
-/// Lorenz's lobes, or 16 of Hénon's steps, enough for the shape to build
-/// up (living-systems.md, Attractor, rule 5).
-const TRAIL_CYCLES: u16 = 16;
-
-/// How many steps Chaos Steps's return map shows: enough for a cycle of 8
-/// to come round four times, and for chaos to trace the parabola.
-const RETURN_MAP_CYCLES: u16 = 32;
 
 /// The System choice for Hénon's map.
 const HENON: u32 = 1;
@@ -210,24 +205,13 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Attractor::new(config))),
     panel: Panel::new(
+        12,
         18,
-        6,
         &[
-            Widget::xy_scope(0, 0, "x", "z")
-                .trail_cycles("rate", TRAIL_CYCLES)
-                .captioned("")
-                .shown_when("system", &[0])
-                .wide(9),
-            // Hénon's map is a set of points, not a path: dots.
-            Widget::xy_scope(0, 0, "x", "y")
-                .trail_cycles("rate", TRAIL_CYCLES)
-                .dots()
-                .captioned("")
-                .shown_when("system", &[HENON])
-                .wide(9),
-            Widget::select(9, 0, "system").wide(9),
-            Widget::knob(10, 3, "rate"),
-            Widget::knob(14, 3, "chaos"),
+            Widget::face(0, 0, 12, 12, &face::FACE),
+            Widget::two_way(0, 12, "system").wide(12),
+            Widget::knob(2, 15, "rate"),
+            Widget::knob(7, 15, "chaos"),
             Widget::light(0, 0, "step").beside("step"),
         ],
     ),
@@ -450,22 +434,17 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(IteratedMap::new(config))),
     panel: Panel::new(
+        12,
         15,
-        6,
         &[
-            // The return map, each value against the next (May 1976).
-            Widget::xy_scope(0, 0, "previous", "out")
-                .trail_cycles("rate", RETURN_MAP_CYCLES)
-                .unipolar()
-                .dots()
-                .captioned("")
-                .wide(9),
-            Widget::knob(9, 0, "rate"),
-            Widget::knob(12, 0, "chaos"),
-            Widget::knob(9, 3, "start"),
+            Widget::face(0, 0, 12, 12, &steps_face::FACE),
+            Widget::knob(0, 12, "rate"),
+            Widget::knob(4, 12, "chaos"),
+            Widget::knob(8, 12, "start"),
             Widget::light(0, 0, "step").beside("step"),
         ],
-    ),
+    )
+    .half_right(&[12]),
     displays: &[DisplaySpec {
         name: "step",
         label: "Step",
@@ -654,7 +633,7 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(ChaoticSource::new(config))),
     panel: Panel::new(
-        10,
+        14,
         12,
         &[
             // The system's own state, before the band limit and the DC
@@ -663,16 +642,18 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
             Widget::xy_state(0, 0)
                 .dots()
                 .captioned("")
-                .shown_when("system", &[0, 1])
-                .wide(10),
+                .shown_when("system", &[0, 1]),
             Widget::xy_state(0, 0)
                 .captioned("")
                 .shown_when("system", &[2, 3])
-                .wide(10),
-            Widget::select(0, 6, "system").wide(10),
-            Widget::knob(0, 9, "tune"),
-            Widget::number(3, 9, "octave").wide(4),
-            Widget::knob(7, 9, "chaos"),
+                .wide(14),
+            // Beside a map's scope, where its tone splits as Chaos rises. A
+            // flow and the wave split nowhere, so their scope stands alone.
+            Widget::face(6, 0, 8, 6, &source_face::FACE).shown_when("system", &[0, 1]),
+            Widget::select(0, 6, "system").wide(14),
+            Widget::knob(1, 9, "tune"),
+            Widget::number(5, 9, "octave").wide(4),
+            Widget::knob(10, 9, "chaos"),
         ],
     ),
     displays: &[],

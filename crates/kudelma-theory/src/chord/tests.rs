@@ -24,6 +24,7 @@ fn voiced(inversion: u8, spread: u8) -> Voicing {
         octave: 0,
         inversion,
         spread,
+        ..Voicing::default()
     }
 }
 
@@ -227,6 +228,7 @@ fn notes_fold_into_the_pitch_range() {
         octave: 4,
         inversion: 0,
         spread: 3,
+        ..Voicing::default()
     };
     let pitches = in_c(name(0), Shape::Intervals(intervals::MAJOR), high);
     assert_eq!(pitches, expected(&t, &[(0, 4), (4, 4), (7, 4)]));
@@ -237,6 +239,31 @@ fn notes_fold_into_the_pitch_range() {
     };
     let pitches = in_c(name(0), Shape::Intervals(intervals::MAJOR), low);
     assert_eq!(pitches, expected(&t, &[(0, -5), (4, -5), (7, -5)]));
+}
+
+/// A huge finite root, up or down, still folds every note into the pitch
+/// range, as a root one period from 0 at the same place does: no octave count
+/// saturates and leaves a note far outside it.
+#[test]
+fn a_huge_root_folds_into_the_pitch_range() {
+    let t = Tuning::EQUAL_12;
+    let major = Shape::Intervals(intervals::MAJOR);
+    for root in [1.0e9_f32, -1.0e9, f32::MAX, -f32::MAX] {
+        let pitches = resolve_from_pitch(root, major, Voicing::default(), &t);
+        assert_eq!(pitches.as_slice().len(), 3, "{root}: {pitches:?}");
+        assert!(
+            pitches
+                .as_slice()
+                .iter()
+                .all(|p| p.is_finite() && (-0.5..=0.5).contains(p)),
+            "{root}: {pitches:?}"
+        );
+    }
+    // 1e9 is a whole number of periods from 0 (1e9 × 10 octaves), so its
+    // chord is C major folded, as on pitch 0.
+    let far = resolve_from_pitch(1.0e9, major, Voicing::default(), &t);
+    let home = resolve_from_pitch(0.0, major, Voicing::default(), &t);
+    assert_eq!(far, home);
 }
 
 /// Two notes on one pitch sound once: `scale7` over a scale of only C and G
@@ -290,6 +317,7 @@ fn every_input_gives_an_answer() {
             octave,
             inversion: u8::MAX,
             spread: u8::MAX,
+            ..Voicing::default()
         };
         let pitches = in_c(name(11), Shape::Intervals(intervals::MAJ7), voicing);
         assert!(pitches.iter().all(|p| (-0.5..=0.5).contains(p)), "{pitches:?}");
@@ -315,7 +343,7 @@ fn a_wide_period_folds_to_the_nearest_place() {
     let t = Tuning::equal(3, 30_000.0).unwrap();
     let folded = |class, octave| {
         let mut note = Note { class, octave };
-        fold(&mut note, &t);
+        fold_by(&mut note, 0.0, &t);
         note.cents(&t)
     };
     assert_eq!(folded(1, 1), 10_000.0);
@@ -324,6 +352,6 @@ fn a_wide_period_folds_to_the_nearest_place() {
     assert_eq!(folded(1, 0), 10_000.0);
     let tie = Tuning::equal(2, 20_000.0).unwrap();
     let mut note = Note { class: 1, octave: 0 };
-    fold(&mut note, &tie);
+    fold_by(&mut note, 0.0, &tie);
     assert_eq!(note.octave, 0, "a tie keeps the note where it is");
 }

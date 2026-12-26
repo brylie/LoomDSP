@@ -252,7 +252,10 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         chord_lists: _,
         lights,
         face_ranges,
+        voice_cells,
+        part_cells,
         band_rings,
+        held_curves,
         // Positions of one engine, forgotten with it.
         held_positions: _,
         wave_captures,
@@ -263,10 +266,17 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
         // Step boundaries, as for the live dots and the time traces' words.
         line_step: _,
         trace_words: _,
+        path_words: _,
         // The taps faces' tempo, set again from the new patch's Transport on its first refresh.
         face_tempo: _,
         // The rings' held steps, rebuilt from the readings.
         ring_steps: _,
+        // The same for the Arpeggiator's steps.
+        note_steps: _,
+        // What the slice and the stems faces hold between steps, read again
+        // from the new patch's modules.
+        slice_steps: _,
+        stems_steps: _,
         // The runners' starts, noted again from the new patch's lamps.
         runner_fires: _,
         traces,
@@ -313,6 +323,9 @@ fn replacing_the_patch_keeps_or_resets_every_field() {
     assert!(value_draft.is_none());
     assert!(lights.is_empty());
     assert!(face_ranges.is_empty() && band_rings.is_empty());
+    assert!(voice_cells.is_empty(), "the old patch's voices are gone");
+    assert!(part_cells.is_empty(), "the old patch's parts are gone");
+    assert!(held_curves.is_empty(), "no live curve is held over");
     assert!(!run_driven && !one_module, "neither driven nor one module");
     assert!(meter_levels.is_empty());
     assert!(wave_captures.is_empty());

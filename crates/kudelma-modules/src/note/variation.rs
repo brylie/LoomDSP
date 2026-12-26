@@ -151,7 +151,7 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
             "velocity",
             "Velocity",
             "Lowers each note's velocity by up to this share.",
-            0.0,
+            0.25,
         ),
         ParamSpec {
             name: "scale_steps",
@@ -171,14 +171,15 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Variation::new(config.sample_rate))),
     panel: Panel::new(
-        18,
-        3,
+        19,
+        9,
         &[
-            Widget::knob(0, 0, "chance"),
-            Widget::knob(3, 0, "delay"),
-            Widget::knob(6, 0, "velocity"),
-            Widget::number(9, 0, "scale_steps").wide(4),
-            Widget::number(13, 0, "seed"),
+            Widget::face(0, 0, 19, 6, &picture::VARIATION_FACE),
+            Widget::knob(0, 6, "chance"),
+            Widget::knob(3, 6, "delay"),
+            Widget::knob(6, 6, "velocity"),
+            Widget::number(9, 6, "scale_steps").wide(5),
+            Widget::number(14, 6, "seed"),
         ],
     ),
     displays: &[],
@@ -201,6 +202,39 @@ struct Waiting {
     end: Option<u64>,
     /// How late it is, in frames.
     delay: u64,
+}
+
+/// The most a note is late, in seconds.
+const MAX_DELAY: f32 = 0.25;
+
+/// What one note's four draws change about it.
+#[derive(Clone, Copy, Debug)]
+struct Change {
+    /// Whether it plays.
+    plays: bool,
+    /// How late it is, in frames.
+    delay: u64,
+    /// What its velocity is multiplied by.
+    factor: f32,
+    /// How many scale steps it moves.
+    step: i32,
+}
+
+impl Change {
+    /// The change from the draws for chance, delay, velocity, and pitch, and
+    /// the four amounts in the same order.
+    fn new(draws: [f32; 4], [chance, delay, velocity, steps]: [f32; 4], sample_rate: f32) -> Self {
+        let steps = steps.round().clamp(0.0, 7.0) as i32;
+        // Each whole move from −steps to +steps is equally likely.
+        let span = 2 * steps + 1;
+        Self {
+            plays: draws[0] < chance,
+            delay: (f64::from(draws[1]) * f64::from(delay.clamp(0.0, MAX_DELAY)) * f64::from(sample_rate)).round()
+                as u64,
+            factor: 1.0 - velocity.clamp(0.0, 1.0) * draws[2],
+            step: ((draws[3] * span as f32) as i32).min(span - 1) - steps,
+        }
+    }
 }
 
 /// One voice of Note Variation.
@@ -336,20 +370,15 @@ impl Variation {
     /// A new note rises on the input at `frame`: draws its four numbers, and
     /// queues it when it plays.
     fn rise(&mut self, ctx: &ProcessContext<'_>, own: Option<Scale>, frame: usize, pitch: f32, amounts: [f32; 4]) {
-        let [chance, delay, velocity, steps] = amounts;
         let draws: [f32; 4] = std::array::from_fn(|n| self.streams[n].draw());
-        self.input_plays = draws[0] < chance && self.len < WAITING;
+        let change = Change::new(draws, amounts, self.sample_rate);
+        self.input_plays = change.plays && self.len < WAITING;
         if !self.input_plays {
             return;
         }
-        let delay = (f64::from(draws[1]) * f64::from(delay.clamp(0.0, 0.25)) * f64::from(self.sample_rate)).round();
-        let steps = steps.round().clamp(0.0, 7.0) as i32;
-        // Each whole move from −steps to +steps is equally likely.
-        let span = 2 * steps + 1;
-        let step = ((draws[3] * span as f32) as i32).min(span - 1) - steps;
-        self.offset = Self::moved(ctx, own, frame, pitch, step);
-        self.factor = 1.0 - velocity.clamp(0.0, 1.0) * draws[2];
-        let delay = delay as u64;
+        self.offset = Self::moved(ctx, own, frame, pitch, change.step);
+        self.factor = change.factor;
+        let delay = change.delay;
         let len = self.len;
         *self.at(len) = Waiting {
             start: self.now + delay,
@@ -494,5 +523,6 @@ impl Module for Variation {
     }
 }
 
+pub(crate) mod picture;
 #[cfg(test)]
 mod tests;

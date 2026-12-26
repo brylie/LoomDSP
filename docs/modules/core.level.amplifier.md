@@ -35,7 +35,7 @@ Scales a signal by a control signal, with a linear or exponential response.
 
 10 by 3 grid units.
 
-- Select: **Response** (`response`)
+- Two-way box: **Response** (`response`)
 - Knob: **Gain** (`gain`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

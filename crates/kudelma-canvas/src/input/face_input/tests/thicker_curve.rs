@@ -17,6 +17,7 @@ fn the_handle_stays_over_a_thicker_curve() {
                     name: String::new(),
                     output: 0,
                     points: crate::face::FaceCurve::even(&[0.5; 9]),
+                    columns: Vec::new(),
                 }],
                 handles: vec![MIDDLE],
                 ..FaceValue::default()
@@ -58,6 +59,7 @@ fn the_dot_stays_over_a_thicker_curve() {
                     name: String::new(),
                     output: 0,
                     points: crate::face::FaceCurve::even(&[0.5; 9]),
+                    columns: Vec::new(),
                 }],
                 handles: vec![MIDDLE],
                 ..FaceValue::default()

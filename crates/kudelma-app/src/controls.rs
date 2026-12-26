@@ -913,6 +913,18 @@ impl App {
         // stays in it, whichever control, field, or row wrote it
         // (sub-patches.md, Exposing).
         let value = self.exposure_clamp(module, index, value);
+        // Key track finds its note first, and stays off with none
+        // (filters.md, Key track).
+        let mut follows = None;
+        if let Some(at) = self.turns_key_track_on(ModuleId(module), index, value) {
+            match self.patch_the_note(ModuleId(module), at) {
+                Ok(said) => follows = said,
+                Err(()) => {
+                    self.refresh_values();
+                    return;
+                }
+            }
+        }
         if let Err(e) = self.fan_out_param(module, index, value) {
             self.alerts.warn(e.to_string());
             return;
@@ -926,6 +938,9 @@ impl App {
         self.note_param_edit(module, index);
         self.sync_audio_input();
         self.refresh_values();
+        if let Some(said) = follows {
+            self.alerts.say(said);
+        }
     }
 
     /// Applies a button gesture. The canvas names the gesture. [`kudelma_core::ButtonMode`]

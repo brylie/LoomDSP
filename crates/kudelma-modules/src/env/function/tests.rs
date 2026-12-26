@@ -90,7 +90,7 @@ fn a_held_trigger_holds_the_top() {
 fn hold_stays_at_the_top() {
     let mut generator = make(&[
         (param!(FUNCTION_GENERATOR, "rise"), 0.01),
-        (param!(FUNCTION_GENERATOR, "after"), 1.0),
+        (param!(FUNCTION_GENERATOR, "hold"), 1.0),
     ]);
     let mut trigger = pulse(100);
     trigger[50] = 1.0;
@@ -166,7 +166,7 @@ fn notes_follow_the_tempo() {
         let mut generator = make(&[
             (param!(FUNCTION_GENERATOR, "time_mode"), 1.0),
             (param!(FUNCTION_GENERATOR, "rise_note"), QUARTER),
-            (param!(FUNCTION_GENERATOR, "after"), 1.0),
+            (param!(FUNCTION_GENERATOR, "hold"), 1.0),
         ]);
         let trigger = pulse(1_200);
         let mut out = [vec![0.0; 1_200], vec![0.0; 1_200], vec![0.0; 1_200]];
@@ -201,7 +201,7 @@ fn a_tempo_change_mid_rise_changes_the_rest() {
     let mut generator = make(&[
         (param!(FUNCTION_GENERATOR, "time_mode"), 1.0),
         (param!(FUNCTION_GENERATOR, "rise_note"), QUARTER),
-        (param!(FUNCTION_GENERATOR, "after"), 1.0),
+        (param!(FUNCTION_GENERATOR, "hold"), 1.0),
     ]);
     let trigger = pulse(1_200);
     let mut level = vec![0.0; 1_200];
@@ -257,7 +257,7 @@ fn the_preview_draws_the_shape() {
     assert_eq!(preview(&params, 0.0), 0.0);
     assert!(preview(&params, 0.5) > 0.0);
     assert!(preview(&params, 1.0).abs() < 1e-6);
-    params[FunctionGenerator::AFTER] = 1.0;
+    params[FunctionGenerator::HOLD] = 1.0;
     assert_eq!(preview(&params, 1.0), 1.0);
     // Outside 0 to 1, or with the wrong number of parameters, it draws 0.
     assert_eq!(preview(&params, 1.5), 0.0);
@@ -284,7 +284,7 @@ fn the_spoken_line_says_what_it_is_doing() {
     assert!(line.starts_with("Function generator. Rise "), "{line}");
     assert!(line.ends_with(", falls after the rise. Rising."), "{line}");
     params[FunctionGenerator::TIME_MODE] = 1.0;
-    params[FunctionGenerator::AFTER] = 1.0;
+    params[FunctionGenerator::HOLD] = 1.0;
     params[FunctionGenerator::LOOP] = 1.0;
     assert_eq!(
         read(&params, 0.0),

@@ -343,6 +343,8 @@ impl App {
                     &self.session.hierarchy,
                     crate::scene::LiveScope::of(shown.as_deref()),
                 )))
+            // A live curve that settled and waits to go.
+            || self.session.held_curves.waiting()
             // A tempo change the faces' cap held back, such as the MIDI
             // clock's last, with no ramp after it to draw it.
             || crate::scene::face_tempo_behind(
@@ -350,7 +352,10 @@ impl App {
                 &self.session.hierarchy,
                 crate::scene::LiveScope::of(shown.as_deref()),
                 self.session.face_tempo.now(),
-            );
+            )
+            // Sound or a slice that moves in a slice face, and tones that
+            // ring in a stems face.
+            || (stream.is_playing() && (self.a_slice_moves() || self.a_stem_moves()));
         // While audio plays, the audio watcher reports stalled callbacks.
         // Once a device is lost, reconnection is tried by polling four
         // times a second (device-changes.md, Audio device loss).

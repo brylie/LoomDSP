@@ -3,8 +3,8 @@
 
 use super::*;
 
-/// A face's picture: the shapes under its curves, its lines, and the shapes
-/// over them.
+/// A face's picture while a player is in it: the shapes under its curves, its
+/// lines, and the shapes over them, the handles last.
 fn picture(
     rect: Rect,
     face: &FaceView,
@@ -21,6 +21,9 @@ fn picture(
     };
     let layout = FaceLayout::drawn(rect, face, full, false);
     build(&layout, face, Some(value), bands, full, style, &mut lists);
+    if full {
+        over.extend(handle::tests::lit_marks(&layout, value, style));
+    }
     (shapes, lines, over)
 }
 
@@ -139,6 +142,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
@@ -189,6 +193,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Phase ring".into(),
     };
     let ring_layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(90.0, 90.0)), &ring_face);
@@ -206,7 +211,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         "the track's colour follows the style"
     );
     let line_face = FaceView {
-        archetype: crate::face::Archetype::NumberLine,
+        archetype: crate::face::Archetype::NumberLine { named: false },
         width: 11,
         height: 3,
         handles: Vec::new(),
@@ -214,6 +219,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Number line".into(),
     };
     let line_layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(165.0, 45.0)), &line_face);
@@ -292,6 +298,7 @@ fn svf() -> (Rect, FaceView) {
         readout_widths: Vec::new(),
         legend: legend(&["Lowpass", "Bandpass", "Highpass", "Notch"]),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     (Rect::new(Point::ORIGIN, Size::new(220.0, 180.0)), face)
@@ -303,6 +310,7 @@ fn flat(output: usize, height: f32) -> FaceCurve {
         name: format!("Output {output}"),
         output,
         points: FaceCurve::even(&[height; 97]),
+        columns: Vec::new(),
     }
 }
 
@@ -437,7 +445,7 @@ fn drawn_heights(points: &[f32]) -> Vec<[(f32, f32); 2]> {
             1.0 - (p.y - layout.plot.y) / layout.plot.height,
         )
     };
-    curve_points(&layout, &curve, HALF_A_STROKE)
+    curve_points(&layout, &curve.points, HALF_A_STROKE)
         .filter(|(.., drawn)| *drawn)
         .map(|(from, to, _)| [place(from), place(to)])
         .collect()
@@ -563,7 +571,7 @@ fn a_dash_pattern_counts_the_width_of_a_part_outside() {
         points: FaceCurve::even(&[0.5, 1.5, 0.5]),
         ..FaceCurve::default()
     };
-    let pieces: Vec<_> = curve_points(&layout, &curve, HALF_A_STROKE).collect();
+    let pieces: Vec<_> = curve_points(&layout, &curve.points, HALF_A_STROKE).collect();
     let outside: f32 = pieces
         .iter()
         .filter(|(.., drawn)| !drawn)
@@ -697,6 +705,7 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
@@ -704,6 +713,7 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
+            columns: Vec::new(),
         }],
         handles: vec![HandlePlace {
             x: 0.5,
@@ -748,7 +758,7 @@ fn a_reduced_response_curve_fills_its_box() {
     };
     assert_eq!(lowest(false), layout.at(0.0, 0.1).y);
     assert_eq!(lowest(true), FaceLayout::new(rect, &face).at(0.0, 0.1).y);
-    face.archetype = Archetype::NumberLine;
+    face.archetype = Archetype::NumberLine { named: false };
     assert_eq!(FaceLayout::reduced(rect, &face), FaceLayout::new(rect, &face));
 }
 
@@ -794,6 +804,7 @@ fn no_part_of_a_face_is_white() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
@@ -801,6 +812,7 @@ fn no_part_of_a_face_is_white() {
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
+            columns: Vec::new(),
         }],
         handles: vec![HandlePlace {
             x: 0.5,
@@ -843,6 +855,7 @@ fn no_part_of_a_taps_face_is_white() {
             readout_widths: Vec::new(),
             legend: Vec::new(),
             measured: false,
+            bars_below: 0,
             name: "Delay taps".into(),
         };
         let mut stems: Vec<EchoStem> = (0..200)
@@ -850,6 +863,7 @@ fn no_part_of_a_taps_face_is_white() {
                 at: 0.3 + i as f32 * 0.002,
                 level: if signed && i % 2 == 1 { -0.4 } else { 0.6 },
                 faded: i > 2,
+                kind: taps::EchoKind::Plain,
                 holds_handle: i == 0,
             })
             .collect();
@@ -857,6 +871,7 @@ fn no_part_of_a_taps_face_is_white() {
             at: 0.9,
             level: 0.2,
             faded: true,
+            kind: taps::EchoKind::Plain,
             holds_handle: false,
         });
         let echoes = EchoPicture {
@@ -873,6 +888,7 @@ fn no_part_of_a_taps_face_is_white() {
             tail: None,
             floor: None,
             live: Vec::new(),
+            ..EchoPicture::default()
         };
         let place = |x: f32, y: f32| HandlePlace {
             x,
@@ -949,6 +965,96 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
     assert!(ticks(false).is_empty());
 }
 
+/// Ticks closer than the taps face's stems may be merge into one solid bar,
+/// from the first to the last; one with room stays a tick.
+#[test]
+fn close_ticks_merge_into_one_bar() {
+    let (rect, face) = svf();
+    let layout = FaceLayout::drawn(rect, &face, true, false);
+    let step = DARK.faces.taps.stem_gap / layout.plot.width;
+    let x = |place: f32| layout.at(place, 0.0).x;
+    let width = DARK.faces.line.tick_width;
+    let close = [0.2, 0.2 + step * 0.5, 0.2 + step * 1.0, 0.2 + step * 3.0];
+    let bars: Vec<[f32; 4]> = (ticks::shapes(&layout, &close, &DARK).iter())
+        .map(|shape| shape.rect())
+        .collect();
+    assert_eq!(bars.len(), 2, "{bars:?}");
+    assert!((bars[0][0] - (x(close[0]) - width * 0.5)).abs() < 1e-3);
+    assert!(
+        (bars[0][2] - (x(close[2]) - x(close[0]) + width)).abs() < 1e-3,
+        "to the last"
+    );
+    assert!((bars[1][2] - width).abs() < 1e-3, "a tick alone");
+}
+
+/// A column is filled from its lowest to its highest level, cut to the plot,
+/// in the dim audio colour, and one the line covers by itself has no fill
+/// (module-faces.md, A curve with many teeth).
+#[test]
+fn a_crowded_column_is_filled_between_its_levels() {
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(260.0, 120.0)), 1);
+    let curve = FaceCurve {
+        columns: vec![[0.0, 0.1, 0.25, 0.75], [0.1, 0.2, 0.5, 0.5], [0.2, 0.3, -0.5, 1.5]],
+        ..flat(0, 0.75)
+    };
+    let shapes = column_shapes(&layout, &curve, &DARK);
+    assert_eq!(shapes.len(), 2, "the flat column has none");
+    let plot = layout.plot;
+    for (shape, [x, top, tall]) in shapes.iter().zip([[0.0, 0.25, 0.5], [0.2, 0.0, 1.0]]) {
+        let [left, up, _, height] = shape.rect();
+        assert!((left - (plot.x + x * plot.width)).abs() < 1e-3, "{shape:?}");
+        assert!((up - (plot.y + top * plot.height)).abs() < 1e-3, "{shape:?}");
+        assert!((height - tall * plot.height).abs() < 1e-3, "{shape:?}");
+        assert_eq!(shape.fill(), kudelma_ui::paint::packed(DARK.face_teeth()));
+    }
+}
+
+/// A live curve is dashed in the assignment colour, inside the graph's
+/// height: a part past the axis is not drawn. With no curves there is
+/// nothing (module-faces.md, The live curve).
+#[test]
+fn a_live_curve_is_dashed_and_cut_at_the_edge() {
+    let style = &kudelma_style::DARK;
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
+    let curve = vec![[0.0, 0.5], [0.5, 0.5], [1.0, -1.0]];
+    let lines = live_curve_lines(&layout, std::slice::from_ref(&curve), style);
+    assert!(lines.len() > 5, "dashes, not one line: {}", lines.len());
+    let width = style.canvas.controls.live_shape_line;
+    let as_drawn = Segment::with_width(
+        Point::ORIGIN,
+        Point::ORIGIN,
+        style.roles.assignment,
+        layout.area,
+        width,
+        1.0,
+    );
+    // The line leaves the graph a third of the way along its second half.
+    let right = layout.at(0.5 + 0.5 / 3.0, 0.0);
+    for line in &lines {
+        assert_eq!((line.colour(), line.width()), (as_drawn.colour(), width));
+        let (_, to) = line.ends();
+        assert!(
+            to.x <= right.x + 0.5 && to.y <= right.y + 1.0,
+            "{to:?} against {right:?}"
+        );
+    }
+    assert!(live_curve_lines(&layout, &[], style).is_empty());
+}
+
+/// A live mark is one solid line over the graph's height, in the assignment
+/// colour.
+#[test]
+fn a_live_mark_is_one_solid_line() {
+    let style = &kudelma_style::DARK;
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
+    let lines = live_mark_lines(&layout, &[0.25, 0.5], style);
+    assert_eq!(lines.len(), 2, "one piece each, no dashes");
+    for (line, x) in lines.iter().zip([0.25, 0.5]) {
+        assert_eq!(line.ends(), (layout.at(x, 0.0), layout.at(x, 1.0)));
+    }
+    assert!(live_mark_lines(&layout, &[], style).is_empty());
+}
+
 /// A measured face writes 100, 1k, and 10k under its plot, each at its own
 /// frequency and inside the face, and its plot is the same at every zoom
 /// step, since its trace is laid out once (module-faces.md, Spectrum's
@@ -956,6 +1062,7 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
 #[test]
 fn a_measured_face_names_its_frequencies_under_the_plot() {
     let face = FaceView {
+        bars_below: 0,
         archetype: Archetype::ResponseCurve,
         width: 11,
         height: 6,

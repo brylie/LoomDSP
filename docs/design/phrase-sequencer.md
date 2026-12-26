@@ -7,7 +7,7 @@ A module that holds up to eight note phrases, A to H, and plays one at a time. T
 - **Decision behind it:** [ADR-0111](../adr/0111-a-note-cycle-plays-one-phrase.md) (a Note Cycle plays one phrase, and a Phrase Sequencer plays several). Builds on [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md), [ADR-0015](../adr/0015-one-transport-per-patch.md), [ADR-0043](../adr/0043-unpatched-means-normalled.md), [ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md), and [ADR-0081](../adr/0081-a-module-does-its-job-once.md).
 - **Use cases and requirements:** UC8, UC10; FR-LIB-19 to FR-LIB-22.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md).
-- **Issues:** [#52](https://github.com/brylie/LoomDSP/issues/52), [#681](https://github.com/brylie/LoomDSP/issues/681).
+- **Issues:** [#52](https://github.com/brylie/Kudelma/issues/52), [#681](https://github.com/brylie/Kudelma/issues/681).
 - **Related:** [Arrangement](arrangement.md), [stored notes](module-data.md#notes), [polyphony](polyphony.md), [clock](clock.md).
 
 ## Goal
@@ -97,7 +97,7 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
    | The transport stops | The count holds. | They end. |
    | The transport runs again | The count goes on from there. | A note under the place starts (rule 6). |
    | The tempo changes | The position stays, so the place stays. Only the speed changes. | They sound on. |
-   | The Transport's reset, or a MIDI Start | The count is 0 and the anchor is bar 1. The module reads this from the transport itself, so it holds also with a cable in Reset. | They end. If Play is high, the marked phrase starts (rule 11), also in a tile that is done. |
+   | The Transport's reset, or a MIDI Start | The count is 0 and the anchor is bar 1. The module reads this from the transport itself, so it holds also with a cable in Reset, a Constant at 0 included. | They end. If Play is high, the marked phrase starts (rule 11), also in a tile that is done. |
    | A trigger in the tile's Reset | The anchor moves to that frame. The transport does not move. | As above. |
    | Play goes low | The count runs on. | They end, unless Play was a trigger (rule 11). |
    | A new time signature | The count and the anchor stay. The place is wrapped again, because the bar, and so the loop, has a new length. | It is a jump: they end, and a note under the new place starts. |
@@ -145,7 +145,7 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
     - *Why not take a late request back into the loop that has begun:* the old phrase has struck its first note, which is then cut short, and Start fires twice.
     - *Why not look ahead along the phase:* it guesses wrong at the start and where the phase turns round.
 
-    **Random marks another phrase, and never the one that plays.** Each of the others is equally likely, from the module's seed, and one draw is used for each trigger. It is the rule of Selector's Random mode with Repeats at Avoid. With one phrase it does nothing. *Why in the module:* only the module knows which one plays and how many there are. A Reset starts the draws again, so the same patch gives the same order. *Why no setting for repeats:* the Random module into Select already allows them.
+    **Random marks another phrase, and never the one that plays.** Each of the others is equally likely, from the module's seed, and one draw is used for each trigger. It is the rule of Selector's Random mode with Allow repeats off. With one phrase it does nothing. *Why in the module:* only the module knows which one plays and how many there are. A Reset starts the draws again, so the same patch gives the same order. *Why no setting for repeats:* the Random module into Select already allows them.
 
 11. **Play starts the marked phrase.** That is the step of Select if it has a cable, else a request that came while Play was low, a triggered run included, else A. Reset does the same while Play is high, and it also starts a tile that is done. So a tile with nothing in Play can play again. Select is a switched input here (ADR-0043): with no cable it asks for nothing. *Why A:* a part sounds the same each time it comes back ([arrangement](arrangement.md#rules), rule 6).
 
@@ -196,7 +196,7 @@ Four phrases of 2 bars. Change at is Loop end. Phase Span (Repeat, Bars 16) goes
 
 - **The lengths make no difference,** because `start` fires once for each loop, long or short.
 - **With Keep place on, and phrases of different lengths, it goes wrong.** A change can land in the middle of a loop, where `start` does not fire, so the count is no longer "twice".
-- **The Transport's reset must also reach the Clock Divide's Reset.** If not, the count can start on the wrong one. A change by hand in the first loop does the same.
+- **The Transport's reset reaches the Clock Divide with no cable** ([clock](clock.md#an-unpatched-reset-follows-the-song)), so both start again together. A cable into the tile's Reset must also go into the Clock Divide's Reset. If not, the count can start on the wrong one. A change by hand in the first loop does the same.
 
 ### Two blocks on one synth
 

@@ -56,8 +56,8 @@ const MAX_DIGITS: usize = 6;
 /// beside a digit of one width it does not stand apart and read as a dash
 /// ([`with_minus_signs`]).
 ///
-/// A signed parameter shows its sign at 0 and above too, "+0.00"
-/// ([`with_sign`]).
+/// A signed parameter shows its sign at 0 and above too, "+0.00", but a
+/// signed whole number shows none at 0, "0 oct" ([`with_sign`]).
 pub fn format(spec: &ParamSpec, value: f32) -> String {
     with_sign(spec, with_minus_signs(&format_text(spec, value)))
 }
@@ -67,15 +67,26 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
 /// "−0.50" (module-faces.md, rule 8; `ParamSpec::signed`). Text that starts
 /// with a sign or a word keeps it, and a value that cannot be negative
 /// never shows a plus. A share of a narrower range on a front panel, "10%",
-/// is a place from 0% to 100% and takes no sign. `ParamSpec::read_value_text`
-/// reads the plus back.
+/// is a place from 0% to 100% and takes no sign. A whole number at 0 is
+/// exactly 0, so it hides no crossing and shows no plus: "0 oct", "0 st". A
+/// percent and a level keep theirs. `ParamSpec::read_value_text` reads the
+/// plus back.
 pub(crate) fn with_sign(spec: &ParamSpec, text: String) -> String {
     let signed = spec.options.signed && !spec.options.share_of_range;
-    if signed && text.starts_with(|c: char| c.is_ascii_digit()) {
+    let counted = spec.options.integer && !spec.reads_as_percent() && spec.unit != "dB";
+    let exactly_zero = counted && (text == "0" || text.starts_with("0 "));
+    if signed && !exactly_zero && text.starts_with(|c: char| c.is_ascii_digit()) {
         format!("+{text}")
     } else {
         text
     }
+}
+
+/// The value as a hover text and a screen reader say it: [`format()`],
+/// then for a share of a way that way, "70% A" (`ParamSpec::share_of`;
+/// module-faces.md, The fork form).
+pub fn words(spec: &ParamSpec, value: f32) -> String {
+    spec.value_words(&format(spec, value))
 }
 
 /// A range's end as [`format()`] shows it, but with no plus: a range in
@@ -296,14 +307,16 @@ fn exact_text(spec: &ParamSpec, value: f32) -> String {
 
 /// The icon of each choice of parameter `spec` of the module with ID
 /// `module`, in the order of its names, or none unless every one has an
-/// icon: the choices that pick the module's icon (ADR-0110).
+/// icon: the choices that pick the module's icon (ADR-0110). Only the lines
+/// are drawn: the dot that tells an LFO from an Oscillator in a header hides
+/// the middle of the wave at a list's size (visual-system.md, Module icons).
 pub(crate) fn choice_icons(module: &str, spec: &ParamSpec) -> Vec<kudelma_style::Icon> {
     if kudelma_style::icon_param(module) != Some(spec.name) {
         return Vec::new();
     }
     spec.value_names()
         .iter()
-        .map(|name| kudelma_style::choice_icon(module, name))
+        .map(|name| kudelma_style::choice_icon(module, name).map(|(line, _)| (line, "")))
         .collect::<Option<_>>()
         .unwrap_or_default()
 }

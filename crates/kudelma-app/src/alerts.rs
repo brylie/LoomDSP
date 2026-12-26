@@ -190,6 +190,9 @@ pub struct Alerts {
     /// in the update that is ending when they are set next. Such a result
     /// keeps the line even when the hint's words change in that update.
     spoken_since_hint: bool,
+    /// A result that keeps the line also from a hint with new words, until
+    /// [`Alerts::release_result`].
+    held_result: Option<String>,
     /// How the status line reads: info, a warning, or an error.
     severity: Severity,
     /// The problems kept on screen, one per cause, oldest first.
@@ -248,7 +251,8 @@ impl Alerts {
     pub(crate) fn set_expose_hint(&mut self, words: Option<String>) {
         if self.expose_hint != words {
             self.expose_hint = words;
-            self.hint_covered = self.spoken_since_hint;
+            let held = self.held_result.as_ref().is_some_and(|held| *held == self.status);
+            self.hint_covered = self.spoken_since_hint || held;
         }
         self.spoken_since_hint = false;
     }
@@ -337,6 +341,21 @@ impl Alerts {
         if self.severity == Severity::Normal && words.contains(&self.status.as_str()) {
             self.hint_covered = false;
             self.status.clear();
+        }
+    }
+
+    /// Holds the result on the line over a hint with new words. An edit of
+    /// a curve changes the hint one update later, and so does the menu that
+    /// made it as it closes, so the result would be gone before anyone read
+    /// it (panel-widgets.md, Curve).
+    pub(crate) fn hold_result(&mut self) {
+        self.held_result = Some(self.status.clone());
+    }
+
+    /// Gives the line back to the hint, if the held result still has it.
+    pub(crate) fn release_result(&mut self) {
+        if let Some(held) = self.held_result.take() {
+            self.uncover_hint_from(&[&held]);
         }
     }
 

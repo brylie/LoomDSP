@@ -59,13 +59,13 @@ fn it_sounds_with_nothing_patched_and_loops() {
     assert!(pitch_out[last + 1] < pitch::from_hz(21.0), "back at Start after");
 }
 
-/// Once sweeps one time from load, fires Done once, falls silent, and a
+/// With Loop off it sweeps one time from load, fires Done once, falls silent, and a
 /// trigger plays it again.
 #[test]
 fn once_sweeps_once_then_waits_for_a_trigger() {
     let mut m = make(&[
         (param!(SWEEP, "time"), 0.05),
-        (param!(SWEEP, "repeat"), 1.0),
+        (param!(SWEEP, "loop"), 0.0),
         (param!(SWEEP, "start"), 200.0),
         (param!(SWEEP, "end"), 400.0),
     ]);
@@ -85,10 +85,10 @@ fn once_sweeps_once_then_waits_for_a_trigger() {
 }
 
 /// A phase cable sets the position: Done fires at each of its wraps, and
-/// Repeat and Trigger do nothing.
+/// Loop and Trigger do nothing.
 #[test]
 fn a_phase_cable_sets_the_position() {
-    let mut m = make(&[(param!(SWEEP, "repeat"), 1.0)]);
+    let mut m = make(&[(param!(SWEEP, "loop"), 0.0)]);
     let phase: Vec<f32> = (0..9_600).map(|i| ((i as f32) / 2_400.0).fract()).collect();
     let trigger = vec![1.0; 9_600];
     let [out, done, pitch_out] = render(m.as_mut(), 9_600, Some(&trigger), Some(&phase));

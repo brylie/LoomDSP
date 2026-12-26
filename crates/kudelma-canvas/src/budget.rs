@@ -266,10 +266,18 @@ pub(crate) enum Newest<'a> {
     Bar(&'a crate::BarLive),
     /// How lit a lamp column's cells are, drawn in the overlay.
     Lamps(&'a crate::LampsLive),
+    /// What each voice does, drawn in the overlay.
+    Voices(&'a crate::VoicesLive),
+    /// What each part holds, drawn in the overlay.
+    Parts(&'a crate::PartsLive),
     /// Where a taps face's running edge is, drawn in the overlay.
     Taps(&'a crate::TapsLive),
     /// Where a transfer face's input lands, drawn in the overlay.
     Transfer(&'a crate::TransferLive),
+    /// The sound and the slice of a slice face, drawn in the overlay.
+    Slice(&'a crate::SliceLive),
+    /// The tones of a stems face, drawn in the overlay.
+    Stems(&'a crate::StemsLive),
 }
 
 /// A moving face's picture as drawn: what a [`Newest`] was when a tick let
@@ -290,10 +298,18 @@ pub(crate) enum Picture {
     Bar(crate::BarLive),
     /// How lit a lamp column's cells are.
     Lamps(crate::LampsLive),
+    /// What each voice does.
+    Voices(crate::VoicesLive),
+    /// What each part holds.
+    Parts(crate::PartsLive),
     /// Where a taps face's running edge is.
     Taps(crate::TapsLive),
     /// Where a transfer face's input lands.
     Transfer(crate::TransferLive),
+    /// The sound and the slice of a slice face.
+    Slice(crate::SliceLive),
+    /// The tones of a stems face.
+    Stems(crate::StemsLive),
 }
 
 /// About how many shapes a ring's live marks build: two arcs of 48 pieces
@@ -303,6 +319,10 @@ const RING_UNITS: u32 = 100;
 /// About how many shapes a swinging body builds: its band, the band's two
 /// edges, and the body again, of 48 pieces each, and its holds and handle.
 const BODY_UNITS: u32 = 220;
+
+/// About how many shapes a slice face builds beside its columns: the
+/// bracket, the playhead, its trail, and the handle.
+const SLICE_UNITS: u32 = 16;
 
 impl Newest<'_> {
     /// This picture, owned, to keep as drawn.
@@ -315,8 +335,12 @@ impl Newest<'_> {
             Self::Contour(contour) => Picture::Contour(*contour),
             Self::Bar(bar) => Picture::Bar(*bar),
             Self::Lamps(lamps) => Picture::Lamps(*lamps),
+            Self::Voices(voices) => Picture::Voices(voices.clone()),
+            Self::Parts(parts) => Picture::Parts(parts.clone()),
             Self::Taps(taps) => Picture::Taps(*taps),
             Self::Transfer(transfer) => Picture::Transfer(*transfer),
+            Self::Slice(slice) => Picture::Slice(slice.clone()),
+            Self::Stems(stems) => Picture::Stems(stems.clone()),
         }
     }
 
@@ -330,8 +354,12 @@ impl Newest<'_> {
             (Self::Contour(a), Picture::Contour(b)) => a == b,
             (Self::Bar(a), Picture::Bar(b)) => a == b,
             (Self::Lamps(a), Picture::Lamps(b)) => a == b,
+            (Self::Voices(a), Picture::Voices(b)) => a == b,
+            (Self::Parts(a), Picture::Parts(b)) => a == b,
             (Self::Taps(a), Picture::Taps(b)) => a == b,
             (Self::Transfer(a), Picture::Transfer(b)) => a == b,
+            (Self::Slice(a), Picture::Slice(b)) => a == b,
+            (Self::Stems(a), Picture::Stems(b)) => a == b,
             _ => false,
         }
     }
@@ -351,6 +379,15 @@ impl Newest<'_> {
             Self::Bar(_) => 34,
             // One fill for each cell lit: a column has at most twelve.
             Self::Lamps(_) => crate::MAX_LAMPS as u32,
+            // A fill, a bar, and a ring for each voice at most.
+            Self::Voices(_) => 3 * crate::MAX_VOICE_CELLS as u32,
+            // A fill for each part at most.
+            Self::Parts(_) => crate::MAX_PART_CELLS as u32,
+            Self::Slice(slice) => u32::try_from(slice.columns.len())
+                .unwrap_or(u32::MAX)
+                .saturating_add(SLICE_UNITS),
+            // Two parts of a stem, and a bar.
+            Self::Stems(stems) => u32::try_from(3 * stems.tones.len()).unwrap_or(u32::MAX),
         }
     }
 
@@ -440,6 +477,22 @@ impl MovingFaces {
         }
     }
 
+    /// What `face`'s part cells show, when the budget holds it.
+    pub fn parts(&self, face: (u32, usize)) -> Option<&crate::PartsLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Parts(parts), _)) => Some(parts),
+            _ => None,
+        }
+    }
+
+    /// What `face`'s voice cells show, when the budget holds it.
+    pub fn voices(&self, face: (u32, usize)) -> Option<&crate::VoicesLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Voices(voices), _)) => Some(voices),
+            _ => None,
+        }
+    }
+
     /// Where `face`'s taps face draws its running edge, when the budget
     /// holds it.
     pub fn taps(&self, face: (u32, usize)) -> Option<&crate::TapsLive> {
@@ -454,6 +507,22 @@ impl MovingFaces {
     pub fn transfer(&self, face: (u32, usize)) -> Option<&crate::TransferLive> {
         match self.drawn.get(&face) {
             Some((Picture::Transfer(transfer), _)) => Some(transfer),
+            _ => None,
+        }
+    }
+
+    /// What `face`'s slice face draws, when the budget holds it.
+    pub fn slice(&self, face: (u32, usize)) -> Option<&crate::SliceLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Slice(slice), _)) => Some(slice),
+            _ => None,
+        }
+    }
+
+    /// The tones `face`'s stems face draws, when the budget holds them.
+    pub fn stems(&self, face: (u32, usize)) -> Option<&crate::StemsLive> {
+        match self.drawn.get(&face) {
+            Some((Picture::Stems(stems), _)) => Some(stems),
             _ => None,
         }
     }

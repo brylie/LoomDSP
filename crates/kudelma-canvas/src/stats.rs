@@ -179,9 +179,10 @@ pub(crate) enum Counter {
     FaceSkips,
     DataBuilds,
     DataUploads,
+    ImageUploads,
 }
 
-const COUNTERS: usize = 15;
+const COUNTERS: usize = 16;
 
 static GLOBAL: [AtomicU64; COUNTERS] = [const { AtomicU64::new(0) }; COUNTERS];
 

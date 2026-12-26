@@ -37,7 +37,7 @@ pub enum BodyShape {
     Tine,
     /// A string from its bridge, on the left, to its nut, over a body.
     String,
-    /// A drum's round skin, seen from above at a slant.
+    /// A drum's round skin, seen from above.
     Skin {
         /// Whether wires lie under it.
         wires: bool,
@@ -46,6 +46,8 @@ pub enum BodyShape {
     Shell {
         /// How many beads are drawn.
         beads: u8,
+        /// How large it is, in percent of the largest: 55 to 100.
+        size: u8,
     },
     /// The part of a string next to its bridge, with the bows that cross it.
     Bowed {
@@ -56,13 +58,33 @@ pub enum BodyShape {
         /// Whether a bow has ends, and turns there.
         turns: bool,
     },
+    /// A string section's six strings, one above another, the chosen one
+    /// drawn whole with the bows that cross it (bowed-string.md, Face).
+    Section {
+        /// The instruments' names, one a row, from the top.
+        rows: &'static [&'static str],
+        /// The row of the instrument in use.
+        chosen: u8,
+        /// How many bows cross it. None is a string that the hand plucks.
+        bows: u8,
+        /// How hard a bow presses, in percent of what the string bears.
+        weight: u8,
+        /// Whether a bow has ends, and turns there.
+        turns: bool,
+    },
+    /// Two plates on a rod, seen from the side, which a foot opens and
+    /// closes.
+    Plates {
+        /// The gap between them, in percent of the widest: 0 is closed.
+        gap: u8,
+    },
 }
 
 impl BodyShape {
     /// Whether a hand moves it, so that the overlay draws what moves even at
     /// rest.
     const fn is_moved(self) -> bool {
-        matches!(self, Self::Shell { .. })
+        matches!(self, Self::Shell { .. } | Self::Plates { .. })
     }
 }
 
@@ -75,6 +97,12 @@ pub struct BodyPicture {
     pub place: f32,
     /// How much of the sound comes from the body behind a string, from 0 to 1.
     pub glow: f32,
+    /// A bell's tones and its beat, which it draws in place of the body form's
+    /// swing band (module-faces.md, The bells form); `None` for every other body.
+    pub bells: Option<super::bells::BellsPicture>,
+    /// The mallet's hardness, from 0, the softest, to 1, the hardest, which the
+    /// ring round the handle shows; `None` on a module with no mallet.
+    pub hardness: Option<f32>,
 }
 
 /// How a body moves now, and the words that move with it. The overlay draws the one
@@ -91,16 +119,16 @@ pub struct BodyLive {
     pub moves: Option<f32>,
     /// The words at the top right: "Rings 0.7 s". Empty before the module has run.
     pub corner: String,
+    /// On a bell whose Beats is modulated, how many times a second its slowest
+    /// pair beats at the value it plays now, which the overlay draws dashed
+    /// over the set beat line; `None` with nothing modulated, or where the two
+    /// are one (module-faces.md, The bells form, The beat).
+    pub played: Option<f32>,
+    /// On a shaken shell whose Size is modulated, the size it plays now, in
+    /// percent of the largest, which the overlay draws in place of the set
+    /// one; `None` with nothing modulated. The handle stays at the set size.
+    pub size: Option<u8>,
 }
-
-/// The skin in its plot: its middle, and half its width and height, as shares of
-/// the plot's. It leaves room for the corner words next to it and the wires below.
-const SKIN: [f32; 4] = [0.5, 0.42, 0.3, 0.38];
-
-/// Where the two wires lie under a skin, as shares of the plot's height, and how
-/// far each reaches from the middle, as a share of its width.
-const WIRES: [f32; 2] = [0.89, 0.99];
-const WIRES_REACH: f32 = 0.16;
 
 /// A shaken shell: half its width and height, its middle's height, and how far the
 /// hand takes it to each side, as shares of the plot's. It stays below the corner
@@ -210,21 +238,11 @@ fn stations(plot: Rect, shape: BodyShape, place: f32) -> Vec<Station> {
                         share: angle.cos().powi(2),
                     }
                 }
-                // The rim, once round from the left. It stands still.
-                BodyShape::Skin { .. } => {
-                    let [x, y, across, down] = SKIN;
-                    let angle = std::f32::consts::PI * (1.0 + 2.0 * t);
-                    Station {
-                        at: Point::new(
-                            plot.x + plot.width * (x + across * angle.cos()),
-                            plot.y + plot.height * (y + down * angle.sin()),
-                        ),
-                        out: Vector::new(0.0, 0.0),
-                        share: 0.0,
-                    }
-                }
-                // It does not swing, and is one round box, drawn by itself.
-                BodyShape::Shell { .. } => Station {
+                // Placed by its own file, as a circle.
+                BodyShape::Skin { .. } => skin::station(plot, t),
+                // It does not swing, and is one round box, drawn by itself;
+                // the plates and a section are drawn by their own files.
+                BodyShape::Shell { .. } | BodyShape::Plates { .. } | BodyShape::Section { .. } => Station {
                     at: Point::new(plot.x + t * plot.width, plot.y + plot.height * 0.5),
                     out: Vector::new(0.0, 0.0),
                     share: 0.0,
@@ -234,9 +252,12 @@ fn stations(plot: Rect, shape: BodyShape, place: f32) -> Vec<Station> {
         .collect()
 }
 
-/// The shell when the hand is at `place`, from 0 at the left to 1 at the right.
-fn shell(plot: Rect, place: f32) -> Rect {
+/// The shell `size` percent of the largest, when the hand is at `place`, from 0
+/// at the left to 1 at the right. It grows about its middle.
+fn shell(plot: Rect, place: f32, size: u8) -> Rect {
     let [across, down, y, way] = SHELL;
+    let scale = f32::from(size.clamp(1, 100)) / 100.0;
+    let (across, down) = (across * scale, down * scale);
     let x = 0.5 + way * (2.0 * place.clamp(0.0, 1.0) - 1.0);
     Rect::new(
         Point::new(plot.x + plot.width * (x - across), plot.y + plot.height * (y - down)),
@@ -258,9 +279,12 @@ fn widest(plot: Rect, shape: BodyShape) -> f32 {
         BodyShape::Bowed { .. } => plot.height * 0.36,
         BodyShape::Bowl => plot.height * 0.3,
         // The ring reaches the rim, which the skin's own drawing scales.
-        BodyShape::Skin { .. } => plot.height * SKIN[3],
+        BodyShape::Skin { .. } => skin::circle(plot).1,
         // The beads' own drawing scales them.
         BodyShape::Shell { .. } => 0.0,
+        BodyShape::Plates { .. } => plot.height * plates::REACH,
+        // A section's own drawing scales its swing to its row.
+        BodyShape::Section { .. } => 0.0,
     }
 }
 
@@ -289,6 +313,14 @@ fn behind(plot: Rect, picture: &BodyPicture, style: &Style) -> Shape {
 /// reduced zoom step, where the holds are left out (module-faces.md, The body
 /// form, Reduced zoom).
 pub(crate) fn build(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
+    if let Some(bells) = &picture.bells {
+        super::bells::build(layout, bells, full, style, shapes);
+        return;
+    }
+    if let BodyShape::Section { .. } = picture.shape {
+        section::build(layout, picture, full, style, shapes);
+        return;
+    }
     if picture.shape == BodyShape::String {
         shapes.push(behind(layout.plot, picture, style));
     }
@@ -301,6 +333,12 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
     let plot = layout.plot;
     let body = &style.faces.body;
     let dim = style.surfaces.text_dim;
+    // The plates move with the foot, so the overlay draws them. Here is
+    // their rod.
+    if let BodyShape::Plates { .. } = picture.shape {
+        shapes.push(plates::rod(plot, style));
+        return;
+    }
     // The shell itself moves, so the overlay draws it. Here is its way.
     if let BodyShape::Shell { .. } = picture.shape {
         let [across, .., way] = SHELL;
@@ -311,13 +349,16 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
         }
         return;
     }
-    for pair in stations(plot, picture.shape, picture.place).windows(2) {
-        shapes.push(super::chain::segment(
-            pair[0].at,
-            pair[1].at,
-            body.line,
-            style.surfaces.text,
-        ));
+    // A plucked string bends, so the overlay draws its line, at rest too.
+    if picture.shape != BodyShape::String {
+        for pair in stations(plot, picture.shape, picture.place).windows(2) {
+            shapes.push(super::chain::segment(
+                pair[0].at,
+                pair[1].at,
+                body.line,
+                style.surfaces.text,
+            ));
+        }
     }
     if !full {
         return;
@@ -367,12 +408,14 @@ fn rings(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, 
         BodyShape::Bowl => {}
         BodyShape::Skin { wires } => {
             if wires {
-                shapes.extend(wire_lines(plot, body.edge, style.surfaces.text_dim));
+                shapes.extend(skin::wire_lines(plot, body.edge, style.surfaces.text_dim));
             }
         }
-        // Drawn above.
-        BodyShape::Shell { .. } => {}
+        // Drawn above, or by their own files.
+        BodyShape::Shell { .. } | BodyShape::Plates { .. } | BodyShape::Section { .. } => {}
     }
+    // Over the holds and the wires.
+    shapes.extend(mallet(layout, picture, style));
 }
 
 /// The beads of a shell at `shell`: heaped on its floor at rest, and each as high as
@@ -395,7 +438,7 @@ fn beads(shell: Rect, count: u8, swing: f32, radius: f32) -> impl Iterator<Item 
 
 /// The overlay's shapes of what a hand moves: the shell with its beads.
 fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> Vec<Shape> {
-    let BodyShape::Shell { beads: count } = shape else {
+    let BodyShape::Shell { beads: count, size } = shape else {
         return Vec::new();
     };
     let body = &style.faces.body;
@@ -404,7 +447,7 @@ fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> 
     } else {
         0.0
     };
-    let at = shell(plot, live.moves.unwrap_or(0.5));
+    let at = shell(plot, live.moves.unwrap_or(0.5), live.size.unwrap_or(size));
     let mut shapes = vec![Shape::new(
         at,
         at.height * 0.5,
@@ -419,67 +462,9 @@ fn moved_marks(plot: Rect, shape: BodyShape, live: &BodyLive, style: &Style) -> 
         style.surfaces.text_dim
     };
     shapes.extend(
-        beads(at, count, swing, body.line)
-            .map(|bead| super::chain::dot(bead, body.line, color, Color::TRANSPARENT, 0.0)),
+        beads(at, count, swing, body.bead)
+            .map(|bead| super::chain::dot(bead, body.bead, color, Color::TRANSPARENT, 0.0)),
     );
-    shapes
-}
-
-/// The wires under a skin, `width` wide.
-fn wire_lines(plot: Rect, width: f32, color: Color) -> [Shape; 2] {
-    WIRES.map(|down| {
-        let at = |x: f32| Point::new(plot.x + plot.width * (0.5 + x), plot.y + plot.height * down);
-        super::chain::segment(at(-WIRES_REACH), at(WIRES_REACH), width, color)
-    })
-}
-
-/// The rim made smaller by `by`, from 1, round the place `struck`: at 0 it is that
-/// place. Every size lies inside the larger ones, as a wave that spreads from
-/// there does.
-fn spread(rim: &[Station], struck: Point, by: f32) -> Vec<Point> {
-    rim.iter()
-        .map(|station| {
-            let out = station.at - struck;
-            Point::new(struck.x + out.x * by, struck.y + out.y * by)
-        })
-        .collect()
-}
-
-/// The overlay's shapes of a struck skin: an area round the place it is struck,
-/// with a ring at its edge and one halfway, which reach farther the more it
-/// swings, and its wires, thicker the more they are thrown.
-fn skin_marks(plot: Rect, rim: &[Station], struck: Point, live: &BodyLive, full: bool, style: &Style) -> Vec<Shape> {
-    let body = &style.faces.body;
-    let audio = style.signal(SignalRole::Audio);
-    let swing = live.swing.clamp(0.0, 1.0);
-    let mut shapes = Vec::new();
-    let edge = spread(rim, struck, swing);
-    // The rim goes round once from the left, so the same step from either end is
-    // the same place across, above and below.
-    for n in 0..PIECES / 2 {
-        let (above, below) = (&edge[n..=n + 1], &edge[PIECES - n - 1..=PIECES - n]);
-        let width = above[1].x - above[0].x;
-        let top = (above[0].y + above[1].y) * 0.5;
-        let bottom = (below[0].y + below[1].y) * 0.5;
-        shapes.push(Shape::new(
-            Rect::new(Point::new(above[0].x, top), Size::new(width, bottom - top)),
-            0.0,
-            body.band,
-            Color::TRANSPARENT,
-            0.0,
-        ));
-    }
-    if full {
-        for ring in [edge, spread(rim, struck, swing * 0.5)] {
-            for pair in ring.windows(2) {
-                shapes.push(super::chain::segment(pair[0], pair[1], body.edge, audio));
-            }
-        }
-    }
-    let thrown = live.rattle.clamp(0.0, 1.0) * plot.height * (WIRES[1] - WIRES[0]);
-    if thrown > body.edge {
-        shapes.extend(wire_lines(plot, thrown, audio));
-    }
     shapes
 }
 
@@ -487,12 +472,17 @@ fn skin_marks(plot: Rect, rim: &[Station], struck: Point, live: &BodyLive, full:
 /// `sounds`. One bow is as wide as it presses, and grows teeth past what the string
 /// bears. A section's are thin, side by side round the place.
 fn bow_marks(plot: Rect, picture: &BodyPicture, used: f32, sounds: bool, style: &Style) -> Vec<Shape> {
-    let BodyShape::Bowed { bows, weight, turns } = picture.shape else {
-        return Vec::new();
+    // A section's chosen string is drawn whole, in its own row.
+    let (bows, weight, turns, shown) = match picture.shape {
+        BodyShape::Bowed { bows, weight, turns } => (bows, weight, turns, BOWING[0]),
+        BodyShape::Section {
+            bows, weight, turns, ..
+        } => (bows, weight, turns, 1.0),
+        _ => return Vec::new(),
     };
     let body = &style.faces.body;
     let text = style.surfaces.text;
-    let [shown, long] = BOWING;
+    let long = BOWING[1];
     let x = picture.place / shown;
     let y = plot.y + plot.height * 0.5;
     // The string touches the bow at its start when none of it is used, so it slides
@@ -550,8 +540,21 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
     let FacePicture::Body(picture) = &value.picture else {
         return Vec::new();
     };
+    if let Some(bells) = &picture.bells {
+        let mut shapes = super::bells::stems(layout, bells, live.swing, style);
+        if let Some(played) = live.played {
+            shapes.extend(super::bells::played_line(layout, played, style));
+        }
+        return shapes;
+    }
     if picture.shape.is_moved() {
-        return moved_marks(layout.plot, picture.shape, live, style);
+        return match picture.shape {
+            BodyShape::Plates { gap } => plates::marks(layout.plot, gap, live, full, style),
+            _ => moved_marks(layout.plot, picture.shape, live, style),
+        };
+    }
+    if let BodyShape::Section { .. } = picture.shape {
+        return section::marks(layout, picture, live, full, style);
     }
     let reach = widest(layout.plot, picture.shape) * live.swing.clamp(0.0, 1.0);
     // A swing thinner than the body's line is hidden by it.
@@ -565,10 +568,10 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
         };
         let used = live.moves.unwrap_or(0.5);
         shapes.extend(bow_marks(layout.plot, picture, used, !hidden, style));
-        if full {
-            shapes.extend(super::handle_marks(layout, value, style));
-        }
         return shapes;
+    }
+    if picture.shape == BodyShape::String {
+        return plucked_line(layout.plot, picture.place, if hidden { 0.0 } else { reach }, style);
     }
     if hidden {
         return Vec::new();
@@ -579,7 +582,7 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
         // With no handle, the rings spread from the middle.
         let middle = handle_place(picture.shape, 0.5, true);
         let struck = layout.handle_centre(value.handles.first().copied().unwrap_or(middle));
-        let mut shapes = skin_marks(layout.plot, &stations, struck, live, full, style);
+        let mut shapes = skin::marks(layout.plot, &stations, struck, live, full, style);
         for pair in stations.windows(2) {
             shapes.push(super::chain::segment(
                 pair[0].at,
@@ -588,23 +591,29 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
                 style.surfaces.text,
             ));
         }
-        if full {
-            shapes.extend(super::handle_marks(layout, value, style));
-        }
         return shapes;
     }
-    let mut shapes = swung(layout, picture, reach, full, style);
-    if full {
-        shapes.extend(super::handle_marks(layout, value, style));
-    }
-    shapes
+    swung(layout, picture, reach, full, style)
 }
 
 /// The band that a body swings in, `reach` px at its widest, with the body over it.
 fn swung(layout: &FaceLayout, picture: &BodyPicture, reach: f32, full: bool, style: &Style) -> Vec<Shape> {
-    let body = &style.faces.body;
-    let stations = stations(layout.plot, picture.shape, picture.place);
     let mut shapes = Vec::new();
+    band(
+        &stations(layout.plot, picture.shape, picture.place),
+        reach,
+        full,
+        style,
+        &mut shapes,
+    );
+    rings(layout, picture, full, style, &mut shapes);
+    shapes
+}
+
+/// The band round `stations`, `reach` px at its widest, and with `full` its
+/// edges in the audio role.
+fn band(stations: &[Station], reach: f32, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
+    let body = &style.faces.body;
     for pair in stations.windows(2) {
         // A rib across the band, as wide as the step to the next one, so the
         // ribs make one area.
@@ -647,8 +656,31 @@ fn swung(layout: &FaceLayout, picture: &BodyPicture, reach: f32, full: bool, sty
             }
         }
     }
-    rings(layout, picture, full, style, &mut shapes);
-    shapes
+}
+
+/// A plucked string's line, from its bridge to its nut, bent `depth` px up
+/// at `place`, where it is plucked: straight at rest, deepest just after the
+/// pluck (module-faces.md, The body form, A plucked string).
+fn plucked_line(plot: Rect, place: f32, depth: f32, style: &Style) -> Vec<Shape> {
+    let y = plot.y + plot.height * 0.5;
+    let at = |x: f32, lift: f32| Point::new(plot.x + plot.width * x, y - depth * lift);
+    // Two straight pieces, which meet at the corner, as `drawn_string` says.
+    let corner = at(place.clamp(0.0, 1.0), 1.0);
+    [at(0.0, 0.0), at(1.0, 0.0)]
+        .into_iter()
+        .map(|end| super::chain::segment(end, corner, style.faces.body.line, style.surfaces.text))
+        .collect()
+}
+
+/// The mallet's ring round the handle, for the picture's Hardness; none on
+/// a module with no mallet (module-faces.md, The body form, The mallet).
+fn mallet(layout: &FaceLayout, picture: &BodyPicture, style: &Style) -> Option<Shape> {
+    let hardness = picture.hardness?;
+    let struck = layout.handle_centre(handle_place(picture.shape, picture.place, true));
+    // It keeps clear of the handle and its gap, so it never hides under it.
+    let clear = style.faces.handle.size * 0.5 + style.faces.handle.gap;
+    let radius = super::mallet::radius(layout.plot.height, hardness, clear);
+    Some(super::mallet::ring(struck, radius, hardness, style))
 }
 
 /// The handle at `share` of `shape`, from its left end at 0 to its right end at
@@ -656,17 +688,17 @@ fn swung(layout: &FaceLayout, picture: &BodyPicture, reach: f32, full: bool, sty
 pub fn handle_place(shape: BodyShape, share: f32, shown: bool) -> HandlePlace {
     let share = share.clamp(0.0, 1.0);
     let (x, y) = match shape {
-        BodyShape::Bar
-        | BodyShape::Tube
-        | BodyShape::Bowl
-        | BodyShape::Tine
-        | BodyShape::String
-        | BodyShape::Shell { .. } => (share, 0.5),
+        BodyShape::Bar | BodyShape::Tube | BodyShape::Bowl | BodyShape::Tine | BodyShape::String => (share, 0.5),
+        // The shell's right edge with the hand in the middle, at the shell's
+        // middle height: `share` is its size, as a share of the largest.
+        BodyShape::Shell { .. } => (0.5 + SHELL[0] * share, 1.0 - SHELL[2]),
+        // The top plate's right rim: `share` is the foot, 0 up and open.
+        BodyShape::Plates { .. } => (plates::RIM, plates::rim_height(share)),
+        BodyShape::Section { chosen, .. } => section::handle_place(chosen, share),
         BodyShape::Bowed { .. } => ((share / BOWING[0]).min(1.0), 0.5),
-        BodyShape::Skin { .. } => {
-            let [x, y, across, _] = SKIN;
-            (x + across * (2.0 * share - 1.0), 1.0 - y)
-        }
+        // Across its width from the left rim: the layout places it on the
+        // circle.
+        BodyShape::Skin { .. } => (share, 0.5),
     };
     HandlePlace {
         x,
@@ -680,6 +712,12 @@ pub fn handle_place(shape: BodyShape, share: f32, shown: bool) -> HandlePlace {
 pub fn corner(layout: &FaceLayout) -> Point {
     Point::new(layout.plot.x + layout.plot.width, layout.plot.y)
 }
+
+mod plates;
+pub(crate) mod section;
+mod skin;
+
+pub(crate) use skin::{handle_centre, handle_span};
 
 #[cfg(test)]
 mod tests;

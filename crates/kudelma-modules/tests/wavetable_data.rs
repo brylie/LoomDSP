@@ -112,6 +112,25 @@ fn the_old_table_plays_until_the_new_levels_are_set() {
     assert_eq!(play(&mut parts, 512), -0.25);
 }
 
+/// The table a picture reads is the one that plays: the old one until the
+/// new levels are set, and none for a slot that is not there.
+#[test]
+fn the_playing_table_is_the_one_that_sounds() {
+    let mut parts = engine(EngineConfig::default());
+    let reader = add_reader(&mut parts);
+    let c = &mut parts.controller;
+    let frames = |c: &kudelma_core::Controller| {
+        let table = c.playing_table(reader, slot()).expect("a table plays");
+        table.view().expect("its levels").frames()
+    };
+    assert_eq!(frames(c), 4, "Basic");
+    c.set_data(reader, slot(), SlotData::Buffer(table(0.5, 2))).unwrap();
+    assert_eq!(frames(c), 4, "Basic plays until the levels are built");
+    c.build_levels_now().unwrap();
+    assert_eq!(frames(c), 2);
+    assert!(c.playing_table(reader, slot() + 1).is_none());
+}
+
 /// A build that a later change replaced changes nothing: only the second
 /// table's levels play.
 #[test]
@@ -419,9 +438,10 @@ fn the_oscillator_is_block_size_invariant_with_modulation_and_a_swap() {
         c.commit().unwrap();
         c.build_levels_now().unwrap();
         let mut heard = blocks(&mut parts, 4_096, block);
-        // A swap, ramped over 5 ms from the held output.
+        // A swap, ramped over 5 ms from the held output. Not to Pulse width,
+        // which `a_builtin_table_is_asked_for_until_it_plays` needs unbuilt.
         let c = &mut parts.controller;
-        c.set_data(wave, table, SlotData::Builtin(Builtin::PulseWidth)).unwrap();
+        c.set_data(wave, table, SlotData::Builtin(Builtin::Basic)).unwrap();
         c.build_levels_now().unwrap();
         heard.extend(blocks(&mut parts, 2_048, block));
         heard

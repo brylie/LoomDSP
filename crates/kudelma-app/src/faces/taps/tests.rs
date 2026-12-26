@@ -50,11 +50,12 @@ fn the_delay_lines_face_shows_its_time() {
     assert!(!picture.stems[0].faded);
     assert!(picture.stems[0].holds_handle, "the Time handle sits on it");
     assert_eq!(picture.first_echo, 0, "no stem at 0");
-    assert_eq!(value.handles.len(), 1);
+    let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
+    assert_eq!(shown, [true, false], "Time in Seconds, and no Note");
     assert!((value.handles[0].x - at).abs() < 1e-6 && value.handles[0].y == 1.0);
     assert_eq!(value.readouts, [("Time".to_string(), "200 ms".to_string())]);
     assert_eq!(value.line, "Simple Delay. 200 ms.");
-    let view = crate::faces::view(d, face, 9, 5, &node.params);
+    let view = crate::faces::view(d, face, 13, 5, &node.params);
     assert_eq!(
         view.archetype,
         kudelma_canvas::Archetype::Taps { signed: false, band: 0 }
@@ -81,14 +82,30 @@ fn the_all_pass_face_shows_its_impulse_response() {
     let decades: Vec<&str> = picture.decades.iter().map(|d| d.label.as_str()).collect();
     assert_eq!(decades, ["1 ms", "10 ms", "100 ms"]);
     assert_eq!(picture.stems.len(), 11, "the stem at 0 and 10 echoes");
-    assert_eq!((picture.stems[0].at, picture.stems[0].level), (0.0, -0.5));
+    assert_eq!(
+        (picture.stems[0].at, picture.stems[0].level),
+        (kudelma_canvas::BEFORE_AXIS, -0.5)
+    );
     let holding: Vec<bool> = picture.stems.iter().map(|stem| stem.holds_handle).collect();
-    assert_eq!(holding.iter().filter(|h| **h).count(), 1);
+    assert_eq!(holding.iter().filter(|h| **h).count(), 2);
+    assert!(holding[0], "the direct sound holds the Feedback handle");
     assert!(holding[1], "the first echo holds the Time handle");
+    assert_eq!(
+        (value.handles[1].x, value.handles[1].y),
+        (kudelma_canvas::BEFORE_AXIS, -0.5)
+    );
+    assert_eq!(value.falls, [false, true], "Feedback goes down as it rises");
     assert_eq!(picture.first_echo, 1, "the first stem after the one at 0");
     assert!((value.handles[0].x - picture.stems[1].at).abs() < 1e-6);
     assert_eq!(value.handles[0].y, 0.75);
-    assert_eq!(value.readouts, [("Time".to_string(), "10.0 ms".to_string())]);
+    assert_eq!(
+        value.readouts,
+        [
+            ("Time".to_string(), "10.0 ms".to_string()),
+            ("Feedback".to_string(), "+50%".to_string())
+        ]
+    );
+    assert_eq!(picture.past, [None, None], "a level handle at 0 has no arrow");
     assert_eq!(
         value.line,
         "Diffuser. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
@@ -107,19 +124,22 @@ fn the_all_pass_face_shows_its_impulse_response() {
 /// modulation).
 #[test]
 fn the_delay_lines_band_runs_from_its_time_to_time_now() {
+    const TIME: usize = param_index!(time::DELAY, "time");
     let (controller, line) = one(&time::DELAY);
     let node = controller.graph().node(line).unwrap();
     let face = node.descriptor.face().unwrap().1;
-    let (anchor, axis, spec) = crate::faces::band_terms(face, node, 0, 48_000.0, TEMPO).unwrap();
+    let (anchor, axis, spec) = crate::faces::band_terms(face, node, TIME, 48_000.0, TEMPO).unwrap();
     assert_eq!(anchor, 0.2);
     assert_eq!(axis, BandAxis::Seconds { ends: [0.0001, 2.0] });
     let still = BandSources {
         input: false,
+        note: false,
         assignments: 0,
     };
     assert_eq!(crate::faces::band(still, anchor, Some([0.34; 2]), axis), None);
     let cable = BandSources {
         input: true,
+        note: false,
         assignments: 0,
     };
     let band = crate::faces::band(cable, anchor, Some([0.34; 2]), axis).unwrap();
@@ -206,7 +226,14 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     assert_eq!(picture.ends, ["1 ms", "8 s"]);
     let decades: Vec<&str> = picture.decades.iter().map(|d| d.label.as_str()).collect();
     assert_eq!(decades, ["10 ms", "100 ms", "1 s"]);
-    assert!(picture.stems[0].holds_handle, "Time sits on the first stem");
+    assert_eq!(
+        (picture.stems[0].at, picture.stems[0].level),
+        (0.0, 1.0),
+        "the dry sound"
+    );
+    assert_eq!(picture.direct, Some("Dry"));
+    assert!(picture.stems[1].holds_handle, "Time sits on the first repeat");
+    assert_eq!(picture.bars, [false, false, true], "Feedback only moves up and down");
     assert_eq!(picture.hollow, None);
     let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
     assert_eq!(shown, [true, false, true], "Time and Feedback in Seconds");
@@ -251,8 +278,8 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     assert_eq!(view.name, "Delay taps, Reverse mode");
 }
 
-/// A held time: Notes at 1 bar and 20 BPM holds at 8 s, so the Note
-/// readout and the line say "held at 8.0 s", and the Note handle, at 12 s,
+/// A held time: Notes at 1 bar dotted and 20 BPM holds at 16 s, so the Note
+/// readout and the line say "held at 16.0 s", and the Note handle, at 18 s,
 /// is past the axis end (module-faces.md, Marks outside the axis).
 #[test]
 fn a_held_note_says_held_and_points_past_the_end() {
@@ -262,7 +289,7 @@ fn a_held_note_says_held_and_points_past_the_end() {
         .params
         .iter()
         .find(|p| p.name == "note")
-        .and_then(|p| p.options.choices.iter().position(|&c| c == "1 bar"))
+        .and_then(|p| p.options.choices.iter().position(|&c| c == "1 bar dotted"))
         .unwrap();
     controller
         .set(id, param!(fx::delay::DELAY, "note"), bar as f32)
@@ -276,9 +303,9 @@ fn a_held_note_says_held_and_points_past_the_end() {
     let value = crate::faces::value(node.descriptor, face, node, 48_000.0, slow, &|_| false);
     assert_eq!(
         value.readouts[0],
-        ("Note length".to_string(), "1 bar, held at 8.0 s".to_string())
+        ("Note length".to_string(), "1 bar dotted, held at 16.0 s".to_string())
     );
-    assert!(value.line.contains("Held at 8.0 s, 1 bar."), "{}", value.line);
+    assert!(value.line.contains("Held at 16.0 s, a dotted bar."), "{}", value.line);
     let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
         panic!("a taps picture")
     };
@@ -478,11 +505,11 @@ fn a_held_handle_says_where_it_is_held() {
     let time = tree.node("Time handle").description();
     assert!(time.is_some_and(|d| d.starts_with("10.0 ms, held at ")), "{time:?}");
     set(&mut ui, "mode", mode_index("Clean"));
-    notes_at(&mut ui, 20.0, 4.0, "1 bar");
+    notes_at(&mut ui, 20.0, 4.0, "2 bars");
     let tree = ui.a11y_tree();
     assert_eq!(
         tree.node("Note length handle").description(),
-        Some("1 bar, held at 8.0 s")
+        Some("2 bars, held at 16.0 s")
     );
 }
 
@@ -795,12 +822,13 @@ fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
     };
     assert_eq!(beats_at(&fx::delay::DELAY, slow), places(&[0.75, 1.5, 3.0, 6.0]));
     for module in [&time::DELAY, &time::ALLPASS] {
-        assert!(beats_at(module, TEMPO).is_empty(), "{module} has no tempo");
+        assert!(beats_at(module, TEMPO).is_empty(), "{module} draws no ticks");
     }
 }
 
 /// The Delay's cache key holds the tempo and the quarter notes in a bar;
-/// the Simple Delay's does not, since it has no tempo (module-faces.md, The
+/// so does the Simple Delay's, and the Diffuser's does not, since it has no
+/// tempo (module-faces.md, The
 /// taps face, Drawing).
 #[test]
 fn the_delays_key_holds_the_tempo_and_the_bar() {
@@ -808,7 +836,7 @@ fn the_delays_key_holds_the_tempo_and_the_bar() {
         let (controller, id) = one(module);
         let node = controller.graph().node(id).unwrap();
         let (_, face) = node.descriptor.face().unwrap();
-        crate::faces::face_key(node.descriptor, face, node, 48_000.0, tempo, &|_| false)
+        crate::faces::face_key(node.descriptor, face, node, &48_000.0.into(), tempo, &|_| false)
     };
     let faster = kudelma_core::Tempo { bpm: 121.0, ..TEMPO };
     let three = kudelma_core::Tempo {
@@ -818,7 +846,12 @@ fn the_delays_key_holds_the_tempo_and_the_bar() {
     let delay = key(&fx::delay::DELAY, TEMPO);
     assert_ne!(delay, key(&fx::delay::DELAY, faster));
     assert_ne!(delay, key(&fx::delay::DELAY, three));
-    assert_eq!(key(&time::DELAY, TEMPO), key(&time::DELAY, faster));
+    assert_ne!(
+        key(&time::DELAY, TEMPO),
+        key(&time::DELAY, faster),
+        "a note follows the tempo"
+    );
+    assert_eq!(key(&time::ALLPASS, TEMPO), key(&time::ALLPASS, faster));
 }
 
 /// The Delay's face under a tempo ramp, an LFO at 8 Hz on the Transport's
@@ -1259,6 +1292,7 @@ fn the_delays_band_sentence_in_notes_says_the_unit_once() {
     assert_eq!(anchor, 0.375, "a dotted eighth at 120 BPM");
     let one_assignment = BandSources {
         input: false,
+        note: false,
         assignments: 1,
     };
     assert_eq!(
@@ -1359,3 +1393,102 @@ fn the_reverbs_modulated_tail_is_drawn_dashed() {
 }
 
 mod tempo;
+
+/// The Modulated Delay's face with `mode`, at rest.
+fn modulated(mode: f32) -> FaceValue {
+    let (mut controller, id) = one(&fx::modulated_delay::MODULATED_DELAY);
+    let index = param_index!(fx::modulated_delay::MODULATED_DELAY, "mode");
+    controller.set_param(id, index, mode).unwrap();
+    let node = controller.graph().node(id).unwrap();
+    let (_, face) = node.descriptor.face().expect("the Modulated Delay has a face");
+    crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false)
+}
+
+/// The Modulated Delay's face: the dry sound, the rest stem with the Delay
+/// handle, and the Depth handle on the band's far end, clear of it.
+#[test]
+fn the_modulated_delays_face_shows_its_sweep() {
+    let value = modulated(0.0);
+    let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
+        panic!("a taps picture")
+    };
+    assert_eq!(picture.ends, ["0.5 ms", "80 ms"]);
+    assert_eq!(picture.direct, Some("Dry"));
+    assert_eq!(picture.stems.len(), 2);
+    let band = picture.sweep.expect("a band").band;
+    assert!(band[0] < picture.stems[1].at && picture.stems[1].at < band[1]);
+    assert_eq!(value.handles[0].x, picture.stems[1].at);
+    assert_eq!(value.handles[1].x, band[1]);
+    assert_eq!(value.handles[1].y, 0.5);
+    let kudelma_canvas::FacePicture::Taps(vibrato) = modulated(4.0).picture else {
+        panic!("a taps picture")
+    };
+    assert_eq!(vibrato.stems.len(), 1, "Vibrato has no dry sound");
+}
+
+/// Each copy's place comes from its own reading, and with reduced motion
+/// there is none.
+#[test]
+fn the_copies_stand_still_with_reduced_motion() {
+    let d = &fx::modulated_delay::MODULATED_DELAY;
+    let (widget, face) = d.face().unwrap();
+    let id = kudelma_core::ModuleId(7);
+    let mut readings = crate::faces::FaceReadings::default();
+    let first = face.reads.iter().position(|read| *read == "copy1").unwrap();
+    readings.reads.insert((id.0, widget, first), 0.4);
+    let moving = live(id, widget, face, &readings);
+    assert_eq!(moving.copies, [0.4, 0.0, 0.0, 0.0, 0.0, 0.0]);
+    readings.reduced = true;
+    assert!(!live(id, widget, face, &readings).shows());
+}
+
+/// The app hands the face the copies its light thread read: a sweep is one
+/// of the pictures that move from display values.
+#[test]
+fn the_apps_readings_hold_the_sweeps_copies() {
+    let mut app = crate::tests::app_with_text(
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.fx.modulated-delay@1")])"#,
+    );
+    let (widget, face) = fx::modulated_delay::MODULATED_DELAY.face().unwrap();
+    let copy = face.reads.iter().position(|read| *read == "copy1").unwrap();
+    app.session.lights.insert((1, widget, copy), 0.4);
+    let live = live(kudelma_core::ModuleId(1), widget, face, &app.face_readings());
+    assert_eq!(live.copies[0], 0.4);
+}
+
+/// The Reverb's hover text names every part, since a name shows in the
+/// picture only where it fits; the Delay's face has no such text.
+#[test]
+fn the_reverbs_hover_text_names_its_parts() {
+    let (_, face) = fx::reverb::REVERB.face().unwrap();
+    let text = hover(face).expect("a face with a tail says its parts").to_lowercase();
+    for name in [NAMES.gap, NAMES.early, NAMES.tail, NAMES.damping] {
+        assert!(text.contains(&name.to_lowercase()), "{name}");
+    }
+    let (_, delay) = DELAY.face().unwrap();
+    assert_eq!(hover(delay), None);
+}
+
+/// The Diffuser shows both its values in one row, and its direct sound has
+/// a column of its own: at the shortest time, the bar on it is inside the
+/// well and clear of the Time handle (delay.md, the Diffuser).
+#[test]
+fn the_diffusers_direct_sound_has_its_own_column() {
+    let (mut controller, id) = one(&time::ALLPASS);
+    controller
+        .set_param(id, param_index!(time::ALLPASS, "time"), 0.0)
+        .unwrap();
+    let node = controller.graph().node(id).unwrap();
+    let (_, face) = node.descriptor.face().unwrap();
+    let layout = crate::faces::own_layout(node.descriptor, face, &node.params).expect("its panel has the face");
+    assert_eq!(layout.readout_rows, 1, "one row holds both");
+    let value = crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false);
+    assert_eq!(value.readouts.len(), 2);
+    let [time, feedback] = [0, 1].map(|handle| layout.handle_centre(value.handles[handle]).x);
+    let half = kudelma_style::DARK.faces.handle.bar[0] * 0.5;
+    assert!(
+        feedback - half > kudelma_style::DARK.faces.well.inset,
+        "inside the well"
+    );
+    assert!(feedback + half < time - half, "clear of the Time handle");
+}

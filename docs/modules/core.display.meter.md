@@ -27,7 +27,7 @@ Shows the peak and RMS level of its input. Passes the input through unchanged.
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **View** (`view`) | Meter or Meter and history | Meter | Shows the meter alone, or with its level over the last seconds beside it. |
+| **History** (`history`) | Off or On | Off | Shows the level over the last seconds beside the meter. |
 | **Window** (`window`) | 1 s, 5 s, or 30 s | 5 s | How much time the level history shows. |
 
 ## Panel
@@ -43,7 +43,7 @@ Shows the peak and RMS level of its input. Passes the input through unchanged.
 
 Use the Level Meter to see how loud a sound is at any place in a patch. The sound passes through unchanged, so you can put a meter in the middle of a chain.
 
-**Try this:** put one after a filter and turn the resonance up. You see the level grow before you hear anything go wrong. For a longer view, set View to Meter and history.
+**Try this:** put one after a filter and turn the resonance up. You see the level grow before you hear anything go wrong. For a longer view, turn History on.
 
 ## Example patch
 

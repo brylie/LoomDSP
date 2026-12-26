@@ -45,7 +45,7 @@ Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches mo
 22 by 6 grid units.
 
 - Select: **Stages** (`stages`)
-- Select: **Rate mode** (`rate_mode`)
+- Two-way box: **Rate mode** (`rate_mode`)
 - Select: **Note length** (`note`)
 - Knob: **Rate** (`rate`)
 - Knob: **Centre** (`centre`)

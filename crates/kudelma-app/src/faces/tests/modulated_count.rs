@@ -4,7 +4,7 @@
 
 use super::*;
 use kudelma_core::ParamKey;
-use kudelma_modules::{level, logic, phase};
+use kudelma_modules::{logic, math, phase};
 
 /// The lines a module's face says while a modulation holds `count` a share
 /// of `depth` of its range over its set value, with a wave at 20 Hz in its
@@ -30,9 +30,9 @@ fn lines(
     };
     c.connect_ports(lfo, wave, id, driven).unwrap();
     // 0 dB is a level of 1, so the depth is the whole move.
-    let one = c.add_module(&level::CONSTANT).unwrap();
-    c.assign(one, output!(level::CONSTANT, "out"), id, count, depth)
-        .unwrap();
+    let one = c.add_module(&math::CONSTANT).unwrap();
+    c.set(one, param!(math::CONSTANT, "value"), 1.0).unwrap();
+    c.assign(one, output!(math::CONSTANT, "out"), id, count, depth).unwrap();
     app.commit();
     let widget = module.face().unwrap().0;
     let visible = kudelma_canvas::CanvasEvent::VisibleDisplays(vec![id.0]);

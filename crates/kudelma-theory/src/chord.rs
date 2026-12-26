@@ -46,6 +46,11 @@ const SEMITONE_CENTS: f64 = 100.0;
 /// of the span that port ranges declare for pitch.
 const FOLD_CENTS: f64 = 6_000.0;
 
+/// How many periods from pitch 0 a cabled root may be before it is taken to
+/// its place in one period: far past the pitch range, and far inside what an
+/// `i32` octave count holds.
+const FAR_PERIODS: f64 = 1.0e6;
+
 /// The interval shapes, in semitones above the root (module-data.md, Chords).
 pub mod intervals {
     /// A major triad.
@@ -127,6 +132,50 @@ pub struct Voicing {
     pub inversion: u8,
     /// How far the notes open over the periods, 0 for close position.
     pub spread: u8,
+    /// Which notes drop one period after inversion, counted from the top.
+    pub drop: Drop,
+}
+
+/// A drop voicing: notes of the close voicing, counted from the top, that
+/// move down one period. It opens a close chord as an arranger does for four
+/// voices, and keeps the top note (p2-modules.md, Chord, The voicing).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Drop {
+    /// No note moves.
+    #[default]
+    None,
+    /// The second note from the top, on a chord of 3 or 4 notes.
+    Two,
+    /// The third note from the top, on a chord of 4 notes.
+    Three,
+    /// The second and the fourth notes from the top, on a chord of 4 notes.
+    TwoAndFour,
+}
+
+impl Drop {
+    /// The drops in the order the `drop` list offers them.
+    pub const ALL: [Self; 4] = [Self::None, Self::Two, Self::Three, Self::TwoAndFour];
+
+    /// The fewest notes a shape needs for this drop to move a note.
+    #[must_use]
+    #[inline]
+    pub const fn needs(self) -> usize {
+        match self {
+            Self::None => 0,
+            Self::Two => 3,
+            Self::Three | Self::TwoAndFour => 4,
+        }
+    }
+
+    /// The places from the top this drop moves, 1 being the top note.
+    const fn places_from_top(self) -> &'static [usize] {
+        match self {
+            Self::None => &[],
+            Self::Two => &[2],
+            Self::Three => &[3],
+            Self::TwoAndFour => &[2, 4],
+        }
+    }
 }
 
 /// The pitches of a resolved chord, from the highest, with no two equal.
@@ -162,7 +211,43 @@ pub fn resolve(root: Root, shape: Shape, voicing: Voicing, tuning: &Tuning, scal
         return Pitches::default();
     };
     close.invert(voicing.inversion, tuning);
+    close.drop(voicing.drop, tuning);
     close.finish(voicing.spread, tuning)
+}
+
+/// The chord of `shape` with `voicing` on a root at any `pitch`, in
+/// `tuning`, with no scale (p2-modules.md, Chord, The root). The chord is
+/// built on the class nearest to `pitch`, the lower one on an exact tie, as on
+/// a scale step, then moved by `pitch`'s distance from that class, so a root
+/// that glides moves every note smoothly. `voicing.octave` moves it too.
+/// Empty for a pitch that is not finite. Never panics and never allocates.
+#[must_use]
+#[inline]
+pub fn resolve_from_pitch(pitch: f32, shape: Shape, voicing: Voicing, tuning: &Tuning) -> Pitches {
+    let cents = snap::cents_of_pitch(pitch);
+    // Every note folds into the pitch range by whole periods, so a root past
+    // any octave an `i32` counts gives the chord of its place in one period.
+    // Take that place first, so no octave count saturates.
+    let period = tuning.period_cents();
+    let cents = if cents.abs() > FAR_PERIODS * period {
+        cents.rem_euclid(period)
+    } else {
+        cents
+    };
+    let Some(root) = snap::nearest(tuning, Scale::CHROMATIC, cents) else {
+        return Pitches::default();
+    };
+    let base = root.cents(tuning);
+    let mut notes = [Note { class: 0, octave: 0 }; MAX_NOTES];
+    let Some(len) = shape_notes(root, base, shape, tuning, Scale::CHROMATIC, &mut notes) else {
+        return Pitches::default();
+    };
+    let mut close = Close { notes, len };
+    close.shift(voicing.octave.into());
+    sort_up(close.used(), tuning);
+    close.invert(voicing.inversion, tuning);
+    close.drop(voicing.drop, tuning);
+    close.finish_at(voicing.spread, cents - base, tuning)
 }
 
 /// A chord's notes in close position, from the lowest: the steps of
@@ -216,6 +301,21 @@ impl Close {
         sort_up(self.used(), tuning);
     }
 
+    /// Moves the notes `drop` names down one period, and sorts them again.
+    /// A chord with fewer notes than the drop needs keeps its notes.
+    fn drop(&mut self, drop: Drop, tuning: &Tuning) {
+        if self.len < drop.needs() {
+            return;
+        }
+        let len = self.len;
+        for &place in drop.places_from_top() {
+            if let Some(note) = self.notes[..len].get_mut(len.wrapping_sub(place)) {
+                note.octave = note.octave.saturating_sub(1);
+            }
+        }
+        sort_up(self.used(), tuning);
+    }
+
     /// The notes' cents, from the lowest.
     fn cents(&self, tuning: &Tuning) -> [f64; MAX_NOTES] {
         let mut cents = [0.0; MAX_NOTES];
@@ -226,7 +326,13 @@ impl Close {
     }
 
     /// Spread, the fold and the merge: the last steps of [`resolve`].
-    fn finish(mut self, spread: u8, tuning: &Tuning) -> Pitches {
+    fn finish(self, spread: u8, tuning: &Tuning) -> Pitches {
+        self.finish_at(spread, 0.0, tuning)
+    }
+
+    /// As [`Self::finish`], with every note moved `offset` cents before the
+    /// fold. An offset of 0 gives [`Self::finish`]'s pitches bit for bit.
+    fn finish_at(mut self, spread: u8, offset: f64, tuning: &Tuning) -> Pitches {
         let len = self.len;
         let notes = self.used();
         if spread > 0 && len > 1 {
@@ -237,11 +343,15 @@ impl Close {
             }
         }
         for note in notes.iter_mut() {
-            fold(note, tuning);
+            fold_by(note, offset, tuning);
         }
         let mut pitches = Pitches::default();
         for note in notes.iter() {
-            let pitch = note.pitch(tuning);
+            let pitch = if offset == 0.0 {
+                note.pitch(tuning)
+            } else {
+                crate::tuning::pitch_of_cents(note.cents(tuning) + offset)
+            };
             if !pitches.contains(pitch) {
                 pitches.pitches[pitches.len] = pitch;
                 pitches.len += 1;
@@ -268,6 +378,20 @@ fn notes_of(root: Root, shape: Shape, tuning: &Tuning, scale: Scale, notes: &mut
             (note, note.cents(tuning))
         }
     };
+    shape_notes(root_note, base, shape, tuning, scale, notes)
+}
+
+/// The notes of `shape` on `root_note`, into `notes`, an interval shape
+/// counting from `base` cents. Returns how many, or `None` when the tuning
+/// has no class to snap to.
+fn shape_notes(
+    root_note: Note,
+    base: f64,
+    shape: Shape,
+    tuning: &Tuning,
+    scale: Scale,
+    notes: &mut [Note; MAX_NOTES],
+) -> Option<usize> {
     match shape {
         Shape::Intervals(semitones) => {
             let semitones = &semitones[..semitones.len().min(MAX_NOTES)];
@@ -310,10 +434,12 @@ fn sort_up(notes: &mut [Note], tuning: &Tuning) {
 /// Moves `note` by whole periods into −0.5 to 0.5 of pitch, compared in
 /// cents, with no loop. A period wider than that span (above 12,000 cents)
 /// cannot always land inside it: then the note takes the whole-period place
-/// nearest the span, moving the fewer periods on a tie.
-fn fold(note: &mut Note, tuning: &Tuning) {
+/// nearest the span, moving the fewer periods on a tie. The note counts as
+/// moved `offset` cents: the note's pitch plus the offset is what the span
+/// holds (0 for a named root).
+fn fold_by(note: &mut Note, offset: f64, tuning: &Tuning) {
     let period = tuning.period_cents();
-    let cents = note.cents(tuning);
+    let cents = note.cents(tuning) + offset;
     // How far a place is outside the span, 0 inside it.
     let outside = |periods: f64| ((cents + periods * period).abs() - FOLD_CENTS).max(0.0);
     let periods = if cents > FOLD_CENTS {
@@ -342,3 +468,6 @@ pub mod lead;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod voicing_tests;

@@ -97,6 +97,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
                 DataKind::Curve(CurveSpec {
                     wrap: false,
                     odd: false,
+                    pins: None,
                     markers: &[
                         CurveMarker::new("hold", "Hold"),
                         CurveMarker::new("start", "Start").starts(),
@@ -113,6 +114,7 @@ pub static SEQUENCE: ModuleDescriptor = ModuleDescriptor {
                 DataKind::Curve(CurveSpec {
                     wrap: true,
                     odd: false,
+                    pins: None,
                     markers: &[],
                 }),
                 DataDefault::Curve(&[

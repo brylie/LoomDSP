@@ -224,7 +224,7 @@ Every size and colour here is a style token, in a group of its own, `picture`. T
 1. **Columns run from left to right.** A module goes one column right of its furthest-right source. Cables and modulation both count.
 2. **A loop is opened where the signal enters it,** as in [automatic placement](auto-placement.md#rules), rule 2. When a loop can be opened at a modulation or at a cable, it is opened at the modulation. The line that closes the loop is its return line. *Why:* the cables are the main path, so they read forwards wherever they can.
 3. **A module with no inputs goes one column left of the first module it feeds.** *Why:* an LFO then sits beside what it moves, and not far away at the left edge.
-4. **Audio Out is in the last column,** and so is a Patch output.
+4. **Audio Out is in the last column,** and so is a Sub-patch Output.
 5. **A line that passes a column has a lane there:** a place of its own in the column's order, as a square has. *Why:* the lanes keep room free for the lines of rule 9.
 6. **Each column is ordered to reduce crossings.** The order starts from the modules' IDs. A fixed number of passes, left to right and then right to left, puts each square and lane at the average height of what it joins. The order with the fewest crossings is kept, and the first of those on a tie.
 7. **Heights follow the main path.** In the order of rule 6, each square and lane moves as near as it can to the middle of what it joins, so a chain is a straight line. Two squares are never closer than one row, and a lane clears the squares and names above and below it by `picture.clear`. Every column and every row is on a whole pixel, so edges are sharp.

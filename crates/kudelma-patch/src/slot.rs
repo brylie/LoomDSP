@@ -112,7 +112,7 @@ impl PatchModule {
 
 impl SubPatch {
     /// What this definition lacks for `role` (sub-patches.md, Roles): a
-    /// Patch input or output of each required port's name, and an exposed
+    /// Sub-patch Input or Output of each required port's name, and an exposed
     /// item of each required parameter's name whose inner parameter is of
     /// the role's kind. `table` resolves an exposed item that reaches
     /// through a nested instance. Empty when the definition fits.

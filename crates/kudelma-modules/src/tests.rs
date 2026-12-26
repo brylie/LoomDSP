@@ -1,6 +1,6 @@
 mod lists;
-use crate::{env, lfo, mix};
-use kudelma_core::{DisplayKey, ModuleDescriptor, OutputKey, ParamKey, param};
+use crate::{env, filter, lfo, mix};
+use kudelma_core::{DisplayKey, InputKey, ModuleDescriptor, OutputKey, ParamKey, param};
 use lists::{
     INSPECTOR_ONLY, KEYS_NOT_FROM_LABELS, MULTIPLES, NON_KNOB, NUMBERS_OF_DB, SWITCHES, TIMES_FROM_0, TRIMS_IN_DB,
 };
@@ -196,16 +196,22 @@ fn keys_and_labels(d: &kudelma_core::ModuleDescriptor) -> Vec<(&'static str, &'s
 /// Factors whose convention is read in percent past 100, such as a stereo
 /// width shown 0 to 200% (ADR-0076, rule 1).
 const PERCENT_PAST_ONE: &[ParamKey] = &[
+    // Past 100% the cutoff moves further than the note (filters.md, Key track).
+    param!(filter::SVF, "key_track_amount"),
+    param!(filter::ONEPOLE, "key_track_amount"),
+    param!(filter::LADDER, "key_track_amount"),
+    param!(filter::slope::SLOPE, "key_track_amount"),
     param!(mix::WIDTH, "width"),
     // A bow may press harder than the string bears, and then growls (bowed-string.md, Controls).
     param!(crate::acoustic::BOWED_STRING, "weight"),
     param!(crate::acoustic::STRING_SECTION, "weight"),
 ];
 
-/// A key of the kinds the key-word allowlist names: outputs, parameters,
+/// A key of the kinds the key-word allowlist names: inputs, outputs, parameters,
 /// and displays.
 #[derive(Clone, Copy, Debug)]
 enum AnyKey {
+    Input(InputKey),
     Output(OutputKey),
     Param(ParamKey),
     Display(DisplayKey),
@@ -215,6 +221,7 @@ impl AnyKey {
     /// True when the key is of module type `d` and named `name`.
     fn is(self, d: &ModuleDescriptor, name: &str) -> bool {
         match self {
+            AnyKey::Input(key) => key.is_of(d) && key.name() == name,
             AnyKey::Output(key) => key.is_of(d) && key.name() == name,
             AnyKey::Param(key) => key.is_of(d) && key.name() == name,
             AnyKey::Display(key) => key.is_of(d) && key.name() == name,
@@ -249,6 +256,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "band",
     "bar",
     "bars",
+    "bass",
     "beat",
     "bend",
     "bias",
@@ -260,6 +268,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "c",
     "cell",
     "code",
+    "copy",
     "cut",
     "d",
     "damp",
@@ -351,7 +360,6 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "unit",
     "up",
     "used",
-    "view",
     "walk",
     "wow",
     "wrap",

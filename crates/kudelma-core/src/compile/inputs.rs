@@ -258,7 +258,7 @@ impl Inputs {
                         | ModuleRole::Transport { .. }
                         | ModuleRole::Scale { .. }
                         | ModuleRole::Link { .. } => self.downmixes[v].push(downmix),
-                        ModuleRole::AudioOutput => self.output_downmixes.push(downmix),
+                        ModuleRole::AudioOutput(_) => self.output_downmixes.push(downmix),
                         ModuleRole::UnitDelay => continue,
                     }
                     self.downmixed.insert((input, voice), output);
@@ -279,7 +279,7 @@ impl Inputs {
             let key = match target {
                 crate::telemetry::ProbeTarget::BarPhase => DefaultKey::BarPhase,
                 crate::telemetry::ProbeTarget::BeatPhase => DefaultKey::BeatPhase,
-                crate::telemetry::ProbeTarget::Output(_) => continue,
+                crate::telemetry::ProbeTarget::Output(_) | crate::telemetry::ProbeTarget::Played(_) => continue,
             };
             self.defaults.entry(key).or_insert_with(|| buffers.add());
         }

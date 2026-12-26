@@ -134,10 +134,10 @@ fn of_kind<'a>(definition: &'a SubPatch, kind: &str) -> Vec<&'a PatchModule> {
 }
 
 /// A file with a Transport and a Scale and Tuning module becomes a
-/// definition without them: each cable from one is a Patch input named
+/// definition without them: each cable from one is a Sub-patch Input named
 /// after the inner input it fed, shared by the two sines, each cable into
-/// one is a Patch output, an assignment from one exposes its target, an
-/// assignment into one gets a Patch output, and its MIDI mapping goes
+/// one is a Sub-patch Output, an assignment from one exposes its target, an
+/// assignment into one gets a Sub-patch Output, and its MIDI mapping goes
 /// (sub-patches.md, Library; rule 8).
 #[test]
 fn from_patch_leaves_patch_wide_modules_out_and_turns_their_cables_into_ports() {

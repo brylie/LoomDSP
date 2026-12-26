@@ -3,6 +3,7 @@
 use super::*;
 use crate::motion::STEP;
 use kudelma_core::{EngineConfig, EngineParts, output, param};
+use kudelma_modules::osc::NOISE;
 use kudelma_modules::{filter, math};
 
 /// An engine with a Constant on a Multimode Filter's resonance, run once, with the
@@ -56,6 +57,36 @@ fn full_motion_reads_the_engine() {
         assert_eq!(live.position(&parts.controller, svf, param), Some(position));
     }
     assert!(held.positions.is_empty());
+}
+
+/// A parameter with choices is held to the boundary in full motion too, so
+/// a mark that jumps between them never flickers; one without is not
+/// (module-faces.md, A live choice).
+#[test]
+fn full_motion_holds_a_choice() {
+    let (mut parts, source, svf, resonance) = modulated();
+    let c = &mut parts.controller;
+    let noise = c.add_module(&NOISE).unwrap();
+    let colour = param!(NOISE, "colour");
+    c.assign(source, output!(math::CONSTANT, "out"), noise, colour, 0.5)
+        .unwrap();
+    c.commit().unwrap();
+    let mut held = HeldPositions::default();
+    let now = Instant::now();
+    let read = |held: &mut HeldPositions, parts: &EngineParts, (module, param), at: Instant| {
+        held.source(&parts.controller, false, 1, at)
+            .position(&parts.controller, module, param)
+    };
+    let choice = (noise, colour.index());
+    let first = moved_to(&mut parts, source, noise, choice.1, 0.2);
+    assert_eq!(read(&mut held, &parts, choice, now), Some(first));
+    let second = moved_to(&mut parts, source, noise, choice.1, 0.6);
+    assert_ne!(first, second);
+    let just_before = now + STEP - std::time::Duration::from_millis(1);
+    assert_eq!(read(&mut held, &parts, choice, just_before), Some(first));
+    let sliding = parts.controller.modulated(svf, resonance);
+    assert_eq!(read(&mut held, &parts, (svf, resonance), just_before), sliding);
+    assert_eq!(read(&mut held, &parts, choice, now + STEP), Some(second));
 }
 
 /// With reduced motion a position stays until the next boundary, and then

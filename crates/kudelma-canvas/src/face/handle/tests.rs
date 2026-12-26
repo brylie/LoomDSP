@@ -3,6 +3,14 @@ use crate::face::contour::ContourPicture;
 use crate::face::{Archetype, FaceView};
 use kudelma_ui::paint::packed;
 
+/// Every shown handle of the face, as it is while a player is on it.
+pub(crate) fn lit_marks(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
+    let handles = value.handles.iter().copied().enumerate();
+    handles
+        .flat_map(|handle| marks(layout, value, handle, true, style))
+        .collect()
+}
+
 /// A contour face's layout, 400 by 160 world units.
 fn layout() -> FaceLayout {
     let view = FaceView {
@@ -14,6 +22,7 @@ fn layout() -> FaceLayout {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: String::new(),
     };
     FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 160.0)), &view)
@@ -36,20 +45,28 @@ fn value(bar: bool, lifted: Option<Lift>) -> FaceValue {
     }
 }
 
-/// A handle is solid in the value colour with no edge, over a gap in the
-/// well's colour that reaches 2 px past it all round; a bar as a dot.
+/// A handle is solid with no edge, over a gap in the well's colour that
+/// reaches 2 px past it all round; a bar as a dot. It is large and in the
+/// value colour while it is lit, and otherwise small and in the colour of the
+/// picture's line.
 #[test]
 fn a_handle_is_solid_with_a_gap_and_no_edge() {
-    let gap = DARK.faces.handle.gap;
-    for (bar, size) in [(false, [DARK.faces.handle.size; 2]), (true, DARK.faces.handle.bar)] {
-        let [under, solid] = marks(&layout(), &value(bar, None), 0, &DARK)[..] else {
-            panic!("a gap and a solid part");
-        };
-        assert_eq!(solid.fill(), packed(DARK.roles.value));
-        assert_eq!(under.fill(), packed(DARK.surfaces.face_well));
-        assert_eq!([solid.border_width(), under.border_width()], [0.0, 0.0], "no edge");
-        assert_eq!(solid.rect()[2..], size);
-        assert_eq!(under.rect()[2..], size.map(|side| side + 2.0 * gap));
+    let handle = &DARK.faces.handle;
+    let line = DARK.signal(ContourPicture::default().signal);
+    for (bar, size) in [(false, [handle.size; 2]), (true, handle.bar)] {
+        for (lit, share, colour) in [(true, 1.0, DARK.roles.value), (false, handle.quiet, line)] {
+            let value = value(bar, None);
+            let [under, solid] = marks(&layout(), &value, (0, value.handles[0]), lit, &DARK)[..] else {
+                panic!("a gap and a solid part");
+            };
+            assert_eq!(solid.fill(), packed(colour));
+            assert_eq!(under.fill(), packed(DARK.surfaces.face_well));
+            assert_eq!([solid.border_width(), under.border_width()], [0.0, 0.0], "no edge");
+            assert_eq!(solid.rect()[2..], size.map(|side| side * share));
+            for (outer, inner) in under.rect()[2..].iter().zip(&solid.rect()[2..]) {
+                assert!((outer - inner - 2.0 * handle.gap).abs() < 1e-4);
+            }
+        }
     }
 }
 
@@ -86,6 +103,7 @@ fn a_lifted_handle_is_tied_to_its_point() {
         (Lift::Above, 0.5, [0.0, -lift]),
         (Lift::Below, 0.5, [0.0, lift]),
         (Lift::Below, 1.0, [0.0, lift]),
+        (Lift::BelowTwice, 1.0, [0.0, 2.0 * lift]),
     ] {
         let mut value = value(false, Some(side));
         value.handles[0].y = y;
@@ -96,12 +114,12 @@ fn a_lifted_handle_is_tied_to_its_point() {
         assert!(clear > 4.0, "the point shows: {clear}");
         let target = layout.handle_target(place);
         assert_eq!((target.center_x(), target.center_y()), (centre.x, centre.y));
-        let [tie, _, dot] = marks(&layout, &value, 0, &DARK)[..] else {
+        let [tie, _, dot] = lit_marks(&layout, &value, &DARK)[..] else {
             panic!("a tie, a gap, and a dot");
         };
         assert_eq!(tie.fill(), dot.fill());
         let [left, top, long, wide] = tie.rect();
-        assert!((long - lift).abs() < 1e-3);
+        assert!((long - off[0].hypot(off[1])).abs() < 1e-3);
         let middle = [left + long * 0.5, top + wide * 0.5];
         assert!((middle[0] - (point.x + centre.x) * 0.5).abs() < 1e-3);
         assert!((middle[1] - (point.y + centre.y) * 0.5).abs() < 1e-3);
@@ -122,7 +140,7 @@ fn a_lifted_dot_never_jumps() {
         let along = lifted(from, plot, side) - lifted(to, plot, side);
         most = most.max(along.x.hypot(along.y));
     };
-    for side in [Lift::Swing, Lift::Above, Lift::Below] {
+    for side in [Lift::Swing, Lift::Above, Lift::Below, Lift::BelowTwice] {
         for column in 0..=20 {
             let x = plot.x + plot.width * column as f32 / 20.0;
             for row in 0..up {
@@ -163,7 +181,7 @@ fn lifted_handles_stay_inside_the_well() {
         for x in [0.0, 0.5, 1.0] {
             for step in 0..=20 {
                 let y = step as f32 / 20.0;
-                for side in [Lift::Swing, Lift::Upright, Lift::Above, Lift::Below] {
+                for side in [Lift::Swing, Lift::Upright, Lift::Above, Lift::Below, Lift::BelowTwice] {
                     let centre = layout.handle_centre(place(x, y, side));
                     assert!(
                         layout.plot.expand(0.01).contains(centre),
@@ -219,4 +237,62 @@ fn the_focus_ring_follows_the_outline() {
         let round = (ring.radius - ring.rect.width * 0.5).abs() < 1e-4;
         assert_eq!(round, !bar, "a circle round a dot alone");
     }
+}
+
+/// Handles on one point stand apart: the first keeps it, the second hangs one
+/// lift below, and the third two, so no dot touches another. Ones with room
+/// between them stay on their points (module-faces.md, The look of a handle,
+/// Handles that would touch).
+#[test]
+fn handles_that_would_touch_stand_apart() {
+    let layout = layout();
+    let at = |places: &[[f32; 2]], bar| {
+        let place = |&[x, y]: &[f32; 2]| HandlePlace {
+            x,
+            y,
+            shown: true,
+            lifted: None,
+        };
+        let mut handles: Vec<HandlePlace> = places.iter().map(place).collect();
+        stand_apart(&mut handles, bar, &layout);
+        let centres: Vec<Point> = handles.iter().map(|handle| layout.handle_centre(*handle)).collect();
+        let clear = DARK.faces.handle.size + DARK.faces.handle.gap;
+        for (i, a) in centres.iter().enumerate() {
+            for b in &centres[..i] {
+                assert!(a.distance(*b) >= clear, "{places:?}: {a:?} touches {b:?}");
+            }
+        }
+        handles.iter().map(|handle| handle.lifted).collect::<Vec<_>>()
+    };
+    let (once, twice) = (Some(Lift::Below), Some(Lift::BelowTwice));
+    assert_eq!(at(&[[0.3, 1.0]; 3], None), [None, once, twice], "three on the peak");
+    assert_eq!(at(&[[0.3, 1.0], [0.6, 1.0]], None), [None, None], "room between");
+    // The third's own point is where the second one hangs.
+    let under = 1.0 - DARK.faces.handle.lift / layout.plot.height;
+    assert_eq!(
+        at(&[[0.3, 1.0], [0.3, 1.0], [0.3, under]], None),
+        [None, once, once],
+        "clear of a hanging dot too"
+    );
+    // On the plot's floor nothing hangs, so the later one swings.
+    assert_eq!(at(&[[0.3, 0.0]; 2], None), [None, Some(Lift::Swing)], "no room below");
+}
+
+/// A level's bar never leaves its point, and a hidden handle takes no place
+/// (module-faces.md, The look of a handle, Handles that would touch).
+#[test]
+fn a_bar_and_a_hidden_handle_do_not_stand_apart() {
+    let layout = layout();
+    let place = |shown| HandlePlace {
+        x: 0.3,
+        y: 1.0,
+        shown,
+        lifted: None,
+    };
+    let mut handles = [place(true), place(true)];
+    stand_apart(&mut handles, Some(1), &layout);
+    assert_eq!(handles[1].lifted, None, "the bar");
+    let mut handles = [place(false), place(true)];
+    stand_apart(&mut handles, None, &layout);
+    assert_eq!(handles[1].lifted, None, "the hidden one is not there");
 }

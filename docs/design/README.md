@@ -70,7 +70,7 @@ One row per specification, sorted by the whole row with case ignored, which is b
 | Specification | Decision | Status |
 |---|---|---|
 | [App preferences](preferences.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, M1; reduced motion Implemented, M2.5 ([#946](https://github.com/brylie/LoomDSP/issues/946)) |
-| [Arrangement](arrangement.md) | [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) | Counter ([#175](https://github.com/brylie/LoomDSP/issues/175)) and Step Select ([#49](https://github.com/brylie/LoomDSP/issues/49)) and the Fade built-in Implemented (M3); [Note Cycle](note-cycle.md) and [Phrase Sequencer](phrase-sequencer.md) Agreed; rest Draft, M3 |
+| [Arrangement](arrangement.md) | [ADR-0012](../adr/0012-arrangement-from-phase-driven-primitives.md) | Counter ([#175](https://github.com/brylie/Kudelma/issues/175)) and Step Select ([#49](https://github.com/brylie/Kudelma/issues/49)) and the Fade built-in Implemented (M3); [Note Cycle](note-cycle.md) and [Phrase Sequencer](phrase-sequencer.md) Agreed; rest Draft, M3 |
 | [Audio codecs](audio-codecs.md) | [ADR-0061](../adr/0061-our-own-audio-codecs.md) | Implemented, M3 |
 | [Audio input](audio-input.md) | None (builds on [ADR-0020](../adr/0020-inferred-channel-count.md)) | Agreed, M1 |
 | [Audio QA harness](audio-qa.md) | None (builds on [ADR-0019](../adr/0019-output-safety-stage.md)) | Implemented, developer tooling |

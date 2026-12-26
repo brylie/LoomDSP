@@ -49,9 +49,9 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 
 - Taps face, with handles on **Time** (`time`), **Note length** (`note`), **Feedback** (`feedback`)
 - Select: **Mode** (`mode`)
-- Select: **Time mode** (`time_mode`)
+- Two-way box: **Time mode** (`time_mode`)
 - Select: **Note length** (`note`)
-- Select: **Change** (`change`)
+- Two-way box: **Change** (`change`)
 - Select: **Interval** (`interval`)
 - Knob: **Time** (`time`)
 - Number: **Taps** (`taps`)
@@ -79,6 +79,8 @@ Pick a **Mode** first:
 - **Shimmer:** each repeat moves up or down in pitch.
 
 **Try this:** play short notes into a new Delay. The echoes keep time with the tempo and bounce from side to side, the sound known as ping-pong. Turn Ping-pong to Off, and each side echoes itself.
+
+For a long, spacey echo, set Note length to 1, 2, or 4 bars. It follows the tempo by itself, with no clock cable.
 
 ## Example patch
 
@@ -112,7 +114,7 @@ Patch(
 - **Between Off and Full, the echoes gather in the middle.** They cross only part of the way to the other side. So they stay whole on a speaker that plays both sides as one.
 - **Feedback at 100% does not get louder.** Every repeat passes a soft limit. In Clean and Diffuse, with Tone at Flat and Ping-pong at Off or Full, the repeats last as long as you like. The other modes lose a little on each pass, so they fade.
 - **The pitch bends in Tape and Analog when you turn Time.** The echoes slide to the new time, as on a tape machine that changes speed. Clean and Diffuse fade to it instead, unless you set Change to Glide.
-- **Sometimes the time reads "held at" and a number.** Some modes cannot go as short or as long as others, and the tempo can ask for more than 8 s. The Delay then stays at its limit.
+- **Sometimes the time reads "held at" and a number.** Some modes cannot go as short or as long as others, and the tempo can ask for more than 16 s. The Delay then stays at its limit.
 - **Shimmer gets darker as it climbs.** Each repeat moves again by the Interval. Before a move up, a low-pass takes out the highest sounds, which would come back as false tones.
 
 [Echoes and reverberation](../learn/echoes-and-reverberation.md) explains the ideas, and the [design](../design/delay-effect.md) has every rule.

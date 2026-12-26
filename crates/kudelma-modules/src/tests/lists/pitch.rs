@@ -26,6 +26,10 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(pitch::SCALE, "mode"),
     param!(pitch::QUANTISE, "mode"),
     param!(pitch::QUANTISE, "scale"),
+    // Chord's named choices are lists (p2-modules.md, Chord).
+    param!(pitch::CHORD, "note"),
+    param!(pitch::CHORD, "shape"),
+    param!(pitch::CHORD, "drop"),
 ];
 
 /// The pitch set's part of [`super::KEYS_NOT_FROM_LABELS`].

@@ -3,14 +3,15 @@
 //! `docs/design/filters.md`, Comb Filter, rules 15 to 20. The algorithm is
 //! [`kudelma_dsp::filter::comb`].
 
-use super::tuned_hz;
+use super::{FILTER_RANGE_DB, tuned_hz};
 use kudelma_core::signal::pitch;
 use kudelma_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, ResponseAxis, SignalType, Widget, param_index,
 };
 use kudelma_dsp::blend::{Law, MemberFade};
-use kudelma_dsp::filter::comb::{Comb as CombLine, Form, Settings};
+use kudelma_dsp::filter::comb::{self, Comb as CombLine, Form, Settings};
 use kudelma_rt::Smoothed;
 
 /// The forms, in choice order.
@@ -141,19 +142,111 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
         .smooth(GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Comb::new(config))),
-    // A unit of margin each side, so the edge knobs' labels fit.
-    panel: Panel::new(11, 6, &[
-            Widget::select(2, 0, "form").wide(7),
-            Widget::knob(0, 3, "frequency"),
-            Widget::knob(4, 3, "feedback"),
-            Widget::knob(4, 3, "depth"),
-            Widget::knob(8, 3, "damping"),
+    panel: Panel::new(13, 12, &[
+            Widget::face(0, 0, 13, 6, &FACE),
+            Widget::two_way(3, 6, "form").wide(7),
+            Widget::knob(1, 9, "frequency"),
+            Widget::knob(5, 9, "feedback"),
+            Widget::knob(5, 9, "depth"),
+            Widget::knob(9, 9, "damping"),
         ])
     .spoken(spoken_line),
-    displays: &[],
+    displays: &[DisplaySpec {
+        name: "frequency",
+        label: "Frequency",
+        description: "The frequency the comb is tuned to now, after its frequency input and assignments.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 24_000.0,
+            unit: "Hz",
+            format: DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
+    },
+    DisplaySpec {
+        name: "feedback",
+        label: "Feedback",
+        description: "The feedback the comb uses now, from -1 to 1, after its feedback input and assignments.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: -1.0,
+            max: 1.0,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 2 },
+        },
+        text: None,
+    }],
     data: &[],
     roles: &[],
 };
+
+/// The Comb Filter's face: its teeth, with one handle for the frequency and
+/// the feedback, or the depth in Notches (rule 20).
+static FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[Handle::either("frequency", "feedback", "depth")],
+    reads: &["frequency", "feedback"],
+    mode: Some("form"),
+    draws: FaceDraw::ResponseCurve {
+        responses: &["out"],
+        magnitude,
+        axis: ResponseAxis::Level(FILTER_RANGE_DB),
+        every_response: false,
+        peaks: None,
+        turns: Some(turns),
+        whole: None,
+        follows_scale: false,
+        stand: None,
+        line: Some(spoken_line),
+    },
+};
+
+/// The highest frequency a face shows, so its teeth end there.
+const FACE_TOP_HZ: f32 = 20_000.0;
+
+/// How far past the top of the face its turns go on, as a ratio, so the face
+/// knows the width of the last tooth on it. The teeth crowd from about the
+/// ninth, and the tenth is 10 / 9 of it.
+const PAST_TOP: f32 = 1.15;
+
+/// The frequency the comb tunes to for a pitch: no lower than its line
+/// holds, and no higher than a third of the sample rate, because the line's
+/// shortest delay is three samples (rule 17).
+#[inline]
+fn comb_hz(pitch_value: f32, sample_rate: f32) -> f32 {
+    tuned_hz(pitch_value, sample_rate).clamp(LOWEST_HZ, sample_rate / 3.0)
+}
+
+/// What the comb is set to, as the module uses it: the form, the frequency
+/// in Hz, the feedback or the depth, and the damping. `None` for a short
+/// list.
+fn tuned(params: &[f32], sample_rate: f32) -> Option<(Form, f32, f32, f32)> {
+    let at = |index: usize| params.get(index).copied();
+    let (form, amount) = if is_notches(at(Comb::FORM)?) {
+        (Form::Notches, share(at(Comb::DEPTH)?, 0.0, 1.0, 0.0))
+    } else {
+        (Form::Peaks, share(at(Comb::FEEDBACK)?, -1.0, 1.0, 0.0))
+    };
+    let hz = comb_hz(pitch::from_hz(at(Comb::FREQUENCY)?), sample_rate);
+    Some((form, hz, amount, share(at(Comb::DAMPING)?, 0.0, 1.0, 0.0)))
+}
+
+/// The Comb Filter's magnitude for the face, in dB.
+fn magnitude(params: &[f32], _response: usize, at_hz: f32, sample_rate: f32) -> f32 {
+    tuned(params, sample_rate).map_or(f32::NAN, |(form, hz, amount, damping)| {
+        comb::magnitude_db(form, hz, amount, damping, at_hz, sample_rate)
+    })
+}
+
+/// Every peak and floor of the Comb Filter's teeth on the face, in Hz, and
+/// those of the next tooth past it.
+fn turns(params: &[f32], sample_rate: f32) -> Vec<f32> {
+    tuned(params, sample_rate).map_or_else(Vec::new, |(form, hz, amount, damping)| {
+        let top = FACE_TOP_HZ.min(sample_rate * 0.5) * PAST_TOP;
+        comb::turns(form, hz, amount, damping, sample_rate, top).collect()
+    })
+}
 
 /// "Comb Filter, peaks at 261.63 Hz. Feedback 90%." (rule 20). Notches name
 /// the depth, and a damping above 0 is added.
@@ -189,6 +282,11 @@ struct Comb {
     fade: MemberFade,
     /// The frequency in pitch units.
     frequency: Smoothed,
+    /// The frequency the last sample used, in Hz: the `frequency` display
+    /// value.
+    used_hz: f32,
+    /// The feedback the last sample used: the `feedback` display value.
+    used_feedback: f32,
     feedback: Smoothed,
     depth: Smoothed,
     damping: Smoothed,
@@ -212,6 +310,8 @@ impl Comb {
             combs: [CombLine::new(LOWEST_HZ, rate), CombLine::new(LOWEST_HZ, rate)],
             fade: MemberFade::new((GLIDE_SECONDS * rate).round() as u32, usize::from(is_notches(form))),
             frequency: Smoothed::new(pitch::from_hz(params[Self::FREQUENCY].default), rate, GLIDE_SECONDS),
+            used_hz: params[Self::FREQUENCY].default,
+            used_feedback: params[Self::FEEDBACK].default,
             feedback: smoothed(Self::FEEDBACK),
             depth: smoothed(Self::DEPTH),
             damping: smoothed(Self::DAMPING),
@@ -244,6 +344,8 @@ impl Module for Comb {
         self.sample_rate = other.sample_rate;
         self.fade = other.fade;
         self.frequency = other.frequency;
+        self.used_hz = other.used_hz;
+        self.used_feedback = other.used_feedback;
         self.feedback = other.feedback;
         self.depth = other.depth;
         self.damping = other.damping;
@@ -265,15 +367,15 @@ impl Module for Comb {
         for i in 0..input.len() {
             let x = kudelma_dsp::guard(input[i]);
             let frequency = frequency_p.map_or(i, self.frequency.tick(), pitch::from_hz);
-            // The line's shortest delay is three samples, so the comb tunes
-            // no higher than a third of the sample rate (rule 17).
-            let hz = tuned_hz(frequency + frequency_in[i], self.sample_rate).clamp(LOWEST_HZ, self.sample_rate / 3.0);
+            let hz = comb_hz(frequency + frequency_in[i], self.sample_rate);
+            self.used_hz = hz;
             let feedback = share(
                 feedback_p.at_or(i, self.feedback.tick()) + kudelma_dsp::guard(feedback_in[i]),
                 -1.0,
                 1.0,
                 0.0,
             );
+            self.used_feedback = feedback;
             let depth = share(depth_p.at_or(i, self.depth.tick()), 0.0, 1.0, 0.0);
             let damping = share(damping_p.at_or(i, self.damping.tick()), 0.0, 1.0, 0.0);
             let target = usize::from(is_notches(form_p.at_or(i, self.form)));
@@ -306,6 +408,13 @@ impl Module for Comb {
         }
     }
 
+    /// The frequency and the feedback the last sample used (module-faces.md,
+    /// The live curve).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.used_hz;
+        values[1] = self.used_feedback;
+    }
+
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
             Self::FREQUENCY => self.frequency.gliding().map(pitch::to_hz),
@@ -330,6 +439,7 @@ impl Module for Comb {
         ] {
             smoothed.reset(smoothed.target());
         }
+        self.used_hz = comb_hz(self.frequency.target(), self.sample_rate);
     }
 }
 

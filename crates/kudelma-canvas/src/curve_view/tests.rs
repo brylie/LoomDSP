@@ -35,8 +35,7 @@ fn data(top: f32) -> CurveData {
         points: vec![[0.0, 0.0], [0.5, 0.4], [0.5, top], [1.0, 0.0]],
         line: vec![[0.0, 0.0], [0.25, 0.3], [0.5, 0.4], [0.5, top], [1.0, 0.0]],
         bends: vec![0.0; 4],
-        words: String::new(),
-        flags: Vec::new(),
+        ..CurveData::default()
     }
 }
 
@@ -77,6 +76,14 @@ fn tile(id: u32, x: f32) -> ModuleView {
     }
 }
 
+/// The larger view's curve: its quarters, and no expand mark.
+fn larger(signal: Option<SignalRole>) -> CurveView {
+    CurveView {
+        quarters: true,
+        ..bare(signal)
+    }
+}
+
 /// The corners of the area map to the ends of both axes, `y` up, and a
 /// world point maps back to the place it came from, held to 0 to 1 outside.
 #[test]
@@ -107,17 +114,20 @@ fn a_layout_maps_the_curve_and_back() {
 }
 
 /// The picture is a box under the line, one piece of line between each two
-/// places of the line, from the first point to the last, and a dot on each
-/// point over the line.
+/// places of the line, from the first point to the last, and no point: the
+/// line shows alone until a player is in the picture. The larger view, which
+/// is open to edit, has a point on each place that can move.
 #[test]
-fn a_picture_is_its_box_its_points_and_its_line() {
+fn a_picture_is_its_box_and_its_line() {
     let rect = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
     let layout = CurveLayout::new(rect, &DARK);
     let picture = curve_picture(&data(1.0), &bare(None), &layout, &DARK);
     assert_eq!(picture.shapes.len(), 1);
     assert_eq!(picture.lines.len(), 4);
-    assert_eq!(picture.over.len(), 4);
-    assert_eq!(picture.len(), 9);
+    assert!(picture.over.is_empty(), "no point at rest");
+    assert_eq!(picture.len(), 5);
+    let larger = curve_picture(&data(1.0), &larger(None), &layout, &DARK);
+    assert_eq!(larger.over.len(), 2 * 4, "a gap and a point on each place");
     let (start, _) = picture.lines[0].ends();
     let (_, end) = picture.lines[3].ends();
     assert_eq!(start, layout.to_world([0.0, 0.0]));
@@ -140,19 +150,18 @@ fn close_points_draw_their_line_alone() {
         points: (0..64).map(|i| [i as f32 / 63.0, (i % 2) as f32]).collect(),
         line: (0..64).map(|i| [i as f32 / 63.0, (i % 2) as f32]).collect(),
         bends: vec![0.0; 64],
-        words: String::new(),
-        flags: Vec::new(),
+        ..CurveData::default()
     };
     let small = Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID));
-    let picture = curve_picture(&many, &bare(None), &CurveLayout::new(small, &DARK), &DARK);
+    let picture = curve_picture(&many, &larger(None), &CurveLayout::new(small, &DARK), &DARK);
     assert_eq!(
         (picture.shapes.len(), picture.lines.len(), picture.over.len()),
-        (1, 63, 0),
-        "the box and the line"
+        (1, 6 + 63, 0),
+        "the box, its quarters and the line"
     );
     let wide = Rect::new(Point::new(0.0, 0.0), Size::new(800.0, 400.0));
-    let picture = curve_picture(&many, &bare(None), &CurveLayout::new(wide, &DARK), &DARK);
-    assert_eq!(picture.over.len(), 64, "a dot on each point");
+    let picture = curve_picture(&many, &larger(None), &CurveLayout::new(wide, &DARK), &DARK);
+    assert_eq!(picture.over.len(), 2 * 64, "a dot on each point");
 }
 
 /// Rule 7: a curve's picture is built when its data changes, never per
@@ -181,7 +190,7 @@ fn a_curve_builds_only_when_its_data_changes() {
     assert_eq!(
         (geometry.shapes.len(), geometry.lines.len(), geometry.over.len()),
         // Each curve's four pieces and its expand mark's six strokes.
-        (2, 2 * (4 + 6), 2 * 4)
+        (2, 2 * (4 + 6), 0)
     );
     let before = builds();
     let _ = state.frame(&model, size, &cache);
@@ -246,7 +255,7 @@ fn a_curve_s_hover_text_says_its_words() {
 
 /// `data(1.0)` with these flags, each `(point, shape)`, counted as markers
 /// in order.
-fn flagged(flags: &[(usize, FlagShape)]) -> CurveData {
+pub(super) fn flagged(flags: &[(usize, FlagShape)]) -> CurveData {
     CurveData {
         flags: (flags.iter().enumerate())
             .map(|(marker, &(point, shape))| CurveFlag {
@@ -261,7 +270,7 @@ fn flagged(flags: &[(usize, FlagShape)]) -> CurveData {
 }
 
 /// The layout every flag test uses.
-fn flag_layout() -> CurveLayout {
+pub(super) fn flag_layout() -> CurveLayout {
     CurveLayout::new(
         Rect::new(Point::new(0.0, 0.0), Size::new(9.0 * GRID, 6.0 * GRID)),
         &DARK,
@@ -367,42 +376,32 @@ fn a_picture_draws_each_flag() {
 }
 
 /// A curve that names the signal its module plays draws its line in that
-/// signal's colour and its points as square handles in the value colour, each
-/// over its gap with no edge;
-/// one that names none draws both in the text colour.
+/// signal's colour, and one that names none in the text colour. Its points
+/// take the line's colour, each over its gap with no edge, and the one a
+/// player is on is orange.
 #[test]
 fn a_curve_takes_its_colour_from_its_signal() {
     use kudelma_ui::paint::packed;
     let layout = flag_layout();
-    let played = curve_picture(&data(1.0), &bare(Some(SignalRole::Modulation)), &layout, &DARK);
-    assert!(
-        played
-            .lines
-            .iter()
-            .all(|line| line.colour() == packed(DARK.roles.modulation))
-    );
     let (side, gap) = (DARK.canvas.controls.curve_point, DARK.faces.handle.gap);
-    assert_eq!(played.over.len(), 2 * 4);
-    for point in played.over.chunks(2) {
-        assert_eq!(point[0].fill(), packed(DARK.surfaces.well));
-        assert_eq!(point[0].rect()[2], side + 2.0 * gap);
-        assert_eq!(point[1].fill(), packed(DARK.roles.value));
-        assert_eq!(point[1].rect()[2], side);
-        assert!(point.iter().all(|s| s.radius() == 0.0 && s.border_width() == 0.0));
+    for (signal, colour) in [
+        (Some(SignalRole::Modulation), DARK.roles.modulation),
+        (None, DARK.surfaces.text),
+    ] {
+        let view = larger(signal);
+        let picture = curve_picture(&data(1.0), &view, &layout, &DARK);
+        assert!(picture.lines[6..].iter().all(|line| line.colour() == packed(colour)));
+        assert_eq!(picture.over.len(), 2 * 4);
+        let lit = view.point_mark(&data(1.0), 1, Point::ORIGIN, true, &DARK);
+        let plain = picture.over.chunks(2).map(|point| (point, colour));
+        for (point, colour) in plain.chain([(&lit[..], DARK.roles.value)]) {
+            assert_eq!(point[0].fill(), packed(DARK.surfaces.well));
+            assert_eq!(point[0].rect()[2], side + 2.0 * gap);
+            assert_eq!(point[1].fill(), packed(colour));
+            assert_eq!(point[1].rect()[2], side);
+            assert!(point.iter().all(|s| s.radius() == 0.0 && s.border_width() == 0.0));
+        }
     }
-    let plain = curve_picture(&data(1.0), &bare(None), &layout, &DARK);
-    assert!(
-        plain
-            .lines
-            .iter()
-            .all(|line| line.colour() == packed(DARK.surfaces.text))
-    );
-    assert!(
-        plain
-            .over
-            .iter()
-            .all(|point| point.fill() == packed(DARK.surfaces.text))
-    );
 }
 
 /// The expand mark is six strokes in a square at
@@ -457,4 +456,52 @@ fn a_curve_s_quarters_are_six_lines_under_it() {
         (from.x - middle.x).abs() < 1e-3 && (to.x - middle.x).abs() < 1e-3,
         "an upright line at a quarter"
     );
+}
+
+/// A corner is a square and a smooth point a circle, on a curve with a
+/// signal and on one without, and a segment with a smooth end has no bend
+/// handle.
+#[test]
+fn a_corner_is_square_and_a_smooth_point_round() {
+    let data = CurveData {
+        points: vec![[0.0, 0.0], [0.3, 0.6], [0.7, 1.0], [1.0, 0.0]],
+        bends: vec![0.0; 4],
+        line: vec![[0.0, 0.0], [0.3, 0.6], [0.7, 1.0], [1.0, 0.0]],
+        kinds: vec![PointKind::End, PointKind::Corner, PointKind::Smooth, PointKind::End],
+        ..CurveData::default()
+    };
+    for signal in [None, Some(SignalRole::Modulation)] {
+        let picture = curve_picture(&data, &larger(signal), &flag_layout(), &DARK);
+        // A point is two shapes, its gap and its mark.
+        let each = 2;
+        assert_eq!(picture.over.len(), each * data.points.len());
+        for (point, marks) in picture.over.chunks(each).enumerate() {
+            for mark in marks {
+                let round = if point == 2 { mark.rect()[2] * 0.5 } else { 0.0 };
+                assert_eq!(mark.radius(), round, "point {point}");
+            }
+        }
+    }
+    assert_eq!([0, 1, 2].map(|segment| data.bends_at(segment)), [true, false, false]);
+}
+
+/// A pinned end is a dim square with no gap, since it is no handle, and it
+/// says where it is held. The points between stay handles.
+#[test]
+fn a_pinned_end_is_dim_and_says_so() {
+    use kudelma_ui::paint::packed;
+    let data = CurveData {
+        points: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        bends: vec![0.0; 3],
+        line: vec![[0.0, 0.0], [0.5, 1.0], [1.0, 0.0]],
+        pinned: true,
+        ..CurveData::default()
+    };
+    let picture = curve_picture(&data, &larger(Some(SignalRole::Modulation)), &flag_layout(), &DARK);
+    let fills: Vec<_> = picture.over.iter().map(Shape::fill).collect();
+    let [dim, well, line] = [DARK.surfaces.text_dim, DARK.surfaces.well, DARK.roles.modulation].map(packed);
+    assert_eq!(fills, [dim, well, line, dim]);
+    let words = [0, 1, 2].map(|point| data.pinned_words(point));
+    let pinned = || Some("Pinned at 0. Unpin from the menu.".to_owned());
+    assert_eq!(words, [pinned(), None, pinned()]);
 }

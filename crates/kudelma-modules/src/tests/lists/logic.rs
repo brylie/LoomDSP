@@ -2,7 +2,7 @@
 
 use super::AnyKey;
 use crate::logic;
-use kudelma_core::{ParamKey, display, param};
+use kudelma_core::{ParamKey, display, input, param};
 
 /// The logic set's part of [`super::INSPECTOR_ONLY`].
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(logic::SHIFT_REGISTER, "seed")];
@@ -25,6 +25,9 @@ pub(super) const SWITCHES: &[ParamKey] = &[param!(logic::LOGIC, "invert")];
 pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
     // Lights named for their event, captioned with the event's verb.
     AnyKey::Display(display!(logic::COUNTER, "wrapped")),
+    // A label follows the mode, and one saved name serves them all (ADR-0104).
+    AnyKey::Input(input!(logic::MEMORY, "a")),
+    AnyKey::Input(input!(logic::MEMORY, "b")),
 ];
 
 /// The logic set's part of [`super::STREAMS`].

@@ -6,7 +6,8 @@ use crate::cached::Cached;
 use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, FaceDraw, FaceKind, FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, ResponseAxis, SignalType, Widget,
+    param_index,
 };
 use kudelma_core::{FillsRole, roles};
 use kudelma_dsp::filter::eq::{BUTTERWORTH_Q, Coefficients, Cut, CutCoefficients, CutSide, CutSlope, Section, Shape};
@@ -65,6 +66,10 @@ const fn slope(name: &'static str, label: &'static str, description: &'static st
     }
     .integer()
     .choices(&["Off", "12", "24"])
+    .off_is_a_choice(
+        "A cut's two slopes are amounts, so this is to be a switch and a two-way box. \
+         One list keeps the five sections in one row until then.",
+    )
 }
 
 /// `core.filter.eq`: five sections that shape the balance of frequencies.
@@ -210,9 +215,13 @@ static EQ_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude: response_db,
-        range_db: [-24.0, 24.0],
+        axis: ResponseAxis::Level([-24.0, 24.0]),
         every_response: false,
         peaks: None,
+        turns: None,
+        whole: None,
+        follows_scale: false,
+        stand: None,
         line: None,
     },
 };

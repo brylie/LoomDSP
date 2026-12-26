@@ -191,7 +191,7 @@ Patch(
                 PatchModule(id: 6, kind: "core.level.depth-offset@1", label: Some("Sweep span"), params: {"depth": 0.3}, position: Some((820.0, 320.0))),
                 PatchModule(id: 7, kind: "core.phase.generator@1", label: Some("Phase"), params: {"octave": -2.0}, position: Some((820.0, 0.0))),
                 PatchModule(id: 8, kind: "core.osc.noise@1", params: {"seed": 11.0}, position: Some((1180.0, 0.0))),
-                PatchModule(id: 9, kind: "core.osc.noise@1", label: Some("Noise"), position: Some((1180.0, 300.0))),
+                PatchModule(id: 9, kind: "core.osc.noise@1", label: Some("Noise"), position: Some((1180.0, 420.0))),
                 PatchModule(id: 10, kind: "core.level.amplifier@1", label: Some("Noise level"), params: {"gain": 0.0}, position: Some((1480.0, 300.0))),
                 PatchModule(id: 11, kind: "core.math.add@1", label: Some("Body mix"), position: Some((1480.0, 0.0))),
                 PatchModule(id: 12, kind: "core.distort.drive@2", params: {"mode": "Warm", "drive": 0.2, "low_cut": 20.0}, position: Some((2100.0, 0.0))),

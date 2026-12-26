@@ -9,6 +9,7 @@ fn port(label: &str) -> PortView {
         shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
+        unused: false,
     }
 }
 
@@ -289,15 +290,13 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
         before.anchor.x + kudelma_style::DARK.canvas.clock_mark.space
     );
     assert_eq!(after.anchor.x + after.width, before.anchor.x + before.width);
-    // The mark's reach, from the `canvas.clock_mark` tokens: its short
-    // hand to the right and half a hand to the left. It sits clear of both
-    // the jack's activity ring and the label.
-    let tokens = &kudelma_style::DARK.canvas.clock_mark;
-    let (right, left) = (tokens.short, tokens.hand * 0.5);
+    // The mark reaches half its disc each way. It sits clear of both the
+    // jack's activity ring and the label.
+    let half = kudelma_style::DARK.canvas.clock_mark.disc * 0.5;
     let mark = marked.clock_mark_centre(1).unwrap();
     let ring = kudelma_style::DARK.activity_ring(marked.inputs[1].shape) * 0.5;
-    assert!(mark.x + right < after.bounds().x);
-    assert!(mark.x - left > marked.input_position(1).x + ring);
+    assert!(mark.x + half < after.bounds().x);
+    assert!(mark.x - half > marked.input_position(1).x + ring);
     // The other input has no mark and keeps its place.
     assert_eq!(label(&marked, 0), label(&plain, 0));
     assert_eq!(marked.clock_mark_centre(0), None);
@@ -388,7 +387,7 @@ fn every_tile_text_takes_its_token_size() {
             _ => text.label,
         };
         assert_eq!(item.size, want, "{:?}", item.kind);
-        let replaced = item.caption_replacement(&m, &kudelma_style::DARK, Some((0, "1.2 kHz")), None);
+        let replaced = item.caption_replacement(&m, &kudelma_style::DARK, &[(0, "1.2 kHz")], None);
         if replaced.is_some() {
             assert_eq!(item.size, text.label);
         }
@@ -485,6 +484,7 @@ fn grid_of(names: &[&str]) -> ModuleView {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     };
     let mut module = module();
     module.panel = PanelView {
@@ -621,13 +621,10 @@ fn a_symbols_name_shows_over_it_at_the_focus() {
         Point::new(area.center_x(), area.center_y()),
         "over the symbol"
     );
-    let shown = caption.caption_replacement(&tile, style, Some((index, "10 ms")), None);
+    let shown = caption.caption_replacement(&tile, style, &[(index, "10 ms")], None);
     assert_eq!(shown.as_deref(), Some("Attack"), "its name, not its value");
-    assert_eq!(caption.caption_replacement(&tile, style, None, None), None);
-    assert_eq!(
-        caption.caption_replacement(&tile, style, Some((0, "1 kHz")), None),
-        None
-    );
+    assert_eq!(caption.caption_replacement(&tile, style, &[], None), None);
+    assert_eq!(caption.caption_replacement(&tile, style, &[(0, "1 kHz")], None), None);
 }
 
 /// Under a symbol, whose box is narrow, a value keeps the space before its
@@ -687,4 +684,42 @@ fn a_caption_box_follows_its_alignment_and_its_stand_in() {
         (learned.width - text_width("Learned name", LABEL_SIZE)).abs() < 1e-4,
         "{learned:?} is the stand-in's width"
     );
+}
+
+/// A readout with a status line draws its caption, its text, and its status
+/// each on a row of its own in a cell of three rows, as Send's "Name" does,
+/// and no caption in a cell of two (panel-widgets.md, Readout, Status line).
+#[test]
+fn a_status_readout_has_a_row_for_its_caption() {
+    let lines = |rows: u8| {
+        let kind = WidgetViewKind::Readout {
+            lines: 0,
+            width: 12,
+            height: 3,
+            status: true,
+            strip: false,
+        };
+        let mut name = widget(kind, 0, 0, "Name");
+        name.given_size = Some((12, rows));
+        let mut tile = module();
+        tile.panel = PanelView {
+            width: 12,
+            height: rows,
+            widgets: vec![name],
+            ..PanelView::default()
+        };
+        let top = tile.widget_bounds(0).unwrap().y;
+        let line = |wanted: TextKind| {
+            let items = items(&tile);
+            let item = items
+                .iter()
+                .find(|item| item.kind == wanted && !item.content.is_empty());
+            item.map(|item| (item.anchor.y - top) / GRID)
+        };
+        [TextKind::Caption(0), TextKind::Value(0), TextKind::Status(0)].map(line)
+    };
+    let lift = kudelma_style::DARK.canvas.controls.box_text_lift / GRID;
+    let caption = 0.5 - kudelma_style::DARK.canvas.controls.box_caption_lift / GRID;
+    assert_eq!(lines(3), [Some(caption), Some(1.5 - lift), Some(2.5)]);
+    assert_eq!(lines(2), [None, Some(0.5 - lift), Some(1.5)]);
 }

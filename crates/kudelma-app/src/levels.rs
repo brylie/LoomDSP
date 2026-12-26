@@ -195,21 +195,19 @@ impl App {
     /// Connects an output to an input where at least one end is a port or
     /// a sub-patch tile: the cable becomes a boundary record, and the
     /// graph follows. The cable into the input goes, whichever side it
-    /// was on (ADR-0039, invariant 2).
-    pub(crate) fn connect_through_hierarchy(&mut self, from: PortRef, to: PortRef) {
+    /// was on (ADR-0039, invariant 2). Returns whether it was sent.
+    pub(crate) fn connect_through_hierarchy(&mut self, from: PortRef, to: PortRef) -> bool {
         let (Some(from_end), Some(to_end)) = (self.level_end(from), self.level_end(to)) else {
             self.alerts.warn("Cannot connect: the port is gone".to_string());
-            return;
+            return false;
         };
         let level = self.session.level.clone();
         // A direct cable into the same input yields to the record: the
         // sync replaces it, so nothing is removed before the check passes.
-        if self.change_hierarchy("connect", |h, _| {
+        self.change_hierarchy("connect", |h, _| {
             h.connect(&level, from_end, to_end);
             Ok(())
-        }) {
-            self.commit();
-        }
+        }) && self.commit()
     }
 
     /// Removes the cable into an input that a boundary record holds: on a
@@ -508,7 +506,7 @@ impl App {
         (!root && controller.registry().is_transport_kind(kind)).then(|| NO_TRANSPORT_INSIDE.to_string())
     }
 
-    /// Inside a sub-patch, a Patch input or output from the browser is a
+    /// Inside a sub-patch, a Sub-patch Input or Output from the browser is a
     /// port of the sub-patch. Places it as the browser asked and
     /// selects it, as one undo step. Returns false for any other kind, or
     /// at the top level, where it is an ordinary module.
@@ -525,9 +523,9 @@ impl App {
         self.session.step_name = Some(format!(
             "add {}",
             if direction == Direction::Input {
-                "Patch input"
+                "Sub-patch Input"
             } else {
-                "Patch output"
+                "Sub-patch Output"
             }
         ));
         self.edit(|app| {

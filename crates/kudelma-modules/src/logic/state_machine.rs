@@ -110,36 +110,12 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
     outputs: &[
         gate_output("state1", "State 1", "High while the machine is in state 1."),
         gate_output("state2", "State 2", "High while the machine is in state 2."),
-        gate_output(
-            "state3",
-            "State 3",
-            "High while the machine is in state 3. Not in use while States is below 3.",
-        ),
-        gate_output(
-            "state4",
-            "State 4",
-            "High while the machine is in state 4. Not in use while States is below 4.",
-        ),
-        gate_output(
-            "state5",
-            "State 5",
-            "High while the machine is in state 5. Not in use while States is below 5.",
-        ),
-        gate_output(
-            "state6",
-            "State 6",
-            "High while the machine is in state 6. Not in use while States is below 6.",
-        ),
-        gate_output(
-            "state7",
-            "State 7",
-            "High while the machine is in state 7. Not in use while States is below 7.",
-        ),
-        gate_output(
-            "state8",
-            "State 8",
-            "High while the machine is in state 8. Not in use while States is below 8.",
-        ),
+        gate_output("state3", "State 3", "High while the machine is in state 3."),
+        gate_output("state4", "State 4", "High while the machine is in state 4."),
+        gate_output("state5", "State 5", "High while the machine is in state 5."),
+        gate_output("state6", "State 6", "High while the machine is in state 6."),
+        gate_output("state7", "State 7", "High while the machine is in state 7."),
+        gate_output("state8", "State 8", "High while the machine is in state 8."),
         PortSpec {
             name: "state",
             label: "State",
@@ -155,7 +131,7 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "states",
             label: "States",
-            description: "How many states the machine uses.",
+            description: "How many states the machine uses. An output past this stays low.",
             min: 2.0,
             max: STATES as f32,
             default: 4.0,

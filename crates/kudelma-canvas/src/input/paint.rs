@@ -117,11 +117,11 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Paints each curve marker's label beside its flag, in the text
-    /// colour, on the side of the stem its flag is on, so two flags back to
-    /// back keep their labels on their own sides (panel-widgets.md, Curve, Markers). At Full only: at
-    /// the Reduced step the flags still show, and a screen reader says the
-    /// marker.
+    /// Paints each curve marker's label where it is clear of the line, the
+    /// points, the flags, and the other labels, in the text colour
+    /// (panel-widgets.md, Curve, Markers). One with no such place is left out:
+    /// its flag still shows, and the hover text and a screen reader say it. At
+    /// Full only, so at the Reduced step the same holds for every marker.
     fn paint_flag_text(
         &self,
         module: &crate::scene::ModuleView,
@@ -139,27 +139,20 @@ impl CanvasModel<'_> {
             let Some((_, layout, data)) = self.curve_parts(module.id, index) else {
                 continue;
             };
-            let plot = layout.plot();
             let places = crate::curve_view::flag_places(data, &layout, self.style);
-            for place in &places {
-                let flag = &data.flags[place.index];
-                let middle = place.flag.center_y();
-                let (align, anchor, room) = if place.left {
-                    let x = place.flag.x - gap;
-                    (Align::Right, Point::new(x, middle), x - plot.x)
-                } else {
-                    let x = place.flag.x + place.flag.width + gap;
-                    (Align::Left, Point::new(x, middle), plot.x + plot.width - x)
-                };
-                if room <= 0.0 {
+            let words = crate::curve_view::label_places(data, &layout, &places, self.style);
+            for (place, word) in places.iter().zip(words) {
+                let Some(word) = word else {
                     continue;
-                }
+                };
                 painter.text(&one_line(
-                    &flag.label,
+                    &data.flags[place.index].label,
                     label_px,
-                    room * zoom,
-                    align,
-                    to_screen(anchor),
+                    // Its own width and the room up to the next thing, so
+                    // rounding never cuts it.
+                    (word.width + gap) * zoom,
+                    Align::Left,
+                    to_screen(Point::new(word.x, word.center_y())),
                     self.style.surfaces.text,
                     clip,
                 ));
@@ -381,8 +374,9 @@ impl CanvasModel<'_> {
                     clip,
                 ));
             }
-            // At the face's bottom, under a snapshot's age row.
-            if face.measured && layout.fits {
+            // At the face's bottom, under a snapshot's age row: only on a
+            // frequency axis, never under a picture of time.
+            if face.frequency_axis() && layout.fits {
                 for (text, anchor) in crate::face::frequency_labels(&layout) {
                     painter.text(&one_line(
                         text,
@@ -436,14 +430,15 @@ impl CanvasModel<'_> {
                 // A chain face's words: the note now's name, the chip, the
                 // corner, and an empty face's two lines (module-faces.md,
                 // The chain form).
-                crate::face::FacePicture::Chain(picture) => {
-                    for (text, anchor, side) in crate::face::chain::labels(&layout, self.style, picture) {
+                // A chord keyboard's R over its root (The chord keyboard).
+                crate::face::FacePicture::Chain(_) | crate::face::FacePicture::ChordKeys(_) => {
+                    for (text, anchor, side, dim) in crate::face::labels(&layout, self.style, &value.picture) {
                         let align = match side {
                             crate::face::chain::Side::Start => Align::Left,
                             crate::face::chain::Side::Centre => Align::Center,
                             crate::face::chain::Side::End => Align::Right,
                         };
-                        let colour = if picture.empty.is_some() {
+                        let colour = if dim {
                             self.style.surfaces.text_dim
                         } else {
                             self.style.surfaces.text
@@ -461,7 +456,20 @@ impl CanvasModel<'_> {
                 }
                 // A body face's ring time, a live value, then its readout, as a
                 // response curve's (module-faces.md, The body form).
-                crate::face::FacePicture::Body(_) => {
+                crate::face::FacePicture::Body(picture) => {
+                    // A section's names, one a row (bowed-string.md, Face).
+                    for (name, at, colour) in crate::face::body::section::names(&layout, picture.shape, self.style) {
+                        let width = inner.width * zoom;
+                        painter.text(&one_line(
+                            name,
+                            label_px,
+                            width,
+                            Align::Left,
+                            to_screen(at),
+                            colour,
+                            clip,
+                        ));
+                    }
                     let corner = values.body_live(module.id, widget).map_or("", |live| &live.corner);
                     painter.text(&one_line(
                         corner,
@@ -520,6 +528,17 @@ impl CanvasModel<'_> {
                             clip,
                         ));
                     }
+                    for (text, anchor) in crate::face::number_line::names(&layout, picture) {
+                        painter.text(&one_line(
+                            text,
+                            label_px,
+                            inner.width * zoom,
+                            Align::Left,
+                            to_screen(anchor),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
                     for (text, anchor) in crate::face::number_line::shown_tick_labels(&layout, picture, voice, marks) {
                         painter.text(&one_line(
                             text,
@@ -551,13 +570,26 @@ impl CanvasModel<'_> {
                 }
                 // A taps face's end and decade labels under its axis, then
                 // its readouts, as a response curve's, and a transfer face's
-                // ends (module-faces.md, The taps face, The level form).
-                crate::face::FacePicture::Taps(_) | crate::face::FacePicture::Transfer(_) => {
-                    for (text, anchor, side) in crate::face::axis_labels(&layout, &value.picture) {
+                // ends and a phase axis's parts of a cycle (module-faces.md,
+                // The taps face, The level form, The phase axis).
+                crate::face::FacePicture::Phase
+                | crate::face::FacePicture::Taps(_)
+                | crate::face::FacePicture::Transfer(_)
+                | crate::face::FacePicture::Split(_)
+                | crate::face::FacePicture::Slopes(_)
+                | crate::face::FacePicture::Sweep(_) => {
+                    for (text, anchor, side) in crate::face::axis_labels(&layout, value) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
                             crate::face::taps::Side::Centre => Align::Center,
                             crate::face::taps::Side::End => Align::Right,
+                        };
+                        // A slopes face's middle words are about the chosen
+                        // line, and its ends are the scale.
+                        let chosen = matches!(value.picture, crate::face::FacePicture::Slopes(_));
+                        let colour = match side {
+                            crate::face::taps::Side::Centre if chosen => self.style.surfaces.text,
+                            _ => self.style.surfaces.text_dim,
                         };
                         painter.text(&one_line(
                             text,
@@ -565,9 +597,20 @@ impl CanvasModel<'_> {
                             inner.width * zoom,
                             align,
                             to_screen(anchor),
-                            self.style.surfaces.text_dim,
+                            colour,
                             clip,
                         ));
+                    }
+                    // A transfer face's words beside its plot: the first fact in
+                    // the text colour, the rest dim (module-faces.md, G8).
+                    if let crate::face::FacePicture::Transfer(picture) = &value.picture {
+                        let room = layout.words.map_or(0.0, |column| column.width) * zoom;
+                        let lines = crate::face::transfer::word_lines(&layout, picture);
+                        for (n, (text, at)) in lines.into_iter().enumerate() {
+                            let colour = [self.style.surfaces.text, self.style.surfaces.text_dim][usize::from(n > 0)];
+                            let run = one_line(text, label_px, room, Align::Left, to_screen(at), colour, clip);
+                            painter.text(&run);
+                        }
                     }
                 }
                 // A contour's dots say "+N" past the most it draws, or,
@@ -576,7 +619,19 @@ impl CanvasModel<'_> {
                 // stand at its ends (module-faces.md, The contour form,
                 // The dots).
                 crate::face::FacePicture::Wave(picture) => {
-                    self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_wave_words(
+                        (picture, face.bars_below > 0),
+                        &layout,
+                        (label_px, zoom, clip),
+                        to_screen,
+                        painter,
+                    );
+                }
+                crate::face::FacePicture::Notes(picture) => {
+                    self.paint_note_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                crate::face::FacePicture::Fan(picture) => {
+                    self.paint_fan_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
@@ -612,8 +667,41 @@ impl CanvasModel<'_> {
                         .lamps((module.id, widget))
                         .or_else(|| values.lamps_live(module.id, widget));
                     self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_lamp_voices(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
+                // Each voice's number and what goes to the output
+                // (module-faces.md, The voice cells).
+                crate::face::FacePicture::Voices(picture) => {
+                    let live = state
+                        .faces
+                        .voices((module.id, widget))
+                        .or_else(|| values.voices_live(module.id, widget));
+                    self.paint_voice_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                // Each held note's name, inside its part's cell
+                // (module-faces.md, The part cells).
+                crate::face::FacePicture::Parts(_) => {
+                    let live = state.faces.parts((module.id, widget));
+                    if let Some(live) = live.or_else(|| values.parts_live(module.id, widget)) {
+                        self.paint_part_names(live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    }
+                }
+                // What a slice face does, and what sets a stems face's
+                // pitch, at the right end of the readout row.
+                crate::face::FacePicture::Slice => {
+                    let stage = values.slice_live(module.id, widget).map(|live| live.stage);
+                    let word = stage.unwrap_or_default().word();
+                    self.paint_beside_readout(word, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                crate::face::FacePicture::Stems(picture) => {
+                    self.paint_beside_readout(&picture.beside, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                crate::face::FacePicture::Response
+                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::Rows(_)
+                | crate::face::FacePicture::StateSpace(_)
+                | crate::face::FacePicture::Splits(_)
+                | crate::face::FacePicture::Fork(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).
@@ -789,8 +877,8 @@ impl CanvasModel<'_> {
             let s = state.camera.to_screen(world);
             Point::new(bounds.x + s.x, bounds.y + s.y)
         };
-        // The control whose value shows instead of its label.
-        let active = state.value_shown();
+        // The controls whose values show instead of their labels.
+        let shown = state.values_shown();
         // A port label brightens on its row's hover and focus
         // (visual-system.md, Jacks).
         let bright = |port: PortRef| Self::hovered_port(state) == Some(port) || self.focused_port == Some(port);
@@ -809,16 +897,19 @@ impl CanvasModel<'_> {
             let Some(clip) = screen_tile.intersection(bounds) else {
                 continue;
             };
-            let active = active
+            let active: Vec<(usize, &str)> = shown
+                .iter()
                 .filter(|(id, _)| *id == module.id)
-                .and_then(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())));
+                .flat_map(|(id, widgets)| widgets.iter().map(move |&index| (*id, index)))
+                .filter_map(|(id, index)| values.get(id, index).map(|value| (index, value.text.as_str())))
+                .collect();
             // A focused value is drawn last, on its plate over the
             // captions beside it (designer, 2026-12-21).
-            let mut plated: Option<(Rect, String, Point, Align, f32)> = None;
-            let plate_area = self.plate_area(module, active);
+            let mut plated: Vec<(Rect, String, Point, Align, f32)> = Vec::new();
+            let plates = self.plate_areas(module, &active);
             let forms = self.strip_forms(values, module);
             tile_text::for_each(module, self.style, |item| {
-                if self.under_plate(&item, module, active, plate_area) {
+                if self.under_plate(&item, module, &active, &plates) {
                     return;
                 }
                 let (size, colour, weight) = match item.kind {
@@ -831,6 +922,8 @@ impl CanvasModel<'_> {
                         label_px,
                         if bright(port) {
                             self.style.surfaces.text
+                        } else if self.scene.port(port).is_some_and(|port| port.unused) {
+                            self.style.surfaces.text_dim
                         } else {
                             self.style.canvas.port_label
                         },
@@ -865,6 +958,23 @@ impl CanvasModel<'_> {
                             let place = tile_text::list_icon(item.anchor, self.style);
                             let place = Rect::new(to_screen(place.position()), place.size() * zoom);
                             painter.icon(&self.choice_icon_run(icon, place, self.style.surfaces.text_dim, clip));
+                        }
+                        return;
+                    }
+                    // A readout's line in its well: words that drop at the
+                    // Reduced step, as a face's do.
+                    TextKind::Line(widget, line) => {
+                        if step == Detail::Full {
+                            let words = self.box_text(values, module, widget).lines().nth(line);
+                            painter.text(&one_line(
+                                &crate::scene::fit_label(words.unwrap_or_default(), item.width, item.size),
+                                item.size * zoom,
+                                item.width * zoom,
+                                item.align,
+                                to_screen(item.anchor),
+                                self.style.surfaces.text_dim,
+                                clip,
+                            ));
                         }
                         return;
                     }
@@ -1011,14 +1121,14 @@ impl CanvasModel<'_> {
                     }
                     _ => (label_px, self.style.surfaces.text_dim, Weight::Regular),
                 };
-                let substitute = item.caption_replacement(module, self.style, active, self.learn);
+                let substitute = item.caption_replacement(module, self.style, &active, self.learn);
                 if let (Some(text), TextKind::Caption(index)) = (&substitute, item.kind)
                     && module.panel.widgets[index].value_replaces_caption()
                     && crate::input::learned_label(self.learn, module.id, item.kind).is_none()
                 {
                     let plate = item.value_plate(module, self.style, text);
                     let anchor = item.replacement_anchor(module, self.style, text);
-                    plated = Some((plate, text.to_string(), anchor, item.align, size));
+                    plated.push((plate, text.to_string(), anchor, item.align, size));
                     return;
                 }
                 // A lit button's body is pressed in, so its label moves down
@@ -1075,12 +1185,16 @@ impl CanvasModel<'_> {
                     weight,
                 ));
             });
-            if let Some((plate, text, anchor, align, size)) = plated {
+            // Every plate, then every text, so no plate covers the text of
+            // the value beside it.
+            for (plate, ..) in &plated {
                 painter.quad(Quad::filled(
                     Rect::new(to_screen(plate.position()), plate.size() * zoom),
                     self.style.surfaces.tile,
                     0.0,
                 ));
+            }
+            for (plate, text, anchor, align, size) in plated {
                 painter.text(&one_line(
                     &text,
                     size,
@@ -1397,7 +1511,7 @@ impl CanvasModel<'_> {
         let regular = Weight::Regular;
         let title = if value.is_some() { Weight::Bold } else { regular };
         let mut lines = vec![line(
-            label,
+            &label,
             self.style.canvas.hover.text,
             self.style.surfaces.text,
             title,
@@ -1460,9 +1574,10 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        if let Some(name) = &hover.name {
+        let saved = hover.name.as_deref().map(crate::hover::in_patch_file);
+        if let Some(saved) = &saved {
             lines.push(line(
-                name,
+                saved,
                 self.style.canvas.hover.text - 1.0,
                 self.style.surfaces.text_dim,
                 regular,
@@ -1490,6 +1605,7 @@ impl CanvasModel<'_> {
         let at = match self.crossing_hover_place(state, target, bounds) {
             Some((anchor, true)) => crate::hover::place_below(size, anchor, bounds, self.style),
             Some((grid, false)) => crate::hover::place(size, grid, bounds, self.style),
+            None if self.shows_wave_above(target) => crate::hover::place_below(size, anchor, bounds, self.style),
             None => crate::hover::place(size, anchor, bounds, self.style),
         };
         // The pointer keeps the text by where it is drawn.

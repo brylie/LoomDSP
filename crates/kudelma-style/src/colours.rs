@@ -134,6 +134,15 @@ impl Style {
         with_alpha(self.chrome.raised, self.chrome.card_alpha)
     }
 
+    /// A live step of a grown row, by its `age` from 0, the row before the
+    /// newest, to 1, the oldest the face draws (module-faces.md, The rows
+    /// form).
+    pub fn grown_row(&self, age: f32) -> Color {
+        let rows = &self.faces.rows;
+        let share = rows.young + (rows.old - rows.young) * age.clamp(0.0, 1.0);
+        mix(self.surfaces.face_well, self.roles.modulation, share)
+    }
+
     /// The fill of the body behind a string, which glows with its `share` of the
     /// sound, from 0 to 1 (module-faces.md, The body form).
     pub const fn body_glow(&self, share: f32) -> Color {
@@ -169,6 +178,18 @@ impl Style {
         with_alpha(self.roles.value, self.faces.handle.glow_alpha)
     }
 
+    /// A curve's turns drawn as one band: the Audio colour at
+    /// `faces.curve.turn_alpha` (module-faces.md, The signal form).
+    pub const fn turn_band(&self) -> Color {
+        with_alpha(self.roles.audio, self.faces.curve.turn_alpha)
+    }
+
+    /// The part of a band of turns the sound uses: the "now" white at
+    /// `faces.curve.turn_alpha` (module-faces.md, The signal form).
+    pub const fn turn_band_now(&self) -> Color {
+        with_alpha(self.faces.now, self.faces.curve.turn_alpha)
+    }
+
     /// Phase Wrap and Fold's 0 to 1 zone: the Phase colour at
     /// `faces.line.zone_alpha` (G22).
     pub const fn face_zone(&self) -> Color {
@@ -186,6 +207,13 @@ impl Style {
     /// `faces.trace.span_alpha`, fainter than a zone.
     pub const fn trace_span(&self) -> Color {
         with_alpha(self.roles.modulation_text, self.faces.trace.span_alpha)
+    }
+
+    /// The fill under the line of a crowded response curve's peaks: the Audio
+    /// colour at `faces.curve.fill_alpha` (module-faces.md, A curve with many
+    /// teeth).
+    pub const fn face_teeth(&self) -> Color {
+        with_alpha(self.roles.audio, self.faces.curve.fill_alpha)
     }
 
     /// A face's band: the modulation assignment colour at
@@ -292,6 +320,31 @@ impl Style {
             SignalRole::Phase => t.faint_phase,
         };
         mix(self.surfaces.face_well, self.signal(role), share)
+    }
+
+    /// A signal's colour at `share` of its strength over a face's well: a
+    /// state space's still shape, and its path as it ages (module-faces.md,
+    /// The shape form).
+    pub fn face_fade(&self, role: SignalRole, share: f32) -> Color {
+        mix(self.surfaces.face_well, self.signal(role), share)
+    }
+
+    /// The colour of a table's wave that does not play, at `place` in the
+    /// table, from 0 for the first, in front, to 1 for the last
+    /// (module-faces.md, A table's waves).
+    pub fn stack_wave(&self, place: f32) -> Color {
+        let [near, far] = self.faces.stack.shades;
+        mix(near, far, place.clamp(0.0, 1.0))
+    }
+
+    /// An older dot of an orbit over an image, from grey (0) to the newest
+    /// of them (1), which stays dimmer than the white of the point now.
+    pub fn orbit(&self, age: f32) -> Color {
+        mix(
+            self.surfaces.text_dim,
+            self.faces.now,
+            age * self.faces.state.orbit_near,
+        )
     }
 
     /// An XY scope's line fading with its `age`, from the canvas (0) to its
