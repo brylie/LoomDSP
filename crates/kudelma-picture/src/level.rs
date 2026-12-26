@@ -2,24 +2,86 @@
 //! are connected. Where the canvas has them does not matter here: the
 //! picture has a layout of its own.
 
-use kudelma_core::{Controller, Graph, ModuleId, ModuleNames, ModuleRole, OutputRef, SignalType};
+use kudelma_core::{Controller, Graph, ModuleId, ModuleNames, ModuleRole, Node, OutputRef, SignalType};
 use kudelma_patch::hierarchy::behind::Behind;
 use kudelma_patch::hierarchy::{Hidden, ModuleNumbers};
 use kudelma_patch::{Direction, Hierarchy, ModulePath, PreparedPatch, Tile};
-use kudelma_style::SignalRole;
+use kudelma_style::{Icon, SignalRole, Style};
 use std::collections::BTreeMap;
 
 /// What a tile's square shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TileIcon {
-    /// The own icon of the module with this ID, which has no version.
-    Module(&'static str),
+    /// The own icon of the module with this ID, which has no version, and
+    /// for a module with an icon for each choice of a parameter, the choice
+    /// that is set, such as "Saw" (ADR-0110).
+    Module(&'static str, Option<&'static str>),
     /// The one icon of every sub-patch.
     SubPatch,
     /// A module this build does not have.
     Unknown,
     /// A slot with nothing in it.
     Empty,
+}
+
+impl TileIcon {
+    /// The icon of `node`, or a question mark's for a module this build does
+    /// not have.
+    fn of(node: &Node) -> Self {
+        match node.unknown {
+            None => Self::Module(node.descriptor.id, set_choice(node)),
+            Some(_) => Self::Unknown,
+        }
+    }
+
+    /// The icon of the module on tile `id` of a running patch as it is now:
+    /// the module itself, or the one in a slot. `None` for a tile with no
+    /// module behind it. An app that shows the level follows a choice with
+    /// it, without reading the level again.
+    pub fn now(controller: &Controller, hierarchy: &Hierarchy, id: u32) -> Option<Self> {
+        let graph = controller.graph();
+        let id = ModuleId(id);
+        let node = graph.node(id).or_else(|| graph.node(hierarchy.part_of_slot(id)?))?;
+        Some(Self::of(node))
+    }
+
+    /// The choice that picks it, as the player reads it.
+    pub fn choice(self) -> Option<&'static str> {
+        match self {
+            Self::Module(_, choice) => choice,
+            Self::SubPatch | Self::Unknown | Self::Empty => None,
+        }
+    }
+
+    /// Its drawing. `None` for an empty slot, which has none.
+    pub fn drawing(self, style: &Style) -> Option<Icon> {
+        match self {
+            Self::Module(id, choice) => Some(
+                choice
+                    .and_then(|choice| kudelma_style::choice_icon(id, choice))
+                    .or_else(|| kudelma_style::module_icon(id))
+                    .unwrap_or(style.icons.unknown),
+            ),
+            Self::SubPatch => Some(style.icons.sub_patch),
+            Self::Unknown => Some(style.icons.unknown),
+            Self::Empty => None,
+        }
+    }
+}
+
+/// The choice that picks `node`'s icon, as the player set it: modulation does
+/// not count, since a picture shows how the patch is built.
+fn set_choice(node: &Node) -> Option<&'static str> {
+    let picks = kudelma_style::icon_param(node.descriptor.id)?;
+    let mut params = node.descriptor.params.iter().zip(&node.params);
+    let (spec, value) = params.find(|(spec, _)| spec.name == picks)?;
+    spec.choice_name(*value)
+}
+
+/// The icon of `node`'s set choice, for a module whose icon follows one, such
+/// as an Oscillator's Shape. `None` for any other (ADR-0110).
+pub fn set_choice_icon(node: &Node) -> Option<Icon> {
+    kudelma_style::choice_icon(node.descriptor.id, set_choice(node)?)
 }
 
 /// One tile of the level.
@@ -41,11 +103,17 @@ pub struct LevelTile {
 }
 
 impl LevelTile {
-    /// The whole name, such as "Filter" or "Envelope 5".
+    /// The whole name, such as "Filter" or "Envelope 5", with the choice its
+    /// icon shows in brackets, such as "Oscillator 3 (Saw)". Brackets and no
+    /// comma, since the words list names.
     pub fn title(&self) -> String {
-        match self.number {
+        let name = match self.number {
             Some(number) => format!("{} {number}", self.name),
             None => self.name.clone(),
+        };
+        match self.icon.choice() {
+            Some(choice) => format!("{name} ({choice})"),
+            None => name,
         }
     }
 }
@@ -137,10 +205,7 @@ impl Reader<'_> {
                 id: id.0,
                 name,
                 number,
-                icon: match node.unknown {
-                    None => TileIcon::Module(node.descriptor.id),
-                    Some(_) => TileIcon::Unknown,
-                },
+                icon: TileIcon::of(node),
                 sink: matches!(node.descriptor.role, ModuleRole::AudioOutput),
                 sub_patch: false,
             });
@@ -161,15 +226,11 @@ impl Reader<'_> {
             Tile::Instance(_) => TileIcon::SubPatch,
             Tile::Port(direction, _) => {
                 let d = self.controller.registry().resolve(direction.kind());
-                d.map_or(TileIcon::Unknown, |d| TileIcon::Module(d.id))
+                d.map_or(TileIcon::Unknown, |d| TileIcon::Module(d.id, None))
             }
             Tile::Slot(_) => match self.hierarchy.part_of_slot(id) {
                 None => TileIcon::Empty,
-                Some(part) => match self.graph.node(part) {
-                    None => TileIcon::SubPatch,
-                    Some(node) if node.unknown.is_some() => TileIcon::Unknown,
-                    Some(node) => TileIcon::Module(node.descriptor.id),
-                },
+                Some(part) => self.graph.node(part).map_or(TileIcon::SubPatch, TileIcon::of),
             },
             Tile::Module => TileIcon::Unknown,
         };

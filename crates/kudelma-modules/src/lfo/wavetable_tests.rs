@@ -41,7 +41,7 @@ fn basic_plays_the_sine_on_every_output() {
 fn synced_it_follows_the_transport() {
     let synced = |shape| {
         lfo(shape, kudelma_core::Builtin::Basic)
-            .param(param!(LFO, "sync"), 1.0)
+            .param(param!(LFO, "rate_mode"), 2.0)
             .transport(kudelma_core::TransportSettings {
                 running: true,
                 tempo: 480.0,

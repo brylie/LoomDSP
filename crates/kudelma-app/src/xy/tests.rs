@@ -309,3 +309,63 @@ fn a_state_trace_drops_points_older_than_its_window() {
     feed_state(&mut trace, next, 61 * RATE as u64, &[[0.2, 0.2]; 4]);
     assert_eq!(trace.trace(60 * RATE as usize, 1.0, false, true).points.len(), 4);
 }
+
+/// A state space face's path keeps a point each time the system has moved a
+/// step, at most its count of them, and always ends at the newest pair, so
+/// the dot moves with every chunk while the kept points stay still
+/// (module-faces.md, The shape form, The path).
+#[test]
+fn a_path_ends_at_the_newest_pair() {
+    let mut trace = XyTrace::new(RATE);
+    let frames = (6.0 * RATE) as usize;
+    trace.set_path(frames, kudelma_core::STATE_PATH_POINTS);
+    let mut pairs = sines(frames + 1_001, 0.5, 0.25);
+    *pairs.last_mut().expect("pairs") = [1.0, -1.0];
+    feed(&mut trace, 0, &pairs);
+    let path = trace.path(1.0, 0.0);
+    assert_eq!(path.points.last(), Some(&[1.0, -1.0]));
+    // Each kept point is about a step from the one before it, however fast
+    // the signal is. A frame's x is half as wide as a value.
+    let steps = path.points[..path.points.len() - 2].windows(2);
+    for pair in steps {
+        let moved = (2.0 * (pair[1][0] - pair[0][0])).hypot(pair[1][1] - pair[0][1]);
+        assert!((0.9..1.5).contains(&(moved / kudelma_core::STATE_PATH_STEP)), "{moved}");
+    }
+}
+
+/// A point that moves many times faster than its set rate, as a fast phase
+/// cable makes it, leaves a path of the same length, not a longer one in
+/// coarser lines.
+#[test]
+fn a_fast_point_leaves_a_path_of_the_same_length() {
+    let turns = |frames_a_turn: f32| {
+        let mut trace = XyTrace::new(RATE);
+        trace.set_path(RATE as usize, 100);
+        let circle = |i: usize| {
+            let at = std::f32::consts::TAU * i as f32 / frames_a_turn;
+            [0.5 * at.cos(), 0.5 * at.sin()]
+        };
+        feed(&mut trace, 0, &(0..48_000).map(circle).collect::<Vec<_>>());
+        let points = trace.path(1.0, 0.0).points;
+        let lines = points.windows(2);
+        let length: f32 = lines
+            .map(|p| (2.0 * (p[1][0] - p[0][0])).hypot(p[1][1] - p[0][1]))
+            .sum();
+        (points.len(), length)
+    };
+    let [(slow, slow_length), (fast, fast_length)] = [48_000.0 / 3.0, 48_000.0 / 30.0].map(turns);
+    assert!(slow.abs_diff(fast) <= 1, "{slow} and {fast} points");
+    assert!(
+        (slow_length - fast_length).abs() < 0.1,
+        "{slow_length} and {fast_length}"
+    );
+}
+
+/// A system at rest at 0 is a point, not a silence, so its dot shows.
+#[test]
+fn a_path_at_rest_still_has_its_point() {
+    let mut trace = XyTrace::new(RATE);
+    trace.set_path(48_000, 400);
+    feed(&mut trace, 0, &[[0.0, 0.0]; 960]);
+    assert_eq!(trace.path(1.0, 0.0).points.last(), Some(&[0.5, 0.0]));
+}

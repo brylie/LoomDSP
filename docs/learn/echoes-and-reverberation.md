@@ -140,6 +140,17 @@ Moving the tail back into the hall adds energy, so the tail lasts longer than th
 
 A shift leaves the lowest sounds close to where they were, and the hall holds them well. Fed back on every pass, they would build up. A gentle high-pass at 150 Hz ahead of the shifters keeps the lows out of the path. The hall still holds them.
 
+## Something to try in each mode
+
+The [Reverb](../modules/core.fx.reverb.md) keeps your knobs when you choose a mode, so each of these is a few turns away.
+
+- **Room:** play short drum hits or plucks, with Decay at 0.6 s and Mix at 30%. The sound moves into a room around you.
+- **Hall:** play slow chords, with Decay at 2.8 s. Raise Pre-delay to 40 ms, and the start of each chord stays clear in front of the hall.
+- **Plate:** play a voice or a snare, with Damping at 20% and Decay at 1.5 s. A bright shine sits behind it.
+- **Cloud:** play held chords, then raise Decay from 2.8 s to 20 s.
+- **Spring:** play short, sharp notes, and raise Mix to hear the twang.
+- **Shimmer:** hold a chord, and raise Shimmer slowly.
+
 ## Reading further
 
 - J. O. Smith III, *Physical Audio Signal Processing*, CCRMA, online: the chapter on artificial reverberation, free to read.

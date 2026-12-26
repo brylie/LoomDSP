@@ -29,9 +29,10 @@ None.
 
 ## Panel
 
-6 by 3 grid units.
+12 by 3 grid units.
 
 - Number: **Semitones** (`semitones`)
+- Readout: **Note** (`note`): The pitch at the output, as a note name and how far it is from that note.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 

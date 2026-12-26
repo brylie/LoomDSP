@@ -28,15 +28,17 @@ Gives each voice its own offset from one control. On a one-voice cable it does n
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Amount** (`amount`) | -10 to 10. Control ranges -0.01 to 0.01, -0.1 to 0.1, -1 to 1, -10 to 10 (default -0.01 to 0.01) | 0.0003 | How far apart the voices are. Each voice adds its offset times this amount. |
-| **Mode** (`mode`) | Even, Series, or Random | Random | Even spreads the voices from minus to plus the amount, Series steps them from 0 up to the amount, and Random gives each voice a fixed random offset, from minus to plus the amount. |
-| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the offsets in Random mode. The same seed gives the same offsets. |
+| **Mode** (`mode`) | Even, Series, or Random | Random | Even spreads the voices from minus to plus the amount, Series steps them from 0 up to the amount, and Random gives each voice its own random offset, from minus to plus the amount. |
+| **Drift** (`drift`) | 0 to 1 (shown as 0% to 100%) | 30% | In Random mode, lets each voice's offset wander slowly around its place, by up to this share of Amount. The Seed picks the wandering. |
+| **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the offsets and each voice's wander in Random mode. The same seed gives the same ones. |
 
 ## Panel
 
-9 by 3 grid units.
+12 by 3 grid units.
 
 - Select: **Mode** (`mode`)
 - Knob: **Amount** (`amount`)
+- Knob: **Drift** (`drift`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -48,7 +50,9 @@ Use Voice spread where every voice of a bundle should get its own value from one
 - **Series** steps the voices from 0 up to the amount. Voice 1 stays where it is and the last voice gets the whole amount.
 - **Random** gives each voice a fixed share of the amount, from minus to plus, picked by the seed. The same seed gives the same shares every time the patch loads. Raising the voice count keeps the shares of the voices you already have, so they do not move.
 
-On a one-voice cable it does nothing in every mode, so it can sit in a patch before the patch is polyphonic.
+**Drift**, in Random, lets each voice's offset wander slowly around its place, by up to this share of the amount. At 30%, the default, the voices of a held chord beat against each other in a pattern that keeps changing, as players who are never quite in tune do. At 0 the offsets hold still. The wander moves to a new value about every 2 seconds and never steps. The seed picks it, so it is the same every time the patch plays. Even and Series have no Drift: they are for exact places, such as voices an octave apart or phases an eighth apart.
+
+On a one-voice cable it does nothing in every mode, so it can sit in a patch before the patch is polyphonic. Drift does nothing there either.
 
 Pitch is 0.1 per octave, so one cent is about 0.0000833. Pick the range -0.01 to 0.01 in the inspector to set an amount that small; a 1% step on that knob is 2.4 cents.
 

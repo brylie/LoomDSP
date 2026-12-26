@@ -7,6 +7,9 @@ use kudelma_core::{input, output, param};
 use kudelma_modules::{clock, filter, fx, gate, lfo, osc};
 use kudelma_ui_core::{Key, Modifiers};
 
+mod mapping_line;
+mod set_to_now;
+
 /// The example patch with nothing selected, so the inspector shows patch
 /// info, drawn by the runtime.
 fn patch_info() -> Ui {
@@ -530,52 +533,6 @@ fn a_press_on_keyboard_shortcuts_opens_help() {
     let at = centre(&mut ui, &ids::part(&ids::patch(), "shortcuts"));
     click(&mut ui, at);
     assert!(ui.app().overlays.help.is_some(), "the shortcut help opened");
-}
-
-/// In learn mode, a parameter's Learn button is on its mapping line,
-/// `<row>/midi/line/learn`, with no mapping yet and once mapped, so its ID
-/// does not move when a mapping is made; Options and × join it there.
-#[test]
-fn learn_stays_on_the_mapping_line_with_and_without_a_mapping() {
-    let mut ui = Ui::open("modulation.ron");
-    ui.send(Message::Canvas(CanvasEvent::Select(vec![4])));
-    ui.send(Message::Learn(crate::learn::Message::Toggle));
-    let _ = ui.redraw();
-    assert!(ui.app().inspector_ours(), "a module's inspector is the runtime's");
-    let row = ids::row(4, ids::Kind::Param, "cutoff");
-    let line = ids::part(&row, "midi/line");
-    let learn = ids::part(&row, "midi/line/learn");
-    ui.lay_out_panels();
-    assert!(ui.runtime().bounds(&learn).is_some(), "Learn with no mapping");
-    assert!(ui.runtime().bounds(&ids::part(&row, "midi/line/remove")).is_none());
-
-    ui.app_mut()
-        .session
-        .controller
-        .map_midi_named(
-            kudelma_core::MidiControl {
-                channel: 0,
-                controller: 74,
-            },
-            kudelma_core::ModuleId(4),
-            "cutoff",
-        )
-        .unwrap();
-    ui.send(Message::Tick);
-    let _ = ui.redraw();
-    ui.lay_out_panels();
-    for part in [
-        learn,
-        ids::part(&row, "midi/line/options"),
-        ids::part(&row, "midi/line/remove"),
-    ] {
-        let at = ui.runtime().bounds(&part).unwrap_or_else(|| panic!("{part} is drawn"));
-        let on_line = ui.runtime().bounds(&line).expect("the line");
-        assert!(
-            at.y >= on_line.y - 0.5 && at.y + at.height <= on_line.y + on_line.height + 0.5,
-            "{part} is on the line"
-        );
-    }
 }
 
 /// A module's column taller than the window scrolls with the wheel, and
@@ -2080,7 +2037,10 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
         port_said(&mut ui, lfo.0, "phase"),
         (format!("{free}."), format!("Phase input. {free}."), free.to_string())
     );
-    assert_eq!(param_unused(&mut ui, lfo.0, "sync"), (None, "Sync".to_string()));
+    assert_eq!(
+        param_unused(&mut ui, lfo.0, "rate_mode"),
+        (None, "Rate mode".to_string())
+    );
 
     ui.app_mut()
         .session
@@ -2094,7 +2054,7 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
     assert_eq!(hover, format!("Phase input. Connected{drives}."));
     assert!(spoken.ends_with(drives), "{spoken}");
     let unused = "Not used while a phase cable is connected";
-    for param in ["sync", "rate"] {
+    for param in ["rate_mode", "rate", "time", "note"] {
         let (shown, spoken) = param_unused(&mut ui, lfo.0, param);
         assert_eq!(shown.as_deref(), Some(unused), "{param}");
         assert!(spoken.ends_with(&format!(", {unused}")), "{spoken}");
@@ -2115,7 +2075,7 @@ fn a_phase_input_says_what_plays_with_and_without_a_cable() {
         .unwrap();
     ui.app_mut().commit();
     assert_eq!(port_said(&mut ui, lfo.0, "phase").1, format!("Phase input. {free}."));
-    assert_eq!(param_unused(&mut ui, lfo.0, "sync").0, None, "the pull");
+    assert_eq!(param_unused(&mut ui, lfo.0, "rate_mode").0, None, "the pull");
 }
 
 /// The Ring Modulator's Modulator says it plays the own sine while

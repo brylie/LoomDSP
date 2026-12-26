@@ -17,6 +17,7 @@ fn quantise() {
         .sample_rate(16_000.0)
         .seconds(2.0)
         .transport(running)
+        .param(param!(clock::QUANTISE, "source"), 1.0)
         .param(param!(clock::QUANTISE, "steps"), 4.0)
         .input(
             input!(clock::QUANTISE, "trigger"),
