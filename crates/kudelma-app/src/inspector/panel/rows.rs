@@ -648,7 +648,7 @@ fn head(
 ) -> Element {
     let (looks, pin_room) = (shown.looks, shown.pins);
     let hover = match &p.name {
-        Some(name) => format!("{}\n{name}", p.description),
+        Some(name) => format!("{}\n{}", p.description, kudelma_canvas::in_patch_file(name)),
         None => p.description.to_string(),
     };
     let mut line = vec![self::label(seen, label, hover, p.exposure.is_some(), p.drag_tip, looks)];

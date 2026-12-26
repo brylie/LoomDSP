@@ -14,6 +14,13 @@ use std::time::{Duration, Instant};
 /// many ports, and text that flashed up under every one would get in the way.
 pub const HOVER_DELAY: Duration = Duration::from_millis(500);
 
+/// The line that says what a patch file calls something, in the hover text
+/// of the canvas and of the inspector alike: "In the patch file: read"
+/// (panels.md, Labels and hover text).
+pub fn in_patch_file(name: &str) -> String {
+    format!("In the patch file: {name}")
+}
+
 /// What hover text is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HoverTarget {

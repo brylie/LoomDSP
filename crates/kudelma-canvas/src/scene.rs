@@ -102,7 +102,7 @@ impl HoverText {
     pub fn new(label: &str, description: &str, name: &str) -> Self {
         Self {
             description: description.to_string(),
-            name: (!name.eq_ignore_ascii_case(label)).then(|| name.to_string()),
+            name: (!name.is_empty() && !name.eq_ignore_ascii_case(label)).then(|| name.to_string()),
             ..Self::default()
         }
     }

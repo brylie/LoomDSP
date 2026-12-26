@@ -1563,9 +1563,10 @@ impl CanvasModel<'_> {
                 regular,
             ));
         }
-        if let Some(name) = &hover.name {
+        let saved = hover.name.as_deref().map(crate::hover::in_patch_file);
+        if let Some(saved) = &saved {
             lines.push(line(
-                name,
+                saved,
                 self.style.canvas.hover.text - 1.0,
                 self.style.surfaces.text_dim,
                 regular,

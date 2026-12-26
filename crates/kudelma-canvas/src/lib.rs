@@ -115,7 +115,7 @@ pub use face::{
 };
 pub use gpu::{Cable, CanvasFrame, CanvasRenderer, jack_parts, scene_shapes};
 pub use grid_attribute::{GridAttribute, MOST_REPEAT, REPEAT_STOP, repeat_of, repeat_value};
-pub use hover::{HOVER_DELAY, HoverTarget};
+pub use hover::{HOVER_DELAY, HoverTarget, in_patch_file};
 pub use input::case_input::CASE_HINT;
 pub use input::{
     ARROW_WAIT, BARS_GRAB_HINT, BARS_HINT, BOTH_SCROLL_HINT, CHORD_SCROLL_HINT, GATE_SCROLL_HINT, REDUCED_SCROLL_STEP,

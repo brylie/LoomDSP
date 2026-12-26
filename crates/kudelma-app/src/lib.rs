@@ -117,6 +117,8 @@ mod recent;
 mod recovery;
 mod runtime_app;
 mod runtime_fields;
+#[cfg(test)]
+mod saved_name_tests;
 mod saving;
 #[cfg(test)]
 mod scale_tests;
