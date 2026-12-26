@@ -27,12 +27,12 @@ Moves between numbered states when an event rises, by a table of moves, with one
 |---|---|---|---|
 | **State 1** (`state1`) | gate | unipolar | High while the machine is in state 1. |
 | **State 2** (`state2`) | gate | unipolar | High while the machine is in state 2. |
-| **State 3** (`state3`) | gate | unipolar | High while the machine is in state 3. Not in use while States is below 3. |
-| **State 4** (`state4`) | gate | unipolar | High while the machine is in state 4. Not in use while States is below 4. |
-| **State 5** (`state5`) | gate | unipolar | High while the machine is in state 5. Not in use while States is below 5. |
-| **State 6** (`state6`) | gate | unipolar | High while the machine is in state 6. Not in use while States is below 6. |
-| **State 7** (`state7`) | gate | unipolar | High while the machine is in state 7. Not in use while States is below 7. |
-| **State 8** (`state8`) | gate | unipolar | High while the machine is in state 8. Not in use while States is below 8. |
+| **State 3** (`state3`) | gate | unipolar | High while the machine is in state 3. |
+| **State 4** (`state4`) | gate | unipolar | High while the machine is in state 4. |
+| **State 5** (`state5`) | gate | unipolar | High while the machine is in state 5. |
+| **State 6** (`state6`) | gate | unipolar | High while the machine is in state 6. |
+| **State 7** (`state7`) | gate | unipolar | High while the machine is in state 7. |
+| **State 8** (`state8`) | gate | unipolar | High while the machine is in state 8. |
 | **State** (`state`) | phase | unipolar | The state as a phase: state 1 is 0 and each state adds 1 / States, so Step Select with as many steps reads the same state. |
 | **Changed** (`changed`) | gate | unipolar | Fires when the machine moves to another state. |
 
@@ -40,7 +40,7 @@ Moves between numbered states when an event rises, by a table of moves, with one
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **States** (`states`) | 2 to 8, whole numbers | 4 | How many states the machine uses. |
+| **States** (`states`) | 2 to 8, whole numbers | 4 | How many states the machine uses. An output past this stays low. |
 | **State 1, event 1** (`state1_event1`) | Stay, State 1, State 2, State 3, State 4, State 5, State 6, State 7, or State 8 | State 2 | Where the machine goes when this event rises in this state. Stay: it does not move. A state above States counts as State 1. |
 | **State 1, event 2** (`state1_event2`) | Stay, State 1, State 2, State 3, State 4, State 5, State 6, State 7, or State 8 | Stay | Where the machine goes when this event rises in this state. Stay: it does not move. A state above States counts as State 1. |
 | **State 1, event 3** (`state1_event3`) | Stay, State 1, State 2, State 3, State 4, State 5, State 6, State 7, or State 8 | Stay | Where the machine goes when this event rises in this state. Stay: it does not move. A state above States counts as State 1. |

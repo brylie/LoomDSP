@@ -16,6 +16,7 @@ fn module(id: u32, x: f32, y: f32) -> ModuleView {
         shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
+        unused: false,
     };
     ModuleView {
         size: None,

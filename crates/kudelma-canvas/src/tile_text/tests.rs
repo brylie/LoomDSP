@@ -9,6 +9,7 @@ fn port(label: &str) -> PortView {
         shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
+        unused: false,
     }
 }
 

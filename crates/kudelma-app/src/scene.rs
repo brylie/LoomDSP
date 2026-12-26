@@ -151,6 +151,11 @@ fn describe_connections(modules: &mut [ModuleView], cables: &[CableView], graph:
                     ),
                     None => line.push('.'),
                 }
+                let port_use = crate::faces::lamps::port_use(graph, ModuleId(module.id), output, index);
+                port.unused = port_use.as_ref().is_some_and(|port_use| port_use.unused);
+                if let Some(port_use) = port_use {
+                    line.push_str(&format!(" {}.", port_use.words));
+                }
                 port.hover.connection = Some(line);
             }
         }
@@ -950,6 +955,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
                 let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
                 key.push((id.0, mode, value.round() as i64));
             }
+        }
+        // The count of a lamp column says which of its ports are in use.
+        if let Some((count, now)) = crate::faces::lamps::set_count(controller.graph(), id) {
+            key.push((id.0, count, now.map_or(-1, |now| now as i64)));
         }
         for w in d.panel.widgets {
             // A button's caption says its mode.
@@ -2682,13 +2691,10 @@ pub fn build_with_clock(
                 })
                 .collect();
             if let Some(unknown) = &node.unknown {
-                let port = |name: &str| PortView {
-                    label: name.to_string(),
-                    hover: HoverText::new(name, "Not known to this version of Kudelma", name),
-                    signal: signal_role(SignalType::Modulation),
-                    shape: PortShape::Circle,
-                    badge: 0,
-                    follows_transport: None,
+                let port = |name: &str| {
+                    let hover = HoverText::new(name, "Not known to this version of Kudelma", name);
+                    let signal = signal_role(SignalType::Modulation);
+                    PortView::new(name.to_string(), hover, signal, PortShape::Circle)
                 };
                 inputs = unknown.inputs.iter().map(|name| port(name)).collect();
                 outputs = unknown
@@ -2786,13 +2792,10 @@ pub fn build_with_clock(
     // written; the tile, its hover text, and a screen reader show it with a
     // capital first letter, as every module's port label is (sub-patches.md,
     // Ports, rule 3).
-    let tile_port = |name: &str, signal: SignalType, description: &str| PortView {
-        label: crate::chord_words::capitalised(name),
-        hover: HoverText::new(&crate::chord_words::capitalised(name), description, name),
-        signal: signal_role(signal),
-        shape: signal_shape(signal),
-        badge: 0,
-        follows_transport: None,
+    let tile_port = |name: &str, signal: SignalType, description: &str| {
+        let label = crate::chord_words::capitalised(name);
+        let hover = HoverText::new(&label, description, name);
+        PortView::new(label, hover, signal_role(signal), signal_shape(signal))
     };
     let flat_source = |end: &End| {
         let (module, name) = behind.source(level, end)?;
@@ -2932,6 +2935,7 @@ pub fn build_with_clock(
                             .unwrap_or(0)
                     },
                     follows_transport: None,
+                    unused: false,
                 };
                 let panel = match (part, part_node) {
                     (Some(part), Some(node)) => {

@@ -86,12 +86,12 @@ pub static DISTRIBUTOR: ModuleDescriptor = ModuleDescriptor {
     outputs: &[
         output("out1", "Out 1", "The input while this output is picked, faded in and out; 0 otherwise."),
         output("out2", "Out 2", "The input while this output is picked, faded in and out; 0 otherwise."),
-        output("out3", "Out 3", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 3 or more."),
-        output("out4", "Out 4", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 4 or more."),
-        output("out5", "Out 5", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 5 or more."),
-        output("out6", "Out 6", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 6 or more."),
-        output("out7", "Out 7", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 7 or more."),
-        output("out8", "Out 8", "The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 8."),
+        output("out3", "Out 3", "The input while this output is picked, faded in and out; 0 otherwise."),
+        output("out4", "Out 4", "The input while this output is picked, faded in and out; 0 otherwise."),
+        output("out5", "Out 5", "The input while this output is picked, faded in and out; 0 otherwise."),
+        output("out6", "Out 6", "The input while this output is picked, faded in and out; 0 otherwise."),
+        output("out7", "Out 7", "The input while this output is picked, faded in and out; 0 otherwise."),
+        output("out8", "Out 8", "The input while this output is picked, faded in and out; 0 otherwise."),
     ],
     params: &[
         ParamSpec {

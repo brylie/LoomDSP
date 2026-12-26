@@ -26,12 +26,12 @@ Sends one input to one of up to eight outputs: the next on a trigger, the one a 
 |---|---|---|---|
 | **Out 1** (`out1`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. |
 | **Out 2** (`out2`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. |
-| **Out 3** (`out3`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 3 or more. |
-| **Out 4** (`out4`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 4 or more. |
-| **Out 5** (`out5`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 5 or more. |
-| **Out 6** (`out6`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 6 or more. |
-| **Out 7** (`out7`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 7 or more. |
-| **Out 8** (`out8`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. In use while Count is 8. |
+| **Out 3** (`out3`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. |
+| **Out 4** (`out4`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. |
+| **Out 5** (`out5`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. |
+| **Out 6** (`out6`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. |
+| **Out 7** (`out7`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. |
+| **Out 8** (`out8`) | audio | bipolar | The input while this output is picked, faded in and out; 0 otherwise. |
 
 ## Parameters
 

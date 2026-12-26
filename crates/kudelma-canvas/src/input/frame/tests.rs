@@ -206,6 +206,7 @@ fn restyle_scene() -> Scene {
         shape: PortShape::Circle,
         badge: 0,
         follows_transport: None,
+        unused: false,
     };
     let widget = |kind| WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),

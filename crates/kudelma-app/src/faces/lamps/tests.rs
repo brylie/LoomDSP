@@ -1,5 +1,5 @@
 use super::*;
-use kudelma_core::param;
+use kudelma_core::{output, param};
 use kudelma_modules::logic::{FROM_BITS, LOGIC, STATE_MACHINE, STEP_SELECT, TO_BITS};
 use kudelma_modules::note::NOTE_VALUES;
 use kudelma_modules::route::{DISTRIBUTOR, SELECTOR};
@@ -447,4 +447,101 @@ fn voice_splits_lamps_follow_the_cable_and_first() {
         words.contains("8 voices in. Outputs 1 to 4 carry voices 5 to 8."),
         "{words}"
     );
+}
+
+/// The ports past the set count are not in use, and the words name the count
+/// as the player set it. The ports in the count, and every port outside the
+/// column, have no words (module-faces.md, Past the count).
+#[test]
+fn a_port_past_the_count_says_that_it_is_not_in_use() {
+    for (descriptor, outputs, count, words) in [
+        (&SELECTOR, false, param!(SELECTOR, "count"), "Not in use: Count is 3"),
+        (
+            &DISTRIBUTOR,
+            true,
+            param!(DISTRIBUTOR, "count"),
+            "Not in use: Count is 3",
+        ),
+        (
+            &STATE_MACHINE,
+            true,
+            param!(STATE_MACHINE, "states"),
+            "Not in use: States is 3. Stays low",
+        ),
+    ] {
+        let (mut app, id, _) = with_face(descriptor);
+        app.session.controller.set(id, count, 3.0).unwrap();
+        app.commit();
+        let graph = app.session.controller.graph();
+        let view = app.session.scene.module(id.0).unwrap();
+        for (output, ports, of) in [
+            (false, &view.inputs, descriptor.inputs.len()),
+            (true, &view.outputs, descriptor.outputs.len()),
+        ] {
+            assert_eq!(ports.len(), of);
+            for (index, port) in ports.iter().enumerate() {
+                let unused = output == outputs && (3..8).contains(&index);
+                let said = port_use(graph, id, output, index).map(|port_use| port_use.words);
+                assert_eq!(said.as_deref(), unused.then_some(words), "{descriptor} {}", port.label);
+                assert_eq!(port.unused, unused, "{descriptor} {}", port.label);
+                let hover = port.hover.connection.as_deref().unwrap();
+                assert_eq!(hover.ends_with(&format!(". {words}.")), unused, "{hover}");
+            }
+        }
+    }
+}
+
+/// The marks follow the count at once, however it is set.
+#[test]
+fn a_new_count_marks_other_ports() {
+    let (mut app, id, _) = with_face(&SELECTOR);
+    app.commit();
+    let unused = |app: &crate::App| {
+        let view = app.session.scene.module(id.0).unwrap();
+        view.inputs.iter().filter(|port| port.unused).count()
+    };
+    assert_eq!(unused(&app), 4, "Count starts at 4");
+    let count = kudelma_core::param_index!(SELECTOR, "count");
+    app.edit(|app| app.set_param(id.0, count, 6.0));
+    app.refresh_values();
+    assert_eq!(unused(&app), 2);
+    app.undo();
+    app.refresh_values();
+    assert_eq!(unused(&app), 4);
+}
+
+/// While an assignment that is on moves the count, a port past the set one
+/// may be in use, so none is marked. Each port that a lower count leaves out
+/// says when it is in use. Turned off, the assignment moves nothing, and the
+/// marks are back.
+#[test]
+fn a_moved_count_calls_no_port_unused() {
+    let (mut app, id, _) = with_face(&SELECTOR);
+    let lfo = app.session.controller.add_module(&kudelma_modules::lfo::LFO).unwrap();
+    let assigned = app
+        .session
+        .controller
+        .assign(
+            lfo,
+            output!(kudelma_modules::lfo::LFO, "out"),
+            id,
+            param!(SELECTOR, "count"),
+            0.5,
+        )
+        .unwrap();
+    app.commit();
+    let marks = |app: &crate::App| {
+        let view = app.session.scene.module(id.0).unwrap();
+        let graph = app.session.controller.graph();
+        let words = [1, 4, 7].map(|port| port_use(graph, id, false, port).map(|port_use| port_use.words));
+        (view.inputs.iter().filter(|port| port.unused).count(), words)
+    };
+    let says = |words: [&str; 2]| [None, Some(words[0].to_string()), Some(words[1].to_string())];
+    assert_eq!(
+        marks(&app),
+        (0, says(["In use while Count is 5 or more", "In use while Count is 8"]))
+    );
+    app.session.controller.set_assignment_enabled(assigned, false).unwrap();
+    app.commit();
+    assert_eq!(marks(&app), (4, says(["Not in use: Count is 4"; 2])));
 }

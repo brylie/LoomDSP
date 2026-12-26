@@ -4,7 +4,9 @@
 
 use super::FaceReadings;
 use kudelma_canvas::{FacePicture, FaceValue, KEY_NAMES, LampPicture, LampsLive, MAX_LAMPS};
-use kudelma_core::{FaceDraw, FaceSpec, LampCells, LampLit, LampWords, LampsDraw, ModuleDescriptor, ModuleId, Node};
+use kudelma_core::{
+    FaceDraw, FaceSpec, Graph, LampCells, LampLit, LampWords, LampsDraw, ModuleDescriptor, ModuleId, Node, SignalType,
+};
 
 /// The first read index of a lamp column's gate lights: gate `k` (from 0)
 /// of a column lit by a gate mask is read `GATE_READS + k`, each a light
@@ -66,6 +68,69 @@ fn bare(d: &ModuleDescriptor, draw: &LampsDraw, patched: &dyn Fn(super::Port<'_>
         .enumerate()
         .filter(|(_, port)| !patched(super::Port::In(port.name)))
         .fold(0, |bare, (row, _)| bare | 1 << row)
+}
+
+/// The count parameter of module `id`'s lamp column and how many of the
+/// column's ports it puts in use, as it is set. The number is `None` while an
+/// assignment that is on moves the count: a port past the set one may be in
+/// use then, so nothing marks it as unused. `None` for a module with no
+/// counted column.
+pub(crate) fn set_count(graph: &Graph, id: ModuleId) -> Option<(usize, Option<usize>)> {
+    let (draw, node) = column(graph, id)?;
+    let count = node.descriptor.param_index(draw.cells.count()?)?;
+    let moved = graph
+        .assignments()
+        .any(|(_, a)| a.enabled && (a.target, a.param) == (id, count));
+    let now = (!moved).then(|| in_use(node.descriptor, &draw, &node.params));
+    Some((count, now))
+}
+
+/// What a port that a count can leave out says about its use.
+pub(crate) struct PortUse {
+    /// True while the module does not use the port as it is set, so its jack
+    /// and its label are dim.
+    pub unused: bool,
+    /// The words, with no full stop at the end.
+    pub words: String,
+}
+
+/// Whether module `id` uses a port, for a port past its set count, such as
+/// "Not in use: Steps is 3. Stays low". `None` for a port that needs no
+/// words. While an assignment moves the count, a port that a lower count
+/// leaves out says when it is in use, "In use while Count is 5 or more",
+/// which holds wherever the count is. One wording for the hover text, the
+/// screen reader, and the inspector (module-faces.md, Past the count).
+pub(crate) fn port_use(graph: &Graph, id: ModuleId, output: bool, port: usize) -> Option<PortUse> {
+    let (count, now) = set_count(graph, id)?;
+    let (draw, node) = column(graph, id)?;
+    let d = node.descriptor;
+    let number = port.checked_sub(draw.first)? + 1;
+    if draw.outputs != output || number > rows(d, &draw) {
+        return None;
+    }
+    let spec = &d.params[count];
+    let Some(now) = now else {
+        let or_more = if number < rows(d, &draw) { " or more" } else { "" };
+        return (number > spec.min as usize).then(|| PortUse {
+            unused: false,
+            words: format!("In use while {} is {number}{or_more}", spec.label),
+        });
+    };
+    // A gate output past the count is low, so a cable from it plays nothing.
+    let low = output && d.outputs[port].signal == SignalType::Gate;
+    let sends = if low { ". Stays low" } else { "" };
+    (number > now).then(|| PortUse {
+        unused: true,
+        words: format!("Not in use: {} is {now}{sends}", spec.label),
+    })
+}
+
+/// The lamp column of module `id`, and the module.
+fn column(graph: &Graph, id: ModuleId) -> Option<(LampsDraw, &Node)> {
+    let node = graph.node(id).filter(|node| node.unknown.is_none())?;
+    let faces = node.descriptor.panel.widgets.iter().filter_map(|w| w.face_spec());
+    let draw = faces.filter_map(draw_of).next()?;
+    Some((draw, node))
 }
 
 /// The still picture and its words: a cell for each port in use, and the

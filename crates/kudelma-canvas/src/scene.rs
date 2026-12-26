@@ -136,6 +136,26 @@ pub struct PortView {
     /// default is one. `Some` shows the clock mark (panels.md, Clock mark on
     /// transport inputs). The app sets it from the descriptor and the cables.
     pub follows_transport: Option<TransportSignal>,
+    /// True while the module does not use this port as it is set, as an
+    /// output past its count: its label is dim, and so is its jack while it
+    /// has no cable. It still takes one. The app says why in the hover text
+    /// (module-faces.md, Past the count).
+    pub unused: bool,
+}
+
+impl PortView {
+    /// A port in use, with no badge and no clock mark.
+    pub fn new(label: String, hover: HoverText, signal: SignalRole, shape: PortShape) -> Self {
+        Self {
+            label,
+            hover,
+            signal,
+            shape,
+            badge: 0,
+            follows_transport: None,
+            unused: false,
+        }
+    }
 }
 
 /// The label and hover text of one value of a widget that binds two. Each
