@@ -97,7 +97,7 @@ fn the_sound_stays_clear_of_the_handle() {
 fn the_bracket_says_what_goes_round() {
     let layout = layout();
     let (white, grey) = (DARK.faces.now, DARK.surfaces.text_dim);
-    let shapes = |stage, end| bracket(&layout, &live(stage, end), &DARK);
+    let shapes = |stage, end| bracket(&layout, &live(stage, end), None, &DARK);
     assert_eq!(coloured(&shapes(SliceStage::Repeating, 0.5), white), 6);
     assert_eq!(coloured(&shapes(SliceStage::Listening, 0.5), grey), 6);
     assert_eq!(coloured(&shapes(SliceStage::Catching, 0.5), grey), 6);
@@ -112,6 +112,36 @@ fn a_handle_at_the_end_has_room() {
     let handle = layout.handle_rect(value(1.0).handles[0]);
     let well = layout.well();
     assert!(handle.x + handle.width + DARK.faces.handle.gap <= well.x + well.width);
+}
+
+/// Past the axis's end the bracket's floor line stops short of the arrow,
+/// also while an old slice that ends at the axis's end still goes round.
+#[test]
+fn the_floor_line_stops_short_of_the_arrow() {
+    let layout = layout();
+    let tip = arrow_tip(&layout, value(1.4).handles[0], &DARK);
+    let back = tip.x - DARK.faces.line.arrow_head;
+    for end in [1.0, 1.4] {
+        let shapes = bracket(&layout, &live(SliceStage::Repeating, end), Some(tip), &DARK);
+        let floor = layout.at(0.0, 0.0).y;
+        for shape in shapes.iter().filter(|shape| shape.rect()[1] + shape.rect()[3] >= floor) {
+            let [x, _, width, _] = shape.rect();
+            assert!(x + width <= back - DARK.faces.slice.past_gap, "{end}: {x} {width}");
+        }
+    }
+}
+
+/// The handle's glow stays over the letters of the readouts.
+#[test]
+fn the_glow_stays_clear_of_the_words() {
+    let layout = layout();
+    let handle = layout.handle_rect(value(1.0).handles[0]);
+    let glow = DARK.faces.handle.gap + DARK.faces.handle.glow;
+    let words = layout.readouts.unwrap();
+    // The letters stand in the middle of the row, and a capital is about
+    // 0.73 of the text's size.
+    let letters = words.center_y() - crate::tile_text::LABEL_SIZE * 0.73 * 0.5;
+    assert!(handle.y + handle.height + glow <= letters, "{handle:?} {words:?}");
 }
 
 /// The trail stands behind the playhead, on the side it came from, inside

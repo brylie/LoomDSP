@@ -299,6 +299,8 @@ pub(crate) const FACES: Faces = Faces {
         trail_alpha: 0.22,
         gap: 0.3,
         clear: 10.75,
+        raise: 4.0,
+        past_gap: 4.0,
     },
     stems: FaceStems {
         wide: 2.75,

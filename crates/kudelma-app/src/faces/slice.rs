@@ -74,7 +74,12 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, tempo: T
             shown,
             lifted: None,
         });
-        let words = super::value_words(spec, params[index]);
+        let mut words = super::value_words(spec, params[index]);
+        // A note says its time too, as on the taps faces.
+        if !spec.options.choices.is_empty() {
+            let time = kudelma_core::seconds_text(f64::from((draw.seconds)(params, tempo)), None);
+            words = format!("{words}, {time}");
+        }
         if shown {
             parts.push(format!("{label} {words}."));
         }

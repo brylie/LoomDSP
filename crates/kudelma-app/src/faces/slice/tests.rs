@@ -32,13 +32,14 @@ fn at_rest(node: &Node) -> FaceValue {
     value(&BUFFER_REPEAT, face, node, TEMPO, axis)
 }
 
-/// The line says the length the mode shows, and which way the slice goes.
+/// The line says the length the mode shows, a note with its time, and which
+/// way the slice goes.
 #[test]
 fn the_line_says_the_length_and_the_way() {
     let seconds = at_rest(&node(&[("length", 0.125)]));
     assert_eq!(seconds.line, "Stutter slice. Length 125 ms. Repeats forwards.");
     let notes = at_rest(&node(&[("time_mode", 1.0), ("reverse", 1.0)]));
-    assert_eq!(notes.line, "Stutter slice. Length 1/16. Repeats backwards.");
+    assert_eq!(notes.line, "Stutter slice. Length 1/16, 125 ms. Repeats backwards.");
 }
 
 /// One handle shows, at the slice's end on the axis: 125 ms of 200 ms.

@@ -863,6 +863,12 @@ crate::group! {
         /// The room between the loudest column and the bracket, which
         /// keeps the sound clear of the handle on the floor.
         clear: Spacing,
+        /// How far the whole picture is raised, so the handle's glow stays
+        /// clear of the words under it.
+        raise: Spacing,
+        /// The space between the bracket's floor line and the arrow of a
+        /// handle past the axis's end.
+        past_gap: Spacing,
     }
 }
 

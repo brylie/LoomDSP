@@ -457,7 +457,7 @@ It is the response curve's form for a module whose picture is a set of partials,
 - **The handle** is Decay, a short bar in a margin of its own at the left edge. It moves up and down only, and a thin dashed line runs from it across the plot. The first tone's bar ends on that line. With no Damping every bar does, and with more the higher tones' bars shrink away from it. *Why not on the first bar:* the stems move with each note, so the handle would run away from the pointer.
 - **Longer is lower,** so a drag down raises Decay. The arrow keys follow the knob twin ([ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md)): Up and Right raise it.
 - **Many tones.** With more than 16 tones the stems are thin. Where two stand closer than 4 px, only the one that a strike makes louder is drawn, with its own bar.
-- **The stems stand at the knobs' Tune, Octave, and other settings,** moved by the Pitch input. An assignment on a parameter moves the bright levels, not the places.
+- **The stems stand at the knobs' Tune, Octave, and other settings,** moved by the Pitch input. An assignment on a parameter moves the bright levels, not the places. This is a known limit: with an assignment on Tune, Octave, Decay, or Damping, the sound moves and the stems do not.
 - **The readout** is Decay at the left, and Tune and Octave at the right: "Decay 1.5 s" and "Tune 0  Octave 0".
 - **Spoken:** "Resonant Body response curve, String body. Decay 1.5 s. 16 tones, the first at 262 Hz. Ringing." The pitch in it changes at most every 250 ms.
 - **Reduced motion:** the stems step every 250 ms.
@@ -1623,11 +1623,11 @@ Stutter's face is the Time trace archetype in its **slice form**: the last of th
 | The gate falls | The slice goes, and the strip scrolls again. |
 
 - **The handle** stands on the floor at the bracket's right end. It is Length in Seconds and Note length in Notes, where it snaps to the nearest note ([A choice as a handle's twin](#a-choice-as-a-handles-twin)).
-- **The axis holds still** during a drag, as the contour form's does, and while a slice is caught. A Length set past its end leaves the handle at the end, with an arrow that says the slice goes on. The axis is chosen again when the drag ends, or when the repeat does.
+- **The axis holds still** during a drag, as the contour form's does, and while a slice is caught. A Length set past its end leaves the handle at the end, with the taps face's orange arrow before it, which says that the slice goes on. The bracket's floor line stops short of the arrow. The axis is chosen again when the drag ends, or when the repeat does.
 - **At the end of the axis** the whole handle and its gap stand inside the well.
 - **Under 1 s the listening strip steps** every 250 ms, in every motion setting. *Why:* at the default the strip holds 67 ms of sound. Scrolled, all of it would be new every four frames, which flickers and shows nothing.
 - **A stop** slows what is heard, so the strip's waves stretch and its scroll slows until both stand still. During a repeat the playhead slows, and the trail behind it fades with the speed.
-- **The readout** is the slice's length at the left and what the module does at the right: "Length 125 ms" and "Repeating".
+- **The readout** is the slice's length at the left and what the module does at the right: "Length 125 ms" and "Repeating". In Notes it says the time too: "Length 1/8, 250 ms".
 - **Spoken:** "Stutter slice. Length 125 ms. Repeats forwards. Listening."
 - **Reduced motion:** no playhead, and the sound's columns step every 250 ms on every axis.
 - **Frames.** What the face draws is the module's [read-out](telemetry.md#module-read-outs). The app asks for frames only while the module says that its picture moves, so a silent Stutter costs no redraw.
@@ -1635,7 +1635,7 @@ Stutter's face is the Time trace archetype in its **slice form**: the last of th
 Acceptance:
 
 - [x] Only the repeating slice is bright, and only up to its end (`only_the_repeating_slice_is_bright`).
-- [x] The loudest sound stays clear of the bracket and the handle (`the_sound_stays_clear_of_the_handle`), and a handle at the axis's end has room (`a_handle_at_the_end_has_room`).
+- [x] The loudest sound stays clear of the bracket and the handle (`the_sound_stays_clear_of_the_handle`), and a handle at the axis's end has room (`a_handle_at_the_end_has_room`). Its glow stays clear of the words (`the_glow_stays_clear_of_the_words`), and the bracket's floor line stops short of the arrow (`the_floor_line_stops_short_of_the_arrow`).
 - [x] The bracket is white only while the slice goes round (`the_bracket_says_what_goes_round`), and the trail stands behind the playhead and fades with the speed (`the_trail_follows_the_playhead_and_fades`).
 - [x] One handle shows, at the slice's end (`the_handle_ends_the_slice`), and the note handle stands on its note (`the_note_handle_stands_on_its_choice`).
 - [x] The axis holds while a slice is caught (`the_axis_holds_while_a_slice_is_caught`).

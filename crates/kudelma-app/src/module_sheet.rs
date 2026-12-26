@@ -682,17 +682,23 @@ impl Sheet {
     /// values, in handle order.
     fn face_handles(&self) -> Option<(usize, Vec<usize>)> {
         let values = self.module.default_params();
-        self.module.panel.widgets.iter().enumerate().find_map(|(widget, spec)| {
-            let handles = spec.face_spec()?.handles;
-            let shown: Vec<usize> = (0..handles.len())
-                .filter(|&h| {
-                    self.module
-                        .param_index(handles[h].along)
-                        .is_some_and(|i| self.module.is_shown(i, &values))
-                })
-                .collect();
-            (!shown.is_empty()).then_some((widget, shown))
-        })
+        (0..self.module.panel.widgets.len())
+            .map(|widget| (widget, self.shown_handles(widget, &values)))
+            .find(|(_, shown)| !shown.is_empty())
+    }
+
+    /// The handles the face `widget` shows at `values`, in handle order;
+    /// none for a widget that is no face.
+    fn shown_handles(&self, widget: usize, values: &[f32]) -> Vec<usize> {
+        let face = self.module.panel.widgets[widget].face_spec();
+        let handles = face.map_or(&[][..], |face| face.handles);
+        (0..handles.len())
+            .filter(|&h| {
+                self.module
+                    .param_index(handles[h].along)
+                    .is_some_and(|i| self.module.is_shown(i, values))
+            })
+            .collect()
     }
 
     /// A handle's name: the label of the parameter it moves along.
@@ -1009,12 +1015,13 @@ impl Sheet {
                 app.session.learn.arm((MODULE, index), None);
                 app.refresh_learn();
             }
-            // As on the focused cells: a face of one handle has no inside.
-            let inside = |widget: usize| {
-                self.module.panel.widgets[widget]
-                    .face_spec()
-                    .is_some_and(|face| face.handles.len() > 1)
-            };
+            // As on the focused cells: a face that shows one handle has no
+            // inside.
+            let graph = self.patches[patch].session.controller.graph();
+            let values = graph
+                .node(kudelma_core::ModuleId(MODULE))
+                .map_or_else(|| self.module.default_params(), |node| node.params.clone());
+            let inside = |widget: usize| self.shown_handles(widget, &values).len() > 1;
             let cell = Cell::new(case.label, patch).posed(Pose {
                 selected: focus.is_some() || control.is_some(),
                 widget: focus.map(|(widget, _)| widget).or(control),

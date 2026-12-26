@@ -62,6 +62,9 @@ impl FaceLayout {
             layout.plot.x += column;
             layout.plot.width -= column;
         }
+        if matches!(face.archetype, Archetype::Slice) {
+            layout.plot.y -= DARK.faces.slice.raise;
+        }
         if matches!(face.archetype, Archetype::Stems) {
             layout.plot = stems::plot(&layout);
         }
