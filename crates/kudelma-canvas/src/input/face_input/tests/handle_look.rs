@@ -273,6 +273,41 @@ fn handles_show_only_while_a_player_is_in_the_picture() {
     assert_eq!(sides(&state), [0, 0], "out of the window");
 }
 
+/// The canvas asks for a redraw as the pointer enters a picture with handles,
+/// leaves it for the rest of the tile, or leaves the window, so they come and go
+/// at once, and not as it moves inside, where nothing changes.
+#[test]
+fn a_pointer_that_crosses_a_pictures_edge_redraws() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::new();
+    let values = values(&[HandlePlace { x: 0.2, ..MIDDLE }]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let (_, layout, _) = canvas.face_parts(1, 0).expect("the face");
+    let mut state = CanvasInput::default();
+    let mut redraws = |event, at| {
+        let mut out = Reaction::default();
+        let (screen, bounds) = (
+            state.camera.to_screen(at),
+            Rect::new(Point::ORIGIN, Size::new(800.0, 600.0)),
+        );
+        let event = Event::Pointer(event);
+        canvas.handle(&mut state, Some(&event), Some(screen), bounds, Instant::now(), &mut out);
+        out.redraw
+    };
+    let y = layout.plot.y + 2.0;
+    let inside = Point::new(layout.plot.center_x(), y);
+    let beside = Point::new(layout.area.x + layout.area.width + 2.0, y);
+    redraws(PointerEvent::Moved, beside);
+    assert!(redraws(PointerEvent::Moved, inside), "in");
+    assert!(
+        !redraws(PointerEvent::Moved, Point::new(inside.x + 3.0, y)),
+        "along inside it"
+    );
+    assert!(redraws(PointerEvent::Moved, beside), "out to the tile");
+    redraws(PointerEvent::Moved, inside);
+    assert!(redraws(PointerEvent::LeftWindow, inside), "out of the window");
+}
+
 /// A handle's pointer shape gives the ways it moves, over it and through a
 /// drag: sideways, up and down, or both (module-faces.md, The look of a
 /// handle).
