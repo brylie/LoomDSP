@@ -58,7 +58,9 @@ fn open(voice: Option<String>, top: &str) -> Ui {
 }
 
 const NOTE: Tile<'_> = (1, &midi::NOTE_IN, "");
-const SAW: Tile<'_> = (2, &osc::SAW, "");
+const SAW: Tile<'_> = (2, &osc::OSCILLATOR, SAW_SHAPE);
+/// The Oscillator's shape in the tests' patches.
+const SAW_SHAPE: &str = ", params: {\"shape\": \"Saw\"}";
 const SVF: Tile<'_> = (FILTER, &filter::SVF, "");
 
 /// A note into a saw into the filter.
@@ -164,7 +166,7 @@ fn two_note_sources_are_no_note() {
         let tiles = [
             NOTE,
             SAW,
-            (3, &osc::SAW, ""),
+            (3, &osc::OSCILLATOR, SAW_SHAPE),
             (4, &mix::CROSSFADE, ""),
             (5, &midi::NOTE_IN, ""),
             SVF,
@@ -346,7 +348,7 @@ fn two_notes_in_a_sub_patch_are_no_note() {
     let tiles = [
         (1, &structure::INPUT, ", label: Some(\"Pitch\")"),
         SAW,
-        (4, &osc::SAW, ""),
+        (4, &osc::OSCILLATOR, SAW_SHAPE),
         (5, &midi::NOTE_IN, ""),
         (6, &mix::CROSSFADE, ""),
         SVF,

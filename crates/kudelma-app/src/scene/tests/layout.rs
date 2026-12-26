@@ -282,6 +282,7 @@ fn a_band_controls_ring_clears_the_plot_and_its_neighbours() {
                     x: 0.0,
                     y: 1.0,
                     shown: true,
+                    lifted: None,
                 });
                 assert!(
                     ring.y + ring.height <= full.y,
@@ -563,6 +564,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             id: 0,
             title: d.name.to_string(),
             hover: kudelma_canvas::HoverText::default(),
+            choice_icon: None,
             icon: Some(d.family.icon()),
             position: Point::ORIGIN,
             inputs: d

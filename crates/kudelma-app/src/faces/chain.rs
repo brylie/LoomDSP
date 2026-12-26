@@ -1,6 +1,6 @@
 //! A chain face's picture and words, from its module's read-out
 //! (module-faces.md, The chain form; telemetry.md, Module read-outs).
-//! Markov draws it.
+//! Melody Chain draws it.
 
 use kudelma_canvas::{ChainArc, ChainDot, ChainPicture, FacePicture, FaceValue};
 use kudelma_core::{CHAIN_NOTES, ChainState, Controller, FaceDraw, FaceSpec, MAX_READOUT, ModuleId};

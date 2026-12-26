@@ -71,7 +71,7 @@ const FLAT: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.phase.generator@1"),
-        PatchModule(id: 3, kind: "core.osc.saw@1"),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", params: {"shape": "Saw"}),
         PatchModule(id: 4, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}),
         PatchModule(id: 5, kind: "core.mod.lfo@1"),
         PatchModule(id: 9, kind: "core.io.audio-out@1"),

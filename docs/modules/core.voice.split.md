@@ -52,7 +52,7 @@ An output past the last voice of the bundle is 0, the input's unpatched value. A
 
 First can be modulated. It switches on the sample, with no fade, because it picks voices rather than setting a level.
 
-A stereo voice keeps both of its sides: each output is stereo when the bundle is. To take the two sides of a stereo cable apart, use Split.
+A stereo voice keeps both of its sides: each output is stereo when the bundle is. To take the two sides of a stereo cable apart, use Stereo Split.
 
 ## Example patch
 
@@ -81,4 +81,4 @@ Patch(
 - [Voices and polyphony](../learn/voices-and-polyphony.md)
 - [Voice Merge](core.voice.merge.md)
 - [Voice Spread](core.voice.spread.md)
-- [Split](core.mix.split.md)
+- [Split](core.mix.stereo-split.md)

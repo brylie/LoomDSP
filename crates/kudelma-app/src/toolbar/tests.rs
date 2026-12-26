@@ -720,13 +720,13 @@ fn rings_reach_no_neighbour(parts: &[(UiId, kudelma_ui_core::Rect)], what: &str)
 /// Every focus ring in the right column is clear of its neighbours, as the
 /// toolbar's are (`no_focus_ring_reaches_a_neighbour`): the inspector's
 /// parts, within a row and between rows, with Envelope's Mode as a
-/// select and the SVF's rows each a value field over a slider; the
+/// select and the Multimode Filter's rows each a value field over a slider; the
 /// matrix's own parts, its new assignment form, and each card's source,
 /// polarity, target, depth, and remove; and the outline's rows and jump
 /// options (visual-system.md, Selection and focus; #948, review item 2).
 #[test]
 fn no_focus_ring_reaches_a_neighbour_in_the_right_column() {
-    // The inspector: Envelope's select, then the SVF's fields and sliders.
+    // The inspector: Envelope's select, then the Multimode Filter's fields and sliders.
     let mut ui = crate::ui_test::Ui::open("subtractive.ron");
     for module in [5, 4] {
         ui.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::Select(vec![

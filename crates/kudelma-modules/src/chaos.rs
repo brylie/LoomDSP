@@ -4,6 +4,8 @@
 //! The algorithms are in `kudelma_dsp::systems`; these modules add ports,
 //! parameters, and guards.
 
+mod face;
+
 use crate::osc::stream_channel;
 use crate::own_phase::{
     self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, SYNC_PORT,
@@ -26,12 +28,7 @@ use kudelma_dsp::systems::iterated_map::IteratedMap as Map;
 /// Lorenz's time, about one turn round a lobe.
 const LORENZ_STEPS_PER_CYCLE: f64 = 1.0 / LORENZ_STEP;
 
-/// How many cycles of the phase the scope shows: about 16 turns round
-/// Lorenz's lobes, or 16 of Hénon's steps, enough for the shape to build
-/// up (living-systems.md, Attractor, rule 5).
-const TRAIL_CYCLES: u16 = 16;
-
-/// How many steps Iterated Map's return map shows: enough for a cycle of 8
+/// How many steps Chaos Steps's return map shows: enough for a cycle of 8
 /// to come round four times, and for chaos to trace the parabola.
 const RETURN_MAP_CYCLES: u16 = 32;
 
@@ -210,24 +207,13 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Attractor::new(config))),
     panel: Panel::new(
+        12,
         18,
-        6,
         &[
-            Widget::xy_scope(0, 0, "x", "z")
-                .trail_cycles("rate", TRAIL_CYCLES)
-                .captioned("")
-                .shown_when("system", &[0])
-                .wide(9),
-            // Hénon's map is a set of points, not a path: dots.
-            Widget::xy_scope(0, 0, "x", "y")
-                .trail_cycles("rate", TRAIL_CYCLES)
-                .dots()
-                .captioned("")
-                .shown_when("system", &[HENON])
-                .wide(9),
-            Widget::select(9, 0, "system").wide(9),
-            Widget::knob(10, 3, "rate"),
-            Widget::knob(14, 3, "chaos"),
+            Widget::face(0, 0, 12, 12, &face::FACE),
+            Widget::select(0, 12, "system").wide(12),
+            Widget::knob(2, 15, "rate"),
+            Widget::knob(7, 15, "chaos"),
             Widget::light(0, 0, "step").beside("step"),
         ],
     ),
@@ -350,16 +336,16 @@ impl Module for Attractor {
     }
 }
 
-/// `core.pattern.iterated-map` (MT-MOD-11): the logistic map, one step per
+/// `core.pattern.chaos-steps` (MT-MOD-11): the logistic map, one step per
 /// cycle of its phase. Chaos moves it from one settled value, through
 /// cycles of 2, 4, and 8, into chaos.
 pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
-    id: "core.pattern.iterated-map",
+    id: "core.pattern.chaos-steps",
     version: 1,
-    name: "Iterated Map",
+    name: "Chaos Steps",
     category: "Pattern",
     family: kudelma_core::Family::Modulation,
-    description: "Applies the logistic map once per cycle of its phase and holds each new value. Chaos moves it \
+    description: "Applies the logistic map, an iterated map, once per cycle of its phase and holds each new value. Chaos moves it \
                   from one settled value, through cycles of 2, 4, and 8, into chaos.",
     inputs: &[
         PortSpec {
@@ -478,7 +464,7 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// State for `core.pattern.iterated-map`.
+/// State for `core.pattern.chaos-steps`.
 #[derive(Clone)]
 struct IteratedMap {
     map: Map,

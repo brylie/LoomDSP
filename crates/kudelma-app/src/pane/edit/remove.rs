@@ -31,8 +31,14 @@ impl App {
             return self.alerts.warn("Member stays on the panel of a select.");
         }
         let tile = hierarchy.surface_tile(&level);
+        // A whole grid's widget is bound to the grid's name, and takes all
+        // of its parts off.
+        let named = |item: &kudelma_patch::Exposed| {
+            let grid = item.grid.as_ref().map(|g| PanelPart::Widget(g.name.clone()));
+            parts.contains(&PanelPart::Widget(item.name.clone())) || grid.is_some_and(|g| parts.contains(&g))
+        };
         let targets: Vec<(ModuleId, usize)> = (hierarchy.surface_items(&level).iter().enumerate())
-            .filter(|(_, item)| parts.contains(&PanelPart::Widget(item.name.clone())))
+            .filter(|(_, item)| named(item))
             .filter_map(|(at, _)| {
                 let item = kudelma_patch::ItemIndex(at);
                 crate::surface::item_target(graph, hierarchy, tile?, item)

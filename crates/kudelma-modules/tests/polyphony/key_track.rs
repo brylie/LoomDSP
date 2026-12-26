@@ -11,10 +11,11 @@ fn key_track_gives_each_voice_its_own_note() {
     let one = |filter: &'static kudelma_core::ModuleDescriptor, voices: usize, value: f32| {
         let mut parts = engine();
         let c = &mut parts.controller;
-        let saw = c.add_module(&osc::SAW).unwrap();
+        let saw = c.add_module(&osc::OSCILLATOR).unwrap();
+        c.set(saw, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap();
         // Quiet, so the voices together stay under the output's clip.
         let quiet = c.add_module(&level::SCALE).unwrap();
-        c.set(quiet, param!(level::SCALE, "factor"), 0.1).unwrap();
+        c.set(quiet, param!(level::SCALE, "depth"), 0.1).unwrap();
         let note = c.add_module(&test_modules::VOICES).unwrap();
         let id = c.add_module(filter).unwrap();
         let out = c.add_module(&io::AUDIO_OUT).unwrap();

@@ -22,6 +22,7 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Out** (`out`) | phase | unipolar | A phase from 0 to 1. |
+| **Trigger** (`trigger`) | gate | unipolar | Fires each time the input passes a whole number, which is where Wrap jumps and Fold turns back. |
 
 ## Parameters
 
@@ -31,10 +32,11 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 
 ## Panel
 
-11 by 6 grid units.
+11 by 8 grid units.
 
 - Number line face
 - Select: **Mode** (`mode`)
+- Light: **Fired** (`fired`): Flashes each time the trigger fires.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -43,6 +45,8 @@ Brings any signal into the phase range, 0 to 1. Wrap goes round the edge; fold t
 Use Phase Wrap and Fold to bring any signal into the phase range, 0 to 1, so it can drive a wave shaper.
 
 Wrap goes round the edge, like a clock. Fold turns back at 0 and 1, which on an oscillator makes new harmonics as the signal grows.
+
+**Trigger** fires each time the input passes a whole number, up or down: where Wrap jumps, and where Fold turns back.
 
 ## Example patch
 
@@ -53,10 +57,10 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Wavefolder"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 2, kind: "core.level.amplifier@1", params: {"gain": 2}),
         PatchModule(id: 3, kind: "core.phase.wrap@1", params: {"mode": "Fold"}),
-        PatchModule(id: 4, kind: "core.osc.sine@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Sine")),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
     ],
     cables: [

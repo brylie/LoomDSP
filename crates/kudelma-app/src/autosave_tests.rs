@@ -372,7 +372,7 @@ fn a_copy_that_does_not_load_is_kept() {
     let mut app = setup.boot(Some(setup.file()), &mut Answer::new(Choice::NotNow));
     let crashed = edit_and_keep(&mut app);
     drop(app);
-    let unknown = r#"Patch(version: 1, metadata: Metadata(name: "x"), modules: [PatchModule(id: 1, kind: "core.osc.sine@1", params: {"missing": 1.0})])"#;
+    let unknown = r#"Patch(version: 1, metadata: Metadata(name: "x"), modules: [PatchModule(id: 1, kind: "core.osc.oscillator@1", params: {"missing": 1.0})])"#;
     fs::write(crashed.join("patch.ron"), unknown).unwrap();
     assert!(Patch::from_ron(unknown).is_ok(), "the copy reads");
 
@@ -403,7 +403,7 @@ fn restore_reports_unknown_modules() {
         crashed.join("patch.ron"),
         r#"Patch(version: 1, metadata: Metadata(name: "x"), modules: [
             PatchModule(id: 1, kind: "future.effect@1"),
-            PatchModule(id: 2, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)}),
+            PatchModule(id: 2, kind: "core.level.depth-offset@1", params: {"depth": 5.0}, ranges: {"depth": (-0.1, 0.1)}),
         ])"#,
     )
     .unwrap();

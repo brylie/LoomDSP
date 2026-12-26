@@ -12,7 +12,7 @@ const VOICE: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
-                PatchModule(id: 2, kind: "core.osc.saw@1"),
+                PatchModule(id: 2, kind: "core.osc.oscillator@1", params: {"shape": "Saw"}),
                 PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 800.0}),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
             ],
@@ -90,7 +90,7 @@ fn a_flat_patch_writes_nothing_new() {
     let mut patch = Patch::new("Flat");
     patch.modules.push(PatchModule {
         id: 1,
-        kind: osc::SINE.kind(),
+        kind: osc::OSCILLATOR.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -103,7 +103,7 @@ fn a_flat_patch_writes_nothing_new() {
     let text = patch.to_ron().unwrap();
     assert!(!text.contains("subpatch"), "{text}");
     assert!(
-        text.contains("\n        PatchModule(id: 1, kind: \"core.osc.sine@1\"),\n"),
+        text.contains("\n        PatchModule(id: 1, kind: \"core.osc.oscillator@1\"),\n"),
         "{text}"
     );
 }

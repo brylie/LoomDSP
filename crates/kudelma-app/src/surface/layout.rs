@@ -117,14 +117,22 @@ fn surface_widget(
             clips: exposed.item.kind == ItemKind::Output,
             strip: false,
         },
-        kind => view_kind(kind, target.as_ref().map(|t| &t.spec)),
+        WidgetKind::Crossings { .. } => {
+            super::grid::grid_view(graph, hierarchy, instance, item).unwrap_or(WidgetViewKind::Knob { steps: 0 })
+        }
+        kind => {
+            let node = target.as_ref().and_then(|target| graph.node(target.module));
+            let module = node.map_or("", |node| node.descriptor.id);
+            view_kind(kind, module, target.as_ref().map(|t| &t.spec))
+        }
     };
     // The peak hold readout of a meter on an output takes its caption's row,
-    // and a scope's frame fills the widget, as on the inner tile. Hover text
-    // then has the name first.
+    // and a scope's frame fills the widget, as on the inner tile. A crossing
+    // grid has its own headings and no caption, as on its own tile. Hover
+    // text then has the name first.
     let captioned = !matches!(
         kind,
-        WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. }
+        WidgetViewKind::Meter { clips: true, .. } | WidgetViewKind::Scope { .. } | WidgetViewKind::Crossings(_)
     );
     // On a designed panel a control the inner mode does not use is
     // dimmed, still editable, and says why (panels.md, Designed panels, A
@@ -137,13 +145,15 @@ fn surface_widget(
         Some(why) => format!("{why}. {description}"),
         None => description,
     };
+    // A grid is named for the whole grid, not for its first part.
+    let name = exposed.grid.as_ref().map_or(&exposed.name, |grid| &grid.name).clone();
     WidgetView {
-        label: if captioned { exposed.name.clone() } else { String::new() },
+        label: if captioned { name.clone() } else { String::new() },
         kind,
         x: 0,
         y: 0,
         hover: HoverText {
-            title: if captioned { String::new() } else { exposed.name.clone() },
+            title: if captioned { String::new() } else { name },
             description,
             name: None,
             note,
@@ -173,6 +183,7 @@ fn empty_surface() -> PanelView {
             x: 0,
             y: 0,
             width: LEAST_PANEL.0,
+            centred: false,
             text: NOTHING_EXPOSED.to_string(),
             before: 0,
             frames_before: 0,
@@ -216,6 +227,7 @@ fn designed_layout(panel: &DesignedPanel, items: Vec<PanelItem>, mut widgets: Ve
             x: unit(label.at.0),
             y: unit(label.at.1),
             width: label.size().0,
+            centred: false,
             text: label.text.clone(),
             before: place.before,
             frames_before: place.frames_before,
@@ -283,7 +295,7 @@ pub(super) fn flow_layout(mut widgets: Vec<WidgetView>) -> PanelView {
 /// values, and a choice widget shows the parameter's choice names
 /// (panels.md, Choice names). A kind the surface cannot show yet gets a
 /// knob.
-pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetViewKind {
+pub(crate) fn view_kind(kind: WidgetKind, module: &str, spec: Option<&ParamSpec>) -> WidgetViewKind {
     let steps = spec
         .filter(|spec| spec.options.integer)
         .map_or(0, |spec| (spec.max - spec.min) as u32);
@@ -308,7 +320,17 @@ pub(crate) fn view_kind(kind: WidgetKind, spec: Option<&ParamSpec>) -> WidgetVie
         },
         WidgetKind::Select => WidgetViewKind::Select {
             held: spec.map_or(&[], ParamSpec::left_out_choices),
+            icons: spec.map_or_else(Vec::new, |spec| crate::param::choice_icons(module, spec)),
             app: None,
+            options: spec.map_or_else(Vec::new, |spec| {
+                spec.value_names()
+                    .iter()
+                    .map(|name| crate::param::shown_name(name))
+                    .collect()
+            }),
+            name: NameSide::Above,
+        },
+        WidgetKind::TwoWay => WidgetViewKind::TwoWay {
             options: spec.map_or_else(Vec::new, |spec| {
                 spec.value_names()
                     .iter()
@@ -379,6 +401,6 @@ pub fn item_text(descriptor: &ModuleDescriptor, item: &ItemRef) -> Option<(&'sta
             .iter()
             .find(|port| port.name == item.name)
             .map(|port| (port.label, port.description)),
-        ItemKind::Grid => None,
+        ItemKind::Control => None,
     }
 }

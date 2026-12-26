@@ -41,7 +41,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 
 13 by 19 grid units.
 
-- Phase ring face
+- Phase ring face, with handles on **Rotation** (`rotation`)
 - Select: **Source** (`source`)
 - Number: **Steps** (`steps`)
 - Number: **Hits** (`hits`)
@@ -55,6 +55,8 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 Use it for rhythms that feel musical with very little setting up. Choose how many steps and how many hits, and it spreads the hits as evenly as it can: 3 in 8 is `x..x..x.`. Then turn **Rotation** to move the pattern against the others. Two or three of these at different settings make a full, interlocking groove.
 
 In **Phase** mode the pattern follows a phase, so with no cable it fills one bar and waits for the transport: it is silent while stopped, and after a stop or a jump it plays from the next step boundary, so no hit lands out of time. In **Clock** mode each clock moves one step. The module waits for its first clock, and **Reset** returns it to that wait, so the next clock always plays the first step.
+
+For swing, set **Source** to Clock and patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
 
 **Trigger** fires on each hit, **Gate** rises on each hit and stays high for **Length** of the step (the whole step at the default 100%), and **Accent** fires on the first hit of the pattern. A change of the knobs is heard at the next step.
 
@@ -91,5 +93,5 @@ Euclidean Rhythm's face is a ring of steps: a hit is a filled yellow mark, a res
 
 - [Euclidean rhythms](../learn/euclidean-rhythms.md)
 - [Triggers and gates](../learn/triggers-and-gates.md)
-- [Phase Scale](core.phase.ratio.md)
+- [Phase Ratio](core.phase.ratio.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

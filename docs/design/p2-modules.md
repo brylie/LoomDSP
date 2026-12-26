@@ -3,17 +3,17 @@
 The ports, parameters, ranges, defaults, and behaviour of the M2 modules that bring no new engine rules, so each can be built from its catalogue entry without guessing.
 
 - **Kind:** living specification.
-- **Status:** Implemented for Random, Chance, Phase reset, Phase shift, reverse, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum, and Pitch quantiser. Agreed, M3, for Multi-lane sequencer (2026-11-01; its rate per lane, outputs, length control, steps past the length, and line-up readout agreed with the navigator on Brylie's handover of 2026-12-13), and for Chord (2026-12-05). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
+- **Status:** Implemented for Random, Chance, Phase shift, warp, and mirror, Macro, Euclidean rhythm, Gate shaper, Selector, and Spectrum, and Pitch quantiser. Agreed, M3, for Multi-lane sequencer (2026-11-01; its rate per lane, outputs, length control, steps past the length, and line-up readout agreed with the navigator on Brylie's handover of 2026-12-13), and for Chord Sequencer (2026-12-05; renamed from Chord, with voice leading, by [ADR-0082](../adr/0082-chord-makes-one-chord.md)). Each of those sections is ready to build. Other M2 modules are added here as they are agreed.
 - **Decision behind it:** [ADR-0036](../adr/0036-a-seeded-route-keeps-both-sides-together.md) for Selector on a stereo cable. [ADR-0045](../adr/0045-a-seeded-value-of-a-voice-is-the-same-on-both-sides.md) for Voice spread's seed on a stereo voice (rule 1). Otherwise none. It follows [ADR-0007](../adr/0007-polymorphic-signal-model.md) (signals), [ADR-0014](../adr/0014-modulation-without-cables.md) (modulation without cables), [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md) (port and parameter text), and [ADR-0018](../adr/0018-clean-room-module-development.md) (clean room).
 - **Use case and requirements:** FR-LIB-01, FR-LIB-08, FR-LIB-12, FR-LIB-13, FR-LIB-14, FR-LIB-19, FR-LIB-22, FR-LIB-29, FR-LIB-30, NFR-SND-04.
 - **Background:** [Phase and cycles](../learn/phase-and-cycles.md), [Repeatable randomness](../learn/repeatable-randomness.md), [Euclidean rhythms](../learn/euclidean-rhythms.md), [Triggers and gates](../learn/triggers-and-gates.md), [Voices and polyphony](../learn/voices-and-polyphony.md), [Chords and voicings](../learn/chords-and-voicings.md).
-- **Prior art:** none named. Every module is designed from its purpose. The Euclidean rhythm follows published theory: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56. The random streams are xorshift (G. Marsaglia, "Xorshift RNGs", 2003), started through the 32-bit finaliser of MurmurHash3 (A. Appleby). Chord's shapes, inversions, and common tones between chords are standard tonal harmony: E. Aldwell, C. Schachter, and A. Cadwallader, *Harmony and Voice Leading*, 5th edition (2019); S. Kostka, D. Payne, and B. Almén, *Tonal Harmony*, 8th edition (2018), chapter 3.
-- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#174](https://github.com/brylie/LoomDSP/issues/174) (Phase reset), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift and reverse), [#576](https://github.com/brylie/LoomDSP/issues/576) (Phase warp and mirror), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#679](https://github.com/brylie/LoomDSP/issues/679) (Chord), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
+- **Prior art:** none named. Every module is designed from its purpose. The Euclidean rhythm follows published theory: G. Toussaint, "The Euclidean Algorithm Generates Traditional Musical Rhythms", BRIDGES 2005, pages 47 to 56. The random streams are xorshift (G. Marsaglia, "Xorshift RNGs", 2003), started through the 32-bit finaliser of MurmurHash3 (A. Appleby). Chord Sequencer's shapes, inversions, and common tones between chords are standard tonal harmony: E. Aldwell, C. Schachter, and A. Cadwallader, *Harmony and Voice Leading*, 5th edition (2019); S. Kostka, D. Payne, and B. Almén, *Tonal Harmony*, 8th edition (2018), chapter 3.
+- **Issues:** [#304](https://github.com/brylie/LoomDSP/issues/304) (Random), [#305](https://github.com/brylie/LoomDSP/issues/305) (Chance), [#306](https://github.com/brylie/LoomDSP/issues/306) (Euclidean rhythm), [#310](https://github.com/brylie/LoomDSP/issues/310) (Selector), [#111](https://github.com/brylie/LoomDSP/issues/111) (Phase shift), [#576](https://github.com/brylie/LoomDSP/issues/576) (Phase warp and mirror), [#78](https://github.com/brylie/LoomDSP/issues/78) (Macro), [#308](https://github.com/brylie/LoomDSP/issues/308) (Pitch quantiser), [#307](https://github.com/brylie/LoomDSP/issues/307) (Multi-lane sequencer), [#679](https://github.com/brylie/LoomDSP/issues/679) (Chord Sequencer), [#109](https://github.com/brylie/LoomDSP/issues/109) (Spectrum), [#521](https://github.com/brylie/LoomDSP/issues/521) (Gate shaper). Pitch modules follow [Scale and tuning](scale-and-tuning.md).
 - **Code:** `crates/kudelma-modules/src/rand.rs`, `phase.rs`, `ui.rs`, `gate.rs`, and `route.rs` for the modules built so far.
 
 ## Goal
 
-> A steady clock drives my patch. A Chance module lets three of every four hats through, a Random module picks a new filter cutoff on each bar, and a Phase reset restarts my bar-length LFO when the chorus starts. When I reload the patch, the "random" parts play exactly as before.
+> A steady clock drives my patch. A Chance module lets three of every four hats through, a Random module picks a new filter cutoff on each bar, and a reset restarts my bar-length LFO when the chorus starts. When I reload the patch, the "random" parts play exactly as before.
 
 ## Rules for all modules here
 
@@ -66,23 +66,6 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **Modulation** of the chance is through assignments (ADR-0014), not extra inputs.
 - **Reset** (rule 2) restarts the stream from the seed, so a bar or section trigger replays the same choices (kept, agreed with the maintainer, 2026-12-12). In Latch it also sets both outputs to 0 until the next rising edge.
 
-## Phase reset (MT-PHASE-04)
-
-`core.phase.reset`: restarts a phase at zero on a trigger.
-
-| | |
-|---|---|
-| Inputs | `phase` (phase, default **bar phase**), `reset` (trigger, default 0) |
-| Output | `phase` |
-| Parameters | none |
-| Panel | empty |
-
-- The output is `fract(input − offset)`. The offset starts at 0, so the input passes through unchanged. On a reset, the offset becomes the input's value on that frame, so the output is 0 there.
-- **After a reset, the output moves at the input's speed** (settled). *Why:* the module changes where a phase starts, not how fast it runs. A phase with its own rate is the Phasor's job (MT-PHASE-01).
-- A reset that is high on the first frame counts (rule 3).
-- With nothing on `phase`, the module restarts the transport's bar phase from a trigger, and holds when the transport stops, as the bar phase does ([clock](clock.md#default-inputs)).
-- A jump in the input moves the output by the same amount.
-
 ## Euclidean rhythm (MT-GATE-02)
 
 `core.gate.euclidean`: spreads a number of hits as evenly as possible over a number of steps, with rotation.
@@ -96,7 +79,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 - **The pattern.** Step `i` (from 0) of the unrotated pattern is a hit when `(i × hits) mod steps < hits`. `hits` above `steps` counts as `steps`. Rotation moves the pattern later: step `i` plays pattern step `(i − rotation) mod steps`. *Why this rule:* it is a closed form of the Euclidean spread. It gives the published patterns up to rotation (3 in 8 is `x..x..x.`), and it fixes which rotation is 0, so tests are exact.
 - **Source** picks where the steps come from while `phase` is unplugged. **A cable in `phase` drives the module in either mode** ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)), by the Phase rule below, and `clock` and `reset` are then ignored. A voice past a narrower phase cable counts as unplugged, so it keeps its mode: in Clock mode it still uses `clock`, and the "Not used" line below describes the module as a whole. *Why:* a patched jack always does something, as on the LFO ([M1 modules](p1-modules.md#lfo-mt-mod-01)). The `phase` input has a default, so the cable cannot pick the mode; it overrides it. With no cable in Clock mode, the inspector, the port's hover text, and the screen reader say "Not connected, steps on each clock.". With a cable, the port says it "drives the module in every mode", and `source`, `clock`, and `reset` say "Not used while a phase cable is connected".
-- **Phase:** the current step is `floor(phase × steps)`, clamped to `steps − 1`, after the phase is wrapped to 0 to 1. With nothing on `phase`, the pattern fills one bar and follows the transport as Phase Trigger does ([clock](clock.md#phase-trigger-details)). On a stopped frame, no step is held and every output is low. On a jump (frame 0 of a call that jumped), the step is cleared, and if the transport runs, that frame is judged as a first running frame: it fires only at bar phase exactly 0. The first running frame after a stop is judged the same way. Bar phase is exactly 0 after a reset; anywhere else the frame takes its step silently and the pattern fires from the next step boundary, so a jump into the middle of a step fires nothing. The jump frame's phase is kept, so a bar that starts on the next frame fires, and the frames after it in the same call step as usual. *Why:* a gate held while stopped would keep a note sounding, and a hit in the middle of a step is a note out of time. `clock` and `reset` are ignored, as they are in Clock mode while a cable is in `phase`. A wrap with an unchanged step number counts as entering the step, so 1 hit in 1 step fires once per cycle. A wrap and a step change on one frame are one entry. A non-finite phase holds the current step.
+- **Phase:** the current step is `floor(phase × steps)`, clamped to `steps − 1`, after the phase is wrapped to 0 to 1. With nothing on `phase`, the pattern fills one bar and follows the transport as the trigger of a phase module does ([clock](clock.md#the-trigger-of-a-phase-module)). On a stopped frame, no step is held and every output is low. On a jump (frame 0 of a call that jumped), the step is cleared, and if the transport runs, that frame is judged as a first running frame: it fires only at bar phase exactly 0. The first running frame after a stop is judged the same way. Bar phase is exactly 0 after a reset; anywhere else the frame takes its step silently and the pattern fires from the next step boundary, so a jump into the middle of a step fires nothing. The jump frame's phase is kept, so a bar that starts on the next frame fires, and the frames after it in the same call step as usual. *Why:* a gate held while stopped would keep a note sounding, and a hit in the middle of a step is a note out of time. `clock` and `reset` are ignored, as they are in Clock mode while a cable is in `phase`. A wrap with an unchanged step number counts as entering the step, so 1 hit in 1 step fires once per cycle. A wrap and a step change on one frame are one entry. A non-finite phase holds the current step.
 - **Clock:** the module starts waiting before step 0, and `reset` returns it to that wait. The next `clock` enters step 0, and each later `clock` moves one step, wrapping. If the next step is at or past a lowered `steps`, it wraps to 0: from step 14 with `steps` lowered to 8, the next step is 0. While waiting, all outputs are low. A `reset` and a `clock` on the same frame enter step 0. An unplugged `phase` is ignored. *Why:* a new engine's transport starts running, so a clock can land on frame 0, but a reset that arrives ahead of a clock, a module added during playback, and a clock patched in later do not. Without the wait, step 0 fires at the wrong moment, and the next clock moves to step 1, so the pattern runs one clock ahead. Stopping and starting the transport does not return to the wait. *The cost:* a reset alone no longer fires at once, and a Clock mode pattern is silent until its first clock.
 - **Changing Source:** Clock to Phase enters the phase's step on the next frame if it differs. With nothing on `phase`, that entry is silent, as the first running frame is, and the pattern fires from the next step boundary. Phase to Clock stays on the current step, with no wait. Plugging a phase cable in Clock mode is a change from Clock to Phase, and pulling it is a change back. Pulling it in Phase mode hands the module to the bar, silently, in the same way.
 - **Rotation** goes round the pattern, so a value at or above `steps` still plays.
@@ -118,11 +101,12 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 |---|---|
 | Inputs | `gate` (gate, default 0), `reset` (trigger, default 0) |
 | Outputs | `gate`, `start`, `end` |
-| Parameters | `length_mode`, "Length mode": 0 Seconds (default), 1 Notes, 2 From input. `delay_mode`, "Delay mode": 0 Seconds (default), 1 Notes, 2 Off. With Off, each gate starts at once. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 2 s, default 0, on the [time mapping](modulation.md#parameter-mapping). In notes: `note`, one of the Clock's rates, default 1/16, and `delay_note`, one of the Clock's rates, default 1/16. The Gate Shaper is at version 2: "no delay" is the mode Off, not a note ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)) |
-| Panel | Select lists for `length_mode`, `delay_mode`, and `retrigger`. Knobs for the two times, each in seconds or in notes by its mode, captioned "Length" and "Delay" in both ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else the note knobs are "Note length" and "Note delay", so a list of all four tells them apart. With From input, no length knob shows. A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, of the Gate kind, since a gate can start and end inside one block. Each knob stands under its mode list: Length under Length mode, Delay under Delay mode. The names "Length mode" and "Delay mode" (Brylie, 2026-12-03) keep the lists apart from the knobs, "Length" and "Delay" |
+| Parameters | `length_mode`, "Length mode": 0 Seconds (default), 1 Notes, 2 From input, 3 Percent. `delay_mode`, "Delay mode": 0 Seconds (default), 1 Notes, 2 Off. With Off, each gate starts at once. `retrigger`: 0 Restart (default), 1 Ignore. In seconds: `length`, 0.001 to 10 s, default 0.01 s, logarithmic, and `delay`, 0 to 2 s, default 0, on the [time mapping](modulation.md#parameter-mapping). In notes: `note`, one of the Clock's rates, default 1/16, and `delay_note`, one of the Clock's rates, default 1/16. In percent: `percent`, "Length percent", 1% to 100%, default 50%. The Gate Shaper is at version 2: "no delay" is the mode Off, not a note ([ADR-0076](../adr/0076-level-names-saved-values-and-parameter-jacks.md)) |
+| Panel | Select lists for `length_mode`, `delay_mode`, and `retrigger`. Knobs for the two times, each in the unit of its mode, captioned "Length" and "Delay" in all of them ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). Everywhere else they are "Note length", "Note delay", and "Length percent", so a list of all five tells them apart. With From input, no length knob shows. A [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack, of the Gate kind, since a gate can start and end inside one block. Each knob stands under its mode list: Length under Length mode, Delay under Delay mode. The names "Length mode" and "Delay mode" (Brylie, 2026-12-03) keep the lists apart from the knobs, "Length" and "Delay" |
 
 - **A rising edge on `gate` starts one shaped gate**, after the delay. So a trigger and a held gate work alike.
 - **Seconds and Notes:** the gate lasts the length, whatever the input does. **From input:** it lasts as long as the input was high, so the whole gate moves later by the delay.
+- **Percent:** the gate lasts `percent` of the [time between gates](logic-and-gate-tools.md#the-time-between-gates), rounded to whole samples and at least one. The first gate, with nothing measured yet, lasts `length`, the Seconds length. A delay does not change it. At 100% and a steady tempo each gate lasts until the next, so they join into one: `start` still fires for each, but an envelope on `gate` sees no new edge.
 - **Each time has its own mode**, so a length in seconds can go with a delay in notes. *Why:* a length from the input has no unit, so one unit for both times left a setting that did nothing (Brylie, 2026-12-03).
 - **A gate keeps its settings.** The modes, the length, and the delay are read on the frame of the rising edge, and later changes reach the next gate. *Why:* a turned knob never cuts a gate in half, and a tempo change never stretches one.
 - **Whole samples.** A time is rounded to the nearest sample, once. A length is at least one sample. *Why:* the count is the same at every block size.
@@ -159,32 +143,21 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **Fade.** Each input has a gain that moves in a linear ramp toward 1 (the chosen input) or 0 (the others) over `fade` seconds. The output is the sum of each input times its gain over the sum of the gains. An input at gain 0 is left out, so an infinite one not in use cannot make NaN. At 0 the switch is instant. *Why:* an instant switch clicks on audio; a linear ramp never overshoots, so the output stays between the inputs, and dividing by the sum keeps the level steady when switches come faster than the fade.
 - **Face:** the lamp column. A cell beside each input up to `count`, lit for `picked`; during a fade the picked cell fills by `mix` and the `fading` cell by the rest. The inputs draw no names; each keeps its name as hover text. `fading` names the input with the largest gain other than the picked one, and `mix` is the picked input's share of the gains, so a new pick in the middle of a fade shows the two loudest inputs. *Why only two:* a module has at most eight display values, so a gain for each input does not fit beside `picked`. Spoken: "Selector, Step mode. 4 inputs. In 2 passes." During a fade: "Fading from In 1 to In 2."
 
-## Phase shift and Phase reverse (MT-PHASE-05)
+## Phase shift (MT-PHASE-05)
 
-Two built forms of the Phase warp type (ADR-0017): small, cheap, and needed now to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The other forms are [Phase warp and Phase mirror](#phase-warp-and-phase-mirror-mt-phase-05).
+A built form of the Phase warp type (ADR-0017): small, cheap, and the way to fire at a chosen point of a cycle ([phase and cycles](../learn/phase-and-cycles.md#crossing-a-point-shift-then-detect)). The other forms are [Phase warp and Phase mirror](#phase-warp-and-phase-mirror-mt-phase-05).
 
 `core.phase.shift`:
 
 | | |
 |---|---|
 | Inputs | `phase` (phase, default **bar phase**), `offset` (default 0) |
-| Output | `phase` |
+| Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
 | Parameter | `offset`: −1 to 1, default 0 |
 | Panel | A knob for `offset` |
 
 - The output is `fract(phase + offset parameter + offset input)`.
-- A non-finite `offset` input reads as 0, and a non-finite `phase` gives 0, as on Phase reset. *Why:* a phase module must not pass NaN on to oscillators.
-
-`core.phase.reverse`:
-
-| | |
-|---|---|
-| Input | `phase` (phase, default **bar phase**) |
-| Output | `phase` |
-| Parameters | none |
-| Panel | empty |
-
-- The output is `fract(1 − phase)`, so an input of 0 gives 0. *Why:* Phase Trigger's first-frame rule (a phase of exactly 0 on the first frame fires) keeps working on a reversed phase.
+- A non-finite `offset` input reads as 0, and a non-finite `phase` gives 0. *Why:* a phase module must not pass NaN on to oscillators.
 
 ## Phase warp and Phase mirror (MT-PHASE-05)
 
@@ -195,14 +168,14 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | | |
 |---|---|
 | Input | `phase` (phase, default **bar phase**) |
-| Output | `phase` |
+| Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
 | Parameters | `shape`: 0 Bend (default), 1 S-curve, 2 Skew. `amount`: −1 to 1, default 0, smoothed |
 | Panel | A read-only [preview](panel-widgets.md#read-only-shape-preview) of the curve, a select list for `shape`, a knob for `amount`, and two readouts, "At 0.25" and "At 0.75": the output where the input is a quarter and three quarters through its cycle |
 
 - **Bend:** with a positive amount slow at first, then fast. With a negative one, fast at first.
 - **S-curve:** with a positive amount slow at both ends and fast in the middle. With a negative one, the other way round. The middle stays in the middle.
 - **Skew:** two straight lines that meet where the output is one half. With a positive amount the first half takes longer, with a negative one the second half does.
-- **Why one module for three shapes:** they have the same one knob, so a player can turn through the shapes and keep the amount. Mirror has no amount, so it is its own module.
+- **Why one module for three shapes:** they have the same one knob, so a player can turn through the shapes and keep the amount. Mirror goes back to where it began, which none of the three does, so it is its own module.
 - **At 0 the phase passes through** bit for bit. At −1 and 1, the fastest part runs at 8 times the input's speed. For Bend and S-curve the slowest runs at one eighth of it. For Skew it is 8/15: its two lines each cover half of the output, and the fast one takes 1/16 of the cycle, so the slow one takes the other 15/16. *Why 8:* it is a strong bend, and the output still crosses a wrap in one jump of more than half a cycle, which is how a reader tells a wrap from a step ([phase and cycles](../learn/phase-and-cycles.md#why-more-than-05)).
 - **Each shape starts at 0 and only rises,** so cycles still line up: the output wraps on the same sample as the input. This holds while the amount is steady and the input moves less than 1/16 of a cycle per sample.
 - **The opposite amount undoes Bend and S-curve,** so two in a row give the phase back, to within rounding. Skew has no such pair.
@@ -213,19 +186,22 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 - Its face, a transfer curve, waits for its archetype ([#951](https://github.com/brylie/LoomDSP/issues/951)).
 - **Out of scope:** smoothing the output phase. It delays the phase, and no use needs it. The amount is smoothed, as the table says.
 
-`core.phase.mirror`:
+`core.phase.mirror`: runs a phase to its end and back within one cycle.
 
 | | |
 |---|---|
 | Input | `phase` (phase, default **bar phase**) |
-| Output | `phase` |
-| Parameters | none |
-| Panel | A two-ring [face](module-faces.md#which-phase-ring-is-which) |
+| Outputs | `phase`, `trigger` ([the trigger of a phase module](clock.md#the-trigger-of-a-phase-module)) |
+| Parameter | `turn` ("Turn"): 0% to 100%, saved 0 to 1, default 50%, smoothed over 5 ms |
+| Panel | A [waveform face](module-faces.md#the-waveform-face), the phase out over the phase in, with a handle for `turn`, and a knob for it. The display `phase_now` is the phase that comes in |
 
-- The output is `1 − |2 × phase − 1|`: up in the first half of the cycle, back down in the second, at twice the speed.
-- **It never wraps** while its input moves smoothly. A jump of the input is still a jump. An event per cycle comes from the phase before the mirror ([turnarounds](../learn/phase-and-cycles.md#turnarounds-look-upstream)).
-- **Its first 0 fires Phase Trigger,** by the first-frame rule, and no later one does.
+- **Turn is the place in the cycle where the phase turns back.** With input `p` and turn `t`, the output is `p / t` while `p < t`, and `(1 − p) / (1 − t)` from there. Both parts always reach from end to end, so a shorter part runs faster. At 50% both run at twice the input's speed.
+- **At 100% the phase only runs forward:** the output is the input. **At 0% it only runs backward:** the output is `fract(1 − p)`. *Why `fract`:* an input of 0 then gives 0 and not 1, so the cycles still line up.
+- **Three places are exact, bit for bit.** At 50% the output is `1 − |2p − 1|`, at 100% it is the wrapped input, and at 0% it is `fract(1 − p)` in `f32`. *Why:* the general form rounds differently, and a phase that only passes through or only turns round must not change.
+- **It never wraps** between 0% and 100% while its input moves smoothly. A jump of the input is still a jump. So its trigger comes from its input ([turnarounds](../learn/phase-and-cycles.md#turnarounds-look-upstream)).
+- A steep part can move more than half a cycle in one frame, which a reader takes for a wrap. It needs a part shorter than two frames.
 - **Its top is the last value below 1.** *Why:* 1 is the place 0, so a reader would be a whole cycle wrong for a sample.
+- The curve is `kudelma_dsp::phase::warp::turn`.
 
 ## Macro (MT-UI-02)
 
@@ -254,7 +230,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Outputs | `out` (pitch), `changed` (trigger) |
 | Parameters | `mode`: 0 Continuous (default), 1 On trigger. `scale`: 0 Patch (default), 1 Own ([TR-08](scale-and-tuning.md#following-the-scale)) |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only). A slot never set has every class in. |
-| Panel | Select lists for `mode` and `scale`. With Own, a [step grid in the keys layout](panel-widgets.md#step-grid) captioned "Own scale", with the note held as the playing cell (the display value `note`, a step of the tuning counted from 1, and 0 while no note is held). With several voices it is the first voice's, as [display values](polyphony.md#rules) are. Own's scale counts no steps from a root, so it has no root mark. |
+| Panel | The [pitch line](module-faces.md#the-pitch-line) across the top, 14 × 4. Under it select lists for `mode` and `scale`. With Own, a [step grid in the keys layout](panel-widgets.md#step-grid) captioned "Own scale", with the note held as the playing cell (the display value `note`, a step of the tuning counted from 1, and 0 while no note is held). With several voices it is the first voice's, as [display values](polyphony.md#rules) are. Own's scale counts no steps from a root, so it has no root mark. |
 
 - **Snapping:** `out` is the note of the scale nearest to `in` in pitch, in any octave of the tuning ([scale and tuning](scale-and-tuning.md#tunings)). A scale with no notes in gives `out = in`.
 - **Numbers.** `in` becomes cents as `f64::from(in) × 12000`, which is exact, and every comparison (the nearest note, a tie, the hysteresis thresholds) is made in those cents against the tuning's classes. `out` is the note's pitch as the tuning gives it, so every module that snaps to a note gets the same value. *Why:* in 32 bits, a pitch such as 0.05 rounds onto the midpoint between F and G and picks the wrong one.
@@ -279,7 +255,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 | Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 16 (Phase mode, or any mode with a phase cable). `steps1` to `steps4`: whole number 1 to 64, default 16. `rate1` to `rate4`: 0 ×¼, 1 ×⅓, 2 ×½, 3 ×1 (default), 4 ×2, 5 ×3, 6 ×4. `type1` to `type4`: 0 Gate, 1 Pitch, 2 Value; defaults Gate, Pitch, Value, Gate. `length`: 0.05 to 1, default 0.5. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only). `seed` (rule 1) |
 | Data | `pattern`: 4 lanes of up to 64 steps, with step attributes ([data kinds](panel-widgets.md#data-kinds)). `scale`: a one-lane gate pattern (Own only) |
 | Displays | `step1` to `step4`: the step each lane plays, from 1; 0 before its first. `cycle`: the place in the line-up cycle, 0 to 1. `cycle_length`: the line-up cycle's length in bars, or in clocks in Clock mode; 0 when there is none to show (see The line-up readout). |
-| Panel | Beside the outputs ([beside the ports](panels.md#tile-layout-68)), 40 × 17. On top, centred: a select list for `read`, a Number for `division` (counts are Numbers, module audit A-30), and the attribute picker. Under them, a step grid (rows layout) for `pattern`, every lane drawn as a lane of both, 16 steps across, scrolling to 64. Each lane's outputs stand in a [band](panels.md#output-bands) at the right, joined to the lane by a dotted thread, and the lane's progress shows on its playing step. Right of the grid stand its length `steps<i>` as a Number and `rate<i>` as a select list, each box [level with the lane's cells](panels.md#tile-layout-68). The two columns have one heading each, "Steps" and "Rate", over the first lane; each control's accessible name stays its own, "Steps 2". Under the grid, centred: the line-up readout, as two readouts with their own text, "Line-up" 14 wide and "Now" 6 wide with a [strip](panel-widgets.md#readout), and a knob for `length`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
+| Panel | Beside the outputs ([beside the ports](panels.md#tile-layout-68)), 43 × 17. On top, centred: a select list for `read`, a Number for `division` (counts are Numbers, module audit A-30), and the attribute picker. Under them, a step grid (rows layout) for `pattern`, every lane drawn as a lane of both, 16 steps across, scrolling to 64. A column left of the cells names each lane by its number and its `type<i>`, "2 Pitch" ([lane names](panel-widgets.md#step-grid)). Each lane's outputs stand in a [band](panels.md#output-bands) at the right, joined to the lane by a dotted thread, and the lane's progress shows on its playing step. Right of the grid stand its length `steps<i>` as a Number and `rate<i>` as a select list, each box [level with the lane's cells](panels.md#tile-layout-68). The two columns have one heading each, "Steps" and "Rate", over the first lane; each control's accessible name stays its own, "Steps 2". Under the grid, centred: the line-up readout, as two readouts with their own text, "Line-up" 14 wide and "Now" 6 wide with a [strip](panel-widgets.md#readout), and a knob for `length`. `type1` to `type4`, `scale`, `root`, and `seed` in the inspector. |
 
 **Settled:** four fixed lanes, each with its own length, so lanes can run in polymeter. *Why four:* ports are static in a descriptor. *Why own lengths from the start:* a 5-step lane against a 16-step lane is one of the quickest ways to make a pattern that keeps changing; so own lengths ship with the first sequencer, in M3 (FR-LIB-14). Per-lane rate ships with it (below). Per-lane direction comes later (FR-LIB-14).
 
@@ -313,7 +289,7 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 - **Gate:** `value<i>` is the cell's value, 0 to 1.
 - **Pitch:** each cell is a scale degree. Its value from 0 to 1 picks a degree over two octaves above the scale's root (rounded to the nearest of the scale's notes in those two octaves). `value<i>` is that note's pitch. A key change moves the notes with it from the next step the lane enters, as an edit does; a switch on the same frame as a step entry uses the new key. *Why degrees:* a pattern stays in key when the scale changes.
-- **Value:** each cell is a value from 0 to 1, output on `value<i>` as is. Scale it with modulation depth or a Scale module.
+- **Value:** each cell is a value from 0 to 1, output on `value<i>` as is. Scale it with modulation depth or a Depth and Offset module.
 
 **Step attributes** (settled, included now):
 
@@ -336,17 +312,17 @@ Two more forms of the Phase warp type. They move time inside the cycle, and leav
 
 **Per-lane phase ring:** a small [ring](panel-widgets.md#ring) beside each lane shows the lane's place in its own cycle, `(step<i> − 1) / steps_i`, so it moves once a step, with reduced motion too. It has the phase ring's look ([module faces](module-faces.md)) and is an image named "Row 2 cycle", whose value is "step 5 of 12". *Why once a step:* the step is what the lane plays, and no display carries the fraction within it.
 
-## Chord (MT-NOTE-02)
+## Chord Sequencer (MT-SEQ-07)
 
-`core.note.chord`: plays a progression of chords from a lane of its own, as notes on its own voices. It is a source ([polyphony](polyphony.md#rules), rules 18 to 28), so it replaces Note input in front of a synth.
+`core.seq.chords`: plays a row of chords from a lane of its own, as notes on its own voices, and moves each note of a chord to a near note of the next. It is a source ([polyphony](polyphony.md#rules), rules 18 to 28), so it replaces Note input in front of a synth. It was named Chord until [ADR-0082](../adr/0082-chord-makes-one-chord.md) gave that name to a module that makes one chord.
 
 | | |
 |---|---|
 | Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0), `select` (default 0), `gate` (gate, default **play gate**), `velocity` (modulation, default 1), `level` (modulation, `Channels::Voices`, default 0). Every input but `level` is `Downmix`. |
 | Outputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre` (`Channels::Voices`) |
-| Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 1 (Phase mode, or any mode with a phase cable). `steps`: whole number 1 to 64, default 4. `octave`: whole number −4 to 4, unit `oct`, default 0. `inversion`: whole number 0 to 3, default 0, labelled "Invert all" on the tile, in the inspector and for a screen reader, so it is not read as the step's own Inversion list. `spread`: whole number 0 to 3, default 0. `voices`: 1 to 16, default **8**. `mode` ([polyphony](polyphony.md#rules), rule 20), default Oldest. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only) |
+| Parameters | `read`: 0 Phase (default), 1 Clock, 2 Select. `division`: whole number 1 to 64, default 1 (Phase mode, or any mode with a phase cable). `steps`: whole number 1 to 64, default 4. `octave`: whole number −4 to 4, unit `oct`, default 0. `inversion`, labelled "Invert": whole number 0 to 3, default 0, for steps set to Auto. With Voice leading on, it reaches only the first chord of the lane, and its description says so. *Why "Invert":* it does not share a name with the step's Inversion list, and with Voice leading on it does not invert all the chords. `spread`: whole number 0 to 3, default 0. `voice_leading`, labelled "Voice leading": Off or On, default **On**. `voices`: 1 to 16, default **8**. `mode` ([polyphony](polyphony.md#rules), rule 20), default Oldest. `scale`: 0 Patch (default), 1 Own. `root`: whole number 0 to 63, default 0 (Own only) |
 | Data | `chords`: one [chord lane](module-data.md#chords) of up to 64 steps. `scale`: a one-lane gate pattern (Own only) |
-| Panel | A top row of a select list for `read`, `mode` as a select list and `voices` as a number, as on [Voice assigner](polyphony.md#voice-assigner-mt-voice-04); below it, a row of numbers for `division`, `steps`, and `inversion`, in the columns of the row above; then `spread` as a number, `octave` as a knob, and the `gate` light, as tall as the knob. The counts are numbers and `octave`, an amount in octaves (unit `oct`), is a knob, as the oscillators' Octave is ([panel widgets](panel-widgets.md#which-modules-use-which-widget)). Under them, a unit of room for the focus gap, then a [step grid](panel-widgets.md#step-grid) of one chord row for `chords`, 8 steps across, which scrolls through the 64 steps, with the chord picker below it: the Root and Shape lists side by side, 9 units wide each, and the Inversion list under them, 18 wide. The panel is 18 × 18. Every row is full, so no control leaves a hole. `scale` and `root` in the inspector. |
+| Panel | A [step grid](panel-widgets.md#step-grid) of one chord row for `chords`, 8 steps across, which scrolls through the 64 steps, with a unit of room above it for the focus ring. Under it the chord picker: the Root and Shape lists side by side, 9 units wide each, then the Inversion list, 15 wide, beside the `gate` light. Then a row of `read` as a select list, and `division`, `steps` and `voices` as numbers, 4 wide each; then `octave` and `inversion` as numbers, the `voice_leading` switch, and `mode` as a select list. The panel is 18 × 18. `spread`, `scale` and `root` are in the inspector. *Why Spread moves to the inspector:* Voice leading is the module's main idea, and the row has room for four controls. |
 
 - **`voices` defaults to 8, and `mode` to Oldest.** Chord is the one source whose count does not start at 1 (polyphony, rule 12). *Why:* a chord needs voices; at 1 it plays one note of each chord.
 - `voices` is described as "With fewer voices than notes, the oldest note is stolen first, often the 7th." The [explainer](../learn/chords-and-voicings.md#voices-and-stolen-notes) says when a stolen note sounds again.
@@ -373,7 +349,7 @@ The fields are those of the [chord lane](module-data.md#chords). Each step is re
 1. **The root.** `Name("C")` is a 12-note pitch: C is 0 cents above class 0, C# 100 cents, up to B at 1,100 cents, in octave `octave`. `Degree(n)` is the `n`th note of the active scale counted up from the scale's root in octave `octave`, the root being 1. Past the scale's last note, the count goes on in the next octave. A scale with no notes in counts as chromatic. Octave 0 holds class 0 at pitch 0.0, middle C in a 12-note tuning, so every name root lies from C4 to B4 at `octave` 0. `octave` moves the chord by whole periods of the tuning, an octave in a 12-note tuning.
 2. **The shape.** An interval shape adds its semitones (`major` 0 4 7, and so on, [chord lane](module-data.md#chords)) as 100 cents each, to the root's 12-note cents for a name, or to its class's cents for a degree. Then each note, the root included, moves to the nearest class of the tuning, the lower one on an exact tie, as in the [pitch quantiser](#pitch-quantiser-mt-pitch-02). In a 12-note equal tuning nothing moves. An interval shape ignores the scale, so a major chord on the third degree of C major is E, G#, B.
 3. **`scale3` and `scale7`** are the root and the 3rd and 5th scale notes counted up from it, the root being the 1st; `scale7` adds the 7th. When the root is not in the scale, the count starts from the nearest scale note below it, and the root keeps its own pitch. In C major, `Name("Bb")` with `scale3` is Bb, C, E (counted from A), and `Name("C#")` with `scale7` is C#, E, G, B (counted from C).
-4. **Inversion.** The lowest `k` notes move up one period (an octave in a 12-note tuning), where `k` is the step's `inversion`, or the module's when the step leaves it out, at most one less than the chord's notes. C major with inversion 1 is E4, G4, C5. *Inversion smooths leaps:* every name root lies in one octave, so A minor is above C major and F major below A minor; inverting a chord puts its notes near the chord before it, so shared pitches stay.
+4. **Inversion.** With Voice leading on, the inversion of every chord after the first is chosen as [Voice leading](#voice-leading) says, unless the step writes its own. Otherwise the lowest `k` notes move up one period (an octave in a 12-note tuning), where `k` is the step's `inversion`, or the module's when the step leaves it out, at most one less than the chord's notes. C major with inversion 1 is E4, G4, C5. *Inversion smooths leaps:* every name root lies in one octave, so A minor is above C major and F major below A minor; inverting a chord puts its notes near the chord before it, so shared pitches stay.
 5. **Spread** opens the voicing. With the notes after inversion, lowest first and counted from 0, note `i` of `n` moves up `(i mod 2) + floor(i × (s − 1) / (n − 1))` periods for `s` of 1 or more, where `s` is the step's `octave_spread`, or the module's `spread` when the step leaves it out. Spread 0 moves nothing. Spread 1 is the open voicing of tonal harmony: every second note up an octave.
 
     | Spread | C major (C4 E4 G4) | C dominant 7 (C4 E4 G4 Bb4) |
@@ -389,6 +365,32 @@ The fields are those of the [chord lane](module-data.md#chords). Each step is re
 8. **Note-ons go from the highest pitch to the lowest.** With `voices` 1 in Legato, last-note priority then plays the lowest note that arrived, which is usually the bass: from G major (G4 B4 D5) to C major (C4 E4 G4), G4 stays, E4 and C4 arrive in that order, and C4 sounds.
 9. A shape or a name this build does not know is played as a Continue step: the entry before it goes on ([chord lane](module-data.md#chords)).
 
+### Voice leading
+
+With `voice_leading` On, each chord after the first is voiced from the chord before it in the lane, so its notes move as little as they can. Keeping the notes two chords share and moving the others by the smallest steps is the voice leading that tonal harmony teaches. The window and the measure of movement below are this module's own.
+
+- **The first chord of the lane is the anchor.** It is the first step, counted from step 1, that holds a chord. It is voiced by its own inversion, or the module's `inversion` when it leaves it out.
+- **Each later chord is voiced from the chord before it in the lane,** not from the chord that played last. Rests, empty steps, and chords this build does not know are passed over, so the chord after a Rest is voiced from the chord before the Rest. *Why the lane:* the voicing of a step then depends only on the lane, so Select mode, a phase that runs backward, a jump, and `reset` give the same notes each time (ADR-0082; AGENTS.md hard rule 3). *The cost:* a change to one chord can change the voicing of those after it.
+- **The step back from the last chord to the first is not smoothed.** The anchor keeps its own voicing every time round, because a circle has no first chord to start from.
+- **The candidates** for a later chord are its inversions in close position, from root position to one less than its notes. A step that writes its own inversion keeps it, and only its place moves.
+- **The window.** Each candidate moves by whole periods until the mean of its pitches lies from half a period below the anchor's mean to half a period above it, the top end left out. Each inversion then has one place, and every chord's mean stays within half an octave of the anchor's, so a long row of falling fifths does not walk down the keyboard.
+- **Movement** is the sum, over the new chord's notes, of the distance from each note to the nearest note of the chord before, plus the same sum the other way round, in cents. A note the two chords share costs 0, and chords of different sizes compare fairly, such as a triad and a seventh chord.
+- **The least movement wins,** the lower inversion on a tie.
+- **`octave`, spread, the pitch range, and the merge** apply as in [Resolving a chord](#resolving-a-chord): `octave` before the choice, the rest after it. Movement is measured on the close voicings, before spread, so `spread` opens every chord alike and does not change the choice.
+- **A scale switch** voices the row again from the anchor, with the new scale, at the next step entry, as a scale-step chord follows a switch.
+- **The cost.** The module keeps the row before each step, in a fixed store of 64 made on the control thread, and fills it as steps are entered: an entry voices only the steps from the last one voiced to the one entered, so no entry voices more than the lane from the anchor, at most 64 chords of 4 candidates each, with no allocation. The store is kept with the whole numbers of `octave` and `inversion`, the tuning and the scale it was voiced with, and a change of any of them voices again from the anchor at the next entry; an edit of step k voices again from step k. Spread is not in it, because the choice is measured before spread. `reset` empties it, and a schedule swap hands it over with the rest of the state. *Why:* voiced from the anchor at every entry, a 64-chord lane read by noise near its end took about 12.4 µs a frame, 60% of real time at 48 kHz. *The cost:* noise on `select` with an `octave` or `inversion` cable whose whole number changes on nearly every frame still voices from the anchor at each entry, as it did before; no patch plays that.
+
+Worked example: C major, A minor, F major, and G 7 in a 12-note tuning, all written in root position. The window is −233 to 967 cents, around the anchor's mean of 367 cents above C4.
+
+| Step | Chord | Voiced | Movement from the chord before | Kept |
+|---|---|---|---|---|
+| 1 | C major, the anchor | C4 E4 G4 | | |
+| 2 | A minor | C4 E4 A4, first inversion | 200 + 200 = 400 cents | C4, E4 |
+| 3 | F major | C4 F4 A4, second inversion | 100 + 100 = 200 cents | C4, A4 |
+| 4 | G 7 | B3 D4 F4 G4, first inversion | 500 + 300 = 800 cents | F4 |
+
+With `voice_leading` Off, every chord plays its own inversion or the module's, as written.
+
 ### Voices and the other inputs
 
 - More notes than voices steal by `mode` (rule 25). The module runs as one instance, as Voice assigner does.
@@ -403,28 +405,23 @@ The fields are those of the [chord lane](module-data.md#chords). Each step is re
 - **Picking a chord.** Arrow keys move between cells, as in a grid ([WAI-ARIA grid pattern](https://www.w3.org/WAI/ARIA/apg/patterns/grid/)), and a click selects one. Delete on a chord cell clears it, as Continue does, and says what it plays now: "Cleared, continues A minor". Delete on an empty cell does nothing. Three select lists below the grid edit the selected cell, by keys alone or by pointer. Each list's name says its field and the step it edits, "Root, step 4", so a reader knows which cell it changes. On a closed list Up and Down step and edit at once, as on any select list on the canvas ([select list keys](panel-widgets.md#select-list), which lists the departure from the WAI-ARIA select-only combobox), and each step is announced. The steps on one cell and one list join one undo step; a move to another cell or list ends it. Space, Enter, or Alt with Down opens the list.
   - **Root:** Continue, Rest, then C, C#, D, Eb, E, F, F#, G, Ab, A, Bb, B, then Scale step 1 up to the number of notes in the scale the module plays in: the patch's active scale while `scale` is Patch, the module's own while it is Own. A scale step above that number, written in the patch file or left by a scale change, keeps a choice of its own at the end of the list. Continue clears the cell, so it goes on with the entry before it. Choosing Continue announces what the cell now plays in Delete's words, such as "Cleared, continues A minor", at once, and focus stays in the list. On an empty cell with no entry before it, Root shows "No chord", to a screen reader too, since "Continue" would name a chord that is not there; its current choice is still Continue, and Continue stays a choice.
   - **Shape:** Major, Minor, Diminished, Augmented, Sus2, Sus4, Dominant 7, Major 7, Minor 7, Diminished 7, Minor 7 flat 5, 6, Scale triad, Scale seventh.
-  - **Inversion:** Module setting, then Root position, First inversion, Second inversion, and Third inversion, up to one less than the shape's notes. Module setting leaves the field out, so the `inversion` number decides.
-  - **A root picked on an empty cell or a Rest** takes the shape and the inversion of the chord before the cell, so stepping through Continue and Rest keeps the chord's shape. With no chord before it, the shape is Major and the inversion Module setting. A root picked on a chord keeps the rest of the chord.
+  - **Inversion:** Auto, then Root position, First inversion, Second inversion, and Third inversion, up to one less than the shape's notes. Auto leaves the field out, so the module decides: its Invert number, or with Voice leading on, the chord before ([Voice leading](#voice-leading)). *Why "Auto":* with Voice leading on, the module's setting does not decide, so "Module setting" would not be true.
+  - **A root picked on an empty cell or a Rest** takes the shape and the inversion of the chord before the cell, so stepping through Continue and Rest keeps the chord's shape. With no chord before it, the shape is Major and the inversion Auto. A root picked on a chord keeps the rest of the chord.
   - **With Root set to Continue or Rest,** Shape and Inversion are read-only and their boxes say "Not used". Why is their hover text's value line and their screen reader description: "Continue uses the chord before it", "Pick a root first" on an empty cell with no entry before it (where Root says "No chord"), or "A rest has no shape". They draw no down mark, keep their place in the Tab order, and open no list, so a reader reaches them and hears "Not used" and the reason ([app list](panel-widgets.md#select-list)). *Why not disabled:* a disabled control is no focus stop, and the reason would be lost. *Why the reason is not in the box:* it does not fit beside the other lists at every zoom.
-- **A screen reader** reads a cell as its step, then the three lists as they show it: "step 3, A minor, first inversion"; "step 2, C dominant 7, module setting"; a scale step, "step 3, scale step 4, scale triad, root position"; a name with a scale shape, "step 6, D scale seventh, module setting"; "step 4, continues A minor"; or "step 5, rest". For Module setting it says "module setting" and does not work out the inversion the number gives, because the number decides it.
-- **One vocabulary.** The lists, the hover text, and the screen reader take their words from one table, so they never name a chord two ways. Every word choice in a list is in sentence case, so the three lists side by side match. A cell's line joins the same words, lowercase after its first ("C major, module setting"), and the hover text writes it. A named root and its shape are always joined by a space: lead sheets write C6, but the picker writes "C 6", because "C6" reads as a note in this app. A screen reader says a name's sign as a word ("B flat"), "sus2" and "sus4" as "suspended 2" and "suspended 4", "6" as "major 6", and a Rest as "rest"; every other word as it is written.
+- **A screen reader** reads a cell as its step, then the three lists as they show it: "step 3, A minor, first inversion"; "step 2, C dominant 7, auto"; a scale step, "step 3, scale step 4, scale triad, root position"; a name with a scale shape, "step 6, D scale seventh, auto"; "step 4, continues A minor"; or "step 5, rest". For Auto it says "auto" and does not work out the inversion the module gives, because the module decides it.
+- **One vocabulary.** The lists, the hover text, and the screen reader take their words from one table, so they never name a chord two ways. Every word choice in a list is in sentence case, so the three lists side by side match. A cell's line joins the same words, lowercase after its first ("C major, auto"), and the hover text writes it. A named root and its shape are always joined by a space: lead sheets write C6, but the picker writes "C 6", because "C6" reads as a note in this app. A screen reader says a name's sign as a word ("B flat"), "sus2" and "sus4" as "suspended 2" and "suspended 4", "6" as "major 6", and a Rest as "rest"; every other word as it is written.
 - **An empty cell says what it plays:** "continues A minor" after a chord, also for steps before the first entry, which continue the last one by the wrap; "plays nothing, after a rest" after a Rest; and "plays nothing, no chord before it" only when the lane has no entry. A chord this build does not know is passed over, as when it plays, and its own cell says what plays: "unknown chord, continues A minor", or "unknown chord, plays nothing" when no chord comes before it. The words follow the base `steps` value, so while a modulation moves `steps` they may name another entry than the one playing.
 - **A smaller shape lowers the inversion** to the shape's highest ("second inversion" for a triad), and the pick says so politely: "Inversion lowered to second inversion". Undo restores both fields in one step. Picking the larger shape again does not bring the old inversion back.
 - **Each pick is one undo step**, as any edit to module data is ([module data](module-data.md#undo)). While the engine is too busy to take the pattern, a pick waits and holds its undo step, as a step grid edit does; a pick or a Delete on the same slot as a waiting edit joins its step ([undo](undo.md)). A pick from a list whose choices or cell changed while it was open is dropped, so it never writes a choice the player did not see.
 - The picker's spellings are one per pitch class. A name written another way in the patch file (A#) keeps its spelling there and shows as written; the open list highlights its pitch's choice (Bb). A pick of another field keeps the spelling, and keeps a shape this build does not know.
 
-### The Chord sequencer (MT-SEQ-07)
+### The example patch
 
-The Chord sequencer is a library item, not a module: one Chord with `steps` 8 and `division` 2, so eight steps are four bars, with a progression written by name, two steps each, and inverted so that each chord keeps the notes it shares with the one before:
+`patch-library/patches/chord-sequencer.ron` plays the worked example's four chords into the 8-voice synth of the polysynth, one a bar: `steps` 8 and `division` 2, so eight steps are four bars, each chord written by name in root position, two steps each, with Voice leading on. *Why names:* a patch with no Scale and Tuning module is chromatic, where `scale3` gives three notes a whole tone apart, so a progression of scale steps would sound wrong until the player adds one. There is no library item for it: a row of chords is this module's own job.
 
-| Steps | Chord | Pitches | Kept from the chord before |
-|---|---|---|---|
-| 1 and 2 | C `major`, inversion 2 | G4 C5 E5 | G4 (from G 7) |
-| 3 and 4 | A `minor` | A4 C5 E5 | C5, E5 |
-| 5 and 6 | F `major`, inversion 1 | A4 C5 F5 | A4, C5 |
-| 7 and 8 | G `7` | G4 B4 D5 F5 | F5 |
+### Patches from before the rename
 
-Its sub-patch shows Chord's five outputs. The player can write any step as a scale step instead (UC10). *Why names:* a patch with no Scale and Tuning module is chromatic, where `scale3` gives three notes a whole tone apart, so a progression of scale steps would sound wrong until the player adds one.
+The rename breaks patches that name `core.note.chord` (ADR-0082). A patch moves by hand: its `core.note.chord@1` becomes `core.seq.chords@1`, with `"voice_leading": "Off"` in its parameters, which keeps the notes it played.
 
 ## Spectrum (MT-VIEW-03)
 
@@ -460,12 +457,6 @@ Chance:
 - [x] One clock on lane 1 drives lanes 2 to 4 when they have no cable. With the same clock cabled to lane 3, lane 3's choices are the same whether or not lane 2 has its own cable (test).
 - [x] The same seed gives the same choices at block sizes 1, 77, and 512 (reference test).
 
-Phase reset:
-
-- [x] A reset lands on the same sample at block sizes 1, 77, and 512 (test).
-- [x] After a reset, the output rises at the input's rate from 0 and wraps when it reaches 1 (test).
-- [x] A reset on the first frame counts (test).
-
 Spectrum:
 
 - [x] The output equals the input, sample for sample (test). The widget checks are in [panel widgets](panel-widgets.md#acceptance-criteria).
@@ -495,10 +486,9 @@ Selector:
 - [x] The first `step` after start or reset stays on input 1, and the second moves to input 2 (test).
 - [x] Both sides of a stereo signal make the same picks, loaded as stereo and turning stereo during playback (engine test).
 
-Phase shift and reverse:
+Phase shift:
 
-- [x] Shift by −0.3, then Phase Trigger, fires when a slow phase passes 0.3, rising and falling (test).
-- [x] Reverse turns 0 into 0 and 0.25 into 0.75 (test).
+- [x] The trigger of a shift by −0.3 fires when a slow phase passes 0.3, rising and falling (test).
 
 Phase warp and Phase mirror:
 
@@ -507,7 +497,9 @@ Phase warp and Phase mirror:
 - [x] A Warp after a Warp with the opposite amount gives the phase back, for Bend and S-curve (test).
 - [x] No output is 1: one half into Mirror, and the last values below 1 into Warp at −1 and −0.5 among others (test).
 - [x] The amount glides over 5 ms, and the readouts follow it (test).
-- [x] Mirror goes up and back, and Phase Trigger after it fires on the first frame only (test).
+- [x] Mirror goes up and back, and its output never wraps while its input moves smoothly (test).
+- [x] At a Turn of 50% the output is `1 − |2p − 1|`, at 100% the wrapped input, and at 0% the input run backward, bit for bit (`the_ends_of_turn_are_exact`).
+- [x] The output at the turn is the top of the cycle, and it stays inside the cycle for every Turn from 0% to 100%. A turned knob glides (`turn_glides_inside_the_cycle`).
 - [x] Mirror's ring says its line, and under reduced motion its hand steps once per beat (test).
 - [x] The outputs are the same at block sizes 1, 77, and 512 (reference tests).
 
@@ -541,9 +533,9 @@ Multi-lane sequencer:
 - [x] Repeat 3 gives three gates in the step; accent outputs follow accented steps only (test: `repeat_3_gives_three_gates_and_the_accent_follows_them`).
 - [x] The pattern with attributes saves, reloads unchanged, and each edit is one undo step (test, with [module data](module-data.md): `the_pattern_saves_reloads_and_undoes_one_edit_at_a_time` in `crates/kudelma-app/src/ui_test/lanes_face_tests.rs`).
 
-Chord:
+Chord Sequencer:
 
-- [x] The library item's first change, C major in second inversion (G4 C5 E5) to A minor (A4 C5 E5): C5 and E5 keep their voices with their gates high, G4 gets a note-off, and A4 takes the voice free longest (test: `shared_pitches_keep_their_voices` in `crates/kudelma-modules/tests/chord.rs`).
+- [x] With Voice leading off, the first change of the old library item's progression, C major in second inversion (G4 C5 E5) to A minor (A4 C5 E5): C5 and E5 keep their voices with their gates high, G4 gets a note-off, and A4 takes the voice free longest (test: `shared_pitches_keep_their_voices` in `crates/kudelma-modules/tests/chord.rs`).
 - [x] The same chord on two steps, an empty step, and a step with an unknown shape send no note-off and no note-on; a Rest sends a note-off for every held pitch (test: `only_a_change_sends_events`).
 - [x] An empty step plays the last entry at or before it in the lane, wrapping round, in Select mode, after `reset`, and under a backward phase (test: `an_empty_step_plays_the_entry_before_it`).
 - [x] `Degree(5)` with `scale7` changes nothing before the next step entry after a scale switch and follows it at the entry; a switch on the same frame as an entry uses the new scale; a chord written by name with an interval shape does not change (tests: `a_scale_step_follows_the_scale_at_its_entry` and `scale_steps_follow_the_scale_and_names_do_not`).
@@ -554,9 +546,14 @@ Chord:
 - [x] Clock mode waits for its first clock and moves one step per clock; Select mode plays `floor(select × steps)`; a cable in `phase` wins over Clock and Select, and `reset` then makes step 0 (test: `each_source_picks_the_step`).
 - [x] A 4-voice cable into `phase` is read from voice 1 (test: `a_bundle_into_phase_is_read_from_voice_one`).
 - [x] `velocity` is taken at each note-on; a non-finite `velocity` or `select` reads its port default; a pitch that is twice in a chord sounds once (tests: `velocity_is_taken_at_each_note_on` and `a_pitch_twice_in_a_chord_sounds_once`).
-- [x] By keys alone, a player picks a root, a shape, and an inversion for a cell; a screen reader reads each kind of cell as listed, including a scale step, a scale shape on a name, and "module setting"; choosing Continue announces "Cleared, continues A minor" and keeps focus in the list; with Continue or Rest, Shape and Inversion are read-only, say "Not used", and give the reason as their description and hover text; a new module says "Pick a root for step 1"; each pick is one undo step; the lane saves and reloads unchanged (tests in `crates/kudelma-app/src/chord_lists/picker_tests.rs`: `the_keys_alone_write_a_minor_first_inversion_at_step_3`, `a_screen_reader_reads_each_kind_of_cell_in_the_lists`, `continue_by_keys_says_what_plays_and_keeps_the_focus`, `an_inert_list_is_read_only_and_named_by_its_step`, `an_empty_grid_asks_for_a_chord`, `arrows_on_a_closed_list_edit_join_one_step_and_keep_the_shape`, `a_lane_edited_by_the_lists_saves_and_loads_unchanged`; the busy engine in `delete_then_a_pick_on_a_full_queue_join_one_step` and its siblings; the words and the module agree in `every_cell_plays_what_its_words_name` in `crates/kudelma-modules/tests/chord.rs`).
-- [x] With a filled lane, a chord change allocates nothing (`chord_changes_never_allocate` in `tests/no_alloc.rs`), and the output is the same at block sizes 1, 77, and 512 (reference test: `note_chord` in `tests/reference/`).
-- [x] The Chord sequencer library item plays its four chords over four bars, keeping the pitches its table lists (test: `the_chord_sequencer_plays_its_progression`).
+- [x] By keys alone, a player picks a root, a shape, and an inversion for a cell; a screen reader reads each kind of cell as listed, including a scale step, a scale shape on a name, and "auto"; choosing Continue announces "Cleared, continues A minor" and keeps focus in the list; with Continue or Rest, Shape and Inversion are read-only, say "Not used", and give the reason as their description and hover text; a new module says "Pick a root for step 1"; each pick is one undo step; the lane saves and reloads unchanged (tests in `crates/kudelma-app/src/chord_lists/picker_tests.rs`: `the_keys_alone_write_a_minor_first_inversion_at_step_3`, `a_screen_reader_reads_each_kind_of_cell_in_the_lists`, `continue_by_keys_says_what_plays_and_keeps_the_focus`, `an_inert_list_is_read_only_and_named_by_its_step`, `an_empty_grid_asks_for_a_chord`, `arrows_on_a_closed_list_edit_join_one_step_and_keep_the_shape`, `a_lane_edited_by_the_lists_saves_and_loads_unchanged`; the busy engine in `delete_then_a_pick_on_a_full_queue_join_one_step` and its siblings; the words and the module agree in `every_cell_plays_what_its_words_name` in `crates/kudelma-modules/tests/chord.rs`).
+- [x] With a filled lane, a chord change allocates nothing (`chord_changes_never_allocate` in `tests/no_alloc.rs`), and the output is the same at block sizes 1, 77, and 512 (reference test: `note_chord` in `tests/reference/`, with Voice leading off).
+- [x] With Voice leading on, the kept rows play the pitches the lane gives voiced from the anchor, across a jump, an edit of one step, a Rest, and a new octave, inversion, tuning and scale; an unchanged lane is voiced once; an edit sets the rows back only to the step that changed (unit tests in `crates/kudelma-modules/src/note/chord/rows/tests.rs`). The led reference render is unchanged at block sizes 1, 77 and 512 (`note_chord_led`).
+- [x] With Voice leading on, the worked example plays the pitches its table lists, and the notes two chords share keep their voices (unit test: `the_worked_example_keeps_the_notes_the_chords_share` in `crates/kudelma-theory/src/chord/lead/tests.rs`; module test: `the_worked_example_plays_its_voicings` in `crates/kudelma-modules/tests/chord_leading.rs`; reference test, the same at block sizes 1, 77, and 512: `note_chord_led` in `tests/reference/`).
+- [x] Movement sums the nearest distances both ways, a tie goes to the lower inversion, the anchor and a step's own inversion are kept, spread applies after the choice, and a row of falling fifths stays in the window (unit tests in `crates/kudelma-theory/src/chord/lead/tests.rs`).
+- [x] Select mode plays each step with the same notes as a run from the first step; a Rest is passed over; the loop starts again at the anchor; with Voice leading off each chord plays as written (tests: `a_jump_plays_the_same_notes_as_a_run`, `a_rest_is_passed_over`, `the_loop_starts_again_at_the_anchor`, `off_plays_each_chord_as_written`).
+- [x] A full lane of 64 chords with Voice leading on allocates nothing at each step entry (`a_full_lane_with_voice_leading_never_allocates` in `tests/no_alloc/chord_leading.rs`).
+- [x] The example patch plays its four chords over four bars, voice-led, keeping the voices of shared notes (test: `the_example_plays_its_progression`).
 
 Gate shaper:
 
@@ -564,6 +561,7 @@ Gate shaper:
 - [x] A length and a delay in notes match the Clock's note lengths, with the transport running and stopped, and a tempo change while a gate waits or plays does not stretch it (test).
 - [x] The length and the delay each have their own unit (`length_and_delay_have_their_own_units`).
 - [x] From input keeps the input's length with a delay, and a gate keeps the length mode of its rise (test).
+- [x] Percent: with a gate every 12,000 frames, 25% lasts 3,000 frames from the second gate on, and the first lasts `length` (`percent_is_a_share_of_the_time_between_gates`). A change of tempo changes the length one gate later, and a pause changes nothing (`a_new_tempo_changes_the_length_one_gate_later`). At 100% the gates join, and `start` fires for each (`at_all_of_the_time_gates_join`).
 - [x] Restart and Ignore do what the rule says, judged when a gate is due (test).
 - [x] `start` and `end` fire on the stated frames, and gates that meet join (test).
 - [x] A reset drops the gate that plays and the ones that wait, with no `end` (test).
@@ -581,7 +579,8 @@ Gate shaper:
 - Distributions other than Uniform and Centred.
 - More than four lanes in Chance or the sequencer, or more than eight inputs in Selector.
 - Per-lane rate and direction in the sequencer (M3, FR-LIB-14).
-- Chord's mode that adds notes to incoming notes, and a chord shape from a control input. Both come later.
+- A mode that adds notes to incoming notes, and a chord shape from a control input. Both come later. A module that makes one chord is the Chord of [ADR-0082](../adr/0082-chord-makes-one-chord.md), which gets a section of its own.
+- A setting for the voice-leading window. The window has no setting of its own.
 - Smoothing the output phase of Phase warp. It delays the phase, and no use needs it. Its amount is smoothed.
 
 ## Open points

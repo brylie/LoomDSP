@@ -47,7 +47,7 @@ None.
 
 Use Clock when something should happen at a musical rate: a beat for an envelope, a step for a sequencer, a gate for a hi-hat. It needs no cables in. It reads the patch transport, so it follows the tempo and stays in line with bar 1.
 
-- **Phase** is the cycle itself. Patch it into a phase-driven module, such as an LFO in synced mode, to move it in time.
+- **Phase** is the cycle itself. Patch it into a phase-driven module, such as an LFO, to move it in time.
 - **Trigger** fires one sample at the start of each cycle. A cycle that starts on bar 1 fires too.
 - **Gate** is high for the first part of each cycle. A width of 50 % gives an even on and off; a short width gives a short pulse.
 
@@ -59,13 +59,15 @@ Stop works as a note-off: the gate goes low, the phase holds where it stopped, a
 
 Swing makes the second cycle of each pair start late. At 50 % the cycles are even; at about 67 % the second one starts two thirds of the way through the pair, a triplet feel; 80 % is the most. Pairs start again at each bar line, so bar 1 stays on the grid. Cycles of a bar or longer are not swung, so at a note length of 1 bar the Swing knob does nothing.
 
+Swing changes this Clock's own outputs only. To swing a sequencer, set its Source to Clock, patch this Clock's Trigger into its Clock input, and set Note length to the length of one step, such as 1/16.
+
 ## Other rates
 
 Each output can feed as many cables as you like. For a gate at another rate, use another module. Every Clock counts from the same bar 1, so they all stay in step:
 
 - **Slower,** a gate every few beats: patch Trigger into [Clock Divide](core.clock.divide.md).
 - **Faster,** or with its own swing: add a second Clock at a shorter Note length.
-- **Any ratio,** such as 5 against 4: patch Phase into [Phase Scale](core.phase.ratio.md), then into [Phase Trigger](core.phase.trigger.md).
+- **Any ratio,** such as 5 against 4: patch Phase into [Phase Ratio](core.phase.ratio.md), and take its Trigger.
 
 ## Example patch
 
@@ -96,6 +98,6 @@ Patch(
 - [Clock and transport](../design/clock.md)
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Triggers and gates](../learn/triggers-and-gates.md)
-- [Phase Trigger](core.phase.trigger.md)
+- [Phase Ratio](core.phase.ratio.md)
 - [Clock Divide](core.clock.divide.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

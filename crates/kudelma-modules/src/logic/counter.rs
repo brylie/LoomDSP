@@ -21,8 +21,8 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
     description: "Moves one step on each trigger and starts again after the last, and after a reset the first trigger plays step 1. The phase gives the step to Step Select, a sequencer, or any module that reads a phase.",
     inputs: &[
         PortSpec {
-            name: "clock",
-            label: "Clock",
+            name: "trigger",
+            label: "Trigger",
             signal: SignalType::Gate,
             description: "Each rising edge moves one step. The first after the start or a reset plays step 1.",
             default: PortDefault::Value(0.0),
@@ -33,7 +33,7 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "A rising edge goes back to step 1, and the next clock plays it.",
+            description: "A rising edge goes back to step 1, and the next trigger plays it.",
             default: PortDefault::Value(0.0),
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -110,15 +110,16 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Counter's face: its steps as a bar in rows of 16, the step now filled
-/// (module-faces.md, Counting steps).
+/// (module-faces.md, Counting steps). Its end is the handle for the count.
 const COUNTER_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Bar,
-    handles: &[],
+    handles: &[kudelma_core::Handle::along("steps")],
     reads: &["step"],
     mode: None,
     draws: kudelma_core::FaceDraw::Bar(kudelma_core::BarDraw::Steps {
         step: "step",
         steps: "steps",
+        fires: None,
     }),
 };
 
@@ -128,7 +129,7 @@ struct Counter {
     steps: u64,
     /// Whether no trigger has come since the start or the last reset. The
     /// first trigger then plays step 1 rather than moving on (clock.md and
-    /// arrangement.md: after a reset, the first clock plays the first step).
+    /// arrangement.md: after a reset, the first trigger plays the first step).
     fresh: bool,
     /// The step, from 0. It can be past the end after `steps` is turned down: the
     /// output is then the last step, and the next trigger wraps.

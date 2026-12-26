@@ -96,21 +96,56 @@ pub static DIVIDE: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Divide::new())),
-    panel: Panel::new(6, 3, &[
-            Widget::number(0, 0, "division").wide(3),
-            Widget::number(3, 0, "offset").wide(3),
+    // The face shows the group and the pulse that goes through; its two
+    // numbers stand under it.
+    panel: Panel::new(12, 7, &[
+            Widget::face(0, 0, 12, 4, &DIVIDE_FACE),
+            Widget::number(1, 4, "division").wide(4),
+            Widget::number(7, 4, "offset").wide(4),
             Widget::light(0, 0, "fired").beside("trigger"),
         ]),
-    displays: &[DisplaySpec {
-        name: "fired",
-        label: "Fired",
-        description: "Flashes each time the output fires.",
-        kind: DisplayKind::Trigger,
-        range: DisplayRange::UNIT,
-        text: None,
-    }],
+    displays: &[
+        DisplaySpec {
+            name: "fired",
+            label: "Fired",
+            description: "Flashes each time the output fires.",
+            kind: DisplayKind::Trigger,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "pulse",
+            label: "Pulse",
+            description: "The clock it counted last in its group, from 1. 0 before the first.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: 64.0,
+                unit: "",
+                format: kudelma_core::DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[],
+};
+
+/// Clock Divide's face: a group of clocks as a row of cells, the one that
+/// goes through in the gate's colour (module-faces.md, Counting pulses).
+const DIVIDE_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
+    kind: kudelma_core::FaceKind::Bar,
+    handles: &[
+        kudelma_core::Handle::along("division"),
+        kudelma_core::Handle::along("offset"),
+    ],
+    reads: &["pulse"],
+    mode: None,
+    draws: kudelma_core::FaceDraw::Bar(kudelma_core::BarDraw::Steps {
+        step: "pulse",
+        steps: "division",
+        fires: Some("offset"),
+    }),
 };
 
 #[derive(Clone)]
@@ -120,6 +155,9 @@ struct Divide {
     /// Triggers counted since the last reset. Kept whole, not modulo N, so
     /// changing N gives the same result as if N had been set at the reset.
     count: u64,
+    /// The Division the last frame used, a modulated one too, which the
+    /// face's pulse is counted by.
+    n_used: u64,
     trigger_in: EdgeDetector,
     reset_in: EdgeDetector,
     /// Whether the output fired since the light last read it.
@@ -129,15 +167,27 @@ struct Divide {
 impl Divide {
     const DIVISION: usize = param_index!(DIVIDE, "division");
     const OFFSET: usize = param_index!(DIVIDE, "offset");
+    const FIRED: usize = kudelma_core::display_index!(DIVIDE, "fired");
+    const PULSE: usize = kudelma_core::display_index!(DIVIDE, "pulse");
 
     fn new() -> Self {
         Self {
             n: 2,
             offset: 0,
             count: 0,
+            n_used: 2,
             trigger_in: EdgeDetector::new(),
             reset_in: EdgeDetector::new(),
             fired: BlockFlag::default(),
+        }
+    }
+
+    /// The trigger counted last, from 1 in its group of N; 0 before the
+    /// first after a reset.
+    fn pulse(&self) -> u64 {
+        match self.count {
+            0 => 0,
+            count => (count - 1) % self.n_used + 1,
         }
     }
 
@@ -167,6 +217,7 @@ impl Module for Divide {
             // knob's base, so removing an assignment returns to it.
             let n = n.map_or(i, self.n, |v| (v as u64).max(1));
             let offset = offset.map_or(i, self.offset, |v| v as u64);
+            self.n_used = n;
             // Reset first, so a trigger on the same frame as a reset counts
             // as the first trigger after it.
             if self.reset_in.rising(r) {
@@ -179,7 +230,8 @@ impl Module for Divide {
     }
 
     fn displays(&self, values: &mut [f32]) {
-        values[0] = self.fired.take();
+        values[Self::FIRED] = self.fired.take();
+        values[Self::PULSE] = self.pulse() as f32;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

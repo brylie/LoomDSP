@@ -96,7 +96,7 @@ A shape preview from the parameters, as Envelope's ([panel widgets](panel-widget
 
 **Status:** Agreed with the navigator on Brylie's handover, 2026-12-13. Implemented, except editing the curve, which comes with the curve editor ([#281](https://github.com/brylie/LoomDSP/issues/281)); until then the curve shows as a picture and the module plays its default shape or one from a patch file.
 
-`core.mod.segment-envelope`, category Modulation source. An envelope drawn as a curve of up to 64 points ([the curve data kind](panel-widgets.md#curve)), with a hold point, or a loop between two points, that a gate reads.
+`core.mod.drawn-envelope`, category Modulation source. An envelope drawn as a curve of up to 64 points ([the curve data kind](panel-widgets.md#curve)), with a hold point, or a loop between two points, that a gate reads.
 
 | | |
 |---|---|
@@ -138,7 +138,7 @@ The curve's reading and bend come from the curve data kind ([panel widgets, Curv
 
 ## Note values (MT-MOD-03)
 
-`core.mod.note-values`, category Modulation source. It reads the whole chord: how many keys are held, and which note names they are on.
+`core.note.to-gates`, category Modulation source. It reads the whole chord: how many keys are held, and which note names they are on.
 
 | | |
 |---|---|
@@ -152,11 +152,11 @@ The curve's reading and bend come from the curve data kind ([panel widgets, Curv
 2. **`count`** is the number of voices whose gate is high, a whole number from 0 to 16. A gate reads through the gate thresholds (ADR-0068).
 3. **A note name's gate is high while any held voice is on that name.** The name is the nearest note of 12-note equal temperament, `floor(pitch × 120 + 0.5) mod 12`, with 0 at C (`kudelma_theory::pitch::class_12`). A pitch half way between two names takes the upper one, as a note name on a knob does from C-1 up. In a tuning that does not have 12 notes, a note lights the name nearest it. *Why:* chord names follow the same rule in other tunings ([chords](module-data.md#chords)), so the names mean the same thing across the app.
 4. **A non-finite pitch** reads as 0, so it lights C.
-5. **Keytracking is not this module's job.** Keytracking runs once per voice, and this module reads all voices at once. For keytracking, patch the pitch through Factor and Offset (`core.level.factor-offset`) into the cutoff jack: Factor is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C. The help page says so. *Why no `key` output:* a per-voice output needs a structural voice count ([polyphony](polyphony.md#rules)), and Factor and Offset already does the job in each voice.
+5. **Keytracking is not this module's job.** Keytracking runs once per voice, and this module reads all voices at once. For keytracking, patch the pitch through Depth and Offset (`core.level.depth-offset`) into the cutoff jack: Depth is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C. The help page says so. *Why no `key` output:* a per-voice output needs a structural voice count ([polyphony](polyphony.md#rules)), and Depth and Offset already does the job in each voice.
 
 ### Panel
 
-A key column beside the twelve gates, one key a row, lit for each note name held ([module faces](module-faces.md#the-lamp-column)), and a readout of `count`, 6 units wide, in words: "3 notes", "1 note", or "No notes", one note a voice held. *Why words:* the number stands away from its jack, so it says what it counts. *Why a column and not a strip of keys:* each key stays next to the gate it lights, on its jack's row, which a strip across the tile cannot do. *Why one display value for twelve keys:* a module publishes at most four display values ([telemetry](telemetry.md)), so the names travel as one value with a bit for each name, C in bit 0, and the key column lights a key for each bit set, as the Bits pair's lamps do. The `notes` display also writes them as words, "C E G", where a display is shown as text. The engine stores a display value's exact bits and the app passes a module's text values on whole, with no averaging, so the mask is never blended between two chords. The names are spelled with sharps, as the app's note readouts are; a patch has no spelling of its own, and Chord keeps each name as written. The key column's spoken line names the keys lit: "Note Values. Held: C, E, G." With nothing held: "Note Values. Nothing held." It has no number, since the Count readout counts voices: C3 and C4 are "2 notes" on one key.
+A key column beside the twelve gates, one key a row, lit for each note name held ([module faces](module-faces.md#the-lamp-column)), and a readout of `count`, 6 units wide, in words: "3 notes", "1 note", or "No notes", one note a voice held. *Why words:* the number stands away from its jack, so it says what it counts. *Why a column and not a strip of keys:* each key stays next to the gate it lights, on its jack's row, which a strip across the tile cannot do. *Why one display value for twelve keys:* a module publishes at most four display values ([telemetry](telemetry.md)), so the names travel as one value with a bit for each name, C in bit 0, and the key column lights a key for each bit set, as the Bits pair's lamps do. The `notes` display also writes them as words, "C E G", where a display is shown as text. The engine stores a display value's exact bits and the app passes a module's text values on whole, with no averaging, so the mask is never blended between two chords. The names are spelled with sharps, as the app's note readouts are; a patch has no spelling of its own, and Chord keeps each name as written. The key column's spoken line names the keys lit: "Notes to Gates. Held: C, E, G." With nothing held: "Notes to Gates. Nothing held." It has no number, since the Count readout counts voices: C3 and C4 are "2 notes" on one key.
 
 ## Vibrato (MT-MOD-04)
 
@@ -172,7 +172,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 | Fade | `core.level.amplifier` | gain 1 | out to Depth `in` |
 | Depth | `core.level.amplifier` | gain 1 | Patch input `depth` into `level` (normal 1: full depth unpatched); out to Width `a` |
 | Span | `core.pitch.constant` | 1 semitone (1/120 in pitch units) | out to Amount `in` |
-| Amount | `core.level.factor-offset` | factor 0.25 | out to Width `b` |
+| Amount | `core.level.depth-offset` | factor 0.25 | out to Width `b` |
 | Width | `core.math.multiply` | | out to Patch output `out` |
 
 - **Surface, in order:** `rate` (range 2 to 10 Hz), `amount` (range 0 to 1, a share of one semitone each way), `delay` (0 to 2 s), `fade in` (0.001 to 3 s).
@@ -195,7 +195,7 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 ### Rules
 
 1. **`x` is the phase,** wrapped to 0 to 1, so the curve repeats once a cycle. `out` is `Curve::value_at(x)` (read with `value_from` and a hint, which gives the same bits), so a jump takes the right point's value ([the curve data kind](panel-widgets.md#curve)). Unpatched, the phase is the bar's, so the curve runs once a bar in time with the transport. A slower phase, such as Span's, stretches it over many bars; an LFO's `phase` output makes it a drawn LFO.
-2. **A restart is another module's job,** so Curve has no reset input: it is phase in, curve out (decided by the navigator for #952, 2026-12-14). To start the curve again on a trigger, patch the phase through Phase Reset (`core.phase.reset`), for example the Transport's bar phase through Phase Reset into Curve. An offset or a scale on `out` is Factor and Offset's. *Why:* a module does its job once ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)), and each of these is one cable away. The help page says so.
+2. **A restart is another module's job,** so Curve has no reset input: it is phase in, curve out (decided by the navigator for #952, 2026-12-14). To start the curve again on a trigger, patch the phase through the Phase Generator (`core.phase.generator`), which restarts its copy, for example the Transport's bar phase through Phase Generator into Curve. An offset or a scale on `out` is Depth and Offset's. *Why:* a module does its job once ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)), and each of these is one cable away. The help page says so.
 3. **Each voice reads its own phase.** `phase` is per channel, so a polyphonic phase gives one copy of the module, and one `out`, per voice ([polyphony](polyphony.md#rules)).
 4. **No wrap.** The curve's ends are free, so a section curve may end high and fall back as the next bar starts. A player who wants a smooth loop draws the ends at one height. *Why not wrap:* wrap ties the two ends together, which a drawn LFO wants and a section curve does not, and the module cannot tell which the player means.
 5. **A non-finite phase reads as 0,** and the module keeps nothing from it.

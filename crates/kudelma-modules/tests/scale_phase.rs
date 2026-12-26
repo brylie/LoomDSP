@@ -27,7 +27,7 @@ fn the_active_scale_picks_the_same_selector_input() {
         let scales = Harness::new(&pitch::SCALE)
             .frames(FRAMES)
             .param(param!(pitch::SCALE, "scales"), count as f32)
-            .input(input!(pitch::SCALE, "clock"), next())
+            .input(input!(pitch::SCALE, "trigger"), next())
             .render();
         let phase = scales.output(output!(pitch::SCALE, "scale")).to_vec();
         let selector = common::selector_members().into_iter().zip(1..=8).fold(

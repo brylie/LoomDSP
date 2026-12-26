@@ -62,6 +62,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
         id: 1,
         title: "SVF".into(),
         hover: crate::scene::HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: Vec::new(),
@@ -148,6 +149,7 @@ const MIDDLE: HandlePlace = HandlePlace {
     x: 0.5,
     y: 0.5,
     shown: true,
+    lifted: None,
 };
 
 /// The face is one focus stop, before the controls, in Tab order
@@ -448,6 +450,7 @@ fn rings_inside(archetype: crate::face::Archetype) {
                     x: 0.0,
                     y: 0.0,
                     shown: true,
+                    lifted: None,
                 },
                 true,
             ),
@@ -456,6 +459,7 @@ fn rings_inside(archetype: crate::face::Archetype) {
                     x: 1.0,
                     y: 1.0,
                     shown: true,
+                    lifted: None,
                 },
                 true,
             ),
@@ -561,11 +565,13 @@ fn a_double_click_is_two_presses_on_one_handle() {
             x: 0.2,
             y: 0.5,
             shown: true,
+            lifted: None,
         },
         HandlePlace {
             x: 0.8,
             y: 0.5,
             shown: true,
+            lifted: None,
         },
     ];
     let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, Some(3))])], Vec::new());
@@ -708,46 +714,6 @@ fn the_legend_names_each_drawn_response_in_its_slot() {
     );
 }
 
-/// While a response is drawn thicker, the handle is drawn again over it, so
-/// the handle is on top of every curve (module-faces.md, H3).
-#[test]
-fn the_handle_stays_over_a_thicker_curve() {
-    let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
-    let mut values = values(&[MIDDLE]);
-    values.set(
-        1,
-        0,
-        WidgetValue {
-            face: Some(FaceValue {
-                curves: vec![crate::face::FaceCurve {
-                    name: String::new(),
-                    output: 0,
-                    points: crate::face::FaceCurve::even(&[0.5; 9]),
-                    columns: Vec::new(),
-                }],
-                handles: vec![MIDDLE],
-                ..FaceValue::default()
-            }),
-            ..WidgetValue::default()
-        },
-    );
-    let selected = BTreeSet::from([1]);
-    let canvas = CanvasModel::new(&scene, &selected).values(&values);
-    let mut state = CanvasInput::default();
-    let overlay = |state: &CanvasInput| canvas.overlay(state, &LinesCache::default()).shapes;
-    let value = kudelma_ui::paint::packed(DARK.roles.value);
-    assert!(overlay(&state).iter().all(|s| s.fill() != value), "nothing at rest");
-    state.focus = FocusState::at(1, 0, true, FocusMode::Browse);
-    let shapes = overlay(&state);
-    let audio = kudelma_ui::paint::packed(DARK.signal(kudelma_style::SignalRole::Audio));
-    let curve = shapes
-        .iter()
-        .rposition(|s| s.fill() == audio)
-        .expect("the thicker curve");
-    let handle = shapes.iter().rposition(|s| s.fill() == value).expect("the handle");
-    assert!(curve < handle, "the handle over the curve");
-}
-
 /// A press on a handle gives the face the focus with no ring, as a press on
 /// its knob twin does: the canvas rings keyboard focus only
 /// (module-faces.md, A face as a focus stop).
@@ -801,6 +767,7 @@ fn a_readouts_number_keeps_its_place() {
         x: 0.5,
         y: 0.5,
         shown: true,
+        lifted: None,
     };
     let painted = |cutoff: &str| {
         let mut values = values(&[place]);
@@ -1257,7 +1224,7 @@ fn a_held_ring_reading_waits_for_the_tick_and_moves_no_draw_key() {
     use crate::input::LinesCache;
     let mut module = face_module(Vec::new());
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::PhaseRing(false);
+        face.archetype = crate::face::Archetype::PhaseRing(crate::RingRoom::One);
         face.readout_rows = 0;
     }
     let scene = Scene::new(vec![module], Vec::new());
@@ -1354,7 +1321,7 @@ fn a_ring_with_more_than_one_voice_says_voice_1() {
         let mut module = face_module(Vec::new());
         module.voices = voices;
         if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-            face.archetype = crate::face::Archetype::PhaseRing(false);
+            face.archetype = crate::face::Archetype::PhaseRing(crate::RingRoom::One);
             face.readout_rows = 0;
             // A ring face's width: 11 grid units.
             face.width = 11;
@@ -2107,7 +2074,10 @@ fn a_handles_hover_text_says_its_readout() {
     assert_eq!(said(&twice).as_deref(), Some("10 ms"), "the twin's text");
 }
 
+mod handle_look;
 mod level_handles;
+mod shared_axis;
+mod thicker_curve;
 
 /// Of two handles in one place, the later takes a press, unless it gives
 /// way, as an envelope's hold of no length does on the attack's peak. Where
@@ -2140,43 +2110,4 @@ fn a_handle_that_gives_way_loses_a_tie() {
     assert_eq!(picked(&[1]), Some(0), "the later gives way");
     assert_eq!(picked(&[0]), Some(1), "the earlier gives way");
     assert_eq!(picked(&[0, 1]), Some(1), "both give way");
-}
-
-/// A handle whose second axis is one of two knobs in one place, as the Comb
-/// Filter's Feedback and Depth, moves the one that shows, by an arrow and by
-/// a drag (module-faces.md, A handle whose second axis changes with the
-/// mode).
-#[test]
-fn a_shared_axis_moves_the_knob_that_shows() {
-    for (hidden, moved) in [(3, 2), (2, 3)] {
-        let mut shared = handle(1, Some(2));
-        shared.axes.extend(handle(3, None).axes);
-        let mut module = face_module(vec![shared]);
-        module.panel.widgets[hidden].hidden = true;
-        let scene = Scene::new(vec![module], Vec::new());
-        let selected = BTreeSet::from([1]);
-        let values = values(&[MIDDLE]);
-        let canvas = CanvasModel::new(&scene, &selected).values(&values);
-        let now = Instant::now();
-        let mut state = CanvasInput {
-            focus: FocusState::at(1, 0, true, FocusMode::Browse),
-            ..CanvasInput::default()
-        };
-        let up = key(Key::Up, Modifiers::NONE, None, false);
-        let events = drive(&canvas, &mut state, &up, Point::new(400.0, 300.0), now);
-        let knobs: Vec<usize> = set(&events).into_iter().map(|(knob, _)| knob).collect();
-        assert_eq!(knobs, [moved], "the arrow");
-
-        let bounds = scene.module(1).unwrap().widget_bounds(0).unwrap();
-        let centre = crate::face::FaceLayout::curve(bounds, 1).handle_centre(MIDDLE);
-        let mut state = CanvasInput::default();
-        let at = state.camera.to_screen(centre);
-        let to = Point::new(at.x + 20.0, at.y - 10.0);
-        let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
-        drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), at, now);
-        drive(&canvas, &mut state, &press, at, now);
-        let events = drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), to, now);
-        let knobs: Vec<usize> = set(&events).into_iter().map(|(knob, _)| knob).collect();
-        assert_eq!(knobs, [1, moved], "the drag");
-    }
 }

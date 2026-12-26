@@ -6,7 +6,7 @@ What a release promises, and how versions are written, is in [ADR-0097](../adr/0
 
 ## How a release is made
 
-The maintainer creates and publishes the release in the GitHub interface. Publishing starts the release workflow. It builds, signs, and notarises, then uploads the downloads and `SHA256SUMS.txt` to that release and adds a **Downloads** section to the end of its notes. A saved draft starts nothing.
+The maintainer creates and publishes the release in the GitHub interface. Publishing starts the release workflow. It builds, signs, and notarises, attests every file to its build, then uploads the downloads and `SHA256SUMS.txt` to that release and adds a **Downloads** section to the end of its notes. A saved draft starts nothing.
 
 ## Versions and tags
 
@@ -30,7 +30,7 @@ The workflow stops before building, and signs nothing, when:
 
 ## Make a release candidate
 
-1. Check that `main` is green and `Cargo.toml` has the version you want. If not, fix it in a pull request first.
+1. Check that `main` is green and `Cargo.toml` has the version you want. If not, fix it in a pull request first. Before the first candidate of a version, run the [Tasks check](../../.agents/skills/review-modules/references/tasks.md) of the `review-modules` skill, and decide which gaps can wait. *Why:* a missing basic, or a common word the module browser does not know, is what an experienced player meets first.
 2. Optional: a dry run of the build, from `main`. It builds unsigned and uploads artifacts only.
 
    ```bash
@@ -64,6 +64,14 @@ Then:
    shasum -a 256 -c SHA256SUMS.txt --ignore-missing
    ```
 
+   Then check that it was built in this repository. Do this for all four files, `SHA256SUMS.txt` too:
+
+   ```bash
+   gh attestation verify <file> -R brylie/Kudelma
+   ```
+
+   [Attestations](../design/releases.md#attestations) says what this proves.
+
 2. On a Mac, open the `.dmg`. Check that the install window shows Kudelma, the Applications folder, and the background between them. Drag Kudelma to Applications and open it from there. A signed build opens after one question. An unsigned one needs the steps in the [getting-started guide](../guide/getting-started.md).
 3. Open `subtractive.ron` (from the [patch library](https://brylie.github.io/Kudelma/library/), or the Linux download's `patch-library/patches`), play it with a MIDI keyboard or **Hold note**, and hear sound.
 4. On Linux, run `./kudelma-app` and `./kudelma --help` from the unpacked folder.
@@ -72,7 +80,7 @@ Then:
 
 The release stays published without downloads.
 
-- **A flaky step** (a network error, a slow runner): open the run and choose **Re-run failed jobs**. It builds the same commit, and the upload replaces any files and the **Downloads** section.
+- **A flaky step** (a network error, a slow runner, the attestation service not answering): open the run and choose **Re-run failed jobs**. It builds the same commit, and the upload replaces any files and the **Downloads** section.
 - **A fault in the code:** a re-run builds the same broken commit, so it cannot help. Nobody has downloaded anything, so delete the release and its tag, fix it on `main`, and publish the next rc number. Never use the same tag again.
 
   ```bash
@@ -253,4 +261,4 @@ The job that writes to the release holds no secrets. The build jobs cannot write
 mise run workflows
 ```
 
-This runs `actionlint`. If `shellcheck` is installed, actionlint also checks each step's script with it. shellcheck is GPL, so it is not in `mise.toml`; install it yourself if you want that check. The workflow cannot run on a laptop, because its macOS job needs a GitHub runner. Test a change with a dry run from its branch, which builds unsigned.
+This runs `actionlint`. If `shellcheck` is installed, actionlint also checks each step's script with it. shellcheck is GPL, so it is not in `mise.toml`; install it yourself if you want that check. The workflow cannot run on a laptop, because its macOS job needs a GitHub runner. Test a change with a dry run from its branch, which builds unsigned. A dry run skips the final job, so **Attest** and the upload run for the first time on a real release.

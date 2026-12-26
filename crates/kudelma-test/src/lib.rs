@@ -372,7 +372,7 @@ impl Harness {
                 .inputs
                 .iter()
                 .chain(self.descriptor.outputs)
-                .any(|port| port.channels == kudelma_core::Channels::Voices)
+                .any(|port| port.channels.is_voices())
     }
 
     /// Validates and stores a bundle's signals in voice/side order.
@@ -435,7 +435,7 @@ impl Harness {
                 .outputs
                 .iter()
                 .map(|port| {
-                    if port.channels == kudelma_core::Channels::Voices {
+                    if let Some(voices) = port.channels.output_voices(voices) {
                         kudelma_core::Width { voices, sides: 1 }
                     } else if bundle_aware {
                         let sides = if port.channels == kudelma_core::Channels::Stereo

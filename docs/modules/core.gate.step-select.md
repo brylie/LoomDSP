@@ -61,11 +61,11 @@ With no cable on **Phase**, it follows the bar. When you stop the transport, the
 Use two, and a third to choose between them. For 16 steps:
 
 - Patch the phase into a third Step Select with 2 steps. Its gates go to **Enable** on the first two.
-- Patch the same phase through [Phase Scale](core.phase.ratio.md), multiplied by 2, into the first two. Each then runs through its 8 steps in half a cycle.
+- Patch the same phase through [Phase Ratio](core.phase.ratio.md), multiplied by 2, into the first two. Each then runs through its 8 steps in half a cycle.
 
 ## A reversed phase
 
-A phase that runs backward reaches each step from above. At the exact edge between two steps it can be on the lower one for a moment. Through [Phase Reverse](core.phase.reverse.md), a count can be one step lower than you expect for the same reason.
+A phase that runs backward reaches each step from above. At the exact edge between two steps it can be on the lower one for a moment. Through [Phase Mirror](core.phase.mirror.md) at a **Turn** of 0%, a count can be one step lower than you expect for the same reason.
 
 ## Example patch
 
@@ -86,7 +86,7 @@ Patch(
         PatchModule(id: 8, kind: "core.io.audio-out@1"),
     ],
     cables: [
-        PatchCable(from: (1, "trigger"), to: (2, "clock")),
+        PatchCable(from: (1, "trigger"), to: (2, "trigger")),
         PatchCable(from: (2, "phase"), to: (3, "phase")),
         PatchCable(from: (3, "gate1"), to: (4, "in1")),
         PatchCable(from: (3, "gate3"), to: (4, "in2")),
@@ -102,4 +102,4 @@ Patch(
 
 - [Phase and cycles](../learn/phase-and-cycles.md)
 - [Counter](core.clock.counter.md)
-- [Phase Scale](core.phase.ratio.md)
+- [Phase Ratio](core.phase.ratio.md)

@@ -34,10 +34,13 @@ pub struct WavePicture {
     /// The height of the wave's top, for the faint dashed guide the Amount
     /// handle sits on; `None` for none.
     pub top: Option<f32>,
-    /// The words at the picture's right: the voices' notes, "C4, E4, G4",
-    /// in the readout row under it, or the module's own words, as the
-    /// LFO's table, at its top right. Empty for none.
+    /// The words at the right of the row under the picture: the voices'
+    /// notes, "C4, E4, G4", or the module's own words, as the LFO's table.
+    /// Empty for none.
     pub notes: String,
+    /// Where the cycle is now, in words at the left of the row, for one
+    /// too slow to see move: "1 h 12 min into 3 h". Empty for none.
+    pub place: String,
     /// The cycle at the modulated values, dashed over the set one in the
     /// assignment colour, as a contour's; empty while it lies on it.
     pub live: Vec<[f32; 2]>,
@@ -51,6 +54,7 @@ impl Default for WavePicture {
             marks: Vec::new(),
             top: None,
             notes: String::new(),
+            place: String::new(),
             live: Vec::new(),
         }
     }
@@ -110,7 +114,7 @@ pub(crate) fn build(
         );
     }
     if full {
-        pictures.over.extend(handle_marks(layout, value, picture, style));
+        pictures.over.extend(super::handle_marks(layout, value, style));
     }
 }
 
@@ -155,42 +159,6 @@ fn clip_height(a: [f32; 2], b: [f32; 2]) -> Option<([f32; 2], [f32; 2])> {
     let from = if t0 == 0.0 { a } else { at(t0) };
     let to = if t1 == 1.0 { b } else { at(t1) };
     Some((from, to))
-}
-
-/// Each shown handle's mark.
-pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, picture: &WavePicture, style: &Style) -> Vec<Shape> {
-    (0..value.handles.len())
-        .filter_map(|handle| handle_mark(layout, value, picture, handle, style))
-        .collect()
-}
-
-/// Handle `handle`'s mark: a level bar or an upright bar, in the value
-/// colour. `None` for a handle not shown.
-pub(crate) fn handle_mark(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    picture: &WavePicture,
-    handle: usize,
-    style: &Style,
-) -> Option<Shape> {
-    let place = value.handles.get(handle).filter(|place| place.shown)?;
-    let [wide, high] = style.faces.handle.bar;
-    let [wide, high] = match picture.marks.get(handle).copied().unwrap_or_default() {
-        WaveMark::Level => [wide, high],
-        WaveMark::Sideways => [high, wide],
-    };
-    let centre = handle_centre(layout, *place);
-    let rect = Rect::new(
-        Point::new(centre.x - wide * 0.5, centre.y - high * 0.5),
-        Size::new(wide, high),
-    );
-    Some(Shape::new(
-        rect,
-        style.canvas.controls.handle_radius,
-        style.roles.value,
-        style.canvas.controls.handle_edge,
-        style.canvas.controls.handle_edge_width,
-    ))
 }
 
 #[cfg(test)]

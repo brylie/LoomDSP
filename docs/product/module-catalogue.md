@@ -11,9 +11,9 @@ Status: **Draft** (2026-10-17). Open for discussion.
 
 ## How to read it
 
-Each entry is a **module type**, not a module ID. A type says what a module does. A built module has an ID such as `core.osc.sine`. IDs never change after the first release (AGENTS.md, hard rule 5); before it, a rename that improves the design is allowed.
+Each entry is a **module type**, not a module ID. A type says what a module does. A built module has an ID such as `core.osc.oscillator`. IDs never change after the first release (AGENTS.md, hard rule 5); before it, a rename that improves the design is allowed.
 
-- One type can be built as more than one module. For example, the Oscillator type is built today as `core.osc.sine`, `core.osc.saw`, `core.osc.pulse`, and `core.osc.triangle`. A cheap special-purpose module is often worth keeping next to a general one.
+- One type can be built as more than one module. For example, the Oscillator type is built today as `core.osc.oscillator` and `core.osc.wavetable`. A cheap special-purpose module is often worth keeping next to a general one.
 - **A built module's ID prefix is its category's slug,** from the table in [Module IDs and categories](../design/port-and-parameter-text.md#module-ids-and-categories). A job becomes a category once this catalogue holds three entries for it, so a new module finds its prefix there (ADR-0075).
 - **Catalogue IDs** look like `MT-FILTER-02` (MT for "module type"). They are stable, like requirement IDs: if an entry is dropped, mark it **Withdrawn** instead of reusing the ID. Issues say "Implements MT-FILTER-02", so the link survives renames.
 - **Primitive** entries are modules with one job. **Abstraction** entries are open patches made from primitives (FR-LIB-24): they work as one module, and you can open and change them.
@@ -93,7 +93,7 @@ Shared parts seen in several of the ideas above. A proposed trait has no ID. It 
 |---|---|---|
 | Push | An input that disturbs the state: a kick, a drop, a gust. | Driven oscillator, Ripple surface, Mass chain, Flock |
 | Energy | One main control from calm to wild. Where a system has several real controls, they stay visible. | Iterated map, Driven oscillator, Bounce |
-| Reading point | Where in a field the outputs read from, as X and Y inputs. | Voronoi field, Pattern field, Ripple surface, Reaction field |
+| Reading point | Where in a field the outputs read from, as X and Y inputs. | Drifting Cells, Pattern field, Ripple surface, Reaction field |
 | Coupling | How strongly the parts pull on each other. | Coupled phases, Flock, Cell network, Voices that lean |
 | Damping | How fast it settles after a push. | Spring, Mass chain, Bounce |
 | Count | How many bodies, cells, or walkers, up to a fixed limit. | Flock, Orbits, Cell network, Trail walkers |
@@ -109,8 +109,8 @@ A role is a contract: a set of port names and core parameter names that a module
 | Role | Inputs | Outputs | Core parameters | Declared on |
 |---|---|---|---|---|
 | Sound source `core.role.source` | `pitch` (pitch, optional), `phase` (phase, optional), `phase_mod` (modulation, optional) | `out` (audio) | `tune` (st, optional), `octave` (oct, whole, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
-| Filter `core.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | SVF, One-pole, Ladder. Later: Comb filter, Formant filter |
-| Shaper `core.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Shaper, Drive |
+| Filter `core.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | Multimode Filter, One-pole, Ladder. Later: Comb filter, Formant filter |
+| Wave Shaper `core.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Wave Shaper, Drive |
 | Envelope `core.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. The Segment envelope and the Function generator do not take it: they have no `attack` and `release` |
 | Modulator `core.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO, Curve |
 | Effect `core.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive, Ring Modulator. Later: Modulated delay |
@@ -130,10 +130,10 @@ A user's own sub-patch can declare a role and then fill any matching slot (FR-EN
 | M0 | 3 | 0 |
 | M1 | 35 | 0 |
 | M2 | 21 | 1 |
-| M3 | 155 | 109 |
+| M3 | 155 | 108 |
 | M3.5 | 24 | 14 |
 | M4 | 28 | 4 |
-| **Total** | **266** | **128** |
+| **Total** | **266** | **127** |
 
 63 of the types are ideas.
 Plus 11 traits and 7 initial roles. The 10 proposed traits are not counted.

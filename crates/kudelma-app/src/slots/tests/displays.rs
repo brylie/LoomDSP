@@ -24,7 +24,7 @@ fn lit_comb() -> String {
                 PatchModule(id: 5, kind: "core.math.constant@1", params: {"value": 0.75}),
                 PatchModule(id: 6, kind: "core.mod.envelope@1"),
                 PatchModule(id: 7, kind: "core.display.meter@1"),
-                PatchModule(id: 8, kind: "core.osc.sine@1"),
+                PatchModule(id: 8, kind: "core.osc.oscillator@1"),
                 PatchModule(id: 9, kind: "core.display.scope@1"),
                 PatchModule(id: 10, kind: "core.clock.clock@2"),
             ],
@@ -76,7 +76,7 @@ fn widget(app: &App, part: u32, name: &str) -> usize {
         .0
 }
 
-/// Swaps the slot to the SVF, and plays past the fade.
+/// Swaps the slot to the Multimode Filter, and plays past the fade.
 fn to_svf(app: &mut App, slot: u32) {
     let to = SwapTarget::Module(filter::SVF.kind());
     let _ = app.send(Message::SwapSlot { slot, to });
@@ -300,7 +300,7 @@ fn a_slots_inspector_resets_its_parts_clip() {
     let Inspector::Slot(rows) = app.inspector_model() else {
         panic!("a slot inspector");
     };
-    assert!(!rows.resets_clip, "the SVF has no meter");
+    assert!(!rows.resets_clip, "the Multimode Filter has no meter");
 }
 
 /// A trace on a slot's tile is kept under the slot, where the canvas draws

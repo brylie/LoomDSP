@@ -5,7 +5,7 @@ use kudelma_modules::note;
 /// The note set's part of [`super::SWITCHED`].
 pub(super) const SWITCHED: &[(InputKey, &str)] = &[
     (
-        input!(note::CHORD, "phase"),
+        input!(note::CHORD_SEQUENCER, "phase"),
         "Clock and Select modes read their own input while unplugged",
     ),
     (

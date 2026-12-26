@@ -70,15 +70,15 @@ fn lanes(on: &[&[usize]]) -> SlotData {
 fn major_and_minor(parts: &mut EngineParts) -> (ModuleId, ModuleId) {
     let c = &mut parts.controller;
     let scale = c.add_module(&pitch::SCALE).unwrap();
-    let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+    let bar = c.add_module(&phase::SCALE).unwrap();
     c.set(scale, param!(pitch::SCALE, "scales"), 2.0).unwrap();
     c.set_data(scale, data_index!(SCALE, "scales"), lanes(&[&MAJOR, &MINOR]))
         .unwrap();
     c.connect_ports(
         bar,
-        output!(phase::PHASE_TRIGGER, "trigger"),
+        output!(phase::SCALE, "trigger"),
         scale,
-        input!(pitch::SCALE, "clock"),
+        input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
     (scale, bar)
@@ -115,7 +115,7 @@ fn key_changes(block: usize, quantiser_first: bool, on_trigger: bool, from_scale
         c.set(quantiser, param!(pitch::QUANTISE, "mode"), 1.0).unwrap();
         c.connect_ports(
             bar,
-            output!(phase::PHASE_TRIGGER, "trigger"),
+            output!(phase::SCALE, "trigger"),
             quantiser,
             input!(pitch::QUANTISE, "trigger"),
         )
@@ -314,13 +314,13 @@ fn per_voice(voice: usize, block: usize, on_trigger: bool) -> Vec<f32> {
             input!(test_modules::VOICES, "in"),
         )
         .unwrap();
-        let bar = c.add_module(&phase::PHASE_TRIGGER).unwrap();
+        let bar = c.add_module(&phase::SCALE).unwrap();
         let gates = c.add_module(&test_modules::VOICES).unwrap();
         c.set(gates, param!(test_modules::VOICES, "voices"), 2.0).unwrap();
         c.set(gates, param!(test_modules::VOICES, "value"), 0.0).unwrap();
         c.connect_ports(
             bar,
-            output!(phase::PHASE_TRIGGER, "trigger"),
+            output!(phase::SCALE, "trigger"),
             gates,
             input!(test_modules::VOICES, "in"),
         )
@@ -329,7 +329,8 @@ fn per_voice(voice: usize, block: usize, on_trigger: bool) -> Vec<f32> {
         // rises again; voice 1 keeps the bar triggers.
         let spread = c.add_module(&voice::SPREAD).unwrap();
         c.set(spread, param!(voice::SPREAD, "mode"), 1.0).unwrap();
-        c.set(spread, param!(voice::SPREAD, "amount"), 1.0).unwrap();
+        // 1.0 is past the range a new Spread starts on, so widen it first.
+        crate::common::set_wide(c, spread, param!(voice::SPREAD, "amount"), 1.0);
         c.connect_ports(
             gates,
             output!(test_modules::VOICES, "out"),

@@ -1,6 +1,8 @@
 use super::*;
 use kudelma_modules::{display, fx, osc, phase, time};
 
+mod words;
+
 fn modules() -> Vec<&'static ModuleDescriptor> {
     kudelma_modules::registry().iter().collect()
 }
@@ -40,27 +42,25 @@ fn family_and_category_names_both_match() {
             .iter()
             .any(|d| d.id == time::DELAY.id)
     );
-    assert!(search(&all, "oscillator").iter().any(|d| d.id == osc::SINE.id));
+    assert!(search(&all, "oscillator").iter().any(|d| d.id == osc::OSCILLATOR.id));
 }
 
 #[test]
 fn a_name_that_starts_with_the_query_comes_first() {
-    assert_eq!(search(&modules(), "saw")[0].id, osc::SAW.id);
-    // "Phase", "Phase Mirror", "Phase Reset", and the others begin with
+    assert_eq!(search(&modules(), "saw")[0].id, osc::OSCILLATOR.id);
+    // "Phase Generator", "Phase Mirror", "Phase Ratio", and the others begin with
     // "phase" as a whole word, and sort after it by name. "Phaser" only
     // starts with it, so it comes after them all.
     let found = ids(&search(&modules(), "phase"));
     assert_eq!(
-        found[..9],
+        found[..7],
         [
             phase::PHASE.id,
             phase::MIRROR.id,
-            phase::RESET.id,
-            phase::REVERSE.id,
             phase::SCALE.id,
             phase::SHIFT.id,
+            phase::SPAN.id,
             phase::SPLIT.id,
-            phase::PHASE_TRIGGER.id,
             phase::WARP.id
         ]
     );
@@ -77,14 +77,14 @@ fn a_whole_word_ranks_above_a_bare_start() {
     assert_eq!(rank("Phase Mirror", "phase"), 4);
     assert_eq!(rank("Level Meter", "meter"), 3);
     assert_eq!(rank("Phaser", "phase"), 2);
-    assert_eq!(rank("Phase Trigger", "trig"), 1);
+    assert_eq!(rank("Phase Mirror", "mirr"), 1);
     assert_eq!(rank("Sine", "phase"), 0);
 }
 
 #[test]
 fn a_word_in_the_name_ranks_above_a_match_elsewhere() {
-    // "trig" starts a word of "Phase Trigger".
-    assert_eq!(search(&modules(), "trig")[0].id, phase::PHASE_TRIGGER.id);
+    // "mirr" starts a word of "Phase Mirror".
+    assert_eq!(search(&modules(), "mirr")[0].id, phase::MIRROR.id);
     // "meter" starts a word of "Level Meter" and is in its ID.
     assert_eq!(search(&modules(), "meter")[0].id, display::METER.id);
 }
@@ -92,11 +92,23 @@ fn a_word_in_the_name_ranks_above_a_match_elsewhere() {
 #[test]
 fn every_query_word_must_match() {
     let found = search(&modules(), "osc saw");
-    assert_eq!(ids(&found), [osc::SAW.id]);
+    assert_eq!(ids(&found), [osc::OSCILLATOR.id]);
     // "pink" is in Noise's description only; the Chaotic source also says
     // "noise", so the second word must be one only Noise has.
     let found = search(&modules(), "oscillator pink");
     assert_eq!(ids(&found), [osc::NOISE.id]);
+}
+
+/// A player looking for ping-pong finds the Delay, whose Ping-pong knob
+/// bounces the repeats between the sides.
+#[test]
+fn ping_pong_finds_the_delay() {
+    for query in ["ping", "ping-pong", "Ping-pong"] {
+        assert!(
+            ids(&search(&modules(), query)).contains(&fx::delay::DELAY.id),
+            "{query}"
+        );
+    }
 }
 
 #[test]
@@ -123,7 +135,7 @@ fn enter_adds_the_highlighted_module_at_the_snapped_point() {
     let _ = browser.update(Message::Query("saw".into()));
     match browser.update(Message::Submit).0 {
         Outcome::Add(d, at) => {
-            assert_eq!(d.id, osc::SAW.id);
+            assert_eq!(d.id, osc::OSCILLATOR.id);
             // The nearest grid corner to the pointer.
             let g = kudelma_canvas::GRID;
             assert_eq!(at, Point::new(5.0 * g, 1.0 * g).into());
@@ -275,7 +287,7 @@ fn the_highlight_stays_on_its_row_when_the_library_arrives() {
     assert_eq!(before, list_id().with("role").with("core.role.source"));
     let _ = browser.update(Message::Library(vec![item_with_roles("Fuzz", &["core.role.shaper@1"])]));
     let after = browser.model().rows[browser.model().highlight.unwrap()].id.clone();
-    assert_eq!(after, before, "the Shaper row came in above it");
+    assert_eq!(after, before, "the Wave Shaper row came in above it");
     assert_eq!(browser.fresh_model(), *browser.model());
 }
 
@@ -315,7 +327,7 @@ fn descriptions_match_below_names() {
     let found = search(&all, "noise");
     assert_eq!(found[0].id, osc::NOISE.id);
     assert!(found[1..].iter().any(|d| d.description.contains("noise")));
-    assert!(search(&all, "all-pass REVERB").iter().any(|d| d.name == "All-Pass"));
+    assert!(search(&all, "all-pass REVERB").iter().any(|d| d.name == "Diffuser"));
 }
 
 /// Adding the same module twice through the toolbar gives each tile

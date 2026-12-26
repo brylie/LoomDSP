@@ -46,8 +46,10 @@ mod arrange;
 pub use arrange::RemovedParts;
 pub mod behind;
 mod collapse;
+mod controls;
 mod exposed;
-mod grids;
+pub(crate) mod grids;
+mod held_widgets;
 pub use exposed::{ItemIndex, shown_item};
 pub(crate) use grids::grid_params;
 mod library;
@@ -62,6 +64,7 @@ pub(crate) use range::smallest_holding;
 pub use range::{ClearedRange, ItemRange, RangeChange, RangeRefusal};
 mod read;
 mod rename;
+pub use controls::{CONTROL_IN_SLOT, CONTROL_NAME, ExposedControl, control_caption};
 pub use rename::{MAX_NAME, RenameRefusal, clean_name};
 mod slots;
 mod surfaces;
@@ -298,10 +301,6 @@ impl PartialEq for SyncMark {
 /// The status bar text when Expose is asked on a level that is gone.
 pub const EXPOSE_NO_LEVEL: &str = "That sub-patch is gone";
 
-/// Why a whole crossing grid is not exposed from the app: the gesture
-/// comes later (sub-patches.md, Exposing a whole crossing grid).
-pub const EXPOSE_GRID_NOT_YET: &str = "A crossing grid can't be exposed yet";
-
 /// What a sentence calls the front panel, where it names another surface.
 pub(crate) const FRONT_PANEL_TEXT: &str = "the front panel";
 
@@ -334,6 +333,9 @@ pub struct Hierarchy {
     surfaces: Surfaces,
     /// What the last edit has to say of panels it outgrew.
     panel_notes: panels::PanelNotes,
+    /// The widgets of grids that cannot be drawn, set aside from their
+    /// panels until the patch is written.
+    held_widgets: held_widgets::HeldWidgets,
     ports: BTreeMap<ModulePath, Port>,
     /// The slot tiles, by path (sub-patches.md, Slots).
     slots: BTreeMap<ModulePath, SlotState>,
@@ -402,6 +404,7 @@ impl Hierarchy {
             instances: Stamped::new(BTreeMap::new()),
             surfaces: Surfaces::default(),
             panel_notes: panels::PanelNotes::default(),
+            held_widgets: held_widgets::HeldWidgets::default(),
             ports: BTreeMap::new(),
             slots: BTreeMap::new(),
             links: links::LinkSet::default(),

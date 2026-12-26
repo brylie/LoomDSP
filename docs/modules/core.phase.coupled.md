@@ -41,8 +41,9 @@ Four phases at their own rates that pull one another forward each time one wraps
 
 ## Panel
 
-9 by 3 grid units.
+11 by 12 grid units.
 
+- Phase ring face
 - Knob: **Rate** (`rate`)
 - Knob: **Spread** (`spread`)
 - Knob: **Pull** (`pull`)
@@ -55,7 +56,7 @@ Four phases at their own rates that pull one another forward each time one wraps
 
 ## When to use it
 
-Four phases that each run at their own rate and nudge the others forward each time one wraps. **Rate** is their middle rate, **Spread** how far apart the four rates are, and **Pull** how hard each wrap nudges the rest. With no pull they drift past one another; with enough pull they fall into step and fire together.
+Four phases that each run at their own rate and nudge the others forward each time one wraps. **Rate** is their middle rate, **Spread** how far apart the four rates are, and **Pull** how hard each wrap nudges the rest. With no pull they drift past one another; with enough pull they fall into step and fire together. The face then says "Fire together". At high rates the phases can still run apart between their firings, because each keeps its own speed.
 
 Patch the **Fire** outputs to four sounds to hear a rhythm that tightens and loosens on its own, or use the **Phase** outputs to drive oscillators and other phase modules. The most interesting place is near the edge, where they almost lock. A reset puts every phase back at its start, and the seed picks the starts and the rates.
 
@@ -72,8 +73,8 @@ Patch(
         PatchModule(id: 2, kind: "core.phase.coupled@1", params: {"rate": 3.0, "spread": 0.1, "pull": 0.15}),
         PatchModule(id: 3, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.1}),
         PatchModule(id: 4, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.001, "decay": 0.1}),
-        PatchModule(id: 5, kind: "core.osc.sine@1"),
-        PatchModule(id: 6, kind: "core.osc.sine@1", params: {"tune": 7.0}),
+        PatchModule(id: 5, kind: "core.osc.oscillator@1", label: Some("Sine")),
+        PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Sine"), params: {"tune": 7.0}),
         PatchModule(id: 7, kind: "core.level.amplifier@1"),
         PatchModule(id: 8, kind: "core.level.amplifier@1"),
         PatchModule(id: 9, kind: "core.mix.mixer@1", params: {"level1": 0.3, "level2": 0.3}),

@@ -5,13 +5,15 @@
 //! It is worked out only while the canvas is zoomed out far enough to need
 //! it, and again only when the tiles' places or the cables, the level, or
 //! the style change, so a patch played at the default zoom never pays for
-//! it, and a value turned while zoomed out builds nothing.
+//! it, and a value turned while zoomed out builds nothing. A choice that
+//! picks a module's icon, such as an Oscillator's Shape, swaps that icon in
+//! the map there is (ADR-0110).
 
 use crate::App;
 use kudelma_canvas::{IconLine, IconMap, IconStep, IconTile, Scene};
-use kudelma_core::Controller;
+use kudelma_core::{Controller, ModuleId};
 use kudelma_patch::{Hierarchy, ModulePath};
-use kudelma_picture::{Drawing, Level, Step, Tight, TightRoom};
+use kudelma_picture::{Drawing, Level, Step, Tight, TightRoom, TileIcon};
 use kudelma_style::Style;
 use kudelma_ui_core::Rect;
 
@@ -109,8 +111,10 @@ fn build(plan: &Plan, style: &Style, key: u64) -> IconMap {
             module: tile.id,
             square: drawn.square,
             name: drawn.lines,
-            // The hover text shows the name alone (rule 20).
+            // The hover text shows no number (rule 20).
             title: tile.name.clone(),
+            choice: tile.icon.choice(),
+            live: None,
             icon: drawn.icon,
         })
         .collect();
@@ -134,6 +138,8 @@ fn build(plan: &Plan, style: &Style, key: u64) -> IconMap {
         .collect();
     IconMap {
         key,
+        swaps: 0,
+        said: 0,
         size: drawing.size,
         text_size: drawing.text_size,
         icons,
@@ -208,7 +214,114 @@ impl App {
     /// one was asked for or icons view is no longer wanted.
     pub(crate) fn icon_map_built(&mut self, request: u64, map: IconMap) {
         if request == self.session.icons.request {
-            self.session.icons.map = Some(map);
+            let shown = self.session.icons.map.replace(map);
+            // A choice may have changed while the map was worked out, and the
+            // map does not know the live ones.
+            self.swap_icons();
+            self.say_live_choices();
+            self.hold_live_words(shown);
+        }
+    }
+
+    /// Keeps the live words of `shown`, the map before this one, until their
+    /// 250 ms are over, wherever modulation still moves the choice. A word
+    /// that is new with this map gets a whole hold of its own (rule 20).
+    fn hold_live_words(&mut self, shown: Option<IconMap>) {
+        let held: std::collections::BTreeMap<u32, &'static str> = shown
+            .iter()
+            .flat_map(|map| &map.icons)
+            .filter_map(|tile| Some((tile.module, tile.live?)))
+            .collect();
+        let mut new = false;
+        for tile in self.session.icons.map.iter_mut().flat_map(|map| &mut map.icons) {
+            if tile.live.is_some() {
+                match held.get(&tile.module) {
+                    Some(word) => tile.live = Some(word),
+                    None => new = true,
+                }
+            }
+        }
+        if new {
+            self.timers.start_over(crate::timers::Timer::ChoiceWords);
+        }
+    }
+
+    /// Shows each icon as its module and its choice are set now, in the map
+    /// there is: the places and the lines stay, so nothing is worked out
+    /// again (rule 4). Modulation of the choice swaps nothing. A choice that
+    /// nothing moves any more says no live one.
+    pub(crate) fn swap_icons(&mut self) {
+        let Some(map) = &mut self.session.icons.map else {
+            return;
+        };
+        let mut swapped = false;
+        for tile in &mut map.icons {
+            let now = TileIcon::now(&self.session.controller, &self.session.hierarchy, tile.module);
+            // A theme changes how a drawing looks and not which one it is.
+            let drawing = now.and_then(|now| Some((now.choice(), now.drawing(&kudelma_style::DARK)?)));
+            if let (Some((choice, drawing)), Some((_, icon))) = (drawing, &mut tile.icon)
+                && (choice, drawing) != (tile.choice, *icon)
+            {
+                (tile.choice, *icon) = (choice, drawing);
+                swapped = true;
+            }
+        }
+        if swapped {
+            map.swaps += 1;
+        }
+        if map.icons.iter().any(|tile| tile.live.is_some()) && !self.icon_choices_move() {
+            self.say_live_choices();
+        }
+    }
+
+    /// The choices that modulation moves and that pick an icon of the map:
+    /// each with its icon's tile, the module, and the parameter.
+    fn moving_choices(&self) -> impl Iterator<Item = (u32, ModuleId, usize)> + '_ {
+        let graph = self.session.controller.graph();
+        let map = self.session.icons.map.as_ref();
+        graph
+            .assignments()
+            .filter(|(_, a)| a.enabled)
+            .filter_map(move |(_, a)| {
+                let descriptor = graph.node(a.target)?.descriptor;
+                if kudelma_style::icon_param(descriptor.id)? != descriptor.params[a.param].name {
+                    return None;
+                }
+                let tile = self.session.hierarchy.slot_of_part(a.target).unwrap_or(a.target);
+                map?.icon(tile.0)?;
+                Some((tile.0, a.target, a.param))
+            })
+    }
+
+    /// True while icons view shows an icon whose choice modulation moves, so
+    /// its words follow the live choice.
+    pub(crate) fn icon_choices_move(&self) -> bool {
+        self.session.icons.shown && self.moving_choices().next().is_some()
+    }
+
+    /// Gives each icon the live choice as it is now, for its words: "Saw,
+    /// now Sine". Every 250 ms, so a fast modulator can still be read.
+    pub(crate) fn say_live_choices(&mut self) {
+        let controller = &self.session.controller;
+        let live: std::collections::BTreeMap<u32, &'static str> = self
+            .moving_choices()
+            .filter_map(|(tile, module, param)| {
+                let spec = &controller.graph().node(module)?.descriptor.params[param];
+                let position = controller.modulated(module, param)?;
+                Some((tile, spec.choice_name(spec.denormalize(position))?))
+            })
+            .collect();
+        let Some(map) = &mut self.session.icons.map else {
+            return;
+        };
+        let mut changed = false;
+        for tile in &mut map.icons {
+            let now = live.get(&tile.module).copied();
+            changed |= tile.live != now;
+            tile.live = now;
+        }
+        if changed {
+            map.said += 1;
         }
     }
 
@@ -238,10 +351,14 @@ impl App {
         let level = match module.and_then(|module| Some((module, structure.tiles.get(&module)?))) {
             Some((module, tile)) => {
                 let about = crate::outline::neighbours(structure, module);
+                // Its node's own words: with the choice its icon shows.
+                let map = self.session.icons.map.as_ref().filter(|_| icons);
+                let icon = map.and_then(|map| map.icon(module));
+                let name = icon.map_or_else(|| tile.name.clone(), |icon| icon.with_choice(&tile.name));
                 if about.is_empty() {
-                    format!("{}.", tile.name)
+                    format!("{name}.")
                 } else {
-                    format!("{}. {about}", tile.name)
+                    format!("{name}. {about}")
                 }
             }
             // The counts of this level, not of the whole patch the status

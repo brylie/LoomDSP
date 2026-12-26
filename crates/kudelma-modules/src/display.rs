@@ -276,7 +276,7 @@ pub static SPECTRUM: ModuleDescriptor = ModuleDescriptor {
         .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Meter)),
-    panel: Panel::new(11, 5, &[Widget::face(0, 0, 11, 5, &SPECTRUM_FACE)]),
+    panel: Panel::new(11, 6, &[Widget::face(0, 0, 11, 6, &SPECTRUM_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],

@@ -14,6 +14,11 @@ pub(in crate::input) const CURVE: usize = 1;
 
 /// A tile with a knob, then a curve 12 by 8 units.
 pub(in crate::input) fn scene() -> Scene {
+    scene_played(None)
+}
+
+/// The same tile, with its curve played as `signal`.
+pub(in crate::input) fn scene_played(signal: Option<kudelma_style::SignalRole>) -> Scene {
     let widget = |kind, y| WidgetView {
         kind,
         x: 0,
@@ -34,7 +39,7 @@ pub(in crate::input) fn scene() -> Scene {
         x_word: "time".into(),
         y_word: "level".into(),
         snap: [4, 4],
-        signal: None,
+        signal,
         expands: true,
         quarters: false,
     };
@@ -45,6 +50,7 @@ pub(in crate::input) fn scene() -> Scene {
         id: TILE,
         title: "Shape".into(),
         hover: HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: vec![],

@@ -21,6 +21,9 @@ use kudelma_ui::{Align, Element, Length, NumberBox, Padding, Select, SelectStyle
 use kudelma_ui_core::{Color, IdKey, UiId};
 
 mod notes;
+mod sub_patch;
+
+pub(super) use sub_patch::sub_patch;
 
 /// The colours and looks the rows are painted in, from the style tokens.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -97,9 +100,14 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     let name = Element::text(m.name.clone(), style::HEADING_TEXT)
         .colour(looks.text)
         .width(Length::FILL);
-    // The family icon before the name, decorative: the name says the
-    // module, and its description the family (round G, G27).
-    let icon = style::icon_look(m.icon, style::ICON_COLOUR).map(|look| Element::icon(look, style::ICON_HEADER));
+    // The family icon before the name, or the choice_icon of the header,
+    // decorative: the name says the module, and its description the family
+    // (round G, G27; ADR-0110).
+    let look = match m.choice_icon {
+        Some(drawing) => Some(style::drawing_look(drawing, style::ICON_COLOUR)),
+        None => style::icon_look(m.icon, style::ICON_COLOUR),
+    };
+    let icon = look.map(|look| Element::icon(look, style::ICON_HEADER));
     let mut parts = vec![
         Element::row(icon.into_iter().chain([name, help_button(&m.name, looks)]))
             .spacing(style::SPACE_SMALL)
@@ -129,14 +137,23 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     }
     if !m.params.is_empty() {
         parts.push(section("Parameters", looks));
-        let pins = m
-            .params
-            .iter()
+        let grid_pins = m.grids.iter().map(|g| pin_count(None, g.exposure.as_ref()));
+        let pins = (m.params.iter())
             .map(|p| pin_count(None, p.exposure.as_ref()))
+            .chain(grid_pins)
             .max()
             .unwrap_or(0);
         let shown = Shown { pins, ..shown };
-        let rows = m.params.iter().map(|p| param_row(m.id, p.label, p, None, shown));
+        // A whole grid's row comes first (sub-patches.md, Without a drag).
+        if !m.grids.is_empty() {
+            let rows = m.grids.iter().map(|row| display_line(row, pins, looks));
+            let rows = col(rows).spacing(style::SPACE_GAP).width(Length::FILL);
+            parts.push(rows.key(super::super::ids::GRIDS));
+        }
+        let rows = m
+            .params
+            .iter()
+            .map(|p| param_row(m.id, p.label, p.label, p, None, shown));
         parts.push(rows_column(rows, "param"));
     }
     parts.extend(displays(&m.displays, looks));
@@ -430,8 +447,18 @@ fn ports(m: &ModuleRows, looks: Looks) -> Element {
 /// One parameter's row (`<row>` is its UI ID): its label line, with the
 /// Expose buttons inside a sub-patch and the value field at the right, its
 /// value control and Range, its MIDI mapping, and its modulation. `label`
-/// is the parameter's label, or the surface name on a sub-patch tile.
-pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&ExposureRow>, shown: Shown) -> Element {
+/// is the parameter's label, or the surface name on a sub-patch tile, and
+/// what a screen reader says. `seen` is what the label line shows: the
+/// same, or under a crossing grid's heading only the crossing, so the seen
+/// words are part of the spoken name (WCAG 2.5.3).
+pub(super) fn param_row(
+    module: u32,
+    label: &str,
+    seen: &str,
+    p: &ParamRow,
+    own: Option<&ExposureRow>,
+    shown: Shown,
+) -> Element {
     let looks = shown.looks;
     let name = match &p.unused {
         Some(unused) => format!("{label}, {unused}"),
@@ -465,12 +492,15 @@ pub(super) fn param_row(module: u32, label: &str, p: &ParamRow, own: Option<&Exp
             let number = p.field.as_ref().map(|field| (field, *position, *step));
             let switch = matches!(control, ParamControl::Switch { .. }).then(|| value_control(label, control, looks));
             let inline = switch.is_some();
-            parts.push(head(label, p, own, number, switch, *reach, shown));
+            parts.push(head((label, seen), p, own, number, switch, *reach, shown));
             if number.is_none() && !inline {
                 parts.push(value_control(label, control, looks));
             }
             if let Some(reason) = p.field.as_ref().and_then(|field| field.error.as_deref()) {
                 parts.push(warning(reason, looks.danger).key("field_error"));
+            }
+            if p.to_now {
+                parts.push(set_to_now(label));
             }
             if p.mapping.is_some() {
                 parts.push(midi(module, p, label, None, looks));
@@ -507,18 +537,7 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
     for row in rows {
         let keys = row.ui.keys();
         let kind = keys[keys.len() - 2].clone();
-        let drags = row.exposure.is_some();
-        let mut line = vec![
-            label(&row.label, row.description.clone(), drags, row.drag_tip, looks),
-            Element::space(Length::FILL, Length::Shrink),
-        ];
-        line.extend(pins(&row.label, row.own.as_ref(), row.exposure.as_ref(), count, looks));
-        let element = Element::row(line)
-            .spacing(style::SPACE_GAP)
-            .align_y(Align::Center)
-            .width(Length::FILL)
-            .key(last(&row.ui))
-            .access(Access::new(Role::Group, row.label.clone()).description(row.description.clone()));
+        let element = display_line(row, count, looks);
         match groups.iter_mut().find(|(key, _)| *key == kind) {
             Some((_, rows)) => rows.push(element),
             None => groups.push((kind, vec![element])),
@@ -535,6 +554,21 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
             .key(super::super::ids::DISPLAYS)
             .access(Access::new(Role::Group, "Displays")),
     )
+}
+
+/// One row of display kind: its label, then its pins, `count` buttons wide,
+/// as a group named by the label.
+fn display_line(row: &DisplayRow, count: usize, looks: Looks) -> Element {
+    let drags = row.exposure.is_some();
+    let description = row.description.clone();
+    let mut line = vec![label(&row.label, &row.label, description, drags, row.drag_tip, looks)];
+    line.extend(pins(&row.label, row.own.as_ref(), row.exposure.as_ref(), count, looks));
+    Element::row(line)
+        .spacing(style::SPACE_GAP)
+        .align_y(Align::Center)
+        .width(Length::FILL)
+        .key(last(&row.ui))
+        .access(Access::new(Role::Group, row.label.clone()).description(row.description.clone()))
 }
 
 /// A row's pin column, keyed `expose`, for the end of its label line: the
@@ -575,13 +609,23 @@ fn pins(
 /// source, whose drag exposes the row's item (panels.md, Expose by drag,
 /// From the inspector), and with `tip` its hover text ends with the drag's
 /// tip.
-fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Element {
+fn label(text: &str, full: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Element {
     let hover = if tip {
         format!("{hover}\n{}", crate::pane::edit::expose::ROW_TIP)
     } else {
         hover
     };
+    // The label gives way first: a long name is cut in its middle, so the
+    // value, the × and the pins at the end of the line always fit, at the
+    // inspector's narrowest too. Its hover text starts with the whole name
+    // (visual-system.md, The inspector).
+    let hover = match hover.is_empty() {
+        true => full.to_string(),
+        false => format!("{full}\n{hover}"),
+    };
     let label = Element::text(text.to_string(), style::BODY_TEXT)
+        .cut_middle()
+        .width(Length::FILL)
         .colour(looks.text)
         .key(super::super::ids::LABEL)
         .hover_text(hover);
@@ -590,9 +634,11 @@ fn label(text: &str, hover: String, drags: bool, tip: bool, looks: Looks) -> Ele
 
 /// The label line: the label, with the description and the patch name in
 /// hover text, and at the right the value field, the switch, or the value
-/// as text, then the pins; under it the "not used" note, wrapping.
+/// as text, then the pins; under it the "not used" note, wrapping. The
+/// label shows `seen` and keeps `label`, the whole name, in its hover text
+/// (`param_row`).
 fn head(
-    label: &str,
+    (label, seen): (&str, &str),
     p: &ParamRow,
     own: Option<&ExposureRow>,
     number: Option<(&ValueField, f32, f32)>,
@@ -605,8 +651,7 @@ fn head(
         Some(name) => format!("{}\n{name}", p.description),
         None => p.description.to_string(),
     };
-    let mut line = vec![self::label(label, hover, p.exposure.is_some(), p.drag_tip, looks)];
-    line.push(Element::space(Length::FILL, Length::Shrink));
+    let mut line = vec![self::label(seen, label, hover, p.exposure.is_some(), p.drag_tip, looks)];
     if let (Some(range), Some(_)) = (&p.range, number) {
         line.push(range_select(range, looks));
     }
@@ -877,6 +922,14 @@ fn range_select(range: &RangeRow, looks: Looks) -> Element {
 
 /// The Range select's first option: the parameter's full range.
 pub(crate) const FULL: &str = "Full";
+
+/// A row's **Set to now** button (`<row>/now`), which copies where the thing
+/// is now into the parameter (p1-modules.md, LFO). The words on it come first
+/// in its name (WCAG 2.2, SC 2.5.3).
+fn set_to_now(label: &str) -> Element {
+    let name = format!("Set to now, {label}");
+    button("now", "Set to now", &name, ButtonRole::Secondary)
+}
 
 /// A row's MIDI part (`<row>/midi`): the mapping line, with Learn in learn
 /// mode, the control it is mapped to otherwise, and Options and × while it
@@ -1367,7 +1420,7 @@ fn slot_rows(rows: &[(String, u32, ParamRow)], shown: Shown) -> Vec<Element> {
         out.last_mut()
             .expect("pushed above")
             .1
-            .push(param_row(*module, label, row, None, shown));
+            .push(param_row(*module, label, label, row, None, shown));
     }
     out.into_iter()
         .map(|(kind, rows)| col(rows).spacing(style::SPACE_GAP).width(Length::FILL).key(kind))
@@ -1477,81 +1530,6 @@ pub(super) fn button(key: &'static str, label: &'static str, name: &str, role: B
 /// what it removes (panels.md, The inspector).
 fn remove(key: &'static str, what: &'static str) -> Element {
     crate::sidebar::remove_button(key, what.to_owned())
-}
-
-/// A sub-patch tile's inspector (sub-patches.md, Editor model): its name
-/// field, what it is, its ports, Open, its mode rows, each exposed item's
-/// row, and its Authors box, `authors` as typed while it has focus.
-pub(super) fn sub_patch(s: &super::super::SubPatchRows, authors: &str, shown: Shown) -> Element {
-    let looks = shown.looks;
-    let mut parts = vec![
-        Element::field(s.name.clone(), style::HEADING_TEXT, style::CARET_MARGIN)
-            .placeholder("Sub-patch name", looks.quiet)
-            .padding(style::FIELD_PADDING)
-            .sunk_field()
-            .width(Length::FILL)
-            .key("name")
-            .takes_first(ESCAPE)
-            .access(Access::new(Role::TextInput, "Sub-patch name")),
-        body("Sub-patch", looks.quiet)
-            .key("kind")
-            .access(Access::label("Sub-patch")),
-    ];
-    let ports: Vec<Element> = [("Inputs", &s.inputs), ("Outputs", &s.outputs)]
-        .into_iter()
-        .filter(|(_, ports)| !ports.is_empty())
-        .map(|(label, ports)| {
-            let words = format!("{label}: {}", ports.join(", "));
-            body(&words, looks.text).key(label).access(Access::label(words))
-        })
-        .collect();
-    if !ports.is_empty() {
-        parts.push(col(ports).spacing(style::SPACE_GAP).width(Length::FILL).key("ports"));
-    }
-    parts.push(button_named(
-        "open",
-        "Open",
-        format!("Open {}", s.name),
-        ButtonRole::Secondary,
-        true,
-    ));
-    if s.resets_clip {
-        parts.push(button("reset_clip", "Reset clip", "Reset clip", ButtonRole::Secondary));
-    }
-    parts.extend(mode_rows(s, looks));
-    parts.extend(notes::surface_notes(s, looks));
-    if !s.params.is_empty() {
-        let pins = s
-            .params
-            .iter()
-            .map(|exposed| usize::from(!exposed.member) + usize::from(exposed.row.exposure.is_some()));
-        let shown = Shown {
-            pins: pins.max().unwrap_or(0),
-            ..shown
-        };
-        let rows = s.params.iter().map(|exposed| {
-            // The Member control is the select's own: no Unexpose.
-            let own = (!exposed.member).then_some(&exposed.own);
-            param_row(exposed.module, &exposed.label, &exposed.row, own, shown)
-        });
-        parts.push(rows_column(rows, "exposed"));
-        if let Some(add) = &s.add {
-            parts.push(super::chooser::view(add, looks));
-        }
-    }
-    parts.extend(displays(&s.displays, looks));
-    parts.push(Element::text("Authors, one per line", style::BODY_TEXT).colour(looks.quiet));
-    parts.push(
-        Element::text_area(authors, style::CONTROL_TEXT, style::CARET_MARGIN)
-            .placeholder("Author name", looks.quiet)
-            .padding(style::FIELD_PADDING)
-            .sunk_field()
-            .width(Length::FILL)
-            .key("authors")
-            .takes_first(ESCAPE)
-            .access(Access::new(Role::TextInput, "Authors, one per line")),
-    );
-    col(parts).spacing(style::SPACE_GAP).width(Length::FILL)
 }
 
 /// The mode rows (sub-patches.md, The editor for modes): the Mode select;

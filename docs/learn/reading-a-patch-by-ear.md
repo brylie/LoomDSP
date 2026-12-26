@@ -27,7 +27,7 @@ When two modules could come in either order (two envelopes that both take the ga
 
 ### Loops have no order
 
-A feedback loop breaks the rule: in a loop from the filter through a delay and back, each module comes after the others ([Feedback loops](feedback-loops.md)). The compiler finds loops with Tarjan's algorithm and treats each one as a single unit, which it runs one sample at a time. The outline does the same: a loop is one row, "Feedback loop 1: SVF, Delay, Mix", with its modules inside. The structure tells the truth: this part has no first module.
+A feedback loop breaks the rule: in a loop from the filter through a delay and back, each module comes after the others ([Feedback loops](feedback-loops.md)). The compiler finds loops with Tarjan's algorithm and treats each one as a single unit, which it runs one sample at a time. The outline does the same: a loop is one row, "Feedback loop 1: Multimode Filter, Delay, Mix", with its modules inside. The structure tells the truth: this part has no first module.
 
 ### Modulation has no cable
 
@@ -37,7 +37,7 @@ In Kudelma, modulation is an assignment, not a cable ([Modulation without cables
 
 Screen reader users often listen at two or three times normal speech, and they decide in the first few words whether to stay on a line. A line that starts with what matters, and leaves the rest for later, lets them scan fast.
 
-Platforms give every node two texts for this: a **name**, read at once, and a **description** (macOS calls it help), read after a pause or on request. The outline puts the neighbours in the name ("SVF. From Saw and Multiply 6. To Multiply 8 and Scope.") because that is what tracing needs, and the kind of module and its modulation in the description. It names at most three neighbours on each side, then "and 4 more", because a twelve-input mixer read in full is a sentence nobody waits for.
+Platforms give every node two texts for this: a **name**, read at once, and a **description** (macOS calls it help), read after a pause or on request. The outline puts the neighbours in the name ("Multimode Filter. From Saw and Multiply 6. To Multiply 8 and Scope.") because that is what tracing needs, and the kind of module and its modulation in the description. It names at most three neighbours on each side, then "and 4 more", because a twelve-input mixer read in full is a sentence nobody waits for.
 
 ## Why the app handles its own keys
 

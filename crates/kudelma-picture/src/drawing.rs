@@ -3,7 +3,7 @@
 
 use crate::curve::{self, Curve, Field, Tile};
 use crate::layout::{Columns, Edge, Heights, Pair, Room, Spaces};
-use crate::{Level, LevelTile, Link, LinkKind, TileIcon};
+use crate::{Level, LevelTile, Link, LinkKind};
 use kudelma_style::text::{fit_label, text_width};
 use kudelma_style::{Icon, Picture, Style};
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -534,12 +534,6 @@ fn draw_tile(tile: &LevelTile, name: Vec<String>, middle: Point, line_height: f3
         )
     };
     let square = around(picture.square);
-    let icon = match tile.icon {
-        TileIcon::Module(id) => Some(kudelma_style::module_icon(id).unwrap_or(style.icons.unknown)),
-        TileIcon::SubPatch => Some(style.icons.sub_patch),
-        TileIcon::Unknown => Some(style.icons.unknown),
-        TileIcon::Empty => None,
-    };
     let count = name.len();
     let lines = name.into_iter().enumerate().map(|(line, text)| {
         let up = UNDER_NAME + (count - 1 - line) as f32 * line_height;
@@ -549,7 +543,7 @@ fn draw_tile(tile: &LevelTile, name: Vec<String>, middle: Point, line_height: f3
         square,
         title: tile.title(),
         lines: lines.collect(),
-        icon: icon.map(|icon| (around(picture.icon), icon)),
+        icon: tile.icon.drawing(style).map(|icon| (around(picture.icon), icon)),
     }
 }
 

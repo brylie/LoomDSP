@@ -2,12 +2,11 @@
 // the signal path and give the free pitch inputs a shared melody.
 const melodies = new Set([
   "control.button", "control.macro", "control.xy-pad", "display.meter", "display.scope",
-  "display.spectrum", "filter.biquad", "filter.hilbert", "io.audio-out", "level.amplifier",
-  "level.clamp", "level.constant", "level.factor-offset", "level.remap", "math.constant",
-  "math.convert", "math.multiply", "math.subtract", "mix.crossfade", "mix.join",
-  "mix.mid-side-join", "mix.mid-side-split", "mix.mixer", "mix.split", "mix.width",
-  "mod.curve", "mod.lfo", "osc.additive", "osc.pulse", "osc.saw", "osc.sine",
-  "osc.triangle", "osc.wavetable", "phase.generator", "phase.ratio", "phase.reverse",
+  "display.spectrum", "filter.biquad", "filter.quarter-cycle-pair", "io.audio-out", "level.amplifier",
+  "level.clamp", "level.constant", "level.depth-offset", "level.remap", "math.constant",
+  "math.convert", "math.multiply", "math.subtract", "mix.crossfade", "mix.stereo-join",
+  "mix.mid-side-join", "mix.mid-side-split", "mix.mixer", "mix.stereo-split", "mix.width",
+  "mod.curve", "mod.lfo", "osc.additive", "osc.oscillator", "osc.wavetable", "phase.generator", "phase.ratio",
   "phase.shift", "phase.wrap", "route.distributor", "route.mute",
 ]);
 
@@ -16,8 +15,8 @@ const melodies = new Set([
 const contours = new Set([
   "clock.counter", "display.number", "display.xy", "filter.all-pass-stage",
   "filter.crossover", "filter.eq", "filter.formant", "filter.ladder", "filter.multimode",
-  "filter.one-pole", "filter.slope", "level.slew", "math.add", "math.divide",
-  "mod.envelope-follower", "mod.sample-hold", "osc.noise", "phase.trigger",
+  "filter.gentle", "filter.slope", "level.slew", "math.add", "math.divide",
+  "mod.envelope-follower", "mod.sample-hold", "osc.noise",
   "pitch.constant", "route.one-sample-delay", "voice.merge", "voice.split",
 ]);
 
@@ -51,7 +50,7 @@ export function phrase(id, ron) {
     extra.push(`PatchModule(id: ${clock}, kind: "core.gate.euclidean@1", params: {"hits": 3}),`);
   }
   if (melody) {
-    extra.push(`PatchModule(id: ${notes}, kind: "core.seq.markov@1", params: {"source": "Clock", "style": "Song", "lowest": -12, "span": 17, "seed": ${clock}}),`);
+    extra.push(`PatchModule(id: ${notes}, kind: "core.seq.melody-chain@1", params: {"source": "Clock", "style": "Song", "lowest": -12, "span": 17, "seed": ${clock}}),`);
     cables.push(`PatchCable(from: (${clock}, "trigger"), to: (${notes}, "clock")),`);
     for (const [, number] of sources) {
       cables.push(`PatchCable(from: (${notes}, "pitch"), to: (${number}, "pitch")),`);
@@ -60,7 +59,7 @@ export function phrase(id, ron) {
   }
   const gate = midi ?? clock;
   extra.push(
-    `PatchModule(id: ${envelope}, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.012, "decay": 0.48}),`,
+    `PatchModule(id: ${envelope}, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.012, "decay": 0.48, "curve": 0.0}),`,
     `PatchModule(id: ${amp}, kind: "core.level.amplifier@1", params: {"gain": 0.38}),`,
   );
   cables.push(

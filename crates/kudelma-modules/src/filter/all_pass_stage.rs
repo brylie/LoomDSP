@@ -1,7 +1,7 @@
 //! `core.filter.all-pass-stage`: the All-Pass Stage (MT-FILTER-12), one
 //! first- or second-order all-pass tuned by pitch, for phasers and phase
 //! dispersion. Spec: `docs/design/filters.md`, All-Pass Stage, rules 26 to
-//! 28. It is not the All-Pass (`core.filter.all-pass`), a delay with
+//! 28. It is not the Diffuser (`core.fx.diffuser`), a delay with
 //! feedback.
 
 use super::{svf_damping, tuned_hz};

@@ -4,6 +4,7 @@ use super::*;
 
 pub(super) mod marks;
 pub(super) mod playing;
+mod pointed;
 mod position;
 mod selected;
 mod sounding;
@@ -93,12 +94,13 @@ impl CanvasModel<'_> {
                 ));
             }
             (crate::face::FacePicture::PhaseRing(picture), Some(values)) => {
-                if let Some(live) = state
-                    .faces
-                    .ring((module, widget))
-                    .or_else(|| values.ring_live(module, widget))
-                {
+                if let Some(live) = Self::ring_shown(state, values, (module, widget)) {
                     shapes.extend(crate::face::phase_ring::marks(layout, picture, live, full, self.style));
+                }
+                // A handle on the ring stands over the marks; Phase Shift's
+                // is part of its live arc.
+                if full && picture.discs() {
+                    shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
             (crate::face::FacePicture::Body(_), Some(values)) => {
@@ -117,6 +119,9 @@ impl CanvasModel<'_> {
                     .or_else(|| values.bar_live(module, widget))
                 {
                     shapes.extend(crate::face::bar::marks(layout, picture, live, self.style));
+                }
+                if full {
+                    shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
             (crate::face::FacePicture::Lamps(picture), Some(values)) => {
@@ -154,11 +159,22 @@ impl CanvasModel<'_> {
                     .or_else(|| values.transfer_live(module, widget))
                 {
                     shapes.extend(crate::face::transfer::marks(layout, live, self.style));
+                    if let Some(ends) = live.reach {
+                        shapes.extend(crate::face::transfer::reach_marks(
+                            layout,
+                            value,
+                            ends,
+                            full,
+                            self.style,
+                        ));
+                    }
                 }
             }
             (
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::Notes(_)
+                | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Chain(_),
                 _,
             )
@@ -204,10 +220,9 @@ impl CanvasModel<'_> {
                 if !layout.fits {
                     continue;
                 }
-                overlay
-                    .shapes
-                    .extend(self.live_marks(state, (module.id, widget), &layout, value, full));
+                let live = self.live_marks(state, (module.id, widget), &layout, value, full);
                 if !full {
+                    overlay.shapes.extend(live);
                     continue;
                 }
                 let has_focus = focused == Some((module.id, widget));
@@ -232,22 +247,24 @@ impl CanvasModel<'_> {
                         .shapes
                         .extend(crate::face::handle_marks(&layout, value, self.style));
                 }
+                // What happens now goes over the thicker curve too, as it
+                // does over the picture at rest.
+                overlay.shapes.extend(live);
                 // The handle under the pointer, or else the one with the
                 // keys, is drawn again on top of the others (module-faces.md,
                 // Handles that overlap).
-                let hovered = match state.hover {
-                    Some(Hit::Handle {
-                        module: m,
-                        widget: w,
-                        handle,
-                    }) if (m, w) == (module.id, widget) => Some(handle),
-                    _ => None,
-                };
+                let hovered = pointed::handle(state, (module.id, widget));
                 let keyed = state.focus.face_handle().filter(|_| has_focus).map(|face| face.handle);
                 if let Some(handle) = hovered.or(keyed) {
                     overlay
                         .shapes
                         .extend(crate::face::top_handle(&layout, value, handle, self.style));
+                }
+                // The glow: the pointer can take this one, or holds it.
+                if let Some(handle) = hovered {
+                    overlay
+                        .shapes
+                        .extend(self.handle_glow(state, (module.id, widget), &layout, value, handle));
                 }
                 if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
                     continue;
@@ -264,14 +281,13 @@ impl CanvasModel<'_> {
                 match picked {
                     Some((face, place)) => {
                         let reach = (p.chrome.focus.gap + p.chrome.focus.width) * px;
-                        let ring = keep_inside(layout.handle_rect(place).expand(reach), inner);
+                        let round = crate::face::handle::outline(&layout, value, face.handle, place, self.style);
+                        let round = round.ring(reach);
+                        let ring = keep_inside(round.rect, inner);
                         let width = if face.grab { width * 2.0 } else { width };
-                        overlay.shapes.push(marks::ring(
-                            ring,
-                            ring.width.min(ring.height) * 0.5,
-                            width,
-                            p.roles.focus,
-                        ));
+                        overlay
+                            .shapes
+                            .push(marks::ring(ring, round.radius, width, p.roles.focus));
                     }
                     None => overlay
                         .shapes
@@ -708,6 +724,7 @@ impl CanvasModel<'_> {
                 overlay.add(self.cell_focus(module, widget, cell, px).unwrap_or_default());
             }
         }
+        overlay.shapes.extend(self.curve_point_glow(state));
         // The selected part of a curve shows after a click too: it is what
         // Delete and the plus key act on (panel-widgets.md, Curve).
         if let (Some((module, widget)), Some(part)) = (state.focus.control(), state.focus.curve_part())

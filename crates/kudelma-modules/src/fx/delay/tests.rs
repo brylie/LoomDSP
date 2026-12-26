@@ -10,9 +10,12 @@ pub(super) fn note(name: &str) -> f32 {
     NOTE_NAMES.iter().position(|&n| n == name).expect("a note name") as f32
 }
 
-/// Every parameter at its default, then `changes` set.
+/// Every parameter at its default, but Time mode in Seconds and Ping-pong at
+/// 0, the settings these tests were written for, then `changes` set.
 pub(super) fn params(changes: &[(usize, f32)]) -> Vec<f32> {
     let mut values: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
+    values[Delay::TIME_MODE] = 0.0;
+    values[Delay::SPREAD] = 0.0;
     for &(index, value) in changes {
         values[index] = value;
     }
@@ -162,6 +165,21 @@ fn tone_reads_in_words() {
     assert_eq!(tone.value_text(0.4), "Thin 40%");
 }
 
+/// Ping-pong, saved as `spread`, reads "Off" at 0, its percent between,
+/// and "Full" at 1, and takes the words typed (delay-effect.md,
+/// Parameters).
+#[test]
+fn ping_pong_reads_off_and_full_at_its_ends() {
+    let spread = &DELAY.params[Delay::SPREAD];
+    assert_eq!((spread.name, spread.label), ("spread", "Ping-pong"));
+    assert_eq!(spread.value_text(0.0), "Off");
+    assert_eq!(spread.value_text(0.5), "50%");
+    assert_eq!(spread.value_text(1.0), "Full");
+    assert_eq!(spread.parse_value_text("full"), Ok(1.0));
+    assert_eq!(spread.parse_value_text("Off"), Ok(0.0));
+    assert!(spread.check_choices().is_ok());
+}
+
 /// In Notes at 20 BPM, "1 bar" is 12 s, so it is held at 8 s with `held` 1;
 /// at 120 BPM a dotted eighth is 0.375 s and not held.
 #[test]
@@ -298,20 +316,22 @@ fn change_does_not_reach_reverse() {
     assert_eq!(delay.sides[0].heads.delay(), 0.2 * f64::from(RATE));
 }
 
-/// The Delay's help page, whose hand-written notes these tests pin.
-const HELP_PAGE: &str = include_str!("../../../../../docs/modules/core.fx.delay.md");
+/// The Delay's specification, which holds what a player hears in each mode.
+/// The help page is short, and sends the reader there (help pages, The shape
+/// of a page), so these tests keep the words from being lost.
+const SPEC: &str = include_str!("../../../../../docs/design/delay-effect.md");
 
-/// The help page says, word for word, what a player meets in Reverse: what
+/// The specification says, word for word, what a player meets in Reverse: what
 /// it hides, its swell and buzz, its tail at 100%, and a way to try it.
 #[test]
-fn the_help_page_says_what_reverse_does() {
+fn the_spec_says_what_a_player_hears_in_reverse() {
     for words in [
         "Reverse plays one echo and has no wobble. Taps, Change and Wobble come back when you leave Reverse, with the values you set.",
         "Reverse swells at each splice. At very short times it turns into a buzz.",
         "At 100% feedback Reverse fades very slowly and settles into a buzz.",
         "Play short notes. Set Time to 1 s and Mix to 50%. Each note's echo swells into the note.",
     ] {
-        assert!(HELP_PAGE.contains(words), "the help page lacks: {words}");
+        assert!(SPEC.contains(words), "the specification lacks: {words}");
     }
 }
 
@@ -365,15 +385,15 @@ fn the_interval_rounds_and_resets_without_a_blend() {
     assert_eq!(delay.intervals, crate::fx::blend::Blend::new(0));
 }
 
-/// The help page says, word for word, what a player meets in Shimmer.
+/// The specification says, word for word, what a player meets in Shimmer.
 #[test]
-fn the_help_page_says_what_shimmer_does() {
+fn the_spec_says_what_a_player_hears_in_shimmer() {
     for words in [
         "The repeats climb once per pass and get darker as the low-pass cuts them. Octave up is darker than Fifth up, by design. The echo is a little soft.",
         "A new Interval shifts the next repeat. Repeats already in the loop keep their pitch and fade away.",
         "At 100% feedback the repeats fade slowly, as the low-pass and the shifter keep a little loss on each pass.",
     ] {
-        assert!(HELP_PAGE.contains(words), "the help page lacks: {words}");
+        assert!(SPEC.contains(words), "the specification lacks: {words}");
     }
 }
 

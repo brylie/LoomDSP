@@ -1,7 +1,9 @@
 //! The filter set's entries in the lists of `tests.rs`.
 
+use super::AnyKey;
 use crate::filter;
-use kudelma_core::{ParamKey, param};
+use kudelma_core::{ParamKey, output, param};
+
 /// The filter set's part of [`super::INSPECTOR_ONLY`]: how far Key track
 /// follows, which few players change (filters.md, Key track).
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
@@ -33,4 +35,11 @@ pub(super) const SWITCHES: &[ParamKey] = &[
     param!(filter::ONEPOLE, "key_track"),
     param!(filter::LADDER, "key_track"),
     param!(filter::slope::SLOPE, "key_track"),
+];
+
+/// The filter set's part of [`super::KEYS_NOT_FROM_LABELS`].
+pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
+    // The labels are "0°" and "90°", and a key cannot start with a digit.
+    AnyKey::Output(output!(filter::hilbert::HILBERT, "out0")),
+    AnyKey::Output(output!(filter::hilbert::HILBERT, "out90")),
 ];

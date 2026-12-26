@@ -21,6 +21,8 @@
 //!    by whole periods, computed with no loop.
 //! 7. **Merge** equal pitches, then order them from the highest.
 //!
+//! [`lead`] chooses steps 3 and 4 from the chord before, for a row of chords.
+//!
 //! Chord qualities and inversion follow the common practice of tonal harmony:
 //! S. Kostka, D. Payne, B. Almén, *Tonal Harmony*, 8th edition (McGraw-Hill,
 //! 2018), chapter 3, "Introduction to Triads and Seventh Chords"; and E.
@@ -156,47 +158,98 @@ impl Pitches {
 #[must_use]
 #[inline]
 pub fn resolve(root: Root, shape: Shape, voicing: Voicing, tuning: &Tuning, scale: Scale) -> Pitches {
-    let count = tuning.count();
-    let scale = if scale.fit(count).bits() == 0 {
-        Scale::new(scale.root() as u8, u64::MAX)
-    } else {
-        scale
-    };
-    let mut notes = [Note { class: 0, octave: 0 }; MAX_NOTES];
-    let Some(len) = notes_of(root, shape, tuning, scale, &mut notes) else {
+    let Some(mut close) = Close::of(root, shape, voicing.octave, tuning, scale) else {
         return Pitches::default();
     };
-    let notes = &mut notes[..len];
-    let period = |note: &mut Note, periods: i32| note.octave = note.octave.saturating_add(periods);
-    for note in notes.iter_mut() {
-        period(note, voicing.octave.into());
+    close.invert(voicing.inversion, tuning);
+    close.finish(voicing.spread, tuning)
+}
+
+/// A chord's notes in close position, from the lowest: the steps of
+/// [`resolve`] before spread, which voice leading chooses among
+/// ([`lead`]).
+#[derive(Clone, Copy, Debug)]
+struct Close {
+    /// The notes; only the first `len` are used.
+    notes: [Note; MAX_NOTES],
+    /// How many notes.
+    len: usize,
+}
+
+impl Close {
+    /// The notes of `root` and `shape`, moved `octave` periods, in root
+    /// position. `None` when the tuning has no class to snap to.
+    fn of(root: Root, shape: Shape, octave: i8, tuning: &Tuning, scale: Scale) -> Option<Self> {
+        let count = tuning.count();
+        let scale = if scale.fit(count).bits() == 0 {
+            Scale::new(scale.root() as u8, u64::MAX)
+        } else {
+            scale
+        };
+        let mut notes = [Note { class: 0, octave: 0 }; MAX_NOTES];
+        let len = notes_of(root, shape, tuning, scale, &mut notes)?;
+        let mut close = Self { notes, len };
+        close.shift(octave.into());
+        sort_up(close.used(), tuning);
+        Some(close)
     }
-    sort_up(notes, tuning);
-    let inversion = usize::from(voicing.inversion).min(len.saturating_sub(1));
-    for note in &mut notes[..inversion] {
-        period(note, 1);
+
+    /// The notes in use.
+    fn used(&mut self) -> &mut [Note] {
+        &mut self.notes[..self.len]
     }
-    sort_up(notes, tuning);
-    if voicing.spread > 0 && len > 1 {
-        let s = usize::from(voicing.spread) - 1;
-        for (i, note) in notes.iter_mut().enumerate() {
-            let periods = i % 2 + i * s / (len - 1);
-            period(note, periods as i32);
+
+    /// Moves every note by `periods` whole periods.
+    fn shift(&mut self, periods: i32) {
+        for note in self.used() {
+            note.octave = note.octave.saturating_add(periods);
         }
     }
-    for note in notes.iter_mut() {
-        fold(note, tuning);
-    }
-    let mut pitches = Pitches::default();
-    for note in notes.iter() {
-        let pitch = note.pitch(tuning);
-        if !pitches.contains(pitch) {
-            pitches.pitches[pitches.len] = pitch;
-            pitches.len += 1;
+
+    /// Moves the lowest `inversion` notes up one period, at most one less
+    /// than the notes, and sorts them again.
+    fn invert(&mut self, inversion: u8, tuning: &Tuning) {
+        let inversion = usize::from(inversion).min(self.len.saturating_sub(1));
+        for note in &mut self.notes[..inversion] {
+            note.octave = note.octave.saturating_add(1);
         }
+        sort_up(self.used(), tuning);
     }
-    pitches.pitches[..pitches.len].sort_unstable_by(|a, b| b.total_cmp(a));
-    pitches
+
+    /// The notes' cents, from the lowest.
+    fn cents(&self, tuning: &Tuning) -> [f64; MAX_NOTES] {
+        let mut cents = [0.0; MAX_NOTES];
+        for (cent, note) in cents.iter_mut().zip(&self.notes[..self.len]) {
+            *cent = note.cents(tuning);
+        }
+        cents
+    }
+
+    /// Spread, the fold and the merge: the last steps of [`resolve`].
+    fn finish(mut self, spread: u8, tuning: &Tuning) -> Pitches {
+        let len = self.len;
+        let notes = self.used();
+        if spread > 0 && len > 1 {
+            let s = usize::from(spread) - 1;
+            for (i, note) in notes.iter_mut().enumerate() {
+                let periods = i % 2 + i * s / (len - 1);
+                note.octave = note.octave.saturating_add(periods as i32);
+            }
+        }
+        for note in notes.iter_mut() {
+            fold(note, tuning);
+        }
+        let mut pitches = Pitches::default();
+        for note in notes.iter() {
+            let pitch = note.pitch(tuning);
+            if !pitches.contains(pitch) {
+                pitches.pitches[pitches.len] = pitch;
+                pitches.len += 1;
+            }
+        }
+        pitches.pitches[..pitches.len].sort_unstable_by(|a, b| b.total_cmp(a));
+        pitches
+    }
 }
 
 /// The notes of the shape on the root, before the voicing, into `notes`.
@@ -284,6 +337,8 @@ fn fold(note: &mut Note, tuning: &Tuning) {
     // `as` saturates, so no period count can panic.
     note.octave = note.octave.saturating_add(periods as i32);
 }
+
+pub mod lead;
 
 #[cfg(test)]
 mod tests;

@@ -53,7 +53,7 @@ const VOICE: &str = r#"Patch(
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch")),
                 PatchModule(id: 2, kind: "core.phase.generator@1"),
-                PatchModule(id: 3, kind: "core.osc.sine@1"),
+                PatchModule(id: 3, kind: "core.osc.oscillator@1"),
                 PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out")),
                 PatchModule(id: 5, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 1000.0}),
                 PatchModule(id: 6, kind: "core.level.amplifier@1"),
@@ -136,7 +136,7 @@ fn exposed_values_assignments_and_mappings_reach_inside() {
 }
 
 /// An exposed value outside the inner module's saved range drops that
-/// range rather than reporting it: [`VOICE`] with a Scale whose factor
+/// range rather than reporting it: [`VOICE`] with a Depth and Offset whose depth
 /// saves 0 to 1, exposed and given 4 by the instance, loads on the first
 /// listed range that holds 4, with no note (control-ranges.md, rule 7).
 #[test]
@@ -144,18 +144,18 @@ fn an_exposed_value_outside_the_saved_range_loads_on_a_range_that_holds_it() {
     let patch = VOICE
         .replace(
             r#"PatchModule(id: 6, kind: "core.level.amplifier@1"),"#,
-            r#"PatchModule(id: 6, kind: "core.level.amplifier@1"), PatchModule(id: 8, kind: "core.level.factor-offset@1", ranges: {"factor": (0.0, 1.0)}),"#,
+            r#"PatchModule(id: 6, kind: "core.level.amplifier@1"), PatchModule(id: 8, kind: "core.level.depth-offset@1", ranges: {"depth": (0.0, 1.0)}),"#,
         )
         .replace(
             r#"Exposed(name: "gain", module: 6, param: "gain"),"#,
-            r#"Exposed(name: "gain", module: 6, param: "gain"), Exposed(name: "boost", module: 8, param: "factor"),"#,
+            r#"Exposed(name: "gain", module: 6, param: "gain"), Exposed(name: "boost", module: 8, param: "depth"),"#,
         )
         .replace(r#""gain": 1.5}"#, r#""gain": 1.5, "boost": 4.0}"#);
     let (flat, _) = flatten(&patch);
     let scale = module(&flat, &[7, 8]);
-    let factor = param!(level::SCALE, "factor").index();
-    assert_eq!(scale.module.params[factor], 4.0);
-    let range = scale.module.ranges[factor].expect("factor offers ranges");
+    let depth = param!(level::SCALE, "depth").index();
+    assert_eq!(scale.module.params[depth], 4.0);
+    let range = scale.module.ranges[depth].expect("depth offers ranges");
     assert!(range.min <= 4.0 && 4.0 <= range.max, "{range:?}");
     assert!(flat.warnings.is_empty(), "{:?}", flat.warnings);
 }
@@ -265,7 +265,7 @@ fn a_pass_through_port_continues_from_outside() {
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "core.osc.sine@1"),
+            PatchModule(id: 1, kind: "core.osc.oscillator@1"),
             PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("thru")),
             PatchModule(id: 3, kind: "core.struct.subpatch@1", subpatch: Some("outer")),
             PatchModule(id: 4, kind: "core.math.multiply@1"),
@@ -359,7 +359,7 @@ fn paths_keep_their_ids_across_flattens() {
     // Add a module inside: everything else keeps its id.
     patch.subpatches.get_mut("voice").unwrap().modules.push(PatchModule {
         id: 12,
-        kind: osc::SAW.kind(),
+        kind: osc::OSCILLATOR.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -386,7 +386,7 @@ fn paths_keep_their_ids_across_flattens() {
     patch.flatten(&registry, &mut ids).unwrap();
     patch.subpatches.get_mut("voice").unwrap().modules.push(PatchModule {
         id: 13,
-        kind: osc::SAW.kind(),
+        kind: osc::OSCILLATOR.kind(),
         subpatch: None,
         slot: None,
         label: None,
@@ -428,13 +428,13 @@ fn top_level_ids_are_reserved_before_inner_ones() {
             "two": SubPatch(
                 metadata: Metadata(name: "Two"),
                 modules: [
-                    PatchModule(id: 1, kind: "core.osc.sine@1"),
-                    PatchModule(id: 2, kind: "core.osc.sine@1"),
+                    PatchModule(id: 1, kind: "core.osc.oscillator@1"),
+                    PatchModule(id: 2, kind: "core.osc.oscillator@1"),
                 ],
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "core.osc.sine@1"),
+            PatchModule(id: 1, kind: "core.osc.oscillator@1"),
             PatchModule(id: 7, kind: "core.struct.subpatch@1", subpatch: Some("two")),
             PatchModule(id: 9, kind: "core.io.audio-out@1"),
         ],
@@ -480,7 +480,7 @@ fn a_definition_with_no_ports() {
         subpatches: {
             "island": SubPatch(
                 metadata: Metadata(name: "Island"),
-                modules: [PatchModule(id: 1, kind: "core.osc.sine@1")],
+                modules: [PatchModule(id: 1, kind: "core.osc.oscillator@1")],
             ),
         },
         modules: [PatchModule(id: 1, kind: "core.struct.subpatch@1", subpatch: Some("island"))],
@@ -532,7 +532,7 @@ fn a_placeholder_inside_a_definition_keeps_its_links() {
             ),
         },
         modules: [
-            PatchModule(id: 1, kind: "core.osc.sine@1"),
+            PatchModule(id: 1, kind: "core.osc.oscillator@1"),
             PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("fx"), params: {"size": 0.9}),
             PatchModule(id: 3, kind: "core.io.audio-out@1"),
             PatchModule(id: 4, kind: "core.mod.lfo@1"),
@@ -615,11 +615,11 @@ fn every_mistake_is_refused_by_name() {
             "module 1: `core.struct.subpatch@1` and its `subpatch` field disagree",
         ),
         (
-            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.osc.sine@1", subpatch: Some("d"))])"#.into(),
-            "module 1: `core.osc.sine@1` and its `subpatch` field disagree",
+            r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.osc.oscillator@1", subpatch: Some("d"))])"#.into(),
+            "module 1: `core.osc.oscillator@1` and its `subpatch` field disagree",
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.osc.sine@1")]"#, r#", PatchModule(id: 2, kind: "core.io.audio-out@1")], cables: [PatchCable(from: (1, "out"), to: (2, "in"))"#),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.osc.oscillator@1")]"#, r#", PatchModule(id: 2, kind: "core.io.audio-out@1")], cables: [PatchCable(from: (1, "out"), to: (2, "in"))"#),
             "module #1 has no output port `out`",
         ),
         (
@@ -631,15 +631,15 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": exposed item `x`: there is no module 9"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.osc.sine@1")], exposed: [Exposed(name: "x", module: 2, param: "cutoff")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.osc.oscillator@1")], exposed: [Exposed(name: "x", module: 2, param: "cutoff")]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: module 2 has no parameter `cutoff`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor"), Exposed(name: "x", module: 2, param: "factor")]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.depth-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "depth"), Exposed(name: "x", module: 2, param: "depth")]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: it is exposed twice"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.factor-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "factor", range: Some((1.0, 0.0)))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.depth-offset@1")], exposed: [Exposed(name: "x", module: 2, param: "depth", range: Some((1.0, 0.0)))]"#, ""),
             r#"in sub-patch "Def": exposed item `x`: its range (1, 0) is not a finite span"#,
         ),
         (
@@ -661,7 +661,7 @@ fn every_mistake_is_refused_by_name() {
             r#"in sub-patch "Def": module 2 is the Scale and Tuning module, and a sub-patch cannot hold one"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.level.factor-offset@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "factor"), depth: 0.5)]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.level.depth-offset@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "depth"), depth: 0.5)]"#, ""),
             r#"in sub-patch "Def": module 2 is a Patch input, and an assignment cannot start at a port"#,
         ),
         (
@@ -687,15 +687,15 @@ fn every_mistake_is_refused_by_name() {
             "sub-patch `d` is used by modules 1 and 2 › 5",
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.osc.sine@1"), PatchModule(id: 4, kind: "core.math.multiply@1")], cables: [PatchCable(from: (3, "out"), to: (4, "a")), PatchCable(from: (2, "out"), to: (4, "a"))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.osc.oscillator@1"), PatchModule(id: 4, kind: "core.math.multiply@1")], cables: [PatchCable(from: (3, "out"), to: (4, "a")), PatchCable(from: (2, "out"), to: (4, "a"))]"#, ""),
             r#"in sub-patch "Def": two cables go into input `a` of module 4"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.osc.sine@1"), PatchModule(id: 3, kind: "core.osc.sine@1")], cables: [PatchCable(from: (2, "out"), to: (3, "inn"))]"#, ""),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.osc.oscillator@1"), PatchModule(id: 3, kind: "core.osc.oscillator@1")], cables: [PatchCable(from: (2, "out"), to: (3, "inn"))]"#, ""),
             r#"in sub-patch "Def": module #3 has no input port `inn`"#,
         ),
         (
-            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "core.level.factor-offset@1")], midi: [PatchMidiMapping(target: (2, "factor"), channel: 0, controller: 1)"#),
+            wrap(r#"modules: [PatchModule(id: 2, kind: "core.level.depth-offset@1")], midi: [PatchMidiMapping(target: (2, "depth"), channel: 0, controller: 1)]"#, r#", PatchModule(id: 2, kind: "core.level.depth-offset@1")], midi: [PatchMidiMapping(target: (2, "depth"), channel: 0, controller: 1)"#),
             "two MIDI mappings use controller 1 on channel 0",
         ),
     ];
@@ -812,7 +812,7 @@ fn nesting_deeper_than_the_bound_is_refused() {
                     i + 1
                 )
             } else {
-                r#"PatchModule(id: 1, kind: "core.osc.sine@1")"#.to_string()
+                r#"PatchModule(id: 1, kind: "core.osc.oscillator@1")"#.to_string()
             };
             definitions.push(format!(
                 r#""d{i}": SubPatch(metadata: Metadata(name: "D{i}"), modules: [{inner}])"#
@@ -840,7 +840,7 @@ fn an_added_transport_never_takes_an_instances_id() {
         subpatches: {
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
-                modules: [PatchModule(id: 1, kind: "core.osc.sine@1")],
+                modules: [PatchModule(id: 1, kind: "core.osc.oscillator@1")],
             ),
         },
         modules: [

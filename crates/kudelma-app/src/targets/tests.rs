@@ -75,7 +75,7 @@ fn names_find_parameters_ports_then_lights_and_meters() {
 
 /// Every port, control, light, meter, and badge of every module has a
 /// name that finds it again, with a prefix only where the plain name
-/// finds something else: the SVF's `cutoff` input shares its name with
+/// finds something else: the Multimode Filter's `cutoff` input shares its name with
 /// the `cutoff` parameter, so it is `input:cutoff`.
 #[test]
 fn every_part_of_every_module_round_trips_through_its_name() {
@@ -334,10 +334,10 @@ fn every_display_kind_has_its_word() {
 #[test]
 fn a_chord_list_is_named_by_its_field_and_slot() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let chord = app.session.controller.add_module(&note::CHORD).unwrap().0;
+    let chord = app.session.controller.add_module(&note::CHORD_SEQUENCER).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
-    let widgets = note::CHORD.panel.widgets;
+    let widgets = note::CHORD_SEQUENCER.panel.widgets;
     for field in kudelma_core::ChordField::ALL {
         let index = widgets
             .iter()

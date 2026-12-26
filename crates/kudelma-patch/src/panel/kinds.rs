@@ -64,6 +64,9 @@ pub struct ItemFacts {
     pub values: usize,
     /// True for a whole number from 0 to 1.
     pub switch: bool,
+    /// True for a whole number with exactly two names, neither held back,
+    /// which a two-way box can show (panel-widgets.md, Two-way box).
+    pub two_way: bool,
     /// True for a display value that holds one-sample triggers.
     pub trigger: bool,
 }
@@ -77,14 +80,15 @@ impl ItemFacts {
                 ItemKind::Param => WidgetKind::Knob,
                 ItemKind::Display => WidgetKind::Light,
                 ItemKind::Output => WidgetKind::Meter,
-                // Never drawn: a grid's entry and its members are left out
-                // of a surface's widgets.
-                ItemKind::Grid => WidgetKind::Knob,
+                // Never drawn: a grid with nothing readable behind it is
+                // held (`ItemFacts::is_held`).
+                ItemKind::Control => WidgetKind::Knob,
             },
             item,
             choices: 0,
             values: 0,
             switch: false,
+            two_way: false,
             trigger: false,
         }
     }
@@ -107,6 +111,7 @@ impl ItemFacts {
                 if spec.options.integer {
                     facts.values = spec.value_count();
                     facts.switch = spec.min == 0.0 && spec.max == 1.0;
+                    facts.two_way = facts.values == 2 && facts.choices > 0 && spec.left_out_choices().is_empty();
                 }
             }
             ItemKind::Display | ItemKind::Output => {
@@ -150,10 +155,21 @@ impl ItemFacts {
                         .iter()
                         .any(|d| d.name == item.name && d.kind.latches());
             }
-            // A grid's entry is never one widget.
-            ItemKind::Grid => {}
+            // A whole grid is one widget, the module's own crossing grid.
+            ItemKind::Control => {
+                if let Some(spec) = descriptor.crossing_grid(&item.name) {
+                    facts.own = WidgetKind::Crossings { spec };
+                }
+            }
         }
         facts
+    }
+
+    /// True for a whole crossing grid that cannot be drawn, because nothing
+    /// readable is behind it, as on a module this build does not have. Its
+    /// widget on a designed panel is kept as it is, and none is added.
+    pub fn is_held(&self) -> bool {
+        self.item == ItemKind::Control && !matches!(self.own, WidgetKind::Crossings { .. })
     }
 
     /// The widget a saved `kind` stands for on this item, or `None` when it
@@ -185,6 +201,7 @@ impl ItemFacts {
             },
             PanelKind::Toggle => WidgetKind::Toggle,
             PanelKind::Select => WidgetKind::Select,
+            PanelKind::TwoWay => WidgetKind::TwoWay,
             PanelKind::Button => match self.own {
                 WidgetKind::Button { .. } => self.own,
                 _ => return None,
@@ -203,6 +220,11 @@ impl ItemFacts {
             },
             PanelKind::Meter => WidgetKind::Meter,
             PanelKind::Scope => WidgetKind::Scope,
+            // Only a grid is shown as a grid, and nothing else as one.
+            PanelKind::Crossings => match self.own {
+                WidgetKind::Crossings { .. } => self.own,
+                _ => return None,
+            },
             PanelKind::Unknown => return None,
         };
         let own = kind_of(&self.own) == kind;
@@ -216,9 +238,10 @@ impl ItemFacts {
                 kind,
                 PanelKind::Knob | PanelKind::Fader | PanelKind::HorizontalFader | PanelKind::Number
             ),
-            (ItemKind::Param, WidgetKind::Toggle | WidgetKind::Select) => match kind {
+            (ItemKind::Param, WidgetKind::Toggle | WidgetKind::Select | WidgetKind::TwoWay) => match kind {
                 PanelKind::Toggle => self.switch,
                 PanelKind::Select => (1..=MAX_SELECT_VALUES).contains(&self.values),
+                PanelKind::TwoWay => self.two_way,
                 _ => false,
             },
             (ItemKind::Display, _) if self.trigger => kind == PanelKind::Light,
@@ -243,11 +266,13 @@ pub fn kind_of(kind: &WidgetKind) -> PanelKind {
         WidgetKind::Number { .. } => PanelKind::Number,
         WidgetKind::Toggle => PanelKind::Toggle,
         WidgetKind::Select => PanelKind::Select,
+        WidgetKind::TwoWay => PanelKind::TwoWay,
         WidgetKind::Button { .. } => PanelKind::Button,
         WidgetKind::Light => PanelKind::Light,
         WidgetKind::Readout { .. } => PanelKind::Readout,
         WidgetKind::Meter => PanelKind::Meter,
         WidgetKind::Scope => PanelKind::Scope,
+        WidgetKind::Crossings { .. } => PanelKind::Crossings,
         _ => PanelKind::Unknown,
     }
 }
@@ -473,6 +498,18 @@ impl Patch {
         let kinds = FileKinds::new(registry, &self.subpatches);
         named_facts(&kinds, &&definition.modules[..], &surface_items(definition))
     }
+}
+
+/// The items a designed panel holds a widget for, by name and in order: a
+/// crossing grid is one item under its own name, where its first part is,
+/// whether `items` is a file's list or a level's opened one. So a panel
+/// settles the same when it is loaded and after every edit (panels.md,
+/// A crossing grid on a designed panel).
+///
+/// The list goes by name, never by position in `items`: a grid's parts
+/// are one item here. [`named_facts`] is the list by position.
+pub(crate) fn panel_facts<K: ItemKinds>(kinds: &K, level: &K::Level, items: &[Exposed]) -> Vec<(String, ItemFacts)> {
+    named_facts(kinds, level, &crate::hierarchy::grids::close(items))
 }
 
 /// The facts of `items`, the surface of `level`, with their names.

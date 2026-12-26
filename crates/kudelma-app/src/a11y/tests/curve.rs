@@ -242,7 +242,7 @@ fn a_point_s_menu_moves_a_marker_to_it() {
 /// new height (modulation-sources.md, Segment envelope, Panel).
 #[test]
 fn the_segment_envelope_s_panel_curve_is_editable() {
-    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.mod.segment-envelope@1")])"#;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.mod.drawn-envelope@1")])"#;
     let mut ui = Ui::with_app(crate::tests::app_with_text(text));
     ui.centre_on(1);
     ui.zoom_canvas(1.0);

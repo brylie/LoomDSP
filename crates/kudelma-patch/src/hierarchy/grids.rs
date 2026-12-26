@@ -10,6 +10,9 @@ use crate::{Exposed, GridOf, ItemRef, PatchModule, SubPatch};
 use kudelma_core::{Graph, Registry};
 use std::collections::{BTreeMap, BTreeSet};
 
+mod drawn;
+pub(crate) use drawn::{first_of, first_part};
+
 /// `exposed`, a level's list as the file has it, with each grid entry
 /// opened into its members, in its place. `modules` are that level's, and
 /// `table` the patch's definitions. `values` are the names of the
@@ -26,7 +29,7 @@ pub(crate) fn open<'a>(
 ) -> Vec<Exposed> {
     let mut opened = Vec::with_capacity(exposed.len());
     for entry in exposed {
-        let found = entry.is_grid().then(|| {
+        let found = entry.is_control().then(|| {
             params(registry, modules, table, entry, 0).or_else(|| {
                 let has = |grid: &Exposed, param: &str| {
                     params(registry, modules, table, grid, 0).map(|(params, _)| params.iter().any(|p| p == param))
@@ -79,12 +82,12 @@ pub(crate) fn close(exposed: &[Exposed]) -> Vec<Exposed> {
         };
         let written = closed
             .iter()
-            .any(|e| e.is_grid() && e.name == grid.name && e.module == entry.module);
+            .any(|e| e.is_control() && e.name == grid.name && e.module == entry.module);
         if !written {
             closed.push(Exposed {
                 name: grid.name.clone(),
                 module: entry.module,
-                item: ItemRef::grid(&grid.key),
+                item: ItemRef::control(&grid.key),
                 range: None,
                 hover: entry.hover.clone(),
                 grid: None,
@@ -185,7 +188,7 @@ fn params(
     let inner = definition
         .exposed
         .iter()
-        .find(|e| e.is_grid() && e.name == entry.item.name)?;
+        .find(|e| e.is_control() && e.name == entry.item.name)?;
     let (params, _) = params(registry, &definition.modules, table, inner, depth + 1)?;
     Some((params, true))
 }
@@ -231,12 +234,15 @@ impl super::Hierarchy {
             let nested = self.instances.contains_key(&member);
             let node = self.ids.get(&member).and_then(|id| graph.node(id));
             let held = nested || node.is_some_and(|n| n.unknown.is_some());
+            // A name the surface has already is a part of a grid opened
+            // before, such as "Mix A" beside a held "Mix".
             let params: Vec<String> = names
                 .iter()
+                .filter(|name| !exposed.iter().any(|e| e.name == **name))
                 .filter_map(|name| Exposed::part_of(&exposed, name, |_, _| None).filter(|(grid, _)| *grid == entry))
                 .map(|(_, param)| param.to_string())
                 .collect();
-            if !entry.is_grid() || !held || params.is_empty() {
+            if !entry.is_control() || !held || params.is_empty() {
                 opened.push(entry.clone());
                 continue;
             }

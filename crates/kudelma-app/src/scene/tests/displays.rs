@@ -43,7 +43,7 @@ fn meters_and_lights_show_labels_and_descriptions() {
     let out = &logic::MEMORY.outputs[0];
     assert_eq!(lamp.hover, HoverText::new("Out", out.description, "out").titled("Out"));
     // A light on the panel keeps its caption and its display's words.
-    let gate = &panel_view(&note::CHORD)
+    let gate = &panel_view(&note::CHORD_SEQUENCER)
         .widgets
         .into_iter()
         .find(|widget| matches!(widget.kind, WidgetViewKind::Light { beside: None, .. }))
@@ -92,11 +92,11 @@ fn lights_and_meters_say_their_value() {
     assert_eq!(display_text(shaper, gate, 0.0, None), "Gate: off");
     let divide = &logic::DIVIDE;
     assert_eq!(
-        display_text(divide, &divide.panel.widgets[2], 0.4, None),
+        display_text(divide, &divide.panel.widgets[3], 0.4, None),
         "Trigger: fired"
     );
     assert_eq!(
-        display_text(divide, &divide.panel.widgets[2], 0.0, None),
+        display_text(divide, &divide.panel.widgets[3], 0.0, None),
         "Trigger: off"
     );
     let meter = &display::METER;
@@ -119,7 +119,7 @@ fn lights_and_meters_say_their_value() {
     // A control has no value line here: its text is the parameter value.
     assert_eq!(display_text(divide, &divide.panel.widgets[0], 0.5, None), "");
     // A light whose value has names says the name (panels.md, Lights).
-    let chord = &note::CHORD;
+    let chord = &note::CHORD_SEQUENCER;
     let gate = chord.panel.widgets.iter().find(|widget| widget.binds("gate")).unwrap();
     let words: Vec<String> = [-2.0, -1.0, 0.0, 1.0]
         .into_iter()
@@ -324,7 +324,7 @@ fn an_xy_scope_takes_its_outputs_role() {
         assert_eq!(drawn, declared, "{}", d.id);
         scopes += drawn.len();
     }
-    assert!(scopes >= 7, "the built-in scopes are covered: {scopes}");
+    assert!(scopes >= 6, "the built-in scopes are covered: {scopes}");
 }
 
 /// A meter's number is the one its text says, with the range the meter
@@ -377,7 +377,7 @@ fn a_meters_number_is_the_one_its_text_says() {
 
     // Nothing else has one.
     let divide = &logic::DIVIDE;
-    assert_eq!(meter_reading(divide, &divide.panel.widgets[2], 0.4, None), None);
+    assert_eq!(meter_reading(divide, &divide.panel.widgets[3], 0.4, None), None);
 }
 
 /// No meter, scope, or face of a built-in module has hover text with an empty
@@ -628,4 +628,31 @@ fn state_machines_lamps_say_their_states() {
     });
     let want: Vec<String> = (1..=8).map(|state| format!("State {state}")).collect();
     assert_eq!(said, want);
+}
+
+/// Every face handle in the registry has a title for its hover text, an
+/// envelope's too, whose boxes draw no label, and no two handles of a face
+/// share one (module-faces.md, Handles that overlap).
+#[test]
+fn every_face_handle_has_a_title_of_its_own() {
+    let mut envelope = Vec::new();
+    for d in kudelma_modules::registry().iter() {
+        let panel = panel_view(d);
+        for (index, widget) in panel.widgets.iter().enumerate() {
+            let WidgetViewKind::Face(face) = &widget.kind else {
+                continue;
+            };
+            let mut titles = Vec::new();
+            for handle in 0..face.handles.len() {
+                let title = panel.handle_title(index, handle).expect("a handle's title");
+                assert!(!title.trim().is_empty(), "{}: handle {handle}", d.id);
+                assert!(!titles.contains(&title), "{}: two called {title}", d.id);
+                titles.push(title);
+            }
+            if d.id == kudelma_modules::env::ENVELOPE.id {
+                envelope = titles.iter().map(ToString::to_string).collect();
+            }
+        }
+    }
+    assert_eq!(envelope, ["Delay", "Attack", "Hold", "Decay", "Sustain", "Release"]);
 }

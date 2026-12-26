@@ -8,7 +8,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Simple sine"),
     modules: [
-        (id: 3, kind: "core.osc.sine@1"),
+        (id: 3, kind: "core.osc.oscillator@1"),
         (id: 1, kind: "core.io.midi-note@1"),
         (id: 2, kind: "core.phase.generator@1", params: {"tune": 12.0}),
         (id: 4, kind: "core.io.audio-out@1"),
@@ -109,8 +109,8 @@ fn every_patch_loads_with_exactly_one_transport() {
     );
 }
 
-/// Value and selected range of Scale #1's factor.
-fn factor(controller: &Controller) -> (f32, Option<ParamRange>) {
+/// Value and selected range of Scale #1's depth.
+fn depth(controller: &Controller) -> (f32, Option<ParamRange>) {
     let node = controller.graph().node(ModuleId(1)).unwrap();
     (node.params[0], node.range(0))
 }
@@ -120,14 +120,14 @@ fn factor(controller: &Controller) -> (f32, Option<ParamRange>) {
 #[test]
 fn ranges_save_and_reload() {
     let (mut c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1"), (id: 2, kind: "core.level.factor-offset@1")])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1"), (id: 2, kind: "core.level.depth-offset@1")])"#,
     );
     assert!(notes.is_empty());
-    assert_eq!(factor(&c), (1.0, Some(ParamRange::new(-1.0, 1.0))), "the default range");
+    assert_eq!(depth(&c), (1.0, Some(ParamRange::new(-1.0, 1.0))), "the default range");
     c.set_range(ModuleId(1), 0, ParamRange::new(-0.1, 0.1)).unwrap();
     c.set_param(ModuleId(1), 0, 0.08).unwrap();
     let text = Patch::from_graph("ranges", c.graph()).to_ron().unwrap();
-    assert!(text.contains(r#"ranges: {"factor": (-0.1, 0.1)}"#), "{text}");
+    assert!(text.contains(r#"ranges: {"depth": (-0.1, 0.1)}"#), "{text}");
     assert_eq!(
         text.matches("ranges: {").count(),
         1,
@@ -136,7 +136,7 @@ fn ranges_save_and_reload() {
 
     let (reloaded, notes) = load_text(&text);
     assert!(notes.is_empty(), "{notes:?}");
-    assert_eq!(factor(&reloaded), (0.08, Some(ParamRange::new(-0.1, 0.1))));
+    assert_eq!(depth(&reloaded), (0.08, Some(ParamRange::new(-0.1, 0.1))));
     // Two instances keep separate ranges.
     let other = reloaded.graph().node(ModuleId(2)).unwrap();
     assert_eq!(other.range(0), Some(ParamRange::new(-1.0, 1.0)));
@@ -148,15 +148,15 @@ fn ranges_save_and_reload() {
 #[test]
 fn a_range_never_changes_a_loaded_value() {
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 5.0})])"#,
     );
     assert!(notes.is_empty());
-    assert_eq!(factor(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
+    assert_eq!(depth(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
 
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 5.0}, ranges: {"factor": (-0.1, 0.1)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 5.0}, ranges: {"depth": (-0.1, 0.1)})])"#,
     );
-    assert_eq!(factor(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
+    assert_eq!(depth(&c), (5.0, Some(ParamRange::new(-5.0, 5.0))));
     assert_eq!(notes.len(), 1);
     assert!(
         notes[0].contains("-0.1 to 0.1") && notes[0].contains("-5 to 5"),
@@ -164,9 +164,9 @@ fn a_range_never_changes_a_loaded_value() {
     );
 
     let (c, notes) = load_text(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.factor-offset@1", params: {"factor": 0.5}, ranges: {"factor": (-2.0, 2.0)})])"#,
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.level.depth-offset@1", params: {"depth": 0.5}, ranges: {"depth": (-2.0, 2.0)})])"#,
     );
-    assert_eq!(factor(&c), (0.5, Some(ParamRange::new(-1.0, 1.0))));
+    assert_eq!(depth(&c), (0.5, Some(ParamRange::new(-1.0, 1.0))));
     assert!(notes[0].contains("does not offer"), "{notes:?}");
 
     // A range for a parameter the module does not have is an error, as
@@ -385,7 +385,7 @@ fn unknown_module_preserves_named_links_and_settings() {
 fn unknown_version_and_malformed_kind() {
     // Kept as text (ADR-0080): a version no module has, on purpose.
     // ast-grep-ignore: module-id-literal
-    let patch = Patch::from_ron(&SIMPLE.replace(&osc::SINE.kind(), "core.osc.sine@2")).unwrap();
+    let patch = Patch::from_ron(&SIMPLE.replace(&osc::OSCILLATOR.kind(), "core.osc.oscillator@2")).unwrap();
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
     patch.load_into(&mut parts.controller).unwrap();
     assert_eq!(
@@ -400,10 +400,10 @@ fn unknown_version_and_malformed_kind() {
             .kind,
         // Kept as text (ADR-0080): a version no module has, on purpose.
         // ast-grep-ignore: module-id-literal
-        "core.osc.sine@2"
+        "core.osc.oscillator@2"
     );
-    for kind in [osc::SINE.id, "@2", "unknown@bad"] {
-        let patch = Patch::from_ron(&SIMPLE.replace(&osc::SINE.kind(), kind)).unwrap();
+    for kind in [osc::OSCILLATOR.id, "@2", "unknown@bad"] {
+        let patch = Patch::from_ron(&SIMPLE.replace(&osc::OSCILLATOR.kind(), kind)).unwrap();
         let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
         assert!(patch.load_into(&mut parts.controller).is_err(), "{kind}");
     }
@@ -699,9 +699,9 @@ fn bad_mapping_options_do_not_load() {
 fn labels_survive_load_and_save_exactly() {
     let text = r#"Patch(version: 1, modules: [
         (id: 1, kind: "core.math.multiply@1", label: Some("Bass filter")),
-        (id: 2, kind: "core.osc.sine@1", label: Some(" ")),
+        (id: 2, kind: "core.osc.oscillator@1", label: Some(" ")),
         (id: 3, kind: "future.effect@9", label: Some("Shimmer")),
-        (id: 4, kind: "core.osc.sine@1"),
+        (id: 4, kind: "core.osc.oscillator@1"),
         (id: 5, kind: "core.clock.transport@1"),
     ])"#;
     let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
@@ -732,7 +732,7 @@ fn labels_survive_load_and_save_exactly() {
 #[test]
 fn an_empty_label_loads_as_no_label() {
     let text = r#"Patch(version: 1, modules: [
-        (id: 1, kind: "core.osc.sine@1", label: Some("")),
+        (id: 1, kind: "core.osc.oscillator@1", label: Some("")),
         (id: 2, kind: "future.effect@9", label: Some("")),
         (id: 3, kind: "core.clock.transport@1"),
     ])"#;
@@ -771,7 +771,7 @@ fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
     );
 
     let (_, result) = load(
-        r#"Patch(version: 1, modules: [(id: 1, kind: "core.clock.transport@1"), (id: 2, kind: "core.phase.trigger@1")],
+        r#"Patch(version: 1, modules: [(id: 1, kind: "core.clock.transport@1"), (id: 2, kind: "core.phase.ratio@1")],
             cables: [(from: (1, "bar-phase"), to: (2, "phase"))])"#,
     );
     let error = result.unwrap_err();

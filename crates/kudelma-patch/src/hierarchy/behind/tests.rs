@@ -12,7 +12,7 @@ use kudelma_modules::{filter, io, osc};
 /// the id of the last slot.
 fn chain(slots: u32) -> (String, u32) {
     let mut modules = String::from(
-        "PatchModule(id: 1, kind: \"core.osc.sine@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
+        "PatchModule(id: 1, kind: \"core.osc.oscillator@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
     );
     let mut cables = String::new();
     let mut from = 1;
@@ -92,7 +92,7 @@ fn a_long_chain_is_answered_for_every_end_in_linear_time() {
     let sine = controller
         .graph()
         .nodes()
-        .find(|(_, n)| n.descriptor.id == osc::SINE.id)
+        .find(|(_, n)| n.descriptor.id == osc::OSCILLATOR.id)
         .unwrap()
         .0;
     let out = controller
@@ -193,7 +193,7 @@ fn agrees(text: &str, order: &[u32]) {
     }
 }
 
-/// Three empty slots in a loop with two ways out: 10 feeds 11 and an SVF,
+/// Three empty slots in a loop with two ways out: 10 feeds 11 and a Multimode Filter,
 /// 11 feeds 12 and the output, and 12 feeds 10 again.
 const TWO_EXITS: &str = r#"Patch(version: 1, modules: [
     PatchModule(id: 10, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),
@@ -212,7 +212,7 @@ const TWO_EXITS: &str = r#"Patch(version: 1, modules: [
 /// Inside a loop with two ways out, an end gets an input the loop
 /// reaches, though not always the plain follow's first: asked after 10,
 /// slot 11 keeps 10's answer, the output, where the plain follow goes on
-/// round the loop to the SVF. Asked first, each end gets the plain
+/// round the loop to the Multimode Filter. Asked first, each end gets the plain
 /// follow's answer.
 #[test]
 fn a_loop_with_two_ways_out_keeps_an_input_it_reaches() {

@@ -11,6 +11,7 @@ use kudelma_core::{
     ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
     input_index, output_index, param_index,
 };
+use kudelma_dsp::random::Drift;
 use kudelma_rt::Smoothed;
 
 /// The `voices` parameter that the note sources share: how many output voices
@@ -488,9 +489,15 @@ pub const SPREAD_RANGES: &[ParamRange] = &[
     ParamRange::new(-10.0, 10.0),
 ];
 
-/// The range a new Voice spread starts with: ±1 octave on a pitch cable, so a
-/// Spread just added to a pitch path stays safe.
-pub const SPREAD_DEFAULT_RANGE: ParamRange = ParamRange::new(-0.1, 0.1);
+/// The range a new Voice spread starts with: the finest, ±120 cents on a pitch
+/// cable. A Spread just added to a pitch path stays safe, and its starting
+/// amount sits a little off the middle of the knob, where it can be seen.
+pub const SPREAD_DEFAULT_RANGE: ParamRange = ParamRange::new(-0.01, 0.01);
+
+/// The amount a new Voice spread starts with: about 3.6 cents on a pitch
+/// cable, a gentle detune that is heard at once. On other cables it is too
+/// small to hear.
+pub const SPREAD_DEFAULT_AMOUNT: f32 = 0.0003;
 
 /// `core.voice.spread` (MT-VOICE-03): a different offset for each voice from
 /// one control.
@@ -526,7 +533,7 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
             description: "How far apart the voices are. Each voice adds its offset times this amount.",
             min: -10.0,
             max: 10.0,
-            default: 0.0,
+            default: SPREAD_DEFAULT_AMOUNT,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
@@ -537,26 +544,60 @@ pub static SPREAD: ModuleDescriptor = ModuleDescriptor {
             name: "mode",
             label: "Mode",
             description: "Even spreads the voices from minus to plus the amount, Series steps them from 0 up to the \
-                          amount, and Random gives each voice a fixed random offset, from minus to plus the amount.",
+                          amount, and Random gives each voice its own random offset, from minus to plus the amount.",
             min: 0.0,
             max: 2.0,
-            default: 0.0,
+            // Random: each voice gets its own seeded offset, as a detune.
+            default: 2.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
         .choices(&["Even", "Series", "Random"]),
-        seed_param("Picks the offsets in Random mode. The same seed gives the same offsets.").shown_when("mode", &[2]),
+        ParamSpec {
+            name: "drift",
+            label: "Drift",
+            description: "In Random mode, lets each voice's offset wander slowly around its place, by up to this \
+                          share of Amount. The Seed picks the wandering.",
+            min: 0.0,
+            max: 1.0,
+            // A little life: with the default Amount, about 1 cent of slow
+            // wander, heard as players never quite in tune, not as a detune.
+            default: 0.3,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent()
+        .smooth(0.01)
+        // Random only: Even and Series are for exact places, such as
+        // octaves or phases, where a share of a wide Amount would wander far.
+        .shown_when("mode", &[2]),
+        seed_param("Picks the offsets and each voice's wander in Random mode. The same seed gives the same ones.")
+            .shown_when("mode", &[2]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Spread::new(config))),
-    panel: Panel::new(9, 3, &[Widget::select(0, 0, "mode"), Widget::knob(6, 0, "amount")]),
+    panel: Panel::new(
+        12,
+        3,
+        &[
+            Widget::select(0, 0, "mode"),
+            Widget::knob(6, 0, "amount"),
+            Widget::knob(9, 0, "drift"),
+        ],
+    ),
     displays: &[],
     data: &[],
     roles: &[],
 };
 
-/// Voice spread's streams: one lane, its Random offsets.
-pub(crate) const SPREAD_STREAMS: Streams = Streams::of(&SPREAD, 1);
+/// Voice spread's streams: lane 0 for its Random offsets, lane 1 for each
+/// voice's wander.
+pub(crate) const SPREAD_STREAMS: Streams = Streams::of(&SPREAD, 2);
+
+/// How long the wander takes from one random place to the next, in seconds
+/// (polyphony.md, Voice spread). Fixed: a player who wants it faster
+/// assigns an LFO to Amount.
+const WANDER_SECONDS: f64 = 2.0;
 
 /// How Voice spread places the voices.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -646,17 +687,32 @@ struct Spread {
     /// This voice's offsets, filled again when the voice, the count, or the
     /// rounded seed changes.
     offsets: Offsets,
+    /// How far the offset wanders, as a share of Amount.
+    drift: Smoothed,
+    /// This voice's slow wander from -1 to 1, seeded from the seed and the
+    /// voice, the same on both sides of a stereo voice (ADR-0045).
+    wander: Drift,
+    /// The sample rate, for a wander made again for a new voice.
+    rate: f32,
 }
 
 impl Spread {
     const AMOUNT: usize = param_index!(SPREAD, "amount");
     const MODE: usize = param_index!(SPREAD, "mode");
     const SEED: usize = param_index!(SPREAD, "seed");
+    const DRIFT: usize = param_index!(SPREAD, "drift");
+
+    /// The wander of the zero-based voice `index` at `seed`: lane 1 of the
+    /// module's streams, with the side bit at 0, so both sides agree.
+    fn wander(index: usize, seed: u32, rate: f32) -> Drift {
+        Drift::new(SPREAD_STREAMS.word(seed, index.min(15) * 2, 1), WANDER_SECONDS, rate)
+    }
 
     /// A module with every parameter at its default. The cache starts at voice
     /// 0, which no copy has, so the first call fills it.
     fn new(config: &ModuleConfig) -> Self {
         let amount = &SPREAD.params[Self::AMOUNT];
+        let drift = &SPREAD.params[Self::DRIFT];
         Self {
             amount: Smoothed::new(amount.default, config.sample_rate, amount.options.smooth_seconds),
             mode: SpreadMode::Even,
@@ -665,6 +721,9 @@ impl Spread {
                 voice: 0,
                 ..Offsets::new(1, 1, 1)
             },
+            drift: Smoothed::new(drift.default, config.sample_rate, drift.options.smooth_seconds),
+            wander: Self::wander(0, 1, config.sample_rate),
+            rate: config.sample_rate,
         }
     }
 }
@@ -679,24 +738,49 @@ impl Module for Spread {
 
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let (voice, count) = (ctx.voice(), ctx.voice_count());
+        let seed_param = io.param(Self::SEED);
+        // The seed of this call's first frame, so a voice's first offsets and
+        // its wander start from the seed in force, as after a reset.
+        let first = if io.frames() == 0 {
+            self.seed
+        } else {
+            seed_param.map_or(0, self.seed, seed_from)
+        };
+        if voice != self.offsets.voice {
+            // A new voice wanders on its own path, from its start.
+            self.wander = Self::wander(voice.saturating_sub(1), first, self.rate);
+        }
         if voice != self.offsets.voice || count != self.offsets.count {
-            self.offsets = Offsets::new(voice, count, self.offsets.seed);
+            self.offsets = Offsets::new(voice, count, first);
         }
         let amount_param = io.param(Self::AMOUNT);
         let mode_param = io.param(Self::MODE);
-        let seed_param = io.param(Self::SEED);
+        let drift_param = io.param(Self::DRIFT);
         let ([input], [out]) = io.split::<1, 1>();
         for (i, (out, &x)) in out.iter_mut().zip(input.iter()).enumerate() {
             let seed = seed_param.map_or(i, self.seed, seed_from);
             if seed != self.offsets.seed {
                 self.offsets = Offsets::new(voice, count, seed);
+                // The wander goes on to where it was moving, then follows
+                // the new seed, so a seed change makes no step.
+                self.wander
+                    .reseed(SPREAD_STREAMS.word(seed, voice.saturating_sub(1).min(15) * 2, 1));
             }
-            // The smoother ticks on every frame in every mode, so a glide takes
-            // the same time at any block size.
+            // The smoothers and the wander tick on every frame in every mode,
+            // so a glide takes the same time at any block size.
             let amount = amount_param.at_or(i, self.amount.tick());
-            let offset = self
-                .offsets
-                .get(mode_param.map_or(i, self.mode, SpreadMode::from_value));
+            let drift = drift_param.at_or(i, self.drift.tick());
+            let wander = self.wander.tick() as f32;
+            let mode = mode_param.map_or(i, self.mode, SpreadMode::from_value);
+            let place = self.offsets.get(mode);
+            // Only Random wanders: Even and Series keep their exact places.
+            // One voice has nothing to spread against, so it never wanders.
+            // At Drift 0 the offset is the place itself, bit for bit.
+            let offset = if count <= 1 || mode != SpreadMode::Random {
+                place
+            } else {
+                place + drift * wander
+            };
             *out = if offset == 0.0 {
                 x
             } else if x.is_finite() {
@@ -712,22 +796,27 @@ impl Module for Spread {
             Self::AMOUNT => self.amount.set_target(value),
             Self::MODE => self.mode = SpreadMode::from_value(value),
             Self::SEED => self.seed = seed_from(value),
+            Self::DRIFT => self.drift.set_target(value),
             _ => {}
         }
     }
 
     fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::AMOUNT {
-            self.amount.gliding()
-        } else {
-            None
+        match index {
+            Self::AMOUNT => self.amount.gliding(),
+            Self::DRIFT => self.drift.gliding(),
+            _ => None,
         }
     }
 
-    /// Snaps the amount to its target (live patching spec, rule 7).
+    /// Snaps the amount and the drift to their targets, and starts the
+    /// wander again from the seed (live patching spec, rule 7).
     fn reset(&mut self) {
         let target = self.amount.target();
         self.amount.reset(target);
+        let target = self.drift.target();
+        self.drift.reset(target);
+        self.wander.reset();
     }
 }
 

@@ -11,7 +11,7 @@ use kudelma_modules::{
     display, gate,
     lfo::LFO,
     math, midi,
-    note::CHORD,
+    note::CHORD_SEQUENCER,
     osc, phys,
     pitch::SCALE,
     rand::RANDOM,
@@ -60,7 +60,7 @@ const CONTROLLER: u8 = 1;
 /// The lane a driven Chord plays: four chords, one a step, so each step
 /// moves its notes and its outputs.
 const CHORD_LANE: &str = r#"Patch(version: 1, metadata: Metadata(name: "Chord lane"), modules: [
-    PatchModule(id: 1, kind: "core.note.chord@1", data: {"chords": Pattern(lanes: [Chords(chords: {
+    PatchModule(id: 1, kind: "core.seq.chords@1", data: {"chords": Pattern(lanes: [Chords(chords: {
         0: Chord(root: Name("C"), shape: "major"),
         1: Chord(root: Name("A"), shape: "minor"),
         2: Chord(root: Name("F"), shape: "major"),
@@ -92,7 +92,7 @@ pub(crate) fn cable(patch: &mut Patch, descriptor: &'static ModuleDescriptor) {
             .params
             .insert(name.to_owned(), descriptor.saved(name, value));
     }
-    if descriptor.id == CHORD.id {
+    if descriptor.id == CHORD_SEQUENCER.id {
         let mut lane = Patch::from_ron(CHORD_LANE).expect("the driven Chord's lane reads");
         bench.patch.modules[0].data = lane.modules.remove(0).data;
     } else if descriptor.id == LANES.id {
@@ -210,15 +210,15 @@ fn values(descriptor: &ModuleDescriptor) -> &'static [(&'static str, f32)] {
 /// the fall as a reset does, and a clock on it would drop the ball again
 /// before it lands, so it keeps its normal: the Transport starting drops it once.
 /// Pendulum's release is the same: the Transport starting lets the arms go
-/// once, and they swing. Attractor's and Iterated Map's phases keep their
+/// once, and they swing. Attractor's and Chaos Steps's phases keep their
 /// normal too: their own phase at Rate moves them steadily, where a driven
 /// phase would jump back and forth.
 /// The Chaotic Source keeps its own phase and leaves Sync unpatched: a slow
 /// LFO on its phase would crawl the system at a few hertz, which its DC
 /// blocker takes away, and a sync cable would restart it at each wrap.
-/// Sine, Saw, Triangle, and Pulse keep their own phase, so the pitch source
-/// plays them and their faces name the notes: a phase cable would leave
-/// them no pitch of their own (module-faces.md, The Waveform face).
+/// The Oscillator keeps its own phase, so the pitch source plays it and its
+/// face names the note: a phase cable would leave it no pitch of its own
+/// (module-faces.md, The Waveform face).
 fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
     if descriptor.id == phys::BOUNCE.id {
         input.name != "drop"
@@ -228,7 +228,7 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         !matches!(input.name, "phase" | "reset")
     } else if descriptor.id == chaos::CHAOTIC_SOURCE.id {
         !matches!(input.name, "phase" | "sync")
-    } else if [osc::SINE.id, osc::SAW.id, osc::TRIANGLE.id, osc::PULSE.id].contains(&descriptor.id) {
+    } else if descriptor.id == osc::OSCILLATOR.id {
         input.name != "phase"
     } else if descriptor.id == TRANSPORT.id {
         input.name != "run"
@@ -236,7 +236,7 @@ fn driven(descriptor: &ModuleDescriptor, input: &PortSpec) -> bool {
         input.name != "trigger"
     } else if descriptor.id == START_RESET.id {
         true
-    } else if descriptor.id == CHORD.id {
+    } else if descriptor.id == CHORD_SEQUENCER.id {
         !matches!(input.name, "reset" | "velocity")
     } else {
         input.name != "reset"
@@ -276,7 +276,7 @@ impl Bench<'_> {
             }
             SignalType::Audio if [display::SCOPE.id, display::XY.id].contains(&descriptor.id) => {
                 let octave = FIRST_OCTAVE + number - 1.0;
-                (self.add(&osc::SINE, Side::Left, &[("octave", octave)]), "out")
+                (self.add(&osc::OSCILLATOR, Side::Left, &[("octave", octave)]), "out")
             }
             SignalType::Audio => (self.add(&osc::NOISE, Side::Left, &[("seed", number)]), "out"),
             // A Clock follows the Transport, so it cannot time its reset.

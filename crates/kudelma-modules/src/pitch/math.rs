@@ -7,12 +7,14 @@
 //! `kudelma_theory::snap::steps_from`, in cents, in `f64`, on the scale the
 //! `scale` setting picks (note effects, rule 5).
 
+use super::picture::LINE_ROWS;
 use super::{own_scale, own_scale_slot, scale_param, step_pitch};
 use kudelma_core::scale::Scale;
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
-    PortSpec, ProcessContext, SignalType, Widget, data_index, input_index, output_index, param_index,
+    Channels, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PitchJoin, PitchLine,
+    PitchLineDraw, PitchLineInput, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
+    data_index, input_index, output_index, param_index,
 };
 use kudelma_rt::Smoothed;
 use kudelma_theory::snap::CENTS_PER_PITCH;
@@ -55,6 +57,46 @@ const fn whole(
         options: ParamOptions::DEFAULT,
     }
     .integer()
+}
+
+/// Its face: the pitch that arrives, and where it is moved to.
+static LINE: kudelma_core::FaceSpec = crate::math::line_face(
+    &[],
+    kudelma_core::LineForm::Pitch(PitchLineDraw {
+        input: "pitch",
+        output: "pitch",
+        own_scale: Some("scale"),
+        line: pitch_math_line,
+    }),
+);
+
+/// What the face draws and says (module-faces.md, The pitch line).
+pub fn pitch_math_line(input: &PitchLineInput<'_>) -> PitchLine {
+    let half = f64::from(input.params[PitchMath::SPREAD].max(0.0)) / 2.0;
+    let spread = half > 0.0;
+    PitchLine {
+        notes: super::picture::notes(input, input.scale(input.params[PitchMath::SCALE] >= 0.5)),
+        threshold: None,
+        join: PitchJoin::Walk,
+        pair: input
+            .both()
+            .filter(|_| spread)
+            .map(|(_, out)| [-half, half].map(|cents| (f64::from(out) + cents / CENTS_PER_PITCH) as f32)),
+        words: input
+            .both()
+            .map(|(from, to)| {
+                let (said, size) = (super::picture::said_note, super::picture::said_size);
+                let cents = half.round() as i64;
+                let pair = if spread {
+                    format!(" Low minus {}, high plus {}.", size(cents), size(cents))
+                } else {
+                    String::new()
+                };
+                format!("{} to {}.{pair}", said(from), said(to))
+            })
+            .into_iter()
+            .collect(),
+    }
 }
 
 /// `core.pitch.math` (MT-PITCH-01): moves a pitch by scale steps, octaves,
@@ -138,14 +180,15 @@ pub static MATH: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(PitchMath::new(config.sample_rate))),
     panel: Panel::new(
         15,
-        6,
+        LINE_ROWS + 6,
         &[
-            Widget::number(0, 0, "scale_steps"),
-            Widget::number(5, 0, "octave"),
-            Widget::number(10, 0, "semitones"),
-            Widget::number(0, 3, "ratio_top"),
-            Widget::number(5, 3, "ratio_bottom"),
-            Widget::knob(11, 3, "spread"),
+            Widget::face(0, 0, 15, LINE_ROWS, &LINE),
+            Widget::number(0, LINE_ROWS, "scale_steps"),
+            Widget::number(5, LINE_ROWS, "octave"),
+            Widget::number(10, LINE_ROWS, "semitones"),
+            Widget::number(0, LINE_ROWS + 3, "ratio_top"),
+            Widget::number(5, LINE_ROWS + 3, "ratio_bottom"),
+            Widget::knob(11, LINE_ROWS + 3, "spread"),
         ],
     ),
     displays: &[],

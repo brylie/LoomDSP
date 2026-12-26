@@ -312,7 +312,7 @@ pub struct DrawKey {
     larger: bool,
     panel_edit: Option<PanelEdit>,
     expose_tip: Option<String>,
-    icons: Option<u64>,
+    icons: Option<(u64, u64, u64)>,
 }
 
 /// The view a framing uses in place of fitting the whole scene. See
@@ -377,6 +377,8 @@ pub struct Still {
     pub hover_text: bool,
     /// With the focus on a select list, its list open, as after Enter.
     pub open: bool,
+    /// The size of the canvas, which says how many rows an open list shows.
+    pub size: Size,
 }
 
 /// A drag that a still image shows in progress. See [`Still::drag`].
@@ -756,7 +758,7 @@ impl<'a> CanvasModel<'a> {
             larger: *larger,
             panel_edit: panel_edit.cloned(),
             expose_tip: expose_tip.map(str::to_string),
-            icons: icons.map(|map| map.key),
+            icons: icons.map(|map| (map.key, map.swaps, map.said)),
         }
     }
 
@@ -831,7 +833,7 @@ impl<'a> CanvasModel<'a> {
                     .values
                     .and_then(|v| v.get(module.id, widget))
                     .and_then(|v| v.face.as_ref());
-                let newest = if face.measured {
+                let newest = if face.draws_a_trace() {
                     self.newest
                         .and_then(|newest| newest.get(module.id, widget))
                         .map(crate::budget::Newest::Trace)
@@ -1624,6 +1626,8 @@ enum Interaction {
         module: u32,
         /// The face's widget index.
         widget: usize,
+        /// The handle, by its place in the face's handles.
+        handle: usize,
         /// Where the pointer was on screen at the last move.
         last: Point,
         /// Each axis's twin, the piece of it the axis moves, and its

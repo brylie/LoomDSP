@@ -71,6 +71,8 @@ READ_BY = (
     ("CONTRIBUTING.md", ("kudelma-style",)),
     # The table of what the FLAC reader refuses.
     ("docs/design/audio-codecs.md", ("kudelma-codecs",)),
+    # The Delay's rules on what a player hears, which its tests check.
+    ("docs/design/delay-effect.md", ("kudelma-modules",)),
     # The specification of the port categories.
     ("docs/design/port-and-parameter-text.md", ("kudelma-core",)),
     # The token export's current-check.

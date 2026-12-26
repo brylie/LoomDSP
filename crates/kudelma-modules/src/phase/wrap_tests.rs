@@ -1,4 +1,5 @@
 use super::*;
+use kudelma_core::ModuleConfig;
 
 /// Wrap and fold give the values in the spec for the edges and for
 /// negative input, and 0 for NaN and infinity.
@@ -30,7 +31,14 @@ fn non_finite_input_gives_zero() {
         });
         m.set_param(0, fold);
         let mut out = [9.0; 4];
-        run(m.as_mut(), 48_000.0, &[&input], &[true], &mut [&mut out], &[]);
+        run(
+            m.as_mut(),
+            48_000.0,
+            &[&input],
+            &[true],
+            &mut [&mut out, &mut [0.0; 4]],
+            &[],
+        );
         assert_eq!(out[..3], [0.0, 0.0, 0.0]);
         assert!(out[3] > 0.0 && out[3] <= 1.0);
     }

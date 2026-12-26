@@ -5,9 +5,9 @@
 
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
-    Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LineForm, Module,
-    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo,
-    PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, TraceDraw, TraceLine, Widget, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LineForm,
+    Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault,
+    PortIo, PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, TraceDraw, TraceLine, Widget, param_index,
 };
 
 /// The grid columns a number line face takes: the tile's own minimum, so
@@ -51,7 +51,7 @@ pub const WIDE_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
-/// The range a new Constant, Scale, Clamp, Remap, or Random starts with:
+/// The range a new Constant, Depth and Offset, Clamp, Remap, or Random starts with:
 /// safe, and fits pitch and audio (control-ranges.md, Open points).
 pub const DEFAULT_RANGE: ParamRange = ParamRange::new(-1.0, 1.0);
 
@@ -62,7 +62,7 @@ pub static ADD: ModuleDescriptor = ModuleDescriptor {
     name: "Add",
     category: "Math",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Adds two signals. To add a fixed amount, use Scale's offset or a Constant.",
+    description: "Adds two signals. To add a fixed amount, use Depth and Offset's offset or a Constant.",
     inputs: &[
         PortSpec {
             name: "a",
@@ -136,7 +136,7 @@ pub static MUL: ModuleDescriptor = ModuleDescriptor {
     name: "Multiply",
     category: "Math",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Scale, or set an assignment's depth.",
+    description: "Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Depth and Offset, or set an assignment's depth.",
     inputs: &[
         PortSpec {
             name: "a",
@@ -724,16 +724,32 @@ pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
                 config.sample_rate,
                 PITCH_CONSTANT.params[PitchConstant::SEMITONES].options.smooth_seconds,
             ),
+            out: 0.0,
         })
     }),
-    // One plain value beside the output, as on Constant (ADR-0094).
+    // Its value, and beside it the note that value gives. The two fill the
+    // tile's width, so they stand under the output, not beside it.
     panel: Panel::new(
-        CONSTANT_COLUMNS,
+        CONSTANT_COLUMNS * 2,
         3,
-        &[Widget::number(0, 0, "semitones").wide(CONSTANT_COLUMNS)],
-    )
-    .beside_ports(),
-    displays: &[],
+        &[
+            Widget::number(0, 0, "semitones").wide(CONSTANT_COLUMNS),
+            Widget::readout(CONSTANT_COLUMNS, 0, CONSTANT_COLUMNS, "note"),
+        ],
+    ),
+    displays: &[DisplaySpec {
+        name: "note",
+        label: "Note",
+        description: "The pitch at the output, as a note name and how far it is from that note.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: -0.4,
+            max: 0.4,
+            unit: "",
+            format: DisplayFormat::Note,
+        },
+        text: None,
+    }],
     data: &[],
     roles: &[],
 };
@@ -741,10 +757,13 @@ pub static PITCH_CONSTANT: ModuleDescriptor = ModuleDescriptor {
 #[derive(Clone)]
 struct PitchConstant {
     semitones: Smoothed,
+    /// The last pitch it gave.
+    out: f32,
 }
 
 impl PitchConstant {
     const SEMITONES: usize = param_index!(PITCH_CONSTANT, "semitones");
+    const NOTE_DISPLAY: usize = kudelma_core::display_index!(PITCH_CONSTANT, "note");
 }
 
 impl Module for PitchConstant {
@@ -760,6 +779,7 @@ impl Module for PitchConstant {
             let semitones = param.at_or(i, self.semitones.tick());
             // 0.1 per octave, so 12 semitones are 0.1.
             *out = semitones / 120.0;
+            self.out = *out;
         }
     }
 
@@ -775,6 +795,10 @@ impl Module for PitchConstant {
         } else {
             None
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[Self::NOTE_DISPLAY] = self.out;
     }
 
     fn reset(&mut self) {

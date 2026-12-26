@@ -47,15 +47,16 @@ Sets or scales how long notes last, or keeps them sounding after the keys are re
 
 ## Panel
 
-22 by 3 grid units.
+16 by 10 grid units.
 
+- Note picture face, with handles on **Length** (`length`), **Note length** (`note`), **Factor** (`factor`)
 - Select: **Length mode** (`length_mode`)
-- Knob: **Length** (`length`)
-- Knob: **Note length** (`note`)
-- Knob: **Factor** (`factor`)
-- Toggle: **Latch** (`latch`)
-- Number: **Voices** (`voices`)
 - Select: **Mode** (`mode`)
+- Knob: **Length** (`length`)
+- Select: **Note length** (`note`)
+- Knob: **Factor** (`factor`)
+- Number: **Voices** (`voices`)
+- Toggle: **Latch** (`latch`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -80,7 +81,7 @@ Patch(
         PatchModule(id: 1, kind: "core.io.midi-note@1"),
         PatchModule(id: 2, kind: "core.io.midi-controller@1", params: {"controller": 64, "smoothing": 0}),
         PatchModule(id: 3, kind: "core.note.hold@1", params: {"length_mode": "Scaled", "factor": 2}),
-        PatchModule(id: 4, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"release": 0.5}),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 7, kind: "core.voice.merge@1"),
