@@ -63,6 +63,10 @@ pub(super) struct Case {
     /// True to play the case as the Driven cell is played, with its
     /// sources cabled in, so a moving picture shows.
     pub(super) driven: bool,
+    /// This many voices for a module that shows each one: the case has a
+    /// source of so many gates, some held, some let go, and some not
+    /// started yet, and is played.
+    pub(super) voices: Option<f32>,
     /// True to put a Scale and Tuning module playing C major in the
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
@@ -91,6 +95,7 @@ impl Case {
             zoom: None,
             companions: &[],
             driven: false,
+            voices: None,
             in_major: false,
             level_db: None,
         }
@@ -119,6 +124,12 @@ impl Case {
     /// The case played in C major, from a Scale and Tuning module.
     const fn in_major(mut self) -> Self {
         self.in_major = true;
+        self
+    }
+
+    /// The case with this many voices, played.
+    const fn of_voices(mut self, voices: f32) -> Self {
+        self.voices = Some(voices);
         self
     }
 
@@ -190,7 +201,7 @@ use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc, phase,
-    pitch, route, seq, time, transport,
+    pitch, route, seq, time, transport, voice,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -570,7 +581,7 @@ const LOGIC: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 43] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 46] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&logic::COMPARE, COMPARE),
@@ -614,6 +625,52 @@ const OWN: [(&ModuleDescriptor, &[Case]); 43] = [
     (&transport::TRANSPORT, TRANSPORT),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),
+    (&voice::MERGE, VOICE_MERGE),
+    (&voice::SPLIT, VOICE_SPLIT),
+    (&voice::SPREAD, VOICE_SPREAD),
+];
+
+/// Voice Merge's cells at the counts a player meets: one voice, one row of
+/// cells, two rows, the most that fit four across, and all 16
+/// (module-faces.md, The voice cells).
+const VOICE_MERGE: &[Case] = &[
+    Case::of("One voice", &[]).of_voices(1.0),
+    Case::of("4 voices, Average", &[("mode", Choice("Average"))]).of_voices(4.0),
+    Case::of("6 voices, Highest", &[("mode", Choice("Highest"))]).of_voices(6.0),
+    Case::of("8 voices, Sum", &[]).of_voices(8.0),
+    Case::of("9 voices, Lowest", &[("mode", Choice("Lowest"))]).of_voices(9.0),
+    Case::of("16 voices, Last", &[("mode", Choice("Last"))]).of_voices(16.0),
+    Case::of("16 voices, Sum", &[]).of_voices(16.0),
+];
+
+/// Voice Split's lamps: every output with a voice, two, one with the highest
+/// number, none, and a cable of one voice (module-faces.md, Voice numbers in
+/// the lamps).
+const VOICE_SPLIT: &[Case] = &[
+    Case::of("One voice", &[]).of_voices(1.0),
+    Case::of("4 voices, First 3", &[("first", Number(3.0))]).of_voices(4.0),
+    Case::of("4 voices, First 5", &[("first", Number(5.0))]).of_voices(4.0),
+    Case::of("16 voices, First 9", &[("first", Number(9.0))]).of_voices(16.0),
+    Case::of("16 voices, First 16", &[("first", Number(16.0))]).of_voices(16.0),
+];
+
+/// Voice Spread's fan in each mode, at the counts a player meets, below 0, and
+/// with the numbers too close to all show (module-faces.md, The voice fan).
+const VOICE_SPREAD: &[Case] = &[
+    Case::of("One voice", &[]).of_voices(1.0),
+    Case::of("4 voices, as added", &[]).of_voices(4.0),
+    Case::of("4 voices, Even", &[("mode", Choice("Even")), ("amount", Number(0.007))]).of_voices(4.0),
+    Case::of(
+        "4 voices, Series, below 0",
+        &[("mode", Choice("Series")), ("amount", Number(-0.007))],
+    )
+    .of_voices(4.0),
+    Case::of("4 voices, Random", &[("amount", Number(0.007))]).of_voices(4.0),
+    Case::of("Handle focused", &[("amount", Number(0.007))])
+        .of_voices(4.0)
+        .focused("amount"),
+    Case::of("16 voices, Even", &[("mode", Choice("Even")), ("amount", Number(0.01))]).of_voices(16.0),
+    Case::of("16 voices, Random", &[("amount", Number(0.01))]).of_voices(16.0),
 ];
 
 /// The Transport's bar in the meters a player meets most, each part way

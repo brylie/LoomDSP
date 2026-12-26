@@ -291,7 +291,7 @@ fn chevron(layout: &FaceLayout, y: f32, style: &Style, lines: &mut Vec<Segment>)
 /// plays now: dashed, over the height of the plot, with a filled triangle at
 /// its top. Dashes mean a live value, and the triangle says so without
 /// colour.
-fn live_line(layout: &FaceLayout, x: f32, style: &Style, pictures: &mut Picture<'_>) {
+pub(super) fn live_line(layout: &FaceLayout, x: f32, style: &Style, pictures: &mut Picture<'_>) {
     let colour = style.roles.assignment;
     let head = style.faces.notes.head;
     let x = layout.at(x, 0.0).x;

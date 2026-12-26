@@ -158,6 +158,8 @@ fn face_lights(
         | kudelma_core::FaceDraw::Contour(_)
         | kudelma_core::FaceDraw::Bar(_)
         | kudelma_core::FaceDraw::Lamps(_)
+        | kudelma_core::FaceDraw::Voices(_)
+        | kudelma_core::FaceDraw::Fan(_)
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
@@ -382,9 +384,19 @@ impl App {
         // readouts show on screen.
         let mut seen = std::collections::BTreeSet::new();
         lights.retain(|entry| seen.insert(entry.light));
-        (!lights.is_empty()).then(|| lights::OnScreen {
+        // The faces that draw a read-out, which no display value moves.
+        let readouts: Vec<_> = self
+            .visible_owners()
+            .into_iter()
+            .filter_map(|module| {
+                let store = self.session.controller.readout_store(ModuleId(module))?;
+                Some(lights::readouts::Entry { module, store, reduced })
+            })
+            .collect();
+        (!lights.is_empty() || !readouts.is_empty()).then(|| lights::OnScreen {
             reader: self.session.controller.display_reader(),
             lights,
+            readouts,
         })
     }
 
@@ -467,6 +479,7 @@ impl App {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }
+        self.take_voices(&readings.readouts);
         let mut watched = None;
         for (light, value) in readings.values {
             if self.is_trigger_light(light) && !watched.get_or_insert_with(|| self.watched_triggers()).contains(&light)

@@ -1054,6 +1054,7 @@ fn each_case_holds_what_it_names() {
         zoom: None,
         companions: &[],
         driven: false,
+        voices: None,
         in_major: false,
         level_db: None,
     };
@@ -1115,6 +1116,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             zoom: None,
             companions: &[],
             driven: false,
+            voices: None,
             in_major: false,
             level_db: None,
         };

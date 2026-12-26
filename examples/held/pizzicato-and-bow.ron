@@ -60,7 +60,7 @@ Patch(
         }, position: Some((2560.0, 1340.0))),
         PatchModule(id: 14, kind: "core.acoustic.string-section@1", label: Some("Violas"), params: {"technique": "Legato", "players": "3", "mute": 0.2}, position: Some((2560.0, 0.0))),
         PatchModule(id: 15, kind: "core.acoustic.string-section@1", label: Some("Cellos"), params: {"instrument": "Cello", "technique": "Pizzicato", "players": "4"}, position: Some((3620.0, 1280.0))),
-        PatchModule(id: 16, kind: "core.acoustic.bowed-string@1", label: Some("Violin"), params: {"instrument": "Violin"}, position: Some((3620.0, 240.0))),
+        PatchModule(id: 16, kind: "core.acoustic.bowed-string@1", label: Some("Violin"), params: {"instrument": "Violin"}, position: Some((3620.0, 300.0))),
         PatchModule(id: 17, kind: "core.acoustic.string-section@1", label: Some("High harmonics"), params: {"instrument": "Violin", "technique": "High harmonic", "players": "2", "speed": 0.12}, position: Some((3620.0, 720.0))),
         PatchModule(id: 18, kind: "core.voice.merge@1", label: Some("Viola voices"), position: Some((3620.0, 0.0))),
         PatchModule(id: 19, kind: "core.mix.stereo@1", params: {"pan1": -0.3, "pan2": 0.5, "pan3": 0.1, "pan4": -0.6, "level1": 0.9, "level2": 1.5, "level3": 1.1, "level4": 1.8}, position: Some((4160.0, 0.0))),

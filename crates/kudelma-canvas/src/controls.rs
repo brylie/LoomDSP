@@ -398,6 +398,8 @@ pub struct PanelValues {
     /// How lit each lamp column's cells are now (module-faces.md, The lamp
     /// column).
     lamps_live: HashMap<(u32, usize), crate::LampsLive>,
+    /// What each face of voice cells shows now, by module and widget.
+    voices_live: HashMap<(u32, usize), crate::VoicesLive>,
     /// Each step grid's playing steps, for the overlay, as for the number
     /// lines.
     /// A sorted map, so the overlay draws them in the same order every run.
@@ -460,6 +462,7 @@ impl PanelValues {
             transfer_live: HashMap::new(),
             bar_live: HashMap::new(),
             lamps_live: HashMap::new(),
+            voices_live: HashMap::new(),
             grid_playing: std::collections::BTreeMap::new(),
             grid_sounding: std::collections::BTreeMap::new(),
             curve_position: std::collections::BTreeMap::new(),
@@ -1164,15 +1167,8 @@ impl ControlGeometry {
                         let live = values.get(module.id, index).and_then(|v| v.live);
                         shapes.extend(reach_marks(&widget.kind, rect, modulation, live, style));
                     }
-                    // Text alone: a box round it would look like a number to
-                    // drag.
-                    WidgetViewKind::Readout { strip, .. } => {
-                        if *strip {
-                            let track = readout_track(rect, style);
-                            let slot = style.surfaces.slot;
-                            shapes.push(Shape::new(track, track.height / 2.0, slot, slot, 0.0));
-                            shapes.extend(readout_strip(rect, position, style));
-                        }
+                    WidgetViewKind::Readout { strip, lines, .. } => {
+                        shapes.extend(readout_shapes(rect, (*strip, *lines), position, style));
                     }
                     WidgetViewKind::Select { .. } => {
                         let side = widget.kind.name_side();
@@ -2758,6 +2754,22 @@ fn readout_track(rect: Rect, style: &Style) -> Rect {
         Point::new(under.x, under.y + under.height - height),
         Size::new(under.width, height),
     )
+}
+
+/// What a readout draws besides its text: the well behind its lines, or its
+/// strip. Text alone has no box, which would look like a number to drag
+/// (panel-widgets.md, Readout).
+fn readout_shapes(rect: Rect, (strip, lines): (bool, u8), position: f32, style: &Style) -> Vec<Shape> {
+    if lines > 0 {
+        return vec![crate::face::sunk_well(rect, style)];
+    }
+    if !strip {
+        return Vec::new();
+    }
+    let (track, slot) = (readout_track(rect, style), style.surfaces.slot);
+    let mut shapes = vec![Shape::new(track, track.height / 2.0, slot, slot, 0.0)];
+    shapes.extend(readout_strip(rect, position, style));
+    shapes
 }
 
 /// A readout's strip (panel-widgets.md, Readout, Strip): `place`, 0 to 1,

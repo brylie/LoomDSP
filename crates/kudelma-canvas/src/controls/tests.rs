@@ -139,6 +139,7 @@ fn the_exposed_mark_is_over_its_widget() {
             height: 2,
             status: false,
             strip: false,
+            lines: 0,
         },
         WidgetViewKind::Scope {
             signal: kudelma_style::SignalRole::Audio,

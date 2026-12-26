@@ -40,6 +40,10 @@ pub struct LampPicture {
     /// input with no cable, which the module ignores, so an empty slot
     /// would say "low" untruly. Logic (module-faces.md, The lamp column).
     pub bare: u16,
+    /// True for a column whose lit cells carry a voice, and not a light:
+    /// they take the voice cells' colours (module-faces.md, Voice numbers in
+    /// the lamps).
+    pub voices: bool,
 }
 
 /// How lit each cell is now, which the overlay draws. A copy, so the frame
@@ -52,6 +56,11 @@ pub struct LampsLive {
     /// The cell in use now, which a fade moves toward; `None` while none
     /// is.
     pub now: Option<usize>,
+    /// The number of the voice in each cell, from 1, or 0 for none, in a
+    /// column of voices.
+    pub numbers: [u8; MAX_LAMPS],
+    /// How many voices come in, in a column of voices.
+    pub voices: u8,
 }
 
 impl LampsLive {
@@ -143,18 +152,45 @@ pub fn key_names(
         .collect()
 }
 
+/// The number of the voice in each cell that carries one, centred in it, with
+/// its colour, dark on the lit cell. None for a column of another kind.
+pub fn voice_numbers(
+    layout: &FaceLayout,
+    picture: &LampPicture,
+    live: Option<&LampsLive>,
+    style: &Style,
+) -> Vec<(String, Point, Color)> {
+    let Some(live) = live.filter(|_| picture.voices) else {
+        return Vec::new();
+    };
+    cells(layout, picture, style)
+        .into_iter()
+        .zip(live.numbers)
+        .filter(|(_, number)| *number > 0)
+        .map(|(cell, number)| (number.to_string(), cell.center(), style.faces.voices.text))
+        .collect()
+}
+
 /// The live marks: each lit cell filled in the light colour by how lit it
 /// is, over its slot. No white and no outline: a lamp takes the light
 /// colours (module-faces.md, rule 4). A port past the count that is lit,
 /// as when modulation raises the count, gets its lit cell in its row with
-/// no slot under it, so the column never hides a port in use.
+/// no slot under it, so the column never hides a port in use. A cell with a
+/// voice takes a held voice's colour instead, since it says no gate is high.
 pub(crate) fn marks(layout: &FaceLayout, picture: &LampPicture, live: &LampsLive, style: &Style) -> Vec<Shape> {
     let r = radius(style);
     places(layout, picture, picture.rows, style)
         .into_iter()
         .zip(live.fills)
         .filter(|(_, fill)| *fill > 0.0)
-        .map(|(cell, fill)| Shape::new(cell, r, style.lamp_fill(fill.min(1.0)), Color::TRANSPARENT, 0.0))
+        .map(|(cell, fill)| {
+            let colour = if picture.voices {
+                style.roles.gate
+            } else {
+                style.lamp_fill(fill.min(1.0))
+            };
+            Shape::new(cell, r, colour, Color::TRANSPARENT, 0.0)
+        })
         .collect()
 }
 
@@ -182,7 +218,7 @@ impl ModuleView {
     /// The width of the output column beside the panel, in grid units, or
     /// `None` for a panel under the ports; a lamp beside a jack widens it.
     pub(crate) fn beside_columns(&self) -> Option<u8> {
-        crate::scene::beside_columns(self.panel.beside_ports, self.port_lamps().next().is_some())
+        crate::scene::beside_columns(self.panel.beside_ports, self.first_lamp().is_some())
     }
 
     /// The outputs with a lamp beside their jack.
@@ -193,16 +229,28 @@ impl ModuleView {
         })
     }
 
+    /// The first output with a lamp between its jack and its name: a lamp
+    /// beside one jack, or a cell of a lamp column whose ports keep their
+    /// names.
+    fn first_lamp(&self) -> Option<usize> {
+        let named = || match self.lamp_archetype() {
+            Some((true, first, _, _, true)) => Some(first),
+            _ => None,
+        };
+        self.port_lamps().next().or_else(named)
+    }
+
     /// Where a lamp beside an output's jack starts, from the jack's centre:
     /// where that port's label would start without it. `None` when no output
-    /// has one. A lamp column on the outputs stands on the same line.
+    /// has one before its name. A lamp column on the outputs stands on the
+    /// same line.
     pub(crate) fn lamp_line(&self) -> Option<f32> {
-        let port = self.outputs.get(self.port_lamps().next()?)?;
+        let port = self.outputs.get(self.first_lamp()?)?;
         Some(kudelma_style::DARK.label_start(port.shape))
     }
 
-    /// Where every output label starts when an output has a lamp beside its
-    /// jack: past the lamp's cell and the gap after it, the same for every
+    /// Where every output label starts when an output has a lamp before its
+    /// name: past the lamp's cell and the gap after it, the same for every
     /// output, so the labels keep one edge and read as a list
     /// (module-faces.md, A lamp beside one jack).
     pub(crate) fn lamp_label_start(&self) -> Option<f32> {

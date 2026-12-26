@@ -29,6 +29,7 @@ use std::time::{Duration, Instant};
 
 mod cases;
 mod draw;
+mod extras;
 mod smooth;
 
 /// How far the dragged cell moves its handle from where it pressed, in
@@ -929,7 +930,13 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() || case.swept.is_some() || case.driven || case.in_major {
+            let patch = if case.voices.is_some() {
+                let patch = self.add_played(patch, frames)?;
+                // A short second run, so a note that starts in it shows as
+                // new.
+                self.patches[patch].run_engine(NEW_NOTE_FRAMES);
+                patch
+            } else if case.assigned.is_some() || case.swept.is_some() || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -1167,12 +1174,9 @@ fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
     found
 }
 
-/// A Scale and Tuning module playing C major, for a case played in it.
-const C_MAJOR: &str = r#"Patch(version: 1, metadata: Metadata(name: "C major"), modules: [
-    PatchModule(id: 1, kind: "core.pitch.scale@1", data: {
-        "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
-    }),
-])"#;
+/// How long the second run of a case with voices is, in frames: about as
+/// long as a new note's ring shows.
+const NEW_NOTE_FRAMES: usize = 4_800;
 
 /// The module with a case's values, tempo, and assignment.
 fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Patch, String> {
@@ -1257,11 +1261,11 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             to: (MODULE, input.to_owned()),
         });
     }
+    if let Some(voices) = case.voices {
+        extras::voices(&mut patch, module, voices);
+    }
     if case.in_major {
-        let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
-        let mut module = scale.modules.remove(0);
-        module.id = patch.modules.iter().map(|m| m.id).max().unwrap_or(0) + 1;
-        patch.modules.push(module);
+        extras::c_major(&mut patch);
     }
     Ok(patch)
 }

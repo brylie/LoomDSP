@@ -457,6 +457,17 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "BACK_IN",
         "how much farther in than the way out the zoom must go to leave icons view: a gesture",
     ),
+    // #1352: the voice fan.
+    behaviour(
+        "crates/kudelma-app/src/faces/fan.rs",
+        "FULLEST",
+        "how much of Voice Spread's axis the amount may take before the next step: measuring",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/fan.rs",
+        "LEAST",
+        "the shortest of Voice Spread's axes, as a share of the control's range: measuring",
+    ),
     // #1352: the pitch line.
     behaviour(
         "crates/kudelma-app/src/faces/pitch_line.rs",

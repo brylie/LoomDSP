@@ -288,6 +288,9 @@ pub enum WidgetViewKind {
         /// True to draw its value, 0 to 1, as a strip along the box's
         /// bottom edge (panel-widgets.md, Readout, Strip).
         strip: bool,
+        /// How many lines of text stand in a well, or 0 for one line in no
+        /// well (panel-widgets.md, Readout, Lines in a well).
+        lines: u8,
     },
     /// A level meter: an RMS bar and a peak line. The bar starts from `zero`,
     /// from 0 at the bottom to 1 at the top. Above 0, the meter shows a display

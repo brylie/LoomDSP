@@ -281,12 +281,14 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     height,
                     status,
                     strip,
+                    lines,
                     ..
                 } => WidgetViewKind::Readout {
                     width,
                     height,
                     status: status.is_some(),
                     strip,
+                    lines,
                 },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
@@ -1169,7 +1171,8 @@ fn update_live_shapes(
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
-                if let Some(points) = face_fill::modulated(face, node, controller, live) {
+                let side = face_fill::fan_side(values, id, index);
+                if let Some(points) = face_fill::modulated(face, node, controller, live, side) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 continue;
@@ -1221,6 +1224,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1355,6 +1359,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Contour(_)
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
+                    | kudelma_core::FaceDraw::Voices(_)
+                    | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
@@ -1399,10 +1405,12 @@ pub fn modulated_faces<'g>(
         .flat_map(move |(id, node)| {
             let d = node.descriptor;
             d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
-                // A note picture has no band: its live line shows what moves.
-                let face = w
-                    .face_spec()
-                    .filter(|face| face.reads.is_empty() && !matches!(face.draws, kudelma_core::FaceDraw::Notes(_)))?;
+                // A note picture and a voice fan have no band: a live line
+                // shows what moves.
+                let face = w.face_spec().filter(|face| {
+                    use kudelma_core::FaceDraw::{Fan, Notes};
+                    face.reads.is_empty() && !matches!(face.draws, Notes(_) | Fan(_))
+                })?;
                 let moved: Vec<usize> = face
                     .handles
                     .iter()

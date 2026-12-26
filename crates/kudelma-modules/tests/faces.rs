@@ -12,7 +12,7 @@ use kudelma_core::{
 use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF, comb::COMB, slope::SLOPE};
 use kudelma_modules::{
     acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, rand, time,
-    transport, ui,
+    transport, ui, voice,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -282,8 +282,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, Contour, Lamps, Notes, NumberLine, PhaseRing, ResponseCurve, StateSpace, Taps, TimeTrace,
-        Transfer, Waveform,
+        Bar, Body, Chain, Contour, Fan, Lamps, Notes, NumberLine, PhaseRing, ResponseCurve, StateSpace, Taps,
+        TimeTrace, Transfer, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -354,6 +354,9 @@ fn the_built_faces_match_their_archetype() {
         (fx::ring::RING.id, TimeTrace),
         (math::MUL.id, TimeTrace),
         (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
+        (voice::MERGE.id, Voices),
+        (voice::SPLIT.id, Lamps),
+        (voice::SPREAD.id, Fan),
     ];
     let registry = kudelma_modules::registry();
     let mut found = Vec::new();

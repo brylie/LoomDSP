@@ -17,6 +17,7 @@ pub mod bar;
 pub mod body;
 pub mod chain;
 pub mod contour;
+pub mod fan;
 pub(crate) mod handle;
 pub mod lamps;
 pub mod notes;
@@ -26,6 +27,7 @@ pub mod state_space;
 pub mod taps;
 pub mod time_trace;
 pub mod transfer;
+pub mod voices;
 pub mod wave;
 
 use crate::trace::Segment;
@@ -97,6 +99,11 @@ pub enum Archetype {
         /// Loop stand.
         band: u8,
     },
+    /// A cell for each voice a module sees (module-faces.md, The voice
+    /// cells).
+    Voices,
+    /// A dot for each voice at its offset (module-faces.md, The voice fan).
+    Fan,
     /// The beats of one bar as cells that fill as they play
     /// (module-faces.md, The bar form).
     Bar,
@@ -162,6 +169,8 @@ impl Archetype {
             Self::Body => DARK.faces.min.body,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
+            Self::Voices => DARK.faces.min.voices,
+            Self::Fan => DARK.faces.min.fan,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
             Self::Waveform => DARK.faces.min.waveform,
@@ -184,6 +193,8 @@ impl Archetype {
             | Self::Body
             | Self::Bar
             | Self::Lamps { .. }
+            | Self::Voices
+            | Self::Fan
             | Self::Waveform
             | Self::TimeTrace { .. }
             | Self::Notes
@@ -334,6 +345,13 @@ pub struct FaceValue {
     /// that moves by its twin's throw, and for most faces (module-faces.md,
     /// A whole number's handle).
     pub stops: Vec<Vec<HandleStop>>,
+    /// Each handle's travel, in handle order, for a face whose axis is a part
+    /// of its twin's: the twin's position at the plot's left end and at its
+    /// right. A drag then moves the handle with the pointer along the plot and
+    /// stops at the ends, and the app holds the axis until the release. `None`
+    /// for a handle that moves by its twin's throw, and empty for most faces
+    /// (module-faces.md, The voice fan).
+    pub travel: Vec<Option<[f32; 2]>>,
     /// What each handle's place means, in handle order, for the words
     /// after its value in its accessibility description: on a taps face,
     /// the level handle's "the height of the second repeat", or the hollow
@@ -386,6 +404,10 @@ pub enum FacePicture {
     Bar(bar::BarPicture),
     /// A lamp column's cells, one for each port in use.
     Lamps(lamps::LampPicture),
+    /// The voice cells: how many voices there are.
+    Voices(voices::VoicesPicture),
+    /// A voice fan's axis, dots, and words.
+    Fan(fan::FanPicture),
     /// A transfer face's modulated curve; its curve is the face's one
     /// curve.
     Transfer(transfer::TransferPicture),
@@ -633,6 +655,8 @@ impl FaceLayout {
             Archetype::NumberLine
             | Archetype::Bar
             | Archetype::Lamps { .. }
+            | Archetype::Voices
+            | Archetype::Fan
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::PhaseRing(_)
@@ -740,6 +764,8 @@ impl FaceLayout {
             Archetype::ResponseCurve
             | Archetype::Bar
             | Archetype::Lamps { .. }
+            | Archetype::Voices
+            | Archetype::Fan
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::NumberLine
@@ -1005,35 +1031,41 @@ pub(crate) fn build(
     match &value.picture {
         FacePicture::NumberLine(picture) => {
             number_line::build(layout, picture, &value.handles, full, style, shapes);
-            return;
         }
         FacePicture::PhaseRing(picture) => {
             phase_ring::build(layout, picture, full, style, shapes);
-            return;
         }
         FacePicture::Chain(picture) => {
             chain::build(layout, picture, full, style, shapes);
-            return;
         }
         FacePicture::Bar(picture) => {
             bar::build(layout, picture, style, shapes);
-            return;
         }
         FacePicture::Lamps(picture) => {
             lamps::build(layout, picture, style, shapes);
-            return;
         }
-        FacePicture::TimeTrace => return,
+        FacePicture::Voices(picture) => {
+            voices::build(layout, picture, style, shapes);
+        }
+        FacePicture::Fan(picture) => {
+            fan::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+        }
+        FacePicture::TimeTrace => {}
         FacePicture::StateSpace(picture) => {
             state_space::build(layout, picture, style, &mut Picture { shapes, lines, over });
-            return;
         }
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
             if full {
                 over.extend(handle_marks(layout, value, style));
             }
-            return;
         }
         FacePicture::Wave(picture) => {
             wave::build(
@@ -1044,7 +1076,6 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
         FacePicture::Notes(picture) => {
             notes::build(
@@ -1055,7 +1086,6 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
         FacePicture::Contour(picture) => {
             contour::build(
@@ -1066,7 +1096,6 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
         FacePicture::Transfer(picture) => {
             transfer::build(
@@ -1077,7 +1106,6 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
         FacePicture::Taps(picture) => {
             taps::build(
@@ -1089,10 +1117,23 @@ pub(crate) fn build(
                 style,
                 &mut Picture { shapes, lines, over },
             );
-            return;
         }
-        FacePicture::Response => {}
+        FacePicture::Response => response(layout, face, value, bands, full, style, picture),
     }
+}
+
+/// A response curve's picture, bottom to top: the frequency grid, the bands,
+/// the ticks, each curve with the first output's on top, the legend's line
+/// samples, and the handles.
+fn response(
+    layout: &FaceLayout,
+    face: &FaceView,
+    value: &FaceValue,
+    bands: &[[f32; 2]],
+    full: bool,
+    style: &Style,
+    Picture { shapes, lines, over }: &mut Picture<'_>,
+) {
     let plot = layout.plot;
     for x in grid_lines(face).into_iter().filter(|_| full) {
         let at = layout.at(x, 0.0);
@@ -1173,14 +1214,14 @@ fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
     if matches!(face.archetype, Archetype::Lamps { .. }) {
         return None;
     }
-    let shape = Shape::new(
-        layout.well(),
-        style.faces.well.radius,
-        style.surfaces.face_well,
-        Color::TRANSPARENT,
-        0.0,
-    );
-    Some(shape.sunk(style.canvas.controls.well_shade))
+    Some(sunk_well(layout.well(), style))
+}
+
+/// A sunk well that fills `rect`: a face's, and the one behind a readout's
+/// lines (panel-widgets.md, Readout).
+pub(crate) fn sunk_well(rect: Rect, style: &Style) -> Shape {
+    let (radius, fill) = (style.faces.well.radius, style.surfaces.face_well);
+    Shape::new(rect, radius, fill, Color::TRANSPARENT, 0.0).sunk(style.canvas.controls.well_shade)
 }
 
 /// A tick at each place in `ticks`, hanging just under the foot of the plot,
@@ -1304,6 +1345,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Response
         | FacePicture::Body(_)
         | FacePicture::Notes(_)
+        | FacePicture::Fan(_)
         | FacePicture::Transfer(_)
         | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
@@ -1312,6 +1354,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)
         | FacePicture::Lamps(_)
+        | FacePicture::Voices(_)
         | FacePicture::TimeTrace
         | FacePicture::StateSpace(_) => Vec::new(),
     }

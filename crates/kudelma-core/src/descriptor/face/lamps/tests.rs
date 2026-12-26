@@ -347,3 +347,39 @@ fn only_a_face_reads_more_than_one_gate() {
         "{error}"
     );
 }
+
+/// A column of voices takes its light and its words as voices too, and reads
+/// both of its displays.
+#[test]
+fn a_column_of_voices_is_voices_throughout() {
+    const VOICES: LampsDraw = LampsDraw {
+        cells: LampCells::Voices(2),
+        lit: LampLit::Voices {
+            first: "picked",
+            count: "picked",
+        },
+        words: LampWords::Voices,
+        ..DRAW
+    };
+    assert_eq!(VOICES.reads().count(), 2);
+    let checked = |draw: LampsDraw| {
+        let face: &'static FaceSpec = Box::leak(Box::new(FaceSpec {
+            draws: FaceDraw::Lamps(draw),
+            ..face(&["picked"], &[])
+        }));
+        check(face, 0, &TWO)
+    };
+    assert_eq!(checked(VOICES), Ok(()));
+    let error = checked(LampsDraw {
+        words: LampWords::Code,
+        ..VOICES
+    })
+    .unwrap_err();
+    assert!(error.contains("column of voices"), "{error}");
+    let error = checked(LampsDraw {
+        cells: LampCells::Voices(3),
+        ..VOICES
+    })
+    .unwrap_err();
+    assert!(error.contains("a port for each cell"), "{error}");
+}

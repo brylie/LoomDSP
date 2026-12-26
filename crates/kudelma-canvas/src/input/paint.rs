@@ -585,6 +585,9 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Notes(picture) => {
                     self.paint_note_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
+                crate::face::FacePicture::Fan(picture) => {
+                    self.paint_fan_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
                         .faces
@@ -619,6 +622,16 @@ impl CanvasModel<'_> {
                         .lamps((module.id, widget))
                         .or_else(|| values.lamps_live(module.id, widget));
                     self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_lamp_voices(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                }
+                // Each voice's number and what goes to the output
+                // (module-faces.md, The voice cells).
+                crate::face::FacePicture::Voices(picture) => {
+                    let live = state
+                        .faces
+                        .voices((module.id, widget))
+                        .or_else(|| values.voices_live(module.id, widget));
+                    self.paint_voice_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
@@ -874,6 +887,23 @@ impl CanvasModel<'_> {
                             let place = tile_text::list_icon(item.anchor, self.style);
                             let place = Rect::new(to_screen(place.position()), place.size() * zoom);
                             painter.icon(&self.choice_icon_run(icon, place, self.style.surfaces.text_dim, clip));
+                        }
+                        return;
+                    }
+                    // A readout's line in its well: words that drop at the
+                    // Reduced step, as a face's do.
+                    TextKind::Line(widget, line) => {
+                        if step == Detail::Full {
+                            let words = self.box_text(values, module, widget).lines().nth(line);
+                            painter.text(&one_line(
+                                &crate::scene::fit_label(words.unwrap_or_default(), item.width, item.size),
+                                item.size * zoom,
+                                item.width * zoom,
+                                item.align,
+                                to_screen(item.anchor),
+                                self.style.surfaces.text_dim,
+                                clip,
+                            ));
                         }
                         return;
                     }

@@ -49,7 +49,7 @@ Module names are the built modules' labels, or the catalogue's working names for
 | **Waveform** | Oscillator, Noise, LFO, Phase Mirror, Scope | One cycle of the shape at the current settings; a dot at the current phase ([The Waveform face](#the-waveform-face)) | Pulse width; the LFO's Offset, Amount, and Skew; Phase Mirror's Turn | On change. The phase dot is While playing; Scope is Continuous. | "Oscillator waveform, Saw shape. C4, E4, G4." On focus, and when the voice list changes. | The phase dot steps every 250 ms, and a captured cycle refreshes at most once a second. Scope shows a still snapshot, refreshed once a second and labelled with its age. |
 | **Time trace** | Multiply, Compare, Slew, Sample and Hold, Random, Bounce, Fractal noise, Bit Reducer, Ring Modulator | The last few seconds: input faint, output bright, thresholds dashed | Thresholds and times on the trace | Continuous. Decimated to the face's width in pixels. | "Compare. Gate high. A crossed B 3 times in the last 2 seconds." Gate state on change while focused; counts on request. | No scrolling: a snapshot that refreshes each second, labelled "1 s ago". |
 | **Transfer curve** | Envelope, Amplifier, Dynamics, Crossfade, Phase Warp, Curve, Wave Shaper, Drive, Tape | The input-to-output curve, or the contour a gate starts; one dot per active voice. For Curve, the input is its phase: the value over the whole phase span (16 bars, say), drawn left to right, with a white playhead. It is the same picture as any transfer curve whose input is a phase, never an x-to-y shaper of a signal | Breakpoints; threshold and ratio. The Envelope: its stage corners and sustain level ([The contour form](#the-contour-form)). The Dynamics: the knee point and the slope ([The level form](#the-level-form)). The Drive and the Wave Shaper: the shoulder, and the Wave Shaper's Bias ([The signal form](#the-signal-form)) | While playing. The curve is On change; only the voice dots move. | "Envelope contour, ADSR mode. Attack 4.0 ms, decay 180 ms, sustain 0.40, release 220 ms. Voice 1: decay." Settings on focus; the stage when it changes, at most every 250 ms. | The dot steps every 250 ms; the spoken line carries the stage ([The contour form](#the-contour-form)). |
-| **Event lanes** | Transport (the bar form: [The bar form](#the-bar-form)), Chance, Clock Divide, Counter, Step Select, Gate Shaper, Logic, Memory, Selector, Button, Clock Quantise, Start and Reset Hub, Repeater, Shift Register, State Machine, Growing Pattern, Polymeter | Gate blocks and trigger ticks per lane; a lamp per output | Counts and selection. The lamp column has no handles: what it shows comes from inputs ([The lamp column](#the-lamp-column)) | While playing. A lamp holds at least 100 ms, so a one-sample trigger is visible. | "Clock Divide by 3. Count 2 of 3." The count while focused and changed, at most every 250 ms. | A lamp holds for 250 ms after each event, with no fade, at any tempo and with the transport stopped; one that fires again within the hold stays lit. No flashing. |
+| **Event lanes** | Transport (the bar form: [The bar form](#the-bar-form)), Chance, Clock Divide, Counter, Step Select, Gate Shaper, Logic, Memory, Selector, Button, Clock Quantise, Start and Reset Hub, Repeater, Shift Register, State Machine, Growing Pattern, Polymeter, Voice Merge (the voice form: [The voice cells](#the-voice-cells)) | Gate blocks and trigger ticks per lane; a lamp per output | Counts and selection. The lamp column has no handles: what it shows comes from inputs ([The lamp column](#the-lamp-column)) | While playing. A lamp holds at least 100 ms, so a one-sample trigger is visible. | "Clock Divide by 3. Count 2 of 3." The count while focused and changed, at most every 250 ms. | A lamp holds for 250 ms after each event, with no fade, at any tempo and with the transport stopped; one that fires again within the hold stays lit. No flashing. |
 | **Voice lanes** | MIDI Note, Voice Assigner, Voice Merge, Voice Split, Voice Spread, Phrase, Fugue; in its [note picture](#the-note-picture) form, the Arpeggiator, Note Hold, Note Variation, Note Repeat, and Strum | A row per voice or playhead: note, gate, level. Unused voices are dim | A per-voice offset (Voice Spread) | On change: note events, and changes to a per-voice offset or level | "3 of 8 voices: C4, E4, G4." When the held notes change, while focused. | No change needed: nothing moves between notes. |
 | **Levels** | Mixer, Stereo Mixer, Level Meter, Audio In, Audio Out, Stereo Join, Stereo Split, MIDI Controller | Peak and average meters in dB; on a mixer, each fader's slot is its strip's meter ([The Levels face](#the-levels-face)); mute and solo state | Faders; a click mutes or solos | Continuous for the meters; the fader is On change | "Mixer. Saw minus 3 dB, Pad minus 6 dB muted, Drums 0 dB. Out peak minus 9 dB." Fader values on focus; meter values on request. | Meters keep their ballistics, as on every panel: a meter's bar is information, not decoration ([Reduced motion](#reduced-motion)). A level history beside one takes the still snapshot. Faders and mutes move only when set. |
 | **Taps** | Simple Delay, Diffuser, Delay, Reverb | Stems on a fixed log time axis, at their linear levels; faded stems for feedback repeats, and one falling line where they crowd; a band when modulation moves the time. Reverb: the pre-delay gap, early reflections as stems, the tail as an envelope falling to -60 dB at the decay and dimming by Damping, and a white edge that runs down it while sound comes in ([reverb](reverb.md#the-taps-face-for-the-reverb)). Agreed with #951: [The taps face](#the-taps-face). In the Delay's Tape mode, a loop of tape on a linear time axis, with a write head, a read head for each tap that glides and wobbles with the module, and echoes that travel along the tape and fade by the feedback ([The Tape form](#the-tape-form)) | Time along the axis; Feedback up and down; on Reverb, the decay point and the end of the pre-delay | On change. The band While playing, when modulation moves the time. The Tape form is Continuous while echoes are on its tape, its heads glide, or they wobble while the output sounds. | "Delay, Tape. 375 ms, a dotted eighth. Feedback 50%, 10 echoes above minus 60 dB." ([delay](delay-effect.md#the-taps-face)). "Reverb, Hall. Decay 2.8 s, pre-delay 20.0 ms, size 70%." On focus and on change, the live part at most every 250 ms. | The band steps every 250 ms, as the response curve's does; a tempo ramp redraws at most every 250 ms; an edit redraws at once. The Tape form's tape is a still snapshot each second, labelled with its age; its heads hold still with no wobble, and a glide steps every 250 ms. |
@@ -120,6 +120,7 @@ Which built modules use each of the faces M2.5 builds:
 | Event lanes, the bar form | Transport |
 | Event lanes, the bar form in rows | Counter, Clock Divide |
 | Event lanes, the lamp column | Step Select, Selector, Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates |
+| Event lanes, the voice cells | Voice Merge |
 | Time trace | Compare, Slew, Sample and Hold, Random, Ring Modulator, Multiply |
 | State space, the shape form | Attractor |
 
@@ -984,7 +985,8 @@ A form of the Event lanes archetype for a module that routes one of several port
 
 - **The cells.** One square cell, `faces.lamp.cell` (20 px) across, beside each port of the routed group, centred on its jack's row: the outputs on Step Select, the Distributor, State Machine, and Number to Bits, the inputs on the Selector and Bits to Number. *Why beside the jack:* nearness and a shared row join a lamp to its jack with nothing drawn between them, as a light by each jack of a sequential switch does.
 - **Names.** State Machine's gates draw their labels, "State 1" to "State 8", beside their cells (`LampsDraw::names`), on every row, in use or not. *Why:* its gates stand level with its Event inputs, so a lit cell with no name beside it reads as "Event 2" when it means state 2 (module designer, 2026-12-24). The number is the state's own, as its table of moves names it.
-- **No names on the other columns' ports.** On every column but State Machine's and Logic's, the routed ports draw no label. Each keeps its name as its hover text and its accessible name, as outputs in bands do ([panels](panels.md#beside-the-ports)). The other ports keep their labels. *Why:* repeated ports carry no number; their order says which is which (Brylie, 2026-12-17).
+- **The names stand inward of the cells,** in the place that a lamp beside one jack gives them ([A lamp beside one jack](#a-lamp-beside-one-jack)), and the output column grows by the same 2 units.
+- **No names on the other columns' ports.** On every column but State Machine's, Logic's, and Voice Split's, the routed ports draw no label. Each keeps its name as its hover text and its accessible name, as outputs in bands do ([panels](panels.md#beside-the-ports)). The other ports keep their labels. *Why:* repeated ports carry no number; their order says which is which (Brylie, 2026-12-17).
 - **Colours** (rule 4). A lit cell is filled `roles.light_on`. An unlit cell is the sunk `surfaces.slot`. No cell has a white mark or an outline: lamps take the light colours, and a white outline means a selection. A lit cell differs from an unlit one by its fill, not by its hue alone.
 - **Past the count.** A port past the module's set count (Steps, Count, States, Bits) has no slot. Its jack stays, and the tile keeps its size at every count. Its description says when it is in use, as "In use while Steps is 6 or more; low otherwise." The slots follow the count as it is set. Steps, Count, States, and Bits can be modulated, though, and a modulated count can put a port past the slots in use. Such a port, while lit, gets its lit cell in its row with no slot under it, and the spoken line names it, as "Gate 5 high." Unlit, it has no cell at all. *Why:* the column must never hide a port in use, which would tell the player something untrue. The slots are the still picture, built when the set count changes; the lit cells are live, from the overlay, so following modulation rebuilds nothing. The count's number on the tile says the set value.
 - **Fades.** On the Selector and the Distributor, a fade shows as two partly lit cells: the cell picked now is filled by how far the fade has gone, and the cell it fades from by the rest. The fill mixes `surfaces.slot` toward `roles.light_on`. The default 5 ms fade looks like an instant switch.
@@ -1041,6 +1043,24 @@ A light may stand beside one output's jack (`Widget::light(..).beside(port)`) in
 - **Flashing.** A lamp is a small area (WCAG 2.2, SC 2.3.1). Even three lamps lit together are about 1,200 px², far under the 21,824 px² the criterion counts at a typical view.
 - **Built for** Memory's Out (`state`, a level), the Counter's Wrap (`wrapped`, a trigger), and State Machine's Changed (`changed`, a trigger); and, with batch 7b, the trigger lamps of Clock and Clock Divide (Trigger), Clock Quantise (Trigger, while Waiting stays on the panel), the Start and Reset Hub (Start, Stop, Reset), Repeater (Trigger), Phase Span (Trigger), Coupled Phases (Fire 1 to Fire 4, one lamp per jack, since each is its own output), Swept Sine (Done), Bounce (Bounce), Drifting Cells (Cross), Attractor and Chaos Steps (Step), and Escape-Time Fractal (Escape); and the level lamps of Clock to Phase (Running) and the hub's Run, which has its own `run` display. Each panel loses the widget it held, and is laid out again with its rows centred. Phase Span's panel is 2 units wider, so "Bar number" is not cut beside the lamp. And the gate lamps, of the Gate kind: Gate Shaper (Gate), Key State (Held and Any), MIDI Note, Voice Assigner, and Arpeggiator (Gate, lit while any voice's gate is high), and Envelope Follower (Gate), and Logic (Out). Chord's gate light stays on the panel, since it names four states ("Lane is empty", "Waiting for play", "Off", "On") and a lamp only says on or off.
 - **A light that stays on the panel.** A light that does not say "this output is on now" keeps its own place: Clock Quantise's Waiting, as no output is high while an event waits, and Audio In's Active, whose output is audio.
+
+#### Voice numbers in the lamps
+
+**Status:** Agreed.
+
+**Code:** `LampCells::Voices` and `LampLit::Voices` in `kudelma-core`, `face/lamps.rs` in `kudelma-canvas`, `faces/lamps.rs` in `kudelma-app`.
+
+Voice Split draws a lamp column beside its eight outputs, and each lamp that carries a voice shows that voice's number. *Why:* First and the number of voices in the cable together decide what an output carries, and a player cannot see that from the jacks.
+
+- **The cells.** Eight, always, one beside each output, at the lamp column's places. An output that carries a voice has its cell filled `roles.gate`, with the voice's number in dark text. An output past the cable's last voice has the sunk slot and no number. *Why not the light colour:* the cell does not say that a gate is high. It says that a voice is there, as a held voice cell on Voice Merge does, so it takes that cell's colours.
+- **Not by colour alone.** The number is there or it is not.
+- **Names.** The outputs draw their labels, "Out 1" to "Out 8", beside the cells. *Why:* a lit 3 on the first output must not read as "Out 3".
+- **The words.** Two lines stand in a well on the panel, under First and as wide as the panel, both from the left: "In: 4 voices", then "Out 1 and 2 carry 3 and 4". Three outputs or more read as a run: "Out 1 to 4 carry 3 to 6". One reads "Out 1 carries 4". None reads "No voice on any output".
+- **Where it comes from.** The number of voices is the module's `voices` display: the width of the cable into In, 1 for a mono cable or none. The first voice is its `first` display: the one it used on the last sample, so an assignment on First moves the numbers. No audio value is read.
+- **No handle.** First is a whole number with its own number field.
+- **Redraw.** When the width or the first voice changes. The signal never redraws it. With reduced motion the numbers change at most every 250 ms.
+- **Reduced zoom (68%).** The cells and their numbers stay. The words drop.
+- **Screen reader.** "Voice Split lamp column. 4 voices in. Outputs 1 and 2 carry voices 3 and 4." For one: "Output 1 carries voice 4." For none: "No output carries a voice."
 
 ### The note picture
 
@@ -1133,6 +1153,52 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 **Reduced motion.** The picture is still except for the Arpeggiator's note now, which moves at most every 250 ms.
 
 **Reduced zoom.** The bars, the strokes and the columns stay. The span, the readouts, the handle and its line drop.
+
+### The voice fan
+
+**Status:** Agreed.
+
+**Code:** `FaceDraw::Fan` in `kudelma-core`, `face/fan.rs` in `kudelma-canvas`, `faces/fan.rs` in `kudelma-app`.
+
+A form of the Voice lanes archetype for Voice Spread: one dot for each voice, at the offset the module adds to it.
+
+- **The axis** is a straight line with a short upright mark at 0 in its middle. It goes S to each side. S is the smallest 1, 2, 5 step for which |Amount| is at most 0.8 S and |Amount| × (1 + Drift) is at most S. Drift counts only where the module wanders, in Random. S is never under a twentieth of the larger end of Amount's chosen range, and never over that end; at that end the 0.8 rule no longer holds. *Why not the knob's own ends:* a new module has +0.0003 on a range of ±0.0100, so every dot would lie on one place, and the wander would not show.
+- **What chooses S.** The set Amount and Drift alone. An assignment on either never changes it. *Why:* the axis would jump with the music. The knob, a key, a typed value, undo and a loaded patch choose S again at once. A drag of the handle holds S until the release.
+- **An amount past the axis,** as after a smaller range is chosen, sits at the end with an arrow, as on [the number line](#the-number-line).
+- **The fan** is a line in `roles.modulation` over every place an offset can have: from minus Amount to Amount in Even and Random, and from 0 to Amount in Series. In Random it goes on past Amount where a band does. An upright tick stands at Amount.
+- **The wander bands** show Drift. In Random with Drift above 0, a band 6 px high (`faces.fan.band`) lies behind each dot, as far to both sides as Drift times Amount: how far that voice wanders from its place. Its colour is `roles.modulation` at `faces.trace.faint_modulation` over the well. Bands that meet are drawn as one shape, so they get no brighter. The dot stays at its place, and nothing moves with the sound. A band that passes the end of the axis is cut there. Even, Series and one voice have none, since the module does not wander there. *Why not move the dots:* the wander is slow and small, and the picture says where a voice can be, not where it is. *Why no marks at a band's ends:* they would look like the tick at Amount, and with many voices nobody could tell which mark belongs to which dot.
+- **The dots** are filled `roles.modulation`, one a voice, at Amount times the voice's offset. The offsets come from the function that the module itself uses, for the same Mode, Seed and number of voices.
+- **The numbers** stand under the dots, in a row of their own, where neighbouring dots are at least 12 px apart. Of dots closer than that, the one with the lower voice number keeps its number. *Why 12 px:* two digits fit in it.
+- **The handle** is Amount's. It stands above the tick, lifted, so it hides no dot, and moves along the line. A drag moves it with the pointer, and Shift 10 times finer. It stops at S. After the release the next axis gives more room, so a few drags reach the knob's end. A drag does not count as the first click of a double-click, so a quick next drag never resets Amount. Its keys step as the knob's do. A negative Amount puts it left of the middle, and voice 1 and the last voice change sides.
+- **The readout** has a row of its own under the numbers: "4 voices, +0.0003" at the left, and S at the right as "±0.0005", with the decimals the amount has. Mode, Seed and Drift are on their own controls, so the readout does not repeat them. Amount reads exactly as its own control does in the chosen range, from the same formatter.
+- **One voice.** The module adds nothing to a one-voice cable. The face draws one dot at 0, keeps the fan and the handle, and the readout says "One voice: no offset".
+- **Every voice is shown,** though the module runs one copy for each. The face never says "voice 1" as other faces do ([One voice](#one-voice)), because the offsets come from the settings and not from one copy.
+- **Under an assignment** on Amount, a dashed line stands at the value that plays now, and the dots keep the places of the set value. A value past S stands at the end with an arrow. An assignment can give each voice its own amount, and the picture does not claim to know them.
+- **Redraw.** On a change of a setting, of the chosen range, or of the cable's number of voices. Never because the module plays.
+- **Reduced zoom (68%).** The line, the fan and the dots stay. The numbers, the readout and the handle drop.
+- **Screen reader.** "Voice Spread voice fan, Even mode. 4 voices, amount +0.0003." In Random it adds the seed, "Seed 3.", and with Drift above 0 "Each wanders by 30%." For one voice: "One voice, no offset."
+
+### The voice cells
+
+**Status:** Agreed.
+
+**Code:** `FaceDraw::Voices` in `kudelma-core`, `face/voices.rs` in `kudelma-canvas`, `faces/voice_cells.rs` in `kudelma-app`.
+
+A form of the Event lanes archetype for a module that sees every voice of a bundle: one cell for each voice, with its number. Voice Merge draws it. A player checks which voices play and which of them they hear, and no port shows either.
+
+- **The cells.** One cell for each voice there is, `faces.voices.cell` (20 px) high, in reading order. A lone voice's cell is as wide as the well. *Why:* one voice is what a new module shows, and a small cell in an empty well looks as if something is missing. From 2 to 8 voices stand four across. Up to 8, each has its number at the left. From 9 to 16 they stand eight across, the number centred. The face is two rows tall at every count. *Why a fixed height:* the count comes from a cable, and a cable must not resize a tile. A place with no voice is empty.
+- **Held, let go, and not used yet.** They differ by fill and by outline, not by hue alone.
+  - A **held** voice's cell is filled `roles.gate`, with its number in `faces.voices.text` (dark).
+  - A voice **let go** has an outline in `roles.gate`, `faces.voices.edge` (1.5 px) wide, on the well, with its number in `surfaces.text`. It may still ring: the module does not know for how long, so the cell does not fade.
+  - A voice **not used yet** is the sunk `surfaces.slot`, with its number in `surfaces.text_dim`.
+- **A new note.** A white ring (`faces.now`) stands round the cell for 120 ms from the start of a note, as long as a trigger light's flash. It comes from the voice's count of starts, so a note that starts and ends between two readings still shows. The first reading, a new voice with no note, and a schedule swap show no ring.
+- **What goes to the output.** A bar in `surfaces.text`, `faces.voices.bar` (3 px) high, stands under each voice that Out carries: every voice on the cable in Sum and Average, held or not, and only the chosen one in Last, Lowest, and Highest. *Why a bar:* a ring means "new", and the two must not be mixed up.
+- **Words.** At the bottom right: "Out: sum of 6", "Out: average of 6", or "Out: voice 4". With one voice they say "Out: voice 1" in every mode, since a sum of one is that voice. Its description says the same and counts the held voices: "Out follows voice 4. 3 of 6 held." It never adds that it shows voice 1 only, as other faces do ([One voice](#one-voice)), because it shows every voice.
+- **With `gate` unpatched** every voice counts as playing ([polyphony](polyphony.md#voice-merge-mt-voice-01)), so every cell is held.
+- **Where it comes from.** The module's read-out ([telemetry](telemetry.md#module-read-outs)): how many voices there are, which go to the output, and for each voice whether it is held and how often it has started.
+- **Redraw.** The empty cells are the still picture and change only with the number of voices. The rest is a live value, so a note builds no tile again.
+- **Reduced motion.** The cells change at most every 250 ms, always to the newest state. A ring holds 250 ms and does not fade.
+- **No handles.** What it shows comes from inputs, so nothing on it can be dragged. It is a focus stop, as any face is.
 
 ### The Waveform face
 
@@ -1320,6 +1386,17 @@ A lamp beside one jack, with batch 7 of the module overhaul (Agreed):
 - [x] The batch 7b panels: each module in the Built for list has its lamp beside the named jack and no light left on the panel, and the hub has four lamps with a `run` display (`panels_follow_the_spec`); no built-in label is cut at 100% (`no_built_in_tile_text_is_cut_or_overlaps`).
 - [ ] Checked by eye on the batch 7b sheets: Clock with its face, Coupled Phases, the Start and Reset Hub, and each tile that changed, lit and dark, and at Reduced zoom (module designer).
 
+The voice cells, with [#1352](https://github.com/brylie/Kudelma/issues/1352) (Agreed):
+
+- [x] Voice Merge names the voice cells, and the table of built modules matches it (`the_built_faces_match_their_archetype`).
+- [x] From 0 to 16 voices, each voice has a cell its number fits in, in at most two rows, no two overlap, and the bars stay clear of the words (`every_count_fits_in_two_rows`).
+- [x] A held voice, one let go, and one not used yet differ by fill and by outline, and each number passes 4.5:1 on its cell (`each_state_has_its_own_marks`, `numbers_and_states_have_contrast`).
+- [x] A note one sample long shows a ring that goes by itself, though nothing else on screen moves (test from the engine to the app: `a_one_sample_note_rings_and_the_ring_goes`).
+- [x] The first reading, a change in the number of voices, a reset, and a swap show no ring (`only_a_new_start_rings`, `a_width_change_or_a_reset_does_not_ring`, `a_swap_does_not_ring`).
+- [x] The bar stands under every voice in Sum and Average, and under the chosen one only in the other modes; the words and the spoken line say the same (`the_bar_marks_the_voices_out_carries`, `the_words_say_what_out_carries`, `the_spoken_line_names_the_mode`).
+- [x] With reduced motion the cells change at most every 250 ms, and the last change is shown (`with_reduced_motion_the_cells_step_every_250_ms`, `reduced_motion_steps_and_keeps_the_last_change`).
+- [ ] Checked by eye on the sheet: 1, 4, 6, 8, 9, and 16 voices, at normal size and at Reduced zoom (module designer).
+
 The taps face, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agreed):
 
 - [x] The Delay, the Simple Delay, and the Diffuser name the taps face, and the table of built modules matches it (registry test). Every handle has its twin, and a handle shows exactly while its twin shows, in every mode, Seconds and Notes included (registry test). Implemented with #951: `the_built_faces_match_their_archetype`, `a_handles_axis_hides_with_its_twin_under_every_mode`.
@@ -1408,6 +1485,20 @@ The state space's shape form, with [#1351](https://github.com/brylie/Kudelma/iss
 - [x] The still shape is the module's own arithmetic: both lobes and their mirror for Lorenz, round at their tips, and the points it lands on for Hénon (`lorenz_draws_both_lobes_and_their_mirror`, `the_lobes_are_round`, `henon_draws_the_points_it_lands_on`).
 - [x] The path stays inside the well at both ends of Chaos and between them, for both systems (`the_point_never_reaches_the_edge`).
 - [x] The still shape stands alone at the Reduced step (manual, on the module sheet).
+
+**Voice Split and Voice Spread, with [#1352](https://github.com/brylie/Kudelma/issues/1352) (Agreed)**
+
+- [x] Every number in Voice Split's lamps is the voice that its output sends, for each First from 1 to 16 and for cables of 1, 4, 8 and 16 voices, and an output that sends the default has no number.
+- [x] Both lines in Voice Split's well are whole for each First and each number of voices.
+- [x] An assignment on First moves the numbers, and the face follows a cable that changes its number of voices.
+- [x] Voice Spread's dots are at the offsets that the module adds, in each mode, for two seeds, for a negative Amount, and for 1, 2, 3, 8 and 16 voices.
+- [x] In Random the wander bands are as long as Drift times Amount on each side, and the fan reaches the widest of them. Drift at 0, Even, Series and one voice show none. The spoken line names Drift whenever the bands show. Bands that meet are one shape.
+- [x] The axis follows its rule at both signs of Amount and in every control range. A drag of the handle holds it and stops at its end, and the knob does not hold it. A few drags take Amount from +0.0003 to the knob's end, and back.
+- [x] Amount reads the same in the readout, in the spoken line and on its control, in every control range.
+- [x] No two numbers under the dots overlap at 16 voices in any mode.
+- [x] Voice Spread's handle moves Amount as its knob's arrow keys do, and is reached by keys alone.
+- [x] While Voice Spread plays, its picture is not built again.
+- [x] The dark numbers on the lit lamps, the numbers under the dots, and both readouts pass 4.5:1. Worked out from the style tokens: words on a well 6.2:1, and the numbers on lit lamps at least 12.6:1. The band on its well is 3.0 to 3.3:1, the colour-blind views included. The line and the dots on the band are 2.0:1, and their dark ring is 3.1:1.
 
 ## Decisions made for this spec
 
