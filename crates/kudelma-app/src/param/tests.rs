@@ -631,3 +631,21 @@ fn ping_pong_shows_its_words_and_keeps_its_number() {
         assert_eq!(spread.normalize(value), value);
     }
 }
+
+/// A list draws the lines of each choice's icon and not the LFO's dot, which
+/// the header keeps, and its shapes still differ (visual-system.md, Module
+/// icons).
+#[test]
+fn a_list_leaves_out_the_dot() {
+    use kudelma_modules::lfo::LFO;
+    let spec = &LFO.params[kudelma_core::param_index!(LFO, "shape")];
+    let icons = choice_icons(LFO.id, spec);
+    assert_eq!(icons.len(), spec.options.choices.len());
+    let lines: std::collections::BTreeSet<_> = icons.iter().map(|icon| icon.0).collect();
+    assert_eq!(lines.len(), icons.len(), "each shape has its own wave");
+    for (choice, (line, fill)) in spec.options.choices.iter().zip(icons) {
+        let header = kudelma_style::choice_icon(LFO.id, choice).unwrap();
+        assert_eq!((line, fill), (header.0, ""), "{choice}");
+        assert!(!header.1.is_empty(), "{choice} keeps its dot in the header");
+    }
+}
