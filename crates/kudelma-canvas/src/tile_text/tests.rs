@@ -289,15 +289,13 @@ fn a_clock_mark_moves_the_input_label_clear_of_it() {
         before.anchor.x + kudelma_style::DARK.canvas.clock_mark.space
     );
     assert_eq!(after.anchor.x + after.width, before.anchor.x + before.width);
-    // The mark's reach, from the `canvas.clock_mark` tokens: its short
-    // hand to the right and half a hand to the left. It sits clear of both
-    // the jack's activity ring and the label.
-    let tokens = &kudelma_style::DARK.canvas.clock_mark;
-    let (right, left) = (tokens.short, tokens.hand * 0.5);
+    // The mark reaches half its disc each way. It sits clear of both the
+    // jack's activity ring and the label.
+    let half = kudelma_style::DARK.canvas.clock_mark.disc * 0.5;
     let mark = marked.clock_mark_centre(1).unwrap();
     let ring = kudelma_style::DARK.activity_ring(marked.inputs[1].shape) * 0.5;
-    assert!(mark.x + right < after.bounds().x);
-    assert!(mark.x - left > marked.input_position(1).x + ring);
+    assert!(mark.x + half < after.bounds().x);
+    assert!(mark.x - half > marked.input_position(1).x + ring);
     // The other input has no mark and keeps its place.
     assert_eq!(label(&marked, 0), label(&plain, 0));
     assert_eq!(marked.clock_mark_centre(0), None);

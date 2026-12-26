@@ -694,10 +694,12 @@ crate::group! {
 }
 
 crate::group! {
-    /// The clock mark: two hands from its centre, with no ring, in the dim
-    /// text, since the ring with a hand is the Phase jack (visual-system.md,
-    /// What stays of the family colours; panels.md, Clock mark).
+    /// The clock mark: a solid disc in the dim text, with two hands from its
+    /// centre in the tile's colour (panels.md, Clock mark on transport
+    /// inputs).
     pub struct ClockMark {
+        /// Across the disc.
+        disc: Size,
         /// The long hand, up from the centre.
         long: Size,
         /// The short hand, right from the centre.

@@ -3501,6 +3501,16 @@
     },
     "clock_mark": {
       "$description": "The clock mark on an input that follows the transport.",
+      "disc": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "Across the disc.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "long": {
         "$type": "dimension",
         "$value": { "value": 3.5, "unit": "px" },
@@ -3534,7 +3544,7 @@
       },
       "space": {
         "$type": "dimension",
-        "$value": { "value": 10, "unit": "px" },
+        "$value": { "value": 14, "unit": "px" },
         "$description": "How far an input's label moves along its row to make room for the mark.",
         "$extensions": {
           "org.kudelma": {
