@@ -1978,7 +1978,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-analysis"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hound",
  "kudelma-core",
@@ -1991,7 +1991,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -2032,7 +2032,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-canvas"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "bytemuck",
  "kudelma-style",
@@ -2044,7 +2044,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "ctrlc",
@@ -2067,7 +2067,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-codecs"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "claxon",
  "criterion",
@@ -2075,7 +2075,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "assert_no_alloc",
  "kudelma-dsp",
@@ -2088,14 +2088,14 @@ dependencies = [
 
 [[package]]
 name = "kudelma-dsp"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "assert_no_alloc",
 ]
 
 [[package]]
 name = "kudelma-host-desktop"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "block2 0.6.2",
  "cpal",
@@ -2117,7 +2117,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-lab"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "kudelma-analysis",
@@ -2130,11 +2130,11 @@ dependencies = [
 
 [[package]]
 name = "kudelma-midi"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "kudelma-modules"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "assert_no_alloc",
  "criterion",
@@ -2150,7 +2150,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-patch"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kudelma-core",
  "kudelma-dsp",
@@ -2163,7 +2163,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-picture"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kudelma-core",
  "kudelma-modules",
@@ -2174,11 +2174,11 @@ dependencies = [
 
 [[package]]
 name = "kudelma-rt"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "kudelma-style"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kudelma-ui-core",
  "serde_json",
@@ -2186,7 +2186,7 @@ dependencies = [
 
 [[package]]
 name = "kudelma-test"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "hound",
  "kudelma-analysis",
@@ -2196,14 +2196,14 @@ dependencies = [
 
 [[package]]
 name = "kudelma-theory"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "assert_no_alloc",
 ]
 
 [[package]]
 name = "kudelma-ui"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -2229,11 +2229,11 @@ dependencies = [
 
 [[package]]
 name = "kudelma-ui-core"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "kudelma-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "kudelma-core",
  "kudelma-modules",
