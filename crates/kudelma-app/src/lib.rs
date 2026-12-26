@@ -648,6 +648,8 @@ enum Message {
     Autosave,
     /// Time to check whether a ghost mark has run out.
     MidiGhosts,
+    /// Time to say the live choices of icons view's icons.
+    ChoiceWords,
     /// A MIDI control change arrived.
     Midi,
     /// A key: the undo and redo shortcuts, and Escape in learn mode. Ignored
@@ -886,6 +888,7 @@ impl Message {
                     | M::ParamValue { .. }
                     | M::ValueDraftClear
                     | M::Choice { .. }
+                    | M::SetToNow { .. }
                     | M::Range { .. }
                     | M::FullRange { .. }
                     | M::Slid { .. }
@@ -1026,6 +1029,7 @@ impl Message {
             | Self::Tick
             | Self::Audio(_)
             | Self::LiveFrame
+            | Self::ChoiceWords
             | Self::Lights(_)
             | Self::Meters(_)
             | Self::Telemetry(_)
@@ -1547,6 +1551,7 @@ impl App {
     /// Rebuilds the control, light, and meter values. Only changed values
     /// change what the canvas uploads.
     pub(crate) fn refresh_values(&mut self) {
+        self.swap_icons();
         // A mode change shows or hides controls, which changes the panel
         // (ADR-0030). Rare: a mode click, never a knob turn.
         let mode_key = scene::mode_key(&self.session.controller);
@@ -1603,9 +1608,11 @@ impl App {
         if !reduced {
             self.session.face_ranges.clear();
             self.session.band_rings.clear();
+            self.session.ring_steps = crate::faces::phase_ring::RingSteps::default();
         }
         self.drop_stale_count_resets();
         let mut readings = self.face_readings();
+        readings.fired_runners = self.note_runner_fires(&readings.reads, reduced, self.clock.now());
         // The taps faces take an edit of the tempo at once and a ramp at
         // most every 100 ms, or 250 ms with motion reduced.
         let every = if reduced {
@@ -1968,6 +1975,7 @@ impl App {
                         centre: scope.centre,
                         dots: scope.dots,
                         rotate: scope.rotate,
+                        path: scope.path,
                     };
                     Some((self.session.engine.live.xy_probe(scope.source)?, scope.widget, settings))
                 }),
@@ -2767,7 +2775,7 @@ impl App {
             self.alerts.warn(format!("Cannot add {}: {why}", descriptor.name));
             return;
         }
-        // Inside a sub-patch, a Patch input or output is a port of it.
+        // Inside a sub-patch, a Sub-patch Input or Output is a port of it.
         if self.add_port_tile(&descriptor.kind(), placement) {
             return;
         }
@@ -3163,6 +3171,7 @@ impl App {
             }
             Message::Learn(message) => self.learn_message(message),
             Message::Modulation(message) => self.modulation_message(message),
+            Message::ChoiceWords => self.say_live_choices(),
             Message::MidiGhosts => {
                 if self.refresh_ghosts() {
                     self.refresh_values();

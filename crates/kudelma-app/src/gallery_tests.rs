@@ -854,14 +854,14 @@ fn sequence_grid(g: &mut Gallery, zoom: f32) -> u32 {
 fn chord_grid(g: &mut Gallery, entries: &[(usize, kudelma_core::ChordEntry)], zoom: f32) -> Recording {
     use kudelma_core::{Pattern, SlotData};
     let app = g.ui.app_mut();
-    let id = app.session.controller.add_module(&note::CHORD).expect("Chord");
+    let id = (app.session.controller.add_module(&note::CHORD_SEQUENCER)).expect("Chord Sequencer");
     // Clear of the patch's transport tile.
     app.session.positions.insert(id.0, (600.0, 0.0));
     app.commit();
     let pattern = (entries.iter())
         .try_fold(Pattern::empty(), |p, &(step, entry)| p.with_chord(0, step, Some(entry)))
         .expect("a pattern that fits the slot");
-    let slot = data_index!(note::CHORD, "chords");
+    let slot = data_index!(note::CHORD_SEQUENCER, "chords");
     app.session
         .controller
         .set_data_all(vec![(id, slot, SlotData::Pattern(std::sync::Arc::new(pattern)))])

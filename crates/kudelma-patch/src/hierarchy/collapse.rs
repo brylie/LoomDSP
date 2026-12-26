@@ -10,7 +10,7 @@ use super::*;
 impl Hierarchy {
     /// Collapses the selected tiles of `level` into a new sub-patch
     /// (Collapsing, points 1 to 7). The Transport, the Scale and Tuning
-    /// module, the ports of this level, and Patch input and output modules
+    /// module, the ports of this level, and Sub-patch Input and Output modules
     /// at the top count as outside. Nothing in the graph changes; the caller places the new
     /// tiles and syncs.
     pub fn collapse(&mut self, graph: &Graph, level: &ModulePath, selection: &[u32]) -> Result<Collapsed, String> {

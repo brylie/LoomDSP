@@ -18,6 +18,7 @@ mod face_draws;
 mod grid;
 mod half;
 mod input_labels;
+mod text;
 mod twins;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
@@ -27,6 +28,7 @@ pub use grid::{
     BAR_UNITS, CELL_UNITS, ChordField, GridLane, GridLayout, GridSpec, GridUnit, MAX_ACROSS, MAX_BARS, MAX_RING_LANES,
     MAX_RING_STEPS, SoundingLevel,
 };
+pub use text::{PanelRead, PanelStatus, PanelText, StatusLine};
 
 /// Most values a select list can offer. A list this long still scrolls and
 /// types ahead in reasonable time, and a larger range belongs on a number.
@@ -385,7 +387,7 @@ impl Widget {
     /// The registry refuses it on a control, which follows its parameter's
     /// `shown_when`.
     pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
-        self.shown_when = Some(ShownWhen { param, choices });
+        self.shown_when = Some(ShownWhen::new(param, choices));
         self
     }
 
@@ -1217,75 +1219,6 @@ impl Widget {
     }
 }
 
-/// Text a module forms itself for its panel: a readout's own text, or the
-/// tile's spoken line while its face is not built yet. It runs on the UI
-/// thread, never in audio processing.
-pub type PanelText = fn(&PanelRead<'_>) -> String;
-
-/// What a readout's status line says, and in which tone
-/// ([`Widget::with_status`]).
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct StatusLine {
-    /// The words, or "" for an empty line.
-    pub text: String,
-    /// True for a problem, drawn in the warning text style; false for a
-    /// confirmation, drawn in muted text.
-    pub warning: bool,
-}
-
-impl StatusLine {
-    /// A problem, such as "No Send with this name".
-    pub fn warning(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            warning: true,
-        }
-    }
-
-    /// A confirmation, such as "2 Receives".
-    pub fn note(text: impl Into<String>) -> Self {
-        Self {
-            text: text.into(),
-            warning: false,
-        }
-    }
-}
-
-/// Forms a readout's status line from the same reading as its text.
-pub type PanelStatus = fn(&PanelRead<'_>) -> StatusLine;
-
-/// What a [`PanelText`] reads.
-#[derive(Debug, Clone, Copy)]
-pub struct PanelRead<'a> {
-    /// The module's display values, in the order the descriptor lists them.
-    /// A trigger reads 0, because reading one takes it.
-    pub displays: &'a [f32],
-    /// The module's parameter values, in the descriptor's order.
-    pub params: &'a [f32],
-    /// The tempo now, in quarter notes per minute.
-    pub tempo: f64,
-    /// Quarter notes in a bar of the time signature now.
-    pub quarters_per_bar: f64,
-    /// Which inputs have a cable: bit `i` for input `i` (a module has at
-    /// most 64). A line that speaks of a cable reads it, such as the Ring
-    /// Modulator's "Modulated by a cable." (shapers.md, rule 34).
-    pub inputs_cabled: u64,
-    /// The module's data, one value per data slot in the descriptor's order,
-    /// such as a Send's name. Empty where the reader has none.
-    pub data: &'a [crate::SlotData],
-    /// What a Send or a Receive is joined to (ADR-0083), which only the
-    /// graph knows. `None` for another module, or where the reader has no
-    /// graph.
-    pub link: Option<crate::LinkState>,
-}
-
-impl PanelRead<'_> {
-    /// True when input `index` has a cable.
-    pub fn is_cabled(&self, index: usize) -> bool {
-        index < 64 && self.inputs_cabled & (1 << index) != 0
-    }
-}
-
 /// The kinds of widget a panel can hold. More come with later phases.
 #[derive(Debug, Clone, Copy)]
 #[non_exhaustive]
@@ -1871,6 +1804,26 @@ impl ModuleDescriptor {
         })
     }
 
+    /// What a button with no caption of its own says: the choice its mode
+    /// parameter has in `values`, such as "Toggle" (panel-widgets.md,
+    /// Button). `None` for any other widget, and for a mode with no names.
+    pub fn mode_caption(&self, widget: &Widget, values: &[f32]) -> Option<&'static str> {
+        let WidgetKind::Button { mode, .. } = widget.kind else {
+            return None;
+        };
+        self.choice_name(mode, values)
+    }
+
+    /// The name of the choice the parameter `param` has in `values`, at its
+    /// default where they are short. `None` for one with no names.
+    pub fn choice_name(&self, param: &str, values: &[f32]) -> Option<&'static str> {
+        let index = self.param_index(param)?;
+        let spec = &self.params[index];
+        let value = values.get(index).copied().unwrap_or(spec.default);
+        let choice = (value - spec.min).round().max(0.0) as usize;
+        spec.options.choices.get(choice).copied()
+    }
+
     /// True when `widget` shows its name below it: when it shares its row
     /// with a knob or a vertical fader that shows for these parameter
     /// values, whose names are below them, so the names of a row make one
@@ -1896,15 +1849,7 @@ impl ModuleDescriptor {
         if widget.is_control() {
             return self.param_index(widget.bind).is_none_or(|i| self.is_shown(i, values));
         }
-        let Some(when) = widget.shown_when else {
-            return true;
-        };
-        let Some(mode) = self.param_index(when.param) else {
-            return true;
-        };
-        let value = self.effective_value(mode, values);
-        let choice = (value - self.params[mode].min).round();
-        when.choices.iter().any(|&c| c as f32 == choice)
+        self.holds(widget.shown_when, values)
     }
 
     /// The condition under which `widget` shows: its parameter's
@@ -1921,10 +1866,16 @@ impl ModuleDescriptor {
 
     /// True when `a` and `b` never show together, so they may share a place
     /// on the panel (panels.md, A shared place): both show only under
-    /// choices of one parameter, and no choice shows both.
+    /// choices of one parameter, and no choice shows both. A widget with a
+    /// second condition ([`ParamSpec::or_when`]) shares no place.
     pub fn never_shown_together(&self, a: &Widget, b: &Widget) -> bool {
         match (self.widget_condition(a), self.widget_condition(b)) {
-            (Some(a), Some(b)) => a.param == b.param && !a.choices.iter().any(|c| b.choices.contains(c)),
+            (Some(a), Some(b)) => {
+                a.or.is_none()
+                    && b.or.is_none()
+                    && a.param == b.param
+                    && !a.choices.iter().any(|c| b.choices.contains(c))
+            }
             _ => false,
         }
     }
@@ -2065,14 +2016,9 @@ impl ModuleDescriptor {
                 }
             }
             param.check_ranges()?;
-            if let Some(when) = param.options.shown_when {
-                let problem = |text: &str| {
-                    Err(format!(
-                        "parameter `{}`: shown when `{}`: {text}",
-                        param.name, when.param
-                    ))
-                };
-                let Some(mode) = self.param_index(when.param).map(|i| &self.params[i]) else {
+            for (when, choices) in param.options.shown_when.into_iter().flat_map(ShownWhen::conditions) {
+                let problem = |text: &str| Err(format!("parameter `{}`: shown when `{when}`: {text}", param.name));
+                let Some(mode) = self.param_index(when).map(|i| &self.params[i]) else {
                     return problem("no such parameter");
                 };
                 // Choice names, or an on and off switch (0 or 1).
@@ -2088,11 +2034,20 @@ impl ModuleDescriptor {
                 if count == 0 {
                     return problem("needs a parameter with choice names, or a whole number from 0 to 1");
                 }
-                if when.choices.is_empty() || when.choices.iter().any(|&c| c as usize >= count) {
+                if choices.is_empty() || choices.iter().any(|&c| c as usize >= count) {
                     return problem("names a choice the parameter does not have");
                 }
             }
             self.check_input_labels(param)?;
+            if let Some(now) = param.options.now {
+                let problem = |text: &str| Err(format!("parameter `{}`: set to now `{now}`: {text}", param.name));
+                if !self.displays.iter().any(|d| d.name == now) {
+                    return problem("no such display value");
+                }
+                if param.options.integer {
+                    return problem("needs a smooth value, not a whole number");
+                }
+            }
             if let Some(unplugged) = param.options.unplugged {
                 let problem = |text: &str| {
                     Err(format!(
@@ -2216,12 +2171,14 @@ impl ModuleDescriptor {
                 if widget.is_control() {
                     return Err(name("a control follows its parameter's condition, not its own"));
                 }
-                let Some(mode) = self.param_index(when.param).map(|i| &self.params[i]) else {
-                    return Err(name("shown when a parameter this module does not have"));
-                };
-                let count = mode.options.choices.len();
-                if count == 0 || when.choices.is_empty() || when.choices.iter().any(|&c| c as usize >= count) {
-                    return Err(name("shown when a choice the parameter does not have"));
+                for (param, choices) in when.conditions() {
+                    let Some(mode) = self.param_index(param).map(|i| &self.params[i]) else {
+                        return Err(name("shown when a parameter this module does not have"));
+                    };
+                    let count = mode.options.choices.len();
+                    if count == 0 || choices.is_empty() || choices.iter().any(|&c| c as usize >= count) {
+                        return Err(name("shown when a choice the parameter does not have"));
+                    }
                 }
             }
             if widget.is_control() {
@@ -2550,13 +2507,7 @@ impl ModuleDescriptor {
         }
         // A face that places each choice may have a handle on a choice
         // (module-faces.md, A choice as a handle's twin).
-        let places_choices = matches!(
-            face.draws,
-            FaceDraw::Taps {
-                choice_place: Some(_),
-                ..
-            }
-        );
+        let places_choices = face.choice_place().is_some();
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
@@ -2568,10 +2519,10 @@ impl ModuleDescriptor {
                     "handle on `{param}`: a choice needs a face that gives each choice a place"
                 ));
             }
-            if spec.options.integer && !choice {
-                return Err(format!(
-                    "handle on `{param}`: a handle needs a mapped number, not a whole number"
-                ));
+            // A whole number steps from value to value (module-faces.md, A
+            // whole number's handle); a button's press has no place to hold.
+            if spec.is_transient() {
+                return Err(format!("handle on `{param}`: a handle needs a value that stays"));
             }
             if seen.contains(&param) {
                 return Err(format!("handle on `{param}`: a parameter is on two axes"));
@@ -2610,6 +2561,23 @@ impl ModuleDescriptor {
                 "handle on `{}`: a level handle moves up and down only, so it has no second axis",
                 handle.along
             ));
+        }
+        // Two parameters share a handle's second axis only where no choice
+        // shows both, so the axis never means two things.
+        for handle in face.handles {
+            let Some(instead) = handle.instead else { continue };
+            let apart = handle.across.is_some_and(|across| {
+                let twin = |param| widgets.iter().find(|w| w.is_twin_of(param));
+                twin(across)
+                    .zip(twin(instead))
+                    .is_some_and(|(a, b)| self.never_shown_together(a, b))
+            });
+            if !apart {
+                return Err(format!(
+                    "handle on `{}`: `{instead}` takes its second axis only in modes that hide the first",
+                    handle.along
+                ));
+            }
         }
         // A choice snaps along the axis to its place, so it is never a
         // level handle, which moves up and down only.

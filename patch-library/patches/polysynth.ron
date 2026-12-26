@@ -76,7 +76,7 @@ Patch(
         PatchModule(
             id: 2,
             kind: "core.voice.spread@1",
-            params: {"amount": 0.0003, "mode": "Random"},
+            params: {"amount": 0.0003, "mode": "Random", "drift": 0.0},
             ranges: {"amount": (-0.01, 0.01)},
         ),
         PatchModule(id: 3, kind: "core.phase.generator@1"),

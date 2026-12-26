@@ -1,3 +1,5 @@
+mod ports;
+
 use crate::inspector::Inspector;
 use crate::ui_test::Ui;
 use crate::{App, Loaded, Message, Source};
@@ -220,33 +222,6 @@ fn undo_of_an_edit_made_inside_moves_the_canvas_inside() {
     assert!(titles(&app).iter().any(|t| t == "LFO"));
 }
 
-/// The inspector shows a sub-patch tile by name with its ports, and a port
-/// tile by its name and direction.
-#[test]
-fn the_inspector_shows_a_sub_patch_and_a_port() {
-    let mut app = nested_app();
-    app.session.selection = [2].into_iter().collect();
-    match app.inspector_model() {
-        Inspector::SubPatch(rows) => {
-            assert_eq!(rows.id, 2);
-            assert_eq!(rows.name, "Voice");
-            assert_eq!(rows.inputs, ["Pitch"]);
-            assert_eq!(rows.outputs, ["Out"]);
-        }
-        other => panic!("{other:?}"),
-    }
-    app.show_level(&voice());
-    let port = app.session.hierarchy.id_at(&voice(), 3).unwrap();
-    app.session.selection = [port.0].into_iter().collect();
-    match app.inspector_model() {
-        Inspector::Port(rows) => {
-            assert_eq!(rows.name, "out");
-            assert_eq!(rows.direction, "Patch output");
-        }
-        other => panic!("{other:?}"),
-    }
-}
-
 /// The patch saves as it was opened after a visit inside: showing a level
 /// is not an edit.
 #[test]
@@ -383,7 +358,7 @@ fn the_transport_alone_makes_no_sub_patch() {
     assert_eq!(app.ui_snapshot().status, kudelma_patch::hierarchy::NOTHING_TO_COLLAPSE);
 }
 
-/// Inside a sub-patch the Transport is refused, and a Patch input from the
+/// Inside a sub-patch the Transport is refused, and a Sub-patch Input from the
 /// browser becomes a port of the sub-patch, which its tile shows outside.
 #[test]
 fn inside_a_sub_patch_the_transport_is_refused_and_a_patch_input_is_a_port() {
@@ -421,7 +396,7 @@ fn inside_a_sub_patch_the_transport_is_refused_and_a_patch_input_is_a_port() {
             "in".to_string()
         ))
     );
-    assert_eq!(app.ui_snapshot().undo.as_deref(), Some("add Patch input"));
+    assert_eq!(app.ui_snapshot().undo.as_deref(), Some("add Sub-patch Input"));
     app.show_level(&ModulePath::root());
     let tile = app
         .ui_snapshot()
@@ -749,7 +724,7 @@ fn a_direct_cable_replaces_a_record_from_an_unfed_port() {
     let mut app = nested_app();
     app.show_level(&voice());
     let sine = app.session.hierarchy.id_at(&voice(), 2).unwrap();
-    // A new Patch input, unconnected outside, into the sine's phase.
+    // A new Sub-patch Input, unconnected outside, into the sine's phase.
     let input = app
         .modules
         .iter()

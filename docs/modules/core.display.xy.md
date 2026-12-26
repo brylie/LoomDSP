@@ -46,15 +46,13 @@ Shows one signal against another. Passes both inputs through unchanged.
 
 ## When to use it
 
-Use XY Scope to see how two signals relate. X moves the trace left and right, and Y moves it up and down. Older points fade, so the newest part is brightest.
+Use the XY Scope to see how two signals move together. X moves the light left and right, and Y moves it up and down. Older parts fade, so the newest is the brightest.
 
-Two sines a quarter cycle apart draw a circle, and two equal signals draw a diagonal line. To see how wide a stereo signal is, connect it to X and leave Y empty: the left side moves the trace across and the right side moves it up. Turn Rotate On for a mid and side view, where a mono signal is a vertical line.
-
-Range sets the value at each edge of the frame, and a point beyond it stays at the edge. Time sets how much history the trace shows. Both inputs pass through unchanged.
+**Try this:** patch a stereo sound into X and leave Y empty. The left side moves the light across, and the right side moves it up. A thin line means that the two sides are almost the same. A wide cloud means a wide sound.
 
 ## Example patch
 
-Draws a circle from an LFO's two outputs, a quarter cycle apart.
+Draws a circle from an LFO's two outputs, a quarter of a cycle apart.
 
 ```ron example
 Patch(
@@ -71,8 +69,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **Two equal signals draw a diagonal line.** They go right and up by the same amount.
+- **Rotate turns that line upright.** A mono sound is then a vertical line, and everything beside it is what makes the sound wide.
+- **A flat line across, with Rotate on, is a warning.** The two sides are opposites, and they cancel when the sound is played in mono.
+- **A point outside Range stays at the edge.** If the picture is pressed against the frame, pick a larger Range.
+- **Both signals pass through unchanged,** so the scope can stay in the middle of a chain.
+
+[Reading an XY scope](../learn/reading-an-xy-scope.md) shows more shapes and what they mean.
+
 ## See also
 
-- [Reading an XY scope](../learn/reading-an-xy-scope.md)
+- [Scope](core.display.scope.md), to see a wave over time
 - [Stereo cables](../learn/stereo-cables.md)
-- [Scope](core.display.scope.md)

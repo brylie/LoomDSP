@@ -242,22 +242,21 @@ impl Hierarchy {
             }
             return (inputs, outputs);
         }
-        let mut inputs = Vec::new();
-        let mut outputs = Vec::new();
-        for (port_path, port) in &self.ports {
-            if port_path.parent().as_ref() != Some(path) {
-                continue;
-            }
-            let Some(id) = self.ids.get(port_path) else { continue };
-            match port.direction {
-                Direction::Input => inputs.push((port_path.last(), id, port.name.clone())),
-                Direction::Output => outputs.push((port_path.last(), id, port.name.clone())),
-            }
-        }
-        inputs.sort_by_key(|(lid, _, _)| *lid);
-        outputs.sort_by_key(|(lid, _, _)| *lid);
-        let strip = |list: Vec<(u32, ModuleId, String)>| list.into_iter().map(|(_, id, name)| (id, name)).collect();
-        (strip(inputs), strip(outputs))
+        (
+            self.level_ports(path, Direction::Input),
+            self.level_ports(path, Direction::Output),
+        )
+    }
+
+    /// The ports of `direction` on level `level`, in the order the
+    /// sub-patch's tile shows them.
+    pub fn level_ports(&self, level: &ModulePath, direction: Direction) -> PortList {
+        let mut ports: Vec<(u32, ModuleId, String)> = (self.ports.iter())
+            .filter(|(path, port)| port.direction == direction && path.parent().as_ref() == Some(level))
+            .filter_map(|(path, port)| Some((path.last(), self.ids.get(path)?, port.name.clone())))
+            .collect();
+        ports.sort_by_key(|(lid, _, _)| *lid);
+        ports.into_iter().map(|(_, id, name)| (id, name)).collect()
     }
 
     /// The flat id of the tile with level id `lid` at `level`. At the top
@@ -309,7 +308,7 @@ impl Hierarchy {
 
     /// The flat output that stands behind an end of `level`: a module's
     /// output itself, what is behind an instance's output port, or what
-    /// feeds a Patch input from outside. `None` when nothing does.
+    /// feeds a Sub-patch Input from outside. `None` when nothing does.
     pub fn source_behind(&self, graph: &Graph, level: &ModulePath, end: &End) -> Option<(ModuleId, String)> {
         // A loop, not recursion, so a long chain of pass-through ports or
         // empty thru slots cannot overflow the stack.
@@ -384,7 +383,7 @@ impl Hierarchy {
 
     /// The flat inputs that stand behind an input end of `level`: a
     /// module's input itself, every inner input an instance's port feeds,
-    /// what a Patch output feeds outside, or what an empty thru slot's
+    /// what a Sub-patch Output feeds outside, or what an empty thru slot's
     /// `out` feeds.
     pub fn inputs_behind(&self, graph: &Graph, level: &ModulePath, end: &End) -> Vec<(ModuleId, String)> {
         // A work stack, not recursion, so a long chain cannot overflow the

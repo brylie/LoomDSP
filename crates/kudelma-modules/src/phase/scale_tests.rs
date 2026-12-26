@@ -4,8 +4,9 @@ use kudelma_core::signal::WrapDetector;
 use kudelma_core::testing::run;
 
 /// Runs Phase Ratio over a phase that wraps every 100 frames, for
-/// `cycles` input cycles, in blocks of `block` frames.
-fn scaled(multiply: f32, divide: f32, cycles: usize, block: usize, reset: &[f32]) -> Vec<f32> {
+/// `cycles` input cycles, in blocks of `block` frames, and gives its phase
+/// and its trigger.
+fn scaled_and_fired(multiply: f32, divide: f32, cycles: usize, block: usize, reset: &[f32]) -> (Vec<f32>, Vec<f32>) {
     let ModuleRole::Dsp(create) = SCALE.role else {
         unreachable!()
     };
@@ -33,7 +34,12 @@ fn scaled(multiply: f32, divide: f32, cycles: usize, block: usize, reset: &[f32]
             &[],
         );
     }
-    out
+    (out, fired)
+}
+
+/// The phase of [`scaled_and_fired`] alone.
+fn scaled(multiply: f32, divide: f32, cycles: usize, block: usize, reset: &[f32]) -> Vec<f32> {
+    scaled_and_fired(multiply, divide, cycles, block, reset).0
 }
 
 /// How many times an output phase wraps.
@@ -74,4 +80,18 @@ fn block_size_does_not_change_the_output_and_reset_restarts() {
     // A reset on frame 149 sends the count back, so frame 149 reads like
     // the middle of the first of the two cycles.
     assert!((reference[149] - 0.245).abs() < 1e-6, "{}", reference[149]);
+}
+
+/// Multiply 4 fires four triggers per input cycle, the first on the input's
+/// wrap, and the same at block sizes 1, 32, and 1024.
+#[test]
+fn multiply_four_fires_four_triggers_per_cycle() {
+    for block in [1, 32, 1024] {
+        let (_, fired) = scaled_and_fired(4.0, 1.0, 3, block, &[]);
+        let starts: Vec<usize> = (0..fired.len())
+            .filter(|&i| fired[i] > 0.5 && (i == 0 || fired[i - 1] <= 0.5))
+            .collect();
+        let expected: Vec<usize> = (0..12).map(|k| k * 25).collect();
+        assert_eq!(starts, expected, "block {block}");
+    }
 }

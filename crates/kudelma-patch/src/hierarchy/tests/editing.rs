@@ -136,7 +136,7 @@ fn an_inside_assignment_gets_an_output_port() {
     assert_eq!(assignments[0].target, ModuleId(4));
 }
 
-/// The Transport and a top-level Patch input count as outside: their
+/// The Transport and a top-level Sub-patch Input count as outside: their
 /// cables into the selection become ports, and selecting only them is
 /// refused with the message (Collapsing, point 6).
 #[test]
@@ -168,7 +168,7 @@ fn the_transport_and_top_level_ports_stay_outside() {
         .collapse(controller.graph(), &ModulePath::root(), &[1, 2, 4, 5])
         .unwrap();
     assert_eq!(made.members, vec![ModuleId(2), ModuleId(5)]);
-    assert_eq!(made.inputs.len(), 2, "the Patch input's and the Transport's cables");
+    assert_eq!(made.inputs.len(), 2, "the Sub-patch Input's and the Transport's cables");
     assert_eq!(hierarchy.level_of(ModuleId(1)), ModulePath::root());
     assert_eq!(hierarchy.level_of(ModuleId(4)), ModulePath::root());
     let before = cables(&controller);
@@ -280,7 +280,7 @@ fn a_nested_collapse_keeps_the_inner_instance() {
     assert_eq!(cables(&controller), before);
 }
 
-/// Inside a definition, a Patch input cabled straight to a Patch output is
+/// Inside a definition, a Sub-patch Input cabled straight to a Sub-patch Output is
 /// a pass-through: syncing joins what feeds the instance to what it feeds.
 #[test]
 fn a_pass_through_made_by_hand_joins_the_outside_cables() {

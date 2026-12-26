@@ -4331,7 +4331,7 @@ fn a_release_before_the_next_frame_waits_behind_a_held_back_loss() {
 /// (control-channel.md, Targets).
 #[test]
 fn a_chord_list_is_located_and_pressed_by_name() {
-    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.note.chord@1")])"#;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.seq.chords@1")])"#;
     let mut ui = crate::ui_test::Ui::with_app(crate::tests::app_with_text(text));
     ui.centre_on(1);
     ui.zoom_canvas(1.0);

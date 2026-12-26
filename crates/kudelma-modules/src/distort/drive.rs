@@ -5,6 +5,7 @@
 //! filters are [`kudelma_dsp::filter::eq`]. Explainer:
 //! `docs/learn/distortion-and-aliasing.md`.
 
+use super::reach::{self, Reach};
 use crate::fade::Fading;
 use crate::fx::{OUTPUT_TOP, TONE_WORDS, output_level};
 use crate::time::MappedKnob;
@@ -167,7 +168,7 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
     // The Wave Shaper's grid, so the two read as one family: Low cut takes
     // Bias's place (Drive panel).
     panel: Panel::new(15, 12, &[
-            Widget::shape(0, 0, 15, "out", "Curve", |params, x, _| shape_preview(params, x)).decoration(),
+            Widget::face(0, 0, 15, 6, &face::FACE),
             Widget::select(0, 6, "mode").wide(7),
             Widget::toggle(12, 6, "match"),
             Widget::knob(0, 9, "drive"),
@@ -177,7 +178,7 @@ pub static DRIVE: ModuleDescriptor = ModuleDescriptor {
             Widget::knob(12, 9, "output"),
         ])
     .spoken(spoken_line),
-    displays: &[],
+    displays: &[reach::DISPLAY],
     data: &[],
     roles: &[FillsRole::of(&roles::SHAPER), FillsRole::of(&roles::EFFECT)],
 };
@@ -207,7 +208,7 @@ pub(crate) fn drive_gain(mode: &DriveMode, drive: f32) -> f32 {
     db_to_gain(mode.most_db * drive)
 }
 
-/// The shape preview at the panel's Mode and Drive ([`curve_height`]).
+/// The face's curve at the panel's Mode and Drive ([`curve_height`]).
 fn shape_preview(params: &[f32], x: f32) -> f32 {
     curve_height(&DRIVE_MODES[mode_of(params[Drive::MODE])], params[Drive::DRIVE], x)
 }
@@ -224,7 +225,7 @@ pub(crate) fn curve_height(mode: &DriveMode, drive: f32, x: f32) -> f32 {
     (((w + 1.0) / 2.0) as f32).clamp(0.0, 1.0)
 }
 
-/// The tile's spoken line, until its face is built: "Drive, Overdrive.
+/// The tile's spoken line: "Drive, Overdrive.
 /// Drive +12 dB, low cut 30 Hz, mix 100%." Match off ends ", match off"
 /// (rule 40).
 fn spoken_line(read: &PanelRead<'_>) -> String {
@@ -353,6 +354,8 @@ struct Drive {
     tone_coefficients: tone::Coefficients,
     /// The Tone value the coefficients are for; NaN before the first frame.
     last_tone: f32,
+    /// How far the signal reaches after Low cut, for the face.
+    reach: Reach,
 }
 
 impl Drive {
@@ -391,6 +394,7 @@ impl Drive {
             tone_filter: Tone::new(),
             tone_coefficients: tone::Coefficients::new(0.0, rate),
             last_tone: f32::NAN,
+            reach: Reach::new(rate),
         }
     }
 }
@@ -433,6 +437,7 @@ impl Module for Drive {
                 self.low_cut_coefficients = low_cut(lowcut, rate);
             }
             let v = self.low_cut.tick(dry, self.low_cut_coefficients);
+            self.reach.tick(v);
 
             let drive = drive_value(drive_p.at_or(i, self.drive.tick()));
             let mode = mode_of(mode_p.at_or(i, self.mode));
@@ -498,8 +503,14 @@ impl Module for Drive {
         self.match_weight.reset(f32::from(u8::from(self.match_on)));
         self.tone_filter.reset();
         self.last_tone = f32::NAN;
+        self.reach.reset();
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.reach.value();
     }
 }
 
+mod face;
 #[cfg(test)]
 mod tests;

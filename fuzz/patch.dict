@@ -111,7 +111,7 @@
 "\"core.mod.sample-hold@1\""
 "\"core.mod.drawn-envelope@1\""
 "\"core.note.arpeggiator@1\""
-"\"core.note.chord@1\""
+"\"core.seq.chords@1\""
 "\"core.note.strum@1\""
 "\"core.acoustic.resonant-body@1\""
 "\"core.osc.noise@1\""

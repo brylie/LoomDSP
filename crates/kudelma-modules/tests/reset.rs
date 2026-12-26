@@ -11,7 +11,7 @@ use common::{
     assert_plays, busy_each, choice_failures, fed, in_part, in_parts, pulses, selector, walk_value, walked_modules,
 };
 use kudelma_core::{MidiEvent, ModuleDescriptor, TransportSettings, input, param};
-use kudelma_modules::gate;
+use kudelma_modules::{gate, lfo};
 use kudelma_test::Harness;
 
 /// A one-second harness for `descriptor` with every parameter away from its
@@ -34,6 +34,13 @@ fn on_busy_inputs(harness: Harness, descriptor: &'static ModuleDescriptor) -> Ha
     busy_each(harness, descriptor)
 }
 
+/// The one setting whose state `reset()` keeps: an LFO's wave in Time, which
+/// lasts from a minute to days, goes on through a panic (panic.md, What panic
+/// does; `lfo::tests::panic_leaves_a_wave_in_time_where_it_is`).
+fn keeps_its_place(failure: &str) -> bool {
+    failure.starts_with(&format!("rate_mode = 1: {}: ", lfo::LFO.id))
+}
+
 /// One message per failing option of each DSP module in `ALL`, and of the
 /// Buffer Reader with its audio (buffer-reader.md, rule 22), in part `part`
 /// of them ([`in_part`]), naming its setting and module, on the harness
@@ -52,6 +59,7 @@ fn failing(part: usize, playing: bool, build: impl Fn(&'static ModuleDescriptor)
                 Harness::check_reset,
             )
         })
+        .filter(|failure| !keeps_its_place(failure))
         .collect()
 }
 

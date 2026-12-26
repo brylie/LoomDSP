@@ -234,3 +234,99 @@ fn the_counters_picture_follows_its_steps() {
     let node = app.session.controller.graph().node(id).unwrap();
     assert_eq!(value(d, face, node).line, "Counter bar. 1 step.");
 }
+
+/// Clock Divide's face lights the pulse its Offset lets through, an Offset
+/// past the last on the last, as the module counts it; it waits before the
+/// first clock, and says each pulse after (module-faces.md, Counting
+/// pulses).
+#[test]
+fn clock_divide_shows_the_pulse_that_goes_through() {
+    let mut app = crate::tests::app();
+    let d = &kudelma_modules::logic::DIVIDE;
+    let id = app.session.controller.add_module(d).unwrap();
+    let (widget, face) = d.face().unwrap();
+    let set = |app: &mut crate::App, division: f32, offset: f32| {
+        let c = &mut app.session.controller;
+        c.set(id, param!(kudelma_modules::logic::DIVIDE, "division"), division)
+            .unwrap();
+        c.set(id, param!(kudelma_modules::logic::DIVIDE, "offset"), offset)
+            .unwrap();
+        let value = value(d, face, c.graph().node(id).unwrap());
+        let FacePicture::Bar(picture) = value.picture.clone() else {
+            panic!("a bar picture");
+        };
+        (value, picture.fires)
+    };
+    let (still, fires) = set(&mut app, 4.0, 1.0);
+    assert_eq!(fires, Some(1));
+    assert_eq!(still.line, "Clock Divide bar. 4 pulses, and pulse 2 goes through.");
+    assert_eq!(set(&mut app, 4.0, 9.0).1, Some(3), "past the last is the last");
+    assert_eq!(
+        set(&mut app, 1.0, 0.0).0.line,
+        "Clock Divide bar. Every pulse goes through."
+    );
+    let (still, _) = set(&mut app, 4.0, 1.0);
+    let node = app.session.controller.graph().node(id).unwrap();
+    let said = |pulse: f32| {
+        let mut readings = FaceReadings::default();
+        readings.reads.insert((id.0, widget, 0), pulse);
+        let live = live(id, widget, face, node, &readings);
+        (live.step, live_words(face, &live, 4))
+    };
+    assert_eq!(said(0.0), (0, "Waiting for a clock.".to_string()));
+    assert_eq!(said(3.0), (3, "Pulse 3 of 4.".to_string()));
+    // The count's handle has no stops; Offset's has one on each cell, at
+    // the position its number has there.
+    assert!(still.handles.iter().all(|place| place.shown));
+    assert!(still.stops[0].is_empty());
+    let spec = node
+        .control_spec(param!(kudelma_modules::logic::DIVIDE, "offset").index())
+        .unwrap();
+    let values: Vec<f32> = still.stops[1]
+        .iter()
+        .map(|stop| spec.denormalize(stop.position).round())
+        .collect();
+    assert_eq!(values, [0.0, 1.0, 2.0, 3.0]);
+    assert_eq!(still.stops[1][1].place, still.handles[1]);
+    // Two rows have cells too low for a handle.
+    let (many, _) = set(&mut app, 24.0, 1.0);
+    assert!(many.handles[0].shown && !many.handles[1].shown);
+}
+
+/// The pulse the face lights is the pulse the module lets through, with
+/// Offset below the last pulse, on it, and past it (module-faces.md,
+/// Counting pulses).
+#[test]
+fn clock_divide_fires_on_the_pulse_its_face_lights() {
+    use kudelma_core::{input, output};
+    use kudelma_modules::logic::DIVIDE;
+    /// Frames from one clock to the next.
+    const GAP: usize = 10;
+    let (division, offset) = (param!(DIVIDE, "division"), param!(DIVIDE, "offset"));
+    let mut app = crate::tests::app();
+    let id = app.session.controller.add_module(&DIVIDE).unwrap();
+    let (_, face) = DIVIDE.face().unwrap();
+    for (n, later) in [(4, 1), (4, 3), (4, 4), (4, 9), (1, 5)] {
+        let c = &mut app.session.controller;
+        c.set(id, division, n as f32).unwrap();
+        c.set(id, offset, later as f32).unwrap();
+        let FacePicture::Bar(picture) = value(&DIVIDE, face, c.graph().node(id).unwrap()).picture else {
+            panic!("a bar picture");
+        };
+        let clock = kudelma_test::Signal::from_fn(|frame| if frame % GAP == 0 { 1.0 } else { 0.0 });
+        let render = kudelma_test::Harness::new(&DIVIDE)
+            .frames(3 * n * GAP)
+            .param(division, n as f32)
+            .param(offset, later as f32)
+            .input(input!(DIVIDE, "clock"), clock)
+            .check_block_sizes();
+        let out = render.output(output!(DIVIDE, "trigger"));
+        let pulses: Vec<usize> = (0..out.len()).filter(|&i| out[i] > 0.5).map(|i| i / GAP % n).collect();
+        assert_eq!(pulses.len(), 3, "Division {n}, Offset {later}");
+        assert!(
+            pulses.iter().all(|&pulse| Some(pulse) == picture.fires),
+            "Division {n}, Offset {later}: fires on {pulses:?}, lights {:?}",
+            picture.fires
+        );
+    }
+}

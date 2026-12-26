@@ -241,7 +241,7 @@ fn names_find_sub_patch_tiles_and_port_tiles() {
     let input = h.id_at(&voice, 1).unwrap().0;
     let output = h.id_at(&voice, 8).unwrap().0;
     assert_eq!(find(graph, h, input, "out"), Ok(port(input, true, 0)));
-    assert!(find(graph, h, input, "in").is_err(), "a Patch input has no input");
+    assert!(find(graph, h, input, "in").is_err(), "a Sub-patch Input has no input");
     assert_eq!(find(graph, h, output, "in"), Ok(port(output, false, 0)));
     assert_eq!(name(graph, h, port(input, true, 0)), Some(format!("{input}:out")));
     assert_eq!(name(graph, h, port(input, false, 0)), None);
@@ -334,10 +334,10 @@ fn every_display_kind_has_its_word() {
 #[test]
 fn a_chord_list_is_named_by_its_field_and_slot() {
     let mut app = crate::App::new(crate::tests::app_args());
-    let chord = app.session.controller.add_module(&note::CHORD).unwrap().0;
+    let chord = app.session.controller.add_module(&note::CHORD_SEQUENCER).unwrap().0;
     let graph = app.session.controller.graph();
     let h = &app.session.hierarchy;
-    let widgets = note::CHORD.panel.widgets;
+    let widgets = note::CHORD_SEQUENCER.panel.widgets;
     for field in kudelma_core::ChordField::ALL {
         let index = widgets
             .iter()

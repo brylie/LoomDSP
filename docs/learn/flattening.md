@@ -32,7 +32,7 @@ modules: [
 ],
 ```
 
-Three things to notice. The Patch input and Patch output modules are ordinary entries in the list: they are the ports. The Filter stores a cutoff of 1000 Hz, but the top-level instance says 300 Hz through the exposed parameter. And module ids start at 1 inside every definition; they only have to be unique within their level.
+Three things to notice. The Sub-patch Input and Sub-patch Output modules are ordinary entries in the list: they are the ports. The Filter stores a cutoff of 1000 Hz, but the top-level instance says 300 Hz through the exposed parameter. And module ids start at 1 inside every definition; they only have to be unique within their level.
 
 ## What the engine gets
 
@@ -84,7 +84,7 @@ So flat ids come from a table keyed by path. "2 › 5 › 3" got id 13 the first
 
 ## Ports with nothing behind them
 
-A cable can run into a Patch input that feeds nothing, or out of a Patch output that nothing feeds. Flattening drops such a cable. The input on the other side reads its default, as any unconnected input does. A Patch input cabled straight to a Patch output is a pass-through: the outer cable continues from whatever feeds the instance, through as many levels as it takes, and a pass-through fed by its own output carries nothing and is dropped too.
+A cable can run into a Sub-patch Input that feeds nothing, or out of a Sub-patch Output that nothing feeds. Flattening drops such a cable. The input on the other side reads its default, as any unconnected input does. A Sub-patch Input cabled straight to a Sub-patch Output is a pass-through: the outer cable continues from whatever feeds the instance, through as many levels as it takes, and a pass-through fed by its own output carries nothing and is dropped too.
 
 ## The editor keeps the hierarchy beside the graph
 

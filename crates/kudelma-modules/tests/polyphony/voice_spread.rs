@@ -100,6 +100,8 @@ fn voice_spread_places_its_voices_again_when_the_count_changes() {
         c.set(spread, param!(voice::SPREAD, "mode"), mode).unwrap();
         // 0.1 is past the range a new Spread starts on, so widen it first.
         common::set_wide(c, spread, param!(voice::SPREAD, "amount"), 0.1);
+        // Drift 0, so each voice sits exactly on its place.
+        c.set(spread, param!(voice::SPREAD, "drift"), 0.0).unwrap();
         c.set(split, param!(voice::SPLIT, "first"), 2.0).unwrap();
         c.connect_ports(
             source,
