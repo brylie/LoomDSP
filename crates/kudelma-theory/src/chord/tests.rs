@@ -241,6 +241,31 @@ fn notes_fold_into_the_pitch_range() {
     assert_eq!(pitches, expected(&t, &[(0, -5), (4, -5), (7, -5)]));
 }
 
+/// A huge finite root, up or down, still folds every note into the pitch
+/// range, as a root one period from 0 at the same place does: no octave count
+/// saturates and leaves a note far outside it.
+#[test]
+fn a_huge_root_folds_into_the_pitch_range() {
+    let t = Tuning::EQUAL_12;
+    let major = Shape::Intervals(intervals::MAJOR);
+    for root in [1.0e9_f32, -1.0e9, f32::MAX, -f32::MAX] {
+        let pitches = resolve_from_pitch(root, major, Voicing::default(), &t);
+        assert_eq!(pitches.as_slice().len(), 3, "{root}: {pitches:?}");
+        assert!(
+            pitches
+                .as_slice()
+                .iter()
+                .all(|p| p.is_finite() && (-0.5..=0.5).contains(p)),
+            "{root}: {pitches:?}"
+        );
+    }
+    // 1e9 is a whole number of periods from 0 (1e9 × 10 octaves), so its
+    // chord is C major folded, as on pitch 0.
+    let far = resolve_from_pitch(1.0e9, major, Voicing::default(), &t);
+    let home = resolve_from_pitch(0.0, major, Voicing::default(), &t);
+    assert_eq!(far, home);
+}
+
 /// Two notes on one pitch sound once: `scale7` over a scale of only C and G
 /// at `octave` 4 gives C8 C9 C9 C9, which merges to C8 C9; and a sus2 in
 /// three equal divisions puts its second on its root.

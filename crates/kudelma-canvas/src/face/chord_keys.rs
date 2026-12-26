@@ -56,7 +56,8 @@ pub const fn key_count(octaves: u8) -> usize {
 pub fn c_names(first: i32, octaves: u8) -> Vec<String> {
     (0..=i32::from(octaves))
         .map(|octave| {
-            let number = (first + octave * 12).div_euclid(12) + 4;
+            // Wide enough for any `first`, so no octave overflows.
+            let number = (i64::from(first) + i64::from(octave) * 12).div_euclid(12) + 4;
             if number < 0 {
                 format!("C\u{2212}{}", -number)
             } else {

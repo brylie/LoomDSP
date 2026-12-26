@@ -162,6 +162,54 @@ fn the_readout_moves_only_on_a_change() {
     assert_eq!(state.root, at(0.0));
 }
 
+/// 12 equal with E tuned to 410 cents.
+fn e_at_410() -> Tuning {
+    let classes: [f64; 12] = std::array::from_fn(|class| if class == 4 { 410.0 } else { class as f64 * 100.0 });
+    Tuning::from_cents(&classes, 1_200.0).unwrap()
+}
+
+/// In an uneven tuning the read-out's root is the root that sounds: E major
+/// on an E tuned to 410 cents starts at 410 cents, and R reads 410 too.
+#[test]
+fn the_readout_root_is_the_root_that_sounds() {
+    let mut module = ChordMaker::new();
+    let mut e = module.settings;
+    e.note = 4;
+    module.make(Made::Named(e), &e_at_410());
+    let mut words = [0; words::LEN];
+    module.readout(&mut words);
+    let state = keys_state(&words);
+    assert_eq!(state.pitches[0], at(410.0), "the chord's root");
+    assert_eq!(state.root, at(410.0), "R over it");
+}
+
+/// A new tuning alone makes the chord again, as `process` calls `retune`
+/// once a block: the same settings in a tuning with E at 410 cents move C
+/// major's E.
+#[test]
+fn a_new_tuning_alone_makes_the_chord_again() {
+    let mut module = ChordMaker::new();
+    module.retune(&Tuning::EQUAL_12);
+    module.make(Made::Named(module.settings), &Tuning::EQUAL_12);
+    let before = module.readout_version();
+    let tuning = e_at_410();
+    module.retune(&tuning);
+    module.make(Made::Named(module.settings), &tuning);
+    assert_ne!(module.readout_version(), before);
+    let mut words = [0; words::LEN];
+    module.readout(&mut words);
+    assert_eq!(keys_state(&words).pitches[..3], [at(0.0), at(410.0), at(700.0)]);
+}
+
+/// A gate that is not finite passes as 0, so every output stays finite.
+#[test]
+fn a_gate_that_is_not_finite_passes_as_0() {
+    for gate in [f32::INFINITY, f32::NEG_INFINITY, f32::NAN] {
+        let render = chord(&[]).input(input!(CHORD, "gate"), Signal::constant(gate)).render();
+        assert_eq!(last(&render, output!(CHORD, "gate")), [0.0; 4], "{gate}");
+    }
+}
+
 /// Reset returns to a new instance, and the state copy hands everything
 /// over (module test harness).
 #[test]

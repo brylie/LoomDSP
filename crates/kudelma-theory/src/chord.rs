@@ -46,6 +46,11 @@ const SEMITONE_CENTS: f64 = 100.0;
 /// of the span that port ranges declare for pitch.
 const FOLD_CENTS: f64 = 6_000.0;
 
+/// How many periods from pitch 0 a cabled root may be before it is taken to
+/// its place in one period: far past the pitch range, and far inside what an
+/// `i32` octave count holds.
+const FAR_PERIODS: f64 = 1.0e6;
+
 /// The interval shapes, in semitones above the root (module-data.md, Chords).
 pub mod intervals {
     /// A major triad.
@@ -220,6 +225,15 @@ pub fn resolve(root: Root, shape: Shape, voicing: Voicing, tuning: &Tuning, scal
 #[inline]
 pub fn resolve_from_pitch(pitch: f32, shape: Shape, voicing: Voicing, tuning: &Tuning) -> Pitches {
     let cents = snap::cents_of_pitch(pitch);
+    // Every note folds into the pitch range by whole periods, so a root past
+    // any octave an `i32` counts gives the chord of its place in one period.
+    // Take that place first, so no octave count saturates.
+    let period = tuning.period_cents();
+    let cents = if cents.abs() > FAR_PERIODS * period {
+        cents.rem_euclid(period)
+    } else {
+        cents
+    };
     let Some(root) = snap::nearest(tuning, Scale::CHROMATIC, cents) else {
         return Pitches::default();
     };

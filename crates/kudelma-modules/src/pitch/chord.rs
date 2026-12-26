@@ -334,6 +334,9 @@ struct ChordMaker {
     root: f32,
     /// What it was made from.
     made: Made,
+    /// The tuning the chord was made in, so a new tuning alone makes it
+    /// again.
+    tuned: Tuning,
     /// The last finite root a cable gave, held while the cable is not a
     /// number; pitch 0 before the first.
     held_root: f32,
@@ -368,6 +371,7 @@ impl ChordMaker {
             pitches: Pitches::default(),
             root: 0.0,
             made: Made::Nothing,
+            tuned: Tuning::EQUAL_12,
             held_root: 0.0,
             version: 0,
         }
@@ -379,6 +383,16 @@ impl ChordMaker {
         let spec = &CHORD.params[index];
         let value = if value.is_nan() { spec.default } else { value };
         value.round().clamp(spec.min, spec.max) as i32
+    }
+
+    /// Forgets the chord if `tuning` is not the one it was made in, so the
+    /// next [`Self::make`] makes it again. Called once a block: the tuning
+    /// is the same for every frame of one call.
+    fn retune(&mut self, tuning: &Tuning) {
+        if *tuning != self.tuned {
+            self.tuned = *tuning;
+            self.made = Made::Nothing;
+        }
     }
 
     /// Makes the chord for `made` again if it changed, and moves the
@@ -400,7 +414,14 @@ impl ChordMaker {
                     tuning,
                     kudelma_theory::scale::Scale::CHROMATIC,
                 );
-                let root_cents = tuning.cents_of(0, i32::from(settings.octave)) + f64::from(settings.note) * 100.0;
+                // The class the chord is built on: the one nearest the note's
+                // 12-note place, as `resolve` takes it, so R stands over the
+                // root that sounds in any tuning.
+                let nominal = f64::from(settings.note) * 100.0;
+                let root_cents =
+                    kudelma_theory::snap::nearest(tuning, kudelma_theory::scale::Scale::CHROMATIC, nominal)
+                        .map_or(nominal, |note| note.cents(tuning))
+                        + f64::from(settings.octave) * tuning.period_cents();
                 (kudelma_theory::tuning::pitch_of_cents(root_cents), pitches)
             }
             Made::Cabled(bits, settings) => {
@@ -432,6 +453,7 @@ impl ChordMaker {
 impl Module for ChordMaker {
     fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let tuning = *ctx.tuning();
+        self.retune(&tuning);
         let cabled = io.is_connected(Self::ROOT_IN);
         let params = [
             Self::NOTE,
@@ -474,7 +496,7 @@ impl Module for ChordMaker {
             };
             self.make(made, &tuning);
             let gate = io.input(Self::GATE_IN)[i];
-            let gate = if gate.is_nan() { 0.0 } else { gate };
+            let gate = if gate.is_finite() { gate } else { 0.0 };
             for voice in 0..voices {
                 let (pitch, holds) = self.voice(voice);
                 io.voice_output(Self::PITCH_OUT, voice, 0)[i] = pitch;
