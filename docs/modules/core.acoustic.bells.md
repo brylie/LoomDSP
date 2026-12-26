@@ -70,13 +70,13 @@ The face shows what rings: a tube that hangs by one end, or a bowl on its foot. 
 - **A bell that wavers more:** turn **Beats** up, or move it slowly with an LFO.
 - **A softer or harder player:** a slow random source on **Hardness** makes no two strikes alike.
 
-**Pitch**, **Velocity**, **Hardness**, and **Instrument** are read at the strike. The other controls act on a note that is already ringing.
+**Pitch**, **Octave**, **Velocity**, **Hardness**, and **Instrument** are read at the strike. The other controls act on a note that is already ringing.
 
 "Rings", on the face, is the time of the note with **Ring** and **Damp** counted in.
 
 ## Example patch
 
-Tubular bells, slow. A Melody Chain melody plays them, and their pairs beat at 1.5 Hz.
+Tubular bells, slow. A Melody Chain melody plays them, with a **Beats** setting of 1.5 Hz.
 
 ```ron example
 Patch(
