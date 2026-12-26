@@ -41,7 +41,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 
 13 by 19 grid units.
 
-- Phase ring face
+- Phase ring face, with handles on **Rotation** (`rotation`)
 - Select: **Source** (`source`)
 - Number: **Steps** (`steps`)
 - Number: **Hits** (`hits`)

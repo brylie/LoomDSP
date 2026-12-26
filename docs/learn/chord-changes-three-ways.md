@@ -1,15 +1,15 @@
 # Chord changes, three ways
 
-One musical goal, a piece whose chords change, built at three levels: a fixed order, then chance, then the patch's own memory. Each level keeps the same Chord module and changes only what tells it which step to play. For musicians who build pieces that play themselves.
+One musical goal, a piece whose chords change, built at three levels: a fixed order, then chance, then the patch's own memory. Each level keeps the same Chord Sequencer and changes only what tells it which step to play. For musicians who build pieces that play themselves.
 
 - **Kind:** explainer.
-- **Used by:** [Chord](../modules/core.note.chord.md), [Counter](../modules/core.clock.counter.md), [Compare](../modules/core.logic.compare.md).
+- **Used by:** [Chord Sequencer](../modules/core.seq.chords.md), [Counter](../modules/core.clock.counter.md), [Compare](../modules/core.logic.compare.md).
 - **Related:** [Chords and voicings](chords-and-voicings.md), [Repeatable randomness](repeatable-randomness.md), [Triggers and gates](triggers-and-gates.md).
 - **Examples:** [Chord sequencer](../../patch-library/patches/chord-sequencer.ron), [Drifting Bed](../../patch-library/patches/drifting-bed.ron), [Listening Voices](../../patch-library/patches/listening-voices.ron).
 
 ## The part that stays the same
 
-The Chord module holds a lane of chords, one per step, and plays one step at a time on its own voices. Write the roots as scale steps, and every chord follows the patch's scale. The voices that play it never change between the levels below: a pad on the whole chord, an arpeggio on its notes, a bass on its lowest note. Only the **Source** changes, the setting that says which step plays.
+The Chord Sequencer holds a lane of chords, one per step, and plays one step at a time on its own voices. Write the roots as scale steps, and every chord follows the patch's scale. With Voice leading on, each step's voicing comes from the chord before it in the lane, so a step sounds the same at every level below, however it was reached. The voices that play it never change between the levels below: a pad on the whole chord, an arpeggio on its notes, a bass on its lowest note. Only the **Source** changes, the setting that says which step plays.
 
 ## Level 1: a fixed order
 
@@ -30,7 +30,7 @@ Drifting Bed does exactly this. The chords are still the ones you wrote, so it s
 
 ## Level 3: the patch remembers
 
-Chance forgets. Each pick is new, so a pattern you liked never comes back. A [Shift Register](../modules/core.logic.shift-register.md) remembers. In Gates mode with Source set to Loop, it holds a loop of high and low stages, and its **Stepped** output reads the first eight as one number from 0 to 1. Clock it on each phrase and put Stepped on Chord's Select: the chords now follow a loop that repeats.
+Chance forgets. Each pick is new, so a pattern you liked never comes back. A [Shift Register](../modules/core.logic.shift-register.md) remembers. In Gates mode with Source set to Loop, it holds a loop of high and low stages, and its **Stepped** output reads the first eight as one number from 0 to 1. Clock it on each phrase and put Stepped on the Chord Sequencer's Select: the chords now follow a loop that repeats.
 
 Turn **Change** up a little, and now and then a stage flips on its way round the loop. The progression repeats long enough to learn, then shifts a little, then repeats the new version. That is close to how a player varies a part.
 
@@ -49,5 +49,5 @@ The levels mix. A fixed order can have chance rests, and a remembered loop can s
 ## Try
 
 1. Open Drifting Bed. Set the Chance before the chord Random to 1, then to 0.3, and listen to how long each chord stays.
-2. Replace that Random with a Shift Register in Gates mode, its Stepped output on Chord's Select, and its Clock on the Chance's output. Set Change to 10%.
-3. Set the Chord's Source to Phase and Division to 1. You now have a fixed order of the same chords. Which of the three do you want to listen to for an hour?
+2. Replace that Random with a Shift Register in Gates mode, its Stepped output on the Chord Sequencer's Select, and its Clock on the Chance's output. Set Change to 10%.
+3. Set the Chord Sequencer's Source to Phase and Division to 1. You now have a fixed order of the same chords. Which of the three do you want to listen to for an hour?

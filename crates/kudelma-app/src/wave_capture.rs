@@ -1,6 +1,5 @@
 //! A waveform face's captured cycle (module-faces.md, Waveform, The
-//! captured cycle). While a phase cable drives the LFO, or its shape reads
-//! a wavetable, the face shows the cycle the module really played: a pair
+//! captured cycle). While a phase cable drives the LFO, the face shows the cycle the module really played: a pair
 //! probe reads the module's own Phase output across and its Out up, and the
 //! telemetry thread cuts the pairs at each wrap of that phase into
 //! [`COLUMNS`] columns. One cycle is one wrap of the module's own phase, so
@@ -110,8 +109,7 @@ pub(crate) struct WaveSource {
 }
 
 /// The waveform faces among `modules` that capture their cycle now: those
-/// whose phase input has a cable, or whose module asks for it always, as
-/// the LFO does on its Wavetable shape.
+/// whose phase input has a cable.
 pub(crate) fn wave_sources(controller: &Controller, modules: &[u32]) -> Vec<WaveSource> {
     let graph = controller.graph();
     let mut sources = Vec::new();
@@ -122,7 +120,7 @@ pub(crate) fn wave_sources(controller: &Controller, modules: &[u32]) -> Vec<Wave
         let FaceDraw::Waveform(draw) = face.draws else { continue };
         let Some(capture) = draw.capture else { continue };
         let module = ModuleId(id);
-        if !phase_cabled(controller, (module, d)) && !(capture.always)(&node.params) {
+        if !phase_cabled(controller, (module, d)) {
             continue;
         }
         let port = |name: &str| d.outputs.iter().position(|p| p.name == name);

@@ -77,8 +77,27 @@ pub struct IconTile {
     /// shows (rule 20). A screen reader hears the tile's own name, with
     /// the number where the level has another module of its type.
     pub title: String,
+    /// The choice that picks its icon, such as "Saw", or `None` for a module
+    /// with one icon (ADR-0110).
+    pub choice: Option<&'static str>,
+    /// The choice in force now, while modulation moves it. The icon stays
+    /// at the one that is set, and the words say both.
+    pub live: Option<&'static str>,
     /// Its icon and the place it fills, `None` for an empty slot.
     pub icon: Option<(Rect, kudelma_style::Icon)>,
+}
+
+impl IconTile {
+    /// `name` with the choice its icon shows: "Oscillator 18 (Saw)", as the
+    /// description of a library picture writes it. While modulation holds
+    /// another choice, both: "Oscillator 18 (Saw, now Sine)".
+    pub fn with_choice(&self, name: &str) -> String {
+        match (self.choice, self.live) {
+            (Some(set), Some(now)) if now != set => format!("{name} ({set}, now {now})"),
+            (Some(set), _) => format!("{name} ({set})"),
+            (None, _) => name.to_string(),
+        }
+    }
 }
 
 /// The whole of icons view for one level, as plain data.
@@ -87,6 +106,12 @@ pub struct IconMap {
     /// Changes whenever the map does, so what is built from it is built
     /// again.
     pub key: u64,
+    /// How many times an icon was swapped in this map. What draws or reads
+    /// the icons follows it, and the squares and lines, which stay, do not.
+    pub swaps: u64,
+    /// How many times the live choices in the icons' words changed. Only the
+    /// words follow it.
+    pub said: u64,
     /// Its size.
     pub size: Size,
     /// The size of its names at 100%.
@@ -1213,7 +1238,8 @@ impl CanvasModel<'_> {
                 line_height: p.type_scale.line_height,
                 weight: kudelma_ui::paint::Weight::Regular,
             };
-            let measured = painter.measure(&icon.title, style, None);
+            let title = icon.with_choice(&icon.title);
+            let measured = painter.measure(&title, style, None);
             let size = Size::new(
                 measured.width.ceil() + 2.0 * hover.padding,
                 measured.height.ceil() + 2.0 * hover.padding,
@@ -1232,7 +1258,7 @@ impl CanvasModel<'_> {
                 radius: hover.radius,
             });
             painter.text(&TextRun {
-                text: &icon.title,
+                text: &title,
                 anchor: Point::new(at.x + hover.padding, at.y + hover.padding),
                 bounds: measured,
                 align: Align::Left,

@@ -53,22 +53,20 @@ A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wanderi
 
 ## When to use it
 
-Chaotic Source is an oscillator whose wave comes from a chaotic system. Patch a pitch into it and it plays the note, like an Oscillator. Turn **Chaos** up and the tone changes in the way the system does: it splits into the octave below, then the octave below that, then spreads into noise around the note.
+Use Chaotic Source for a tone that can break up. Patch a pitch into it and it plays the note, like an [Oscillator](core.osc.oscillator.md). Turn **Chaos** up and the tone drops an octave, then another, and then spreads into noise around the note.
 
 **System** picks what plays:
 
-- **Logistic** steps the logistic map twice a cycle. At low Chaos it holds a cycle of 2, a square-like wave at the note. Past about 39% (r = 3.45) the cycle of 4 brings in the octave below; past about 49%, the cycle of 8 brings in the octave below that; from about 52% it is chaos, a band of noise around the note. Near 81% (r = 3.83) a cycle of 3 comes back for a moment: three steps make one period, so it plays a fifth below the note.
-- **Hénon** is a map in two coordinates, stepped the same way. It doubles near 49% and is chaotic from about 64%. It sounds rougher than Logistic.
-- **Lorenz** is a smooth flow round two lobes. Its orbits vary, so the pitch wobbles around the note, and the sound flips between the lobes. It is chaotic over the whole knob; Chaos changes how often it flips.
-- **Stochastic** is a wave of 12 corners that take a random walk each cycle (Xenakis's dynamic stochastic synthesis). At 0% it is a fixed seeded shape; more Chaos lets the corners walk further, from a slow drift of the timbre to a rough, buzzing noise at the pitch. **Seed**, in the inspector, picks the shape and the walk.
+- **Logistic:** a hollow tone, with clear steps on the way to noise.
+- **Hénon:** the same way down, and rougher.
+- **Lorenz:** a smooth tone that wobbles around the note. It is chaotic at every setting.
+- **Stochastic:** a wave whose corners wander. It goes from a slow drift to a rough buzz, and **Seed** picks the wave.
 
-**Y** is the system's second coordinate. Use it as a stereo partner for **Out**, or look at the scope: it draws Out against Y, as dots for the two maps and as a line for Lorenz and Stochastic.
-
-**Sync** restarts the phase and the system at each wrap of another phase. The wave then repeats at that phase's rate, even in chaos, so Chaos becomes a choice of timbre. With no sync cable the system runs on, and each note is different.
+**Try this:** with System at Logistic, hold a low note and turn Chaos up slowly from 20%. The octave below comes in at about 39%, the next one at about 49%, and noise from about 52%.
 
 ## Example patch
 
-A bass that breaks up: the logistic map at 45% (r = 3.5) is in its cycle of 4, so it plays the note with the octave below under it.
+A bass that breaks up. It plays the note with the octave below under it. Turn Chaos up past 52%, and it becomes a growl around the same note.
 
 ```ron example
 Patch(
@@ -86,12 +84,18 @@ Patch(
 )
 ```
 
-Turn Chaos up past 52% and the bass turns into a growl around the same note.
+## Why it works this way
+
+- **Why octaves come in below.** At low Chaos the system repeats after two steps, which is one cycle of the note. Turn Chaos up and it takes four steps to repeat, then eight. Each time the wave is twice as long, and a wave twice as long sounds an octave lower.
+- **The noise clears for a moment near 81%.** There the Logistic system repeats after three steps, and you hear a note a fifth lower.
+- **Lorenz is never quite in tune.** Its cycles are not all the same length. That wobble is its sound.
+- **Sync makes chaos repeat.** Each wrap of the phase you cable in starts the system again, so the noise becomes a steady tone, and Chaos changes its colour.
+- **Y is the other half of the system.** Pan it against Out for a wide sound. The scope draws the two together.
+
+[Oscillators](../design/oscillators.md#chaotic-source) has every rule.
 
 ## See also
 
-- [Oscillators](../design/oscillators.md#chaotic-source)
-- [Living systems](../design/living-systems.md#at-audio-rate)
-- [Attractor](core.pattern.attractor.md)
+- [Attractor](core.pattern.attractor.md), the same kind of system, slow enough to move a knob
 - [Chaos Steps](core.pattern.chaos-steps.md)
 - [Noise](core.osc.noise.md)

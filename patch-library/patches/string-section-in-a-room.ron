@@ -28,7 +28,7 @@ Patch(
         PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 2.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 560.0))),
-        PatchModule(id: 3, kind: "core.note.chord@1", label: Some("Four chords"), params: {"steps": 4.0, "voices": 3.0}, data: {
+        PatchModule(id: 3, kind: "core.seq.chords@1", label: Some("Four chords"), params: {"voice_leading": "Off", "steps": 4.0, "voices": 3.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale3"),
                 1: Chord(root: Degree(6), shape: "scale3", inversion: 1),

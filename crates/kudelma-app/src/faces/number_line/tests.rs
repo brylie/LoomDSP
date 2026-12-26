@@ -421,7 +421,11 @@ fn divides_counts_reset_from_the_inspector_by_tab_enter_and_space() {
         ui.tap(key, Modifiers::NONE);
         ui.redraw();
         assert_eq!(notes_of(&ui, divide, widget), ["Guards 0   Clips 0"], "{key:?}");
-        assert_eq!(ui.app().alerts.status(), crate::faces::COUNTS_RESET, "it says so");
+        assert_eq!(
+            ui.app().alerts.status(),
+            crate::faces::counts::COUNTS_RESET,
+            "it says so"
+        );
         guard_once(&mut ui, zero);
         assert_eq!(notes_of(&ui, divide, widget), ["Guards 1   Clips 0"], "counting again");
     }
@@ -477,7 +481,7 @@ fn a_double_click_on_divides_face_resets_its_counts() {
     double_click(&mut ui, add_at);
     assert_ne!(
         ui.app().alerts.status(),
-        crate::faces::COUNTS_RESET,
+        crate::faces::counts::COUNTS_RESET,
         "Add has no counts"
     );
     assert_eq!(ui.app().session.count_resets.len(), kept);
@@ -906,6 +910,24 @@ fn wrap_labels_its_zones_one() {
     let (picture, _) = picture(d, d.face().unwrap().1, &form_of(&c, wrap), node);
     let labels: Vec<&str> = picture.rulers[0].ticks.iter().map(|t| t.label.as_str()).collect();
     assert!(labels.contains(&"1") && labels.contains(&"0"), "{labels:?}");
+}
+
+/// Phase Wrap and Fold's zone jumps at its ends in Wrap mode and turns back
+/// in Fold, and no other line has end marks.
+#[test]
+fn the_mode_decides_what_the_zones_ends_show() {
+    let mut c = controller();
+    let wrap = add(&mut c, &phase::WRAP, &[]);
+    let add_id = add(&mut c, &math::ADD, &[]);
+    let ends = |c: &Controller, id| {
+        let node = c.graph().node(id).unwrap();
+        let d = node.descriptor;
+        picture(d, d.face().unwrap().1, &form_of(c, id), node).0.ends
+    };
+    assert_eq!(ends(&c, wrap), Some(ZoneEnds::Jump));
+    c.set(wrap, param!(phase::WRAP, "mode"), 1.0).unwrap();
+    assert_eq!(ends(&c, wrap), Some(ZoneEnds::TurnBack));
+    assert_eq!(ends(&c, add_id), None);
 }
 
 /// A count says "once", "N times" grouped by thousands, and at the cap

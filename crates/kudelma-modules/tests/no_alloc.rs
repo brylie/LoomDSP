@@ -38,6 +38,8 @@ use kudelma_core::{
 use kudelma_modules::{filter, io, lfo, math, midi, transport, voice};
 use std::io::Write;
 
+#[path = "no_alloc/chord_leading.rs"]
+mod chord_leading;
 #[path = "no_alloc/edits.rs"]
 mod edits;
 #[path = "no_alloc/modules.rs"]

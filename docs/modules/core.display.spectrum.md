@@ -32,7 +32,7 @@ Shows the frequency content of its input. Passes the input through unchanged.
 
 ## Panel
 
-11 by 5 grid units.
+11 by 6 grid units.
 
 - Face: the spectrum measured at **Out** (`out`), drawn as a response curve
 

@@ -187,6 +187,7 @@ static FACE: FaceSpec = FaceSpec {
         range_db: RANGE_DB,
         every_response: false,
         peaks: Some(peak_places),
+        turns: None,
         line: Some(spoken_line),
     },
 };

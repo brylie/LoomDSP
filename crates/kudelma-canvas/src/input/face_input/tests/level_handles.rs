@@ -69,6 +69,26 @@ fn a_falling_handle_rises_as_the_pointer_moves_down() {
     assert!((down[0].1 - 1.0).abs() < 1e-6, "down raises the value: {down:?}");
 }
 
+/// A sideways handle the face says falls turns its left and right over: a
+/// drag left by 100 px raises the value by half its range, as the Wave Shaper's
+/// Bias handle does (module-faces.md, The signal form).
+#[test]
+fn a_falling_sideways_handle_rises_as_the_pointer_moves_left() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    let mut face = values.get(1, 0).unwrap().clone();
+    face.face.as_mut().unwrap().falls = vec![true];
+    values.set(1, 0, face);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let layout = crate::face::FaceLayout::curve(scene.module(1).unwrap().widget_bounds(0).unwrap(), 1);
+    let mut state = CanvasInput::default();
+    let at = state.camera.to_screen(layout.handle_centre(MIDDLE));
+    let left = drag_from(&canvas, &mut state, at, Point::new(at.x - 100.0, at.y));
+    assert_eq!(left.len(), 1, "{left:?}");
+    assert!((left[0].1 - 1.0).abs() < 1e-6, "left raises the value: {left:?}");
+}
+
 /// Where two handles' targets overlap, a press takes the handle whose
 /// centre is nearest, and a tie goes to the later one in the face's order
 /// (module-faces.md, Handles that overlap).
@@ -101,4 +121,40 @@ fn handles_that_meet_take_the_nearest_centre_and_the_later_on_a_tie() {
     );
     // Inside the first's target only, on the far side from the second.
     assert_eq!(hit(Point::new(a.x - 10.0, a.y)), Some(0));
+}
+
+/// On a handle the face says falls, as the Wave Shaper's Bias, the arrows keep
+/// the slider pattern: Right and Up raise the value and Left and Down
+/// lower it, even though the handle then moves left (module-faces.md, The
+/// signal form).
+#[test]
+fn a_falling_handles_right_and_up_arrows_raise_its_value() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let mut values = values(&[MIDDLE]);
+    let mut face = values.get(1, 0).unwrap().clone();
+    face.face.as_mut().unwrap().falls = vec![true];
+    values.set(1, 0, face);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    for (arrow, raises) in [
+        (Key::Right, true),
+        (Key::Up, true),
+        (Key::Left, false),
+        (Key::Down, false),
+    ] {
+        let mut state = CanvasInput {
+            focus: FocusState::at(1, 0, true, FocusMode::Browse),
+            ..CanvasInput::default()
+        };
+        let events = drive(
+            &canvas,
+            &mut state,
+            &key(arrow, Modifiers::NONE, None, false),
+            Point::ORIGIN,
+            Instant::now(),
+        );
+        let moved = set(&events);
+        assert_eq!(moved.len(), 1, "{arrow:?}: {moved:?}");
+        assert_eq!(moved[0].1 > 0.5, raises, "{arrow:?}: {moved:?}");
+    }
 }

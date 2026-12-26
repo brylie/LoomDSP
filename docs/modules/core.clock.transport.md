@@ -55,17 +55,16 @@ The patch's tempo, time signature, and play state. Every patch has exactly one.
 
 ## When to use it
 
-Every patch has one Transport, and you cannot add a second or delete it. It is where the patch's musical time is set: the tempo, the time signature, and whether time runs. Modules that follow the transport (an LFO in synced mode, Phase Ratio, the Clock) read it without cables.
+The Transport sets the patch's musical time: the tempo, the time signature, and whether time runs. Every patch has one. You cannot add a second one or delete it. Modules that follow the tempo, such as the [Clock](core.clock.clock.md), read it without a cable.
 
-- **Run** starts and stops time. Stopping holds the position, so synced modules hold their phase; running continues from there. Space does the same when no panel control has focus.
-- **Reset** returns to bar 1 and fires **Jump** and the **Reset** output once. A MIDI Start does the same, since it plays from the top.
-- A gate into the **run** input decides over the toggle while it is connected, and the toggle shows what it sets. A trigger into **reset** resets. Both inputs are read on a grid of 32 frames, so they take effect up to 0.7 ms later at 48 kHz, the same at any buffer size.
-- A new time signature is a jump too: the bar grid moves at once, **Jump** fires, and no skipped bars fire. The **Reset** output does not fire, so patch **Reset** where a part should start again from the top, such as a song's part counter.
-- **On bar** and **On beat** fire where the **Bar** and **Beat** phases wrap.
+- **Run** starts and stops time. The Space key does the same, when no control on the panel has the focus.
+- **Reset** goes back to bar 1.
+
+**Try this:** in the example patch, press the button to stop the ticks, and press it again. They go on from the same place in the bar.
 
 ## Example patch
 
-Starts and stops the patch from a button: patch a toggle Button into **run** and put the Button on the front panel.
+A button on the front panel starts and stops the patch.
 
 ```ron example
 Patch(
@@ -90,9 +89,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **Stop does not go back to the start.** It holds the position, so everything in time holds its place too. Press Reset to start again from bar 1.
+- **A cable into Run wins over the button.** The toggle shows what the cable sets.
+- **Jump and Reset are two outputs for a reason.** Jump fires each time the position moves suddenly, also when you change the time signature. Reset fires only when the music goes back to bar 1. Use Reset for a part that must start again from the top.
+- **A beat is the bottom number of the time signature.** In 6/8 it is an eighth note, so On beat fires twice as often as the tempo's quarter notes.
+
+[Phase and cycles](../learn/phase-and-cycles.md) explains the Bar and Beat phases, and the [design](../design/clock.md) has every rule.
+
 ## See also
 
-- [Clock and transport](../design/clock.md)
-- [Clock](core.clock.clock.md)
-- [Phase and cycles](../learn/phase-and-cycles.md)
+- [Clock](core.clock.clock.md), for triggers on any note length
+- [Phase Ratio](core.phase.ratio.md), for cycles longer or shorter than a bar
 - [Reading a module face](../learn/reading-a-module-face.md)

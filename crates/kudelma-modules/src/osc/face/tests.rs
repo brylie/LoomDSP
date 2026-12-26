@@ -19,14 +19,14 @@ fn params(shape: f32, width: f32) -> Vec<f32> {
 #[test]
 fn the_face_draws_each_shape() {
     let (sine, triangle, saw) = (params(0.0, 0.5), params(1.0, 0.5), params(2.0, 0.5));
-    assert!((shape_cycle(&sine, 0.25) - 1.0).abs() < 1e-6);
-    assert!((shape_cycle(&sine, 0.125) - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-4);
-    assert_eq!(shape_cycle(&[], 0.125), shape_cycle(&sine, 0.125));
-    assert!((shape_cycle(&triangle, 0.25) - 1.0).abs() < 1e-6);
-    assert!((shape_cycle(&triangle, 0.125) - 0.5).abs() < 1e-6);
-    assert!((shape_cycle(&triangle, 0.75) + 1.0).abs() < 1e-6);
-    assert!((shape_cycle(&saw, 0.0) + 1.0).abs() < 1e-6);
-    assert!((shape_cycle(&saw, 1.0) - 1.0).abs() < 1e-6);
+    assert!((shape_cycle(&sine, &[], 0.25) - 1.0).abs() < 1e-6);
+    assert!((shape_cycle(&sine, &[], 0.125) - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-4);
+    assert_eq!(shape_cycle(&[], &[], 0.125), shape_cycle(&sine, &[], 0.125));
+    assert!((shape_cycle(&triangle, &[], 0.25) - 1.0).abs() < 1e-6);
+    assert!((shape_cycle(&triangle, &[], 0.125) - 0.5).abs() < 1e-6);
+    assert!((shape_cycle(&triangle, &[], 0.75) + 1.0).abs() < 1e-6);
+    assert!((shape_cycle(&saw, &[], 0.0) + 1.0).abs() < 1e-6);
+    assert!((shape_cycle(&saw, &[], 1.0) - 1.0).abs() < 1e-6);
 }
 
 /// The pulse is high up to its width and low after, and the Width handle
@@ -34,8 +34,8 @@ fn the_face_draws_each_shape() {
 #[test]
 fn the_pulse_follows_its_width() {
     let pulse = params(3.0, 0.25);
-    assert_eq!(shape_cycle(&pulse, 0.2), 1.0);
-    assert_eq!(shape_cycle(&pulse, 0.3), -1.0);
+    assert_eq!(shape_cycle(&pulse, &[], 0.2), 1.0);
+    assert_eq!(shape_cycle(&pulse, &[], 0.3), -1.0);
     assert_eq!(width_handle(&pulse, 0), [0.25, 0.0]);
     // A width past the engine's limit draws where the engine plays it.
     assert_eq!(width_handle(&params(3.0, 1.0), 0), [0.99, 0.0]);

@@ -57,26 +57,15 @@ Sweeps a chain of all-pass stages and mixes it with the dry sound, so notches mo
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
-## What it does
+## When to use it
 
-The Phaser runs the sound through a chain of all-pass stages, which pass every frequency at full level but turn its phase, and mixes the result with the dry sound. Where the chain has turned a frequency by half a cycle, the two cancel, and there is a notch. A sweep moves the stages' frequency, so the notches move up and down through the sound. The [design](../design/phaser.md) has every rule, and [Phasing and flanging](../learn/phasing-and-flanging.md) explains the ideas.
+Use the Phaser to make a held sound swirl. It cuts a few narrow notches into the sound and moves them up and down. It works best on sounds with a lot in them, such as a saw pad or noise.
 
-## The controls
-
-- **Stages**: each two stages make one notch, so 4 stages make 2 notches and 12 make 6. More notches is a denser, more liquid sound.
-- **Centre** and **Depth**: the sweep moves the stages' frequency Depth octaves above and below Centre.
-- **Rate**, or **Note length** in Notes: how fast it sweeps. In Notes the sweep follows the transport, so it lines up with bar 1 and holds while the transport is stopped.
-- **Feedback**: sends the chain's output back into it. Sharp peaks grow between the notches and the sound rings, while the notches get less deep: at 50% Mix they are deepest at 0. Near 90% a peak can be up to 20 dB louder than the sound that goes in, so turn Output down. A negative value fills the notches, and near -90% the peaks are where the notches were, which gives a hollower sound.
-- **Stereo offset**: how far ahead the right side's sweep runs, so the notches on the two sides move apart and the sound turns around the head. A mono cable in gives a stereo cable out.
-- **Mix**: 50% gives the deepest notches. At 100% there are no notches, only a change of phase.
-
-## The Phase input
-
-With nothing in **Phase**, the module runs its own sweep. A cable in Phase sets the sweep instead, a sine of the cable's phase: cable one LFO's Phase to two Phasers and they sweep together.
+**Try this:** hold a chord of saws and turn Feedback up. Peaks grow between the notches, and the sweep begins to ring. Then turn Feedback far below 0, for a hollower sound.
 
 ## Example patch
 
-A saw pad through a Phaser sweeping once every two bars, with the transport running.
+A saw pad, swept once every two bars. Start the transport to hear the sweep move.
 
 ```ron example
 Patch(
@@ -101,7 +90,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **The notches come from the mix.** The stages change no level. They only turn each frequency's phase. Where a frequency is turned by half a cycle, it cancels the dry sound, and there is a notch. So 50% Mix gives the deepest notches, and 100% gives none.
+- **Each two stages make one notch.** More stages give a denser, more liquid sound.
+- **Feedback does not make the notches deeper.** It makes the peaks between them higher, by up to 20 dB at 90%. Turn Output down there.
+- **In Notes, the sweep stops with the transport.** It follows the bars, so it always lines up with bar 1.
+- **One LFO can sweep two Phasers.** Cable its Phase into the Phase input of both, and they move together.
+
+[Phasing and flanging](../learn/phasing-and-flanging.md) explains the ideas, and the [design](../design/phaser.md) has every rule.
+
 ## See also
 
-- [Phasing and flanging](../learn/phasing-and-flanging.md)
+- [LFO](core.mod.lfo.md), to sweep it from a cable
 - [All-Pass Stage](core.filter.all-pass-stage.md), one stage, for building a phaser by hand

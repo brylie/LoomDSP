@@ -573,19 +573,6 @@ impl PanelValues {
         self.live = self.generation;
     }
 
-    /// Sets a face's image. It is drawn with the controls, so they are built
-    /// again, which a new image is rare enough for.
-    pub fn set_face_image(&mut self, module: u32, widget: usize, image: std::sync::Arc<crate::FaceImage>) {
-        self.face_images.insert((module, widget), image);
-        self.generation = NEXT_GENERATION.fetch_add(1, Ordering::Relaxed);
-        self.live = self.generation;
-    }
-
-    /// A face's image, if one is worked out.
-    pub fn face_image(&self, module: u32, widget: usize) -> Option<&std::sync::Arc<crate::FaceImage>> {
-        self.face_images.get(&(module, widget))
-    }
-
     /// Sets a face's description, as a live value: the live generation
     /// and the faces' version move only if the words changed. The
     /// generation the control buffer keys on never does, so a face whose
@@ -679,13 +666,6 @@ impl PanelValues {
             .iter()
             .find(|(name, _)| name == read)
             .map(|(_, band)| *band)
-    }
-
-    /// The bands of the face at `key`: one for each handle whose first axis
-    /// has one.
-    fn face_bands(&self, key: (u32, usize), face: &crate::face::FaceView) -> Vec<[f32; 2]> {
-        let axes = face.handles.iter().filter_map(|handle| handle.axes.first());
-        axes.filter_map(|axis| self.band(key.0, key.1, &axis.param)).collect()
     }
 
     /// A widget's value, if set.
@@ -1687,6 +1667,11 @@ pub(crate) fn two_way_pips(box_rect: Rect, position: f32, style: &Style) -> [Sha
 
 /// [`triangle`], `size[0]` wide at its back and `size[1]` deep.
 pub(crate) fn wedge(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> Vec<Shape> {
+    wedge_in(centre, pointing, size, style.surfaces.text_dim, style)
+}
+
+/// [`wedge`] in `colour`.
+pub(crate) fn wedge_in(centre: Point, pointing: Pointing, size: [f32; 2], colour: Color, style: &Style) -> Vec<Shape> {
     let [base, depth] = size;
     let controls = &style.canvas.controls;
     // Thin strips, a quarter of an arrow's stroke, so the sides read as
@@ -1712,7 +1697,7 @@ pub(crate) fn wedge(centre: Point, pointing: Pointing, size: [f32; 2], style: &S
             Shape::new(
                 Rect::new(Point::new(centre.x + at.x, centre.y + at.y), size),
                 0.0,
-                style.surfaces.text_dim,
+                colour,
                 Color::TRANSPARENT,
                 0.0,
             )

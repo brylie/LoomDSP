@@ -166,11 +166,7 @@ fn a_step_grid_is_a_group_of_lanes_and_cells() {
     let chord = tree.node_by_id(&cell(CHORD, 1));
     assert_eq!(chord.role(), Role::TextInput, "read-only, so its name is its own");
     assert_eq!(chord.name(), Some("Chord, step 2 of 16"));
-    assert_eq!(
-        chord.value(),
-        Some("B flat major, module setting"),
-        "spoken, not written as Bb"
-    );
+    assert_eq!(chord.value(), Some("B flat major, auto"), "spoken, not written as Bb");
     assert!(chord.offers(Action::Focus), "it can hold the focus");
     assert!(
         !chord.offers(Action::ShowContextMenu),
@@ -192,10 +188,10 @@ fn a_chord_cell_is_spoken_with_its_lane_and_step() {
     let mut ui = sequence(filled());
     let listener = Listener::starts(&mut ui);
     assert_eq!(
-        listener.name_of_value("B flat major, module setting").as_deref(),
+        listener.name_of_value("B flat major, auto").as_deref(),
         Some("Chord, step 2 of 16")
     );
-    assert!(listener.is_read_only("B flat major, module setting"));
+    assert!(listener.is_read_only("B flat major, auto"));
 }
 
 /// A Rest on a chord lane is read as "rest", by its cell's own name. It is

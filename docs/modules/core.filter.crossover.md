@@ -46,15 +46,13 @@ Splits a signal into two or three frequency bands that sum to a flat level.
 
 ## When to use it
 
-Use Crossover to treat low, mid, and high frequencies differently: compress the bass alone, or add delay only to the highs. Send each band through its own effect, then mix them back together.
+Use the Crossover to treat the lows, the middle, and the highs of a sound in different ways. Compress only the bass, or add echoes only to the highs. Send each band through its own effect, and then mix them together again.
 
-The bands sum to a flat level: put them back together untouched and you hear the same balance of frequencies. They do not sum to the same waveform, because the phase turns around each split. So mixing the bands with the dry signal gives dips. Mix one band or the other, not both with the dry signal.
-
-With two bands, only Low split acts, and the Mid output is silent. The splits stay in order: if High split is below Low split, both use Low split.
+**Try this:** patch High through a [Delay](core.fx.delay.md), and mix it with Low and Mid. The highs echo, and the bass stays clear.
 
 ## Example patch
 
-Noise split in two, with only the low and high bands sent on, so the middle is gone.
+Noise split in three, with only the low and high bands sent on, so the middle is gone.
 
 ```ron example
 Patch(
@@ -75,7 +73,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **Mix the bands together, and the sound is balanced as before.** No frequency gets louder or quieter.
+- **But do not mix them with the dry sound.** The splits turn the phase, so the two would cancel in places and leave dips.
+- **With two bands, only Low split works.** The Mid output is then silent.
+- **The splits cannot cross.** If you put High split below Low split, both use Low split.
+
+The [design](../design/dynamics-eq-crossover.md#crossover-mt-filter-07) has every rule.
+
 ## See also
 
-- [Dynamics](core.fx.dynamics.md)
-- [EQ](core.filter.eq.md)
+- [Dynamics](core.fx.dynamics.md), to compress one band
+- [EQ](core.filter.eq.md), when a change of level is enough
+- [Mixer](core.mix.mixer.md), to put the bands together

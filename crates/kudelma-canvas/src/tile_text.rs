@@ -50,6 +50,9 @@ pub enum TextKind {
     /// The letter of the lettered toggle at widget index `.0` (`.1` is 0),
     /// or the name of lane `.1` of the step grid there.
     Option(usize, usize),
+    /// The number of lane `.1` of the step grid at widget index `.0`, before
+    /// what the lane is for.
+    LaneNumber(usize, usize),
     /// The live text in the box of the widget at this index: a number, or a
     /// select list's choice. The content is only a stand-in for the bar drawn
     /// at the Reduced step, because the text lives in the panel values.
@@ -367,6 +370,32 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
             if width > 0.0 {
                 for (block, lane) in (0..view.blocks()).flat_map(|b| (0..view.lanes.len()).map(move |l| (b, l))) {
                     let room = view.name_rect(rect.position(), lane, block);
+                    if view.says_kinds() {
+                        // The number, dim, then what the lane is for.
+                        let number = (lane + 1).to_string();
+                        let after = crate::scene::text_width("0", LABEL_SIZE) + GAP;
+                        let left = (width - after).max(0.0);
+                        let kind = view.lanes[lane].kind.as_deref().unwrap_or_default();
+                        for (kind, content, x, width) in [
+                            (TextKind::LaneNumber(index, lane), Cow::from(number), room.x, after),
+                            (
+                                TextKind::Option(index, lane),
+                                fit_label(kind, left, LABEL_SIZE),
+                                room.x + after,
+                                left,
+                            ),
+                        ] {
+                            f(TextItem {
+                                kind,
+                                content,
+                                anchor: Point::new(x, room.center_y()),
+                                align: Align::Left,
+                                size: LABEL_SIZE,
+                                width,
+                            });
+                        }
+                        continue;
+                    }
                     let (align, x) = match view.layout {
                         crate::GridLayout::Rows
                         | crate::GridLayout::Keys
@@ -581,6 +610,26 @@ fn room_in_ring(inner: Rect, radius: f32, (top, bottom): (f32, f32)) -> f32 {
     inner.width - 2.0 * corner
 }
 
+/// The room a choice's icon takes before its word in a select list: the icon,
+/// `icons.row` across, and the header's gap.
+pub(crate) fn list_icon_room(style: &Style) -> f32 {
+    style.icons.row + style.canvas.header_icon_gap
+}
+
+/// Where the icon before a choice's word goes, for a word whose line starts
+/// at `word` and is centred there: in the middle of its small letters, which
+/// lies a little under the line's (`box_text_lift`).
+pub(crate) fn list_icon(word: Point, style: &Style) -> Rect {
+    let side = style.icons.row;
+    Rect::new(
+        Point::new(
+            word.x - list_icon_room(style),
+            word.y + style.canvas.controls.box_text_lift - side * 0.5,
+        ),
+        Size::new(side, side),
+    )
+}
+
 fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<(Point, Align, f32)> {
     match kind {
         // Room before the text, and after it for the mark. A two-way box's
@@ -595,13 +644,18 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
                 WidgetViewKind::TwoWay { .. } => (pips - controls.arrow[0]).max(0.0),
                 _ => 0.0,
             };
+            // A choice's icon stands before its word.
+            let icon = match kind {
+                WidgetViewKind::Select { icons, .. } if !icons.is_empty() => list_icon_room(style),
+                _ => 0.0,
+            };
             Some((
                 Point::new(
-                    box_rect.x + controls.box_text[0],
+                    box_rect.x + controls.box_text[0] + icon,
                     box_rect.center_y() - controls.box_text_lift,
                 ),
                 Align::Left,
-                box_rect.width - controls.box_text.iter().sum::<f32>() - wider,
+                box_rect.width - controls.box_text.iter().sum::<f32>() - wider - icon,
             ))
         }
         WidgetViewKind::Readout { status, .. } => {
@@ -687,7 +741,11 @@ fn panel_text(module: &ModuleView) -> impl Iterator<Item = TextItem<'_>> {
         let room = module.label_bounds(i)?;
         // Inset as a frame title is, so a label at the panel's edge never
         // touches the tile's border.
-        Some(line(TextKind::Label(i), label.text.as_str(), room, GAP))
+        let mut item = line(TextKind::Label(i), label.text.as_str(), room, GAP);
+        if label.centred {
+            (item.anchor.x, item.align) = (room.center_x(), Align::Center);
+        }
+        Some(item)
     });
     let titles = module.panel.frames.iter().enumerate().filter_map(move |(i, frame)| {
         let room = module.frame_bounds(i).filter(|_| !frame.title.is_empty())?;
