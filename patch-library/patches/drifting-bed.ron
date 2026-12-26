@@ -80,7 +80,7 @@ Patch(
         PatchModule(id: 20, kind: "core.level.amplifier@1", position: Some((2920.0, 1160.0))),
         PatchModule(id: 24, kind: "core.level.slew@1", params: {"rise": 3.0, "fall": 3.0}, position: Some((1120.0, 1160.0))),
         PatchModule(id: 21, kind: "core.clock.divide@1", params: {"division": 4.0}, position: Some((480.0, 1160.0))),
-        PatchModule(id: 22, kind: "core.gate.chance@1", label: Some("Play or rest"), params: {"chance": 0.5, "seed": 9.0, "mode": "Latch"}, position: Some((820.0, 1160.0))),
+        PatchModule(id: 22, kind: "core.gate.chance@1", label: Some("Play or rest"), params: {"chance": 0.5, "seed": 9.0, "latch": "On"}, position: Some((820.0, 1160.0))),
         // Bass: lowest chord note, fading in and out every 8 bars
         PatchModule(id: 25, kind: "core.voice.merge@1", params: {"mode": "Lowest"}, position: Some((1380.0, 1780.0))),
         PatchModule(id: 26, kind: "core.pitch.math@1", params: {"octave": -1.0}, position: Some((1700.0, 1780.0))),

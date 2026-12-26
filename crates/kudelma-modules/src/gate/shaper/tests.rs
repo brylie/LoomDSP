@@ -10,8 +10,8 @@ const NOTES: f32 = 1.0;
 /// The delay mode with no delay.
 const OFF: f32 = 2.0;
 const FROM_INPUT: f32 = 2.0;
-const RESTART: f32 = 0.0;
-const IGNORE: f32 = 1.0;
+const RESTART: f32 = 1.0;
+const IGNORE: f32 = 0.0;
 
 /// What the outputs did: the frames where the gate is high, as spans from the
 /// first frame to the one after the last, and the frames of each trigger.
@@ -175,7 +175,7 @@ fn a_gate_held_for_over_a_day_keeps_its_length() {
     assert_eq!(end.ends, [15]);
 }
 
-/// Restart takes over the gate that plays, and gives it the new length. Ignore
+/// Retrigger takes over the gate that plays, and gives it the new length. Off, it
 /// drops a gate that comes due while another plays.
 #[test]
 fn retrigger_restarts_or_ignores() {
@@ -190,10 +190,10 @@ fn retrigger_restarts_or_ignores() {
     assert_eq!((played.starts, played.ends), (vec![10, 90], vec![70, 150]));
 }
 
-/// Ignore is judged when a gate is due, not when its trigger comes: a gate
+/// Retrigger is judged when a gate is due, not when its trigger comes: a gate
 /// whose trigger came while another played is heard when its own turn is free.
 #[test]
-fn ignore_is_judged_when_a_gate_is_due() {
+fn retrigger_is_judged_when_a_gate_is_due() {
     let params = [
         (Shaper::LENGTH, 0.05),
         (Shaper::DELAY, 0.1),
@@ -201,7 +201,7 @@ fn ignore_is_judged_when_a_gate_is_due() {
     ];
     let played = play(&params, &spans(400, &[(10, 11), (70, 71), (130, 131)]), &[]);
     assert_eq!(played.gates, [(110, 160), (170, 220), (230, 280)]);
-    // Set to Ignore only while the second waits.
+    // Turned off only while the second waits.
     let params = [(Shaper::LENGTH, 0.05), (Shaper::DELAY, 0.1)];
     let played = play(
         &params,

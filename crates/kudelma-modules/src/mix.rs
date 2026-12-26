@@ -600,7 +600,7 @@ pub static CROSSFADE: ModuleDescriptor = ModuleDescriptor {
         11,
         6,
         &[
-            Widget::select(2, 0, "curve").wide(7),
+            Widget::two_way(2, 0, "curve").wide(7),
             Widget::fader_horizontal(0, 3, "mix").wide(11),
         ],
     ),

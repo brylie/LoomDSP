@@ -267,8 +267,8 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
         12,
         &[
             Widget::face(0, 0, 12, 6, &RANDOM_FACE),
-            Widget::select(0, 6, "mode"),
-            Widget::select(6, 6, "distribution"),
+            Widget::two_way(0, 6, "mode"),
+            Widget::two_way(6, 6, "distribution"),
             Widget::range(0, 9, "low", "high", "Range"),
             Widget::knob(6, 9, "walk_size").captioned("Walk"),
             Widget::knob(9, 9, "glide"),
@@ -547,13 +547,13 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
         chance_gate(
             "a",
             "A",
-            "Carries the input when the choice was A, or stays high in Latch.",
+            "Carries the input when the choice was A, or stays high with Latch on.",
             Channels::PerChannel,
         ),
         chance_gate(
             "b",
             "B",
-            "Carries the input when the choice was B, or stays high in Latch.",
+            "Carries the input when the choice was B, or stays high with Latch on.",
             Channels::PerChannel,
         ),
     ],
@@ -570,9 +570,9 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
         }
         .share_of("A"),
         ParamSpec {
-            name: "mode",
-            label: "Mode",
-            description: "Follow: the chosen output carries the input. Latch: the chosen output stays high until the next choice.",
+            name: "latch",
+            label: "Latch",
+            description: "On: the chosen output stays high until the next choice. Off: it carries the input.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -580,7 +580,7 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Follow", "Latch"]),
+        .choices(&["Off", "On"]),
         seed_param("Picks the sequence of choices. The same seed gives the same choices."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Chance::new())),
@@ -589,8 +589,8 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
         3,
         &[
             Widget::face(0, 0, 0, 0, &CHANCE_FACE),
-            Widget::select(0, 0, "mode"),
-            Widget::knob(6, 0, "chance"),
+            Widget::toggle(1, 0, "latch"),
+            Widget::knob(5, 0, "chance"),
             Widget::light(0, 0, "a").beside("a"),
             Widget::light(0, 0, "b").beside("b"),
         ],
@@ -636,7 +636,7 @@ static CHANCE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Fork,
     handles: &[],
     reads: &["a", "b", "choice"],
-    mode: Some("mode"),
+    mode: Some("latch"),
     draws: FaceDraw::Fork(ForkDraw {
         from: "trigger",
         ways: ["a", "b"],
@@ -649,8 +649,8 @@ static CHANCE_FACE: FaceSpec = FaceSpec {
 /// Where the input is going.
 #[derive(Clone, Copy, PartialEq)]
 enum Route {
-    /// The input is low in Follow, or nothing is chosen yet in Latch, so
-    /// both outputs are 0.
+    /// The input is low with Latch off, or nothing is chosen yet with it
+    /// on, so both outputs are 0.
     Off,
     /// The last rising edge picked A.
     A,
@@ -673,12 +673,12 @@ struct Chance {
     active: u32,
     /// The stereo channel the stream last started for.
     channel: usize,
-    /// Latch mode: the chosen output stays high until the next rising edge.
+    /// Latch on: the chosen output stays high until the next rising edge.
     latch: bool,
     /// The last choice, for the face: 0 before any, 1 for A, 2 for B.
     last: u8,
-    /// Set by a reset in Follow during a held gate: the last choice goes
-    /// to 0 when that gate ends, so the face never says "No choice yet"
+    /// Set by a reset with Latch off during a held gate: the last choice
+    /// goes to 0 when that gate ends, so the face never says "No choice yet"
     /// beside a lit way (module-faces.md, The fork form, A reset).
     forget: bool,
     /// Whether A and B were high at any frame since the last display read
@@ -689,7 +689,7 @@ struct Chance {
 impl Chance {
     const CHANCE: usize = param_index!(CHANCE, "chance");
     const SEED: usize = param_index!(CHANCE, "seed");
-    const MODE: usize = param_index!(CHANCE, "mode");
+    const LATCH: usize = param_index!(CHANCE, "latch");
     const A: usize = display_index!(CHANCE, "a");
     const B: usize = display_index!(CHANCE, "b");
     const CHOICE: usize = display_index!(CHANCE, "choice");
@@ -738,19 +738,19 @@ impl Module for Chance {
         }
         let seed = io.param(Self::SEED);
         let chance = io.param(Self::CHANCE);
-        let mode = io.param(Self::MODE);
+        let latch = io.param(Self::LATCH);
         let ([trigger, reset], [a, b]) = io.split::<2, 2>();
         for i in 0..trigger.len() {
-            let latch = mode.map_or(i, self.latch, |v| v >= 0.5);
+            let latch = latch.map_or(i, self.latch, |v| v >= 0.5);
             let next = seed.map_or(i, self.seed, seed_from);
             let restart = self.reset.rising(reset[i]);
             if next != self.active || restart {
                 self.active = next;
                 self.restart(next);
             }
-            // In Latch, a reset also drops both outputs until the next choice.
-            // In Follow it keeps a held gate, whose choice the face forgets
-            // when the gate ends.
+            // With Latch on, a reset also drops both outputs until the next
+            // choice. With it off it keeps a held gate, whose choice the
+            // face forgets when the gate ends.
             if restart && latch {
                 self.route = Route::Off;
                 self.last = 0;
@@ -770,7 +770,8 @@ impl Module for Chance {
                 self.last = 0;
                 self.forget = false;
             }
-            // Follow carries the input; Latch holds the chosen side high.
+            // Latch holds the chosen side high; without it the side carries the
+            // input.
             let level = if latch { 1.0 } else { input };
             a[i] = if self.route == Route::A { level } else { 0.0 };
             b[i] = if self.route == Route::B { level } else { 0.0 };
@@ -789,7 +790,7 @@ impl Module for Chance {
 
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
-            Self::MODE => self.latch = value >= 0.5,
+            Self::LATCH => self.latch = value >= 0.5,
             Self::CHANCE => self.chance = value,
             Self::SEED => {
                 self.seed = seed_from(value);
@@ -932,7 +933,7 @@ pub static SAMPLE_HOLD: ModuleDescriptor = ModuleDescriptor {
         9,
         &[
             Widget::face(0, 0, 11, 6, &SAMPLE_HOLD_FACE),
-            Widget::select(2, 6, "mode").wide(7),
+            Widget::two_way(2, 6, "mode").wide(7),
         ],
     ),
     displays: &[],

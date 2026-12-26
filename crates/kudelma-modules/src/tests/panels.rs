@@ -376,10 +376,10 @@ fn panels_follow_the_spec() {
                 );
                 continue;
             }
-            // The amplifier's response is a list, not a knob.
+            // The amplifier's response is a two-way box, not a knob.
             if descriptor.id == level::AMP.id && param.name == "response" {
                 assert!(
-                    matches!(widget.map(|w| w.kind), Some(kudelma_core::WidgetKind::Select)),
+                    matches!(widget.map(|w| w.kind), Some(kudelma_core::WidgetKind::TwoWay)),
                     "amp.response"
                 );
                 continue;
@@ -408,7 +408,11 @@ fn panels_follow_the_spec() {
                 assert!(
                     matches!(
                         widget.map(|w| w.kind),
-                        Some(kudelma_core::WidgetKind::Toggle | kudelma_core::WidgetKind::Select)
+                        Some(
+                            kudelma_core::WidgetKind::Toggle
+                                | kudelma_core::WidgetKind::Select
+                                | kudelma_core::WidgetKind::TwoWay
+                        )
                     ),
                     "{}.{}",
                     descriptor.id,
@@ -517,8 +521,8 @@ fn panels_put_the_view_first_then_choices_then_knobs() {
     assert!(wrong.is_empty(), "should come first:\n{}", wrong.join("\n"));
 }
 
-/// Every named choice a built-in tile shows is a select list, or a toggle
-/// when its names are exactly Off and On. The knobs are the ones the
+/// Every named choice a built-in tile shows is a select list or a two-way
+/// box, or a toggle when its names are exactly Off and On. The knobs are the ones the
 /// spec names, with their reasons (panels.md, Panel layout, principle 6).
 /// Every toggle and button holds a parameter named Off and On, so the
 /// inspector shows it as a switch (module audit A-21).
@@ -559,7 +563,7 @@ fn every_named_choice_is_a_list_or_a_toggle() {
                 continue;
             }
             match w.kind {
-                K::Select => lists += 1,
+                K::Select | K::TwoWay => lists += 1,
                 K::Knob => knobs.push((d.id, param.name)),
                 _ => panic!("{}.{} is a {:?}", d.id, param.name, w.kind),
             }
@@ -580,6 +584,50 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         switches.is_empty(),
         "not a Toggle or a Button on the tile: {switches:?}"
     );
+}
+
+/// The choice widget on every built-in tile fits its choices
+/// (panel-widgets.md, Which choice widget?): two names are a two-way box and
+/// not a list that opens to show one other name, Off and On are a switch, and
+/// a list that starts with "Off" says why, since "Off" beside amounts is a
+/// switch and a setting. Only a reader can tell a thing or not, such as Loop
+/// or Once, from two equal choices, such as Peak or RMS.
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads names from each descriptor's own panel (ADR-0080)"
+)]
+fn a_choice_widget_fits_its_choices() {
+    use kudelma_core::WidgetKind as K;
+    let mut wrong = Vec::new();
+    let mut boxes = 0;
+    for d in crate::registry().iter() {
+        for w in d.panel.widgets {
+            if !matches!(w.kind, K::Select | K::TwoWay) {
+                continue;
+            }
+            let Some(param) = d.param_index(w.bind()).map(|index| &d.params[index]) else {
+                continue;
+            };
+            let choices = param.options.choices;
+            let at = format!("{}.{} {choices:?}", d.id, param.name);
+            if param.is_off_on() {
+                wrong.push(format!("{at}: a switch"));
+            } else if w.kind == K::TwoWay {
+                boxes += 1;
+            } else if choices.len() == 2 {
+                wrong.push(format!("{at}: a two-way box, or a switch"));
+            }
+            let off_first = choices.len() > 2 && choices[0] == "Off";
+            match param.options.off_reason {
+                None if off_first => wrong.push(format!("{at}: a switch and a setting, or `off_is_a_choice`")),
+                Some(why) if why.is_empty() || !off_first => wrong.push(format!("{at}: a reason with no use")),
+                _ => {}
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "the wrong widget:\n{}", wrong.join("\n"));
+    assert!(boxes >= 40, "{boxes} two-way boxes");
 }
 
 /// True when every widget of `d`'s panel stands on its port rows, as part

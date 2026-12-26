@@ -88,7 +88,7 @@ pub static AMP: ModuleDescriptor = ModuleDescriptor {
     }),
     // The list at the left end of the row of the knob it changes.
     panel: Panel::new(10, 3, &[
-            Widget::select(0, 0, "response").wide(7),
+            Widget::two_way(0, 0, "response").wide(7),
             Widget::knob(7, 0, "gain"),
         ]),
     displays: &[],

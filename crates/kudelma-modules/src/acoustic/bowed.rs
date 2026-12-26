@@ -106,7 +106,7 @@ pub static BOWED_STRING: ModuleDescriptor = ModuleDescriptor {
             Widget::face(0, 0, 26, 6, &FACE),
             Widget::select(0, 6, "instrument").wide(9),
             Widget::select(9, 6, "technique").wide(9),
-            Widget::select(18, 6, "bow_length").wide(8),
+            Widget::two_way(18, 6, "bow_length").wide(8),
             Widget::knob(0, 9, "speed"),
             Widget::knob(3, 9, "weight"),
             Widget::knob(6, 9, "position"),

@@ -56,7 +56,7 @@ The skills already in use are `practitioner-review`, `review-architecture`, `rev
 ### Design paradigm
 
 - **Status:** Planned.
-- **Scope:** whether a change to the app follows Kudelma's own design paradigm. Calm controls with shared measures. A switch for two states, a select list for named choices. Sunk wells for what you read, raised controls for what you touch. Pinned badges. Style tokens, never a literal colour or size. And flow first: what the player sees at a glance beats what they must read. It reads the code and the tokens.
+- **Scope:** whether a change to the app follows Kudelma's own design paradigm. Calm controls with shared measures. A switch for on and off, a two-way box for two equal names, a select list for three or more. Sunk wells for what you read, raised controls for what you touch. Pinned badges. Style tokens, never a literal colour or size. And flow first: what the player sees at a glance beats what they must read. It reads the code and the tokens.
 - **Triggers on:** `crates/kudelma-ui`, `crates/kudelma-ui-core`, `crates/kudelma-style`, `crates/kudelma-canvas`, `crates/kudelma-app`, and `docs/design/style-tokens.json`.
 - **Points to:** [visual system](../design/visual-system.md), [UI layer](../design/ui-layer.md), [module faces](../design/module-faces.md), [panel widgets](../design/panel-widgets.md), [ADR-0093](../adr/0093-controls-share-one-set-of-measures.md).
 - **Beside `ux-review`:** the `ux-review` skill runs the app and judges what a user meets. This one checks a change against the paradigm's rules. Each links to the other, and neither repeats the other's checks.

@@ -137,9 +137,9 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
         }
         .time(),
         ParamSpec {
-            name: "repeats",
-            label: "Repeats",
-            description: "Avoid: a random pick is never the current input. Allow: it can be.",
+            name: "allow_repeats",
+            label: "Allow repeats",
+            description: "On: a random pick can be the current input again. Off: it never is.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -147,7 +147,7 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Avoid", "Allow"]),
+        .choices(&["Off", "On"]),
         seed_param("Picks the sequence of random picks. The same seed gives the same picks."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Selector::new(config))),
@@ -180,7 +180,7 @@ impl Selector {
     const MODE: usize = param_index!(SELECTOR, "mode");
     const COUNT: usize = param_index!(SELECTOR, "count");
     const FADE: usize = param_index!(SELECTOR, "fade");
-    const REPEATS: usize = param_index!(SELECTOR, "repeats");
+    const REPEATS: usize = param_index!(SELECTOR, "allow_repeats");
     const SEED: usize = param_index!(SELECTOR, "seed");
     const PARAMS: PickerParams = PickerParams {
         mode: Self::MODE,

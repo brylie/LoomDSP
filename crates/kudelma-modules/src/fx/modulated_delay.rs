@@ -231,7 +231,7 @@ pub static MODULATED_DELAY: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(ModulatedDelay::new(config))),
     panel: Panel::new(24, 6, &[
             Widget::select(0, 0, "mode").wide(7),
-            Widget::select(7, 0, "rate_mode"),
+            Widget::two_way(7, 0, "rate_mode"),
             Widget::select(13, 0, "note").wide(7),
             Widget::number(20, 0, "copies").wide(4),
             Widget::knob(0, 3, "rate"),

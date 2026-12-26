@@ -131,9 +131,9 @@ pub static DISTRIBUTOR: ModuleDescriptor = ModuleDescriptor {
         }
         .time(),
         ParamSpec {
-            name: "repeats",
-            label: "Repeats",
-            description: "Avoid: a random pick is never the current output. Allow: it can be.",
+            name: "allow_repeats",
+            label: "Allow repeats",
+            description: "On: a random pick can be the current output again. Off: it never is.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -141,7 +141,7 @@ pub static DISTRIBUTOR: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Avoid", "Allow"]),
+        .choices(&["Off", "On"]),
         seed_param("Picks the sequence of random picks. The same seed gives the same picks."),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Distributor::new(config))),
@@ -168,7 +168,7 @@ impl Distributor {
     pub(super) const MODE: usize = param_index!(DISTRIBUTOR, "mode");
     pub(super) const COUNT: usize = param_index!(DISTRIBUTOR, "count");
     pub(super) const FADE: usize = param_index!(DISTRIBUTOR, "fade");
-    pub(super) const REPEATS: usize = param_index!(DISTRIBUTOR, "repeats");
+    pub(super) const REPEATS: usize = param_index!(DISTRIBUTOR, "allow_repeats");
     pub(super) const SEED: usize = param_index!(DISTRIBUTOR, "seed");
     const PARAMS: PickerParams = PickerParams {
         mode: Self::MODE,

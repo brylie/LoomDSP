@@ -57,7 +57,7 @@ A Markov chain of notes: a line in the patch scale, each note picked from a styl
 - Toggle: **Learn** (`learn`)
 - Number: **Weight** (`weight`)
 - Button: **Clear** (`clear`) (momentary)
-- Select: **Source** (`source`)
+- Two-way box: **Source** (`source`)
 - Knob: **Lowest** (`lowest`)
 - Knob: **Span** (`span`)
 - Knob: **Length** (`length`)

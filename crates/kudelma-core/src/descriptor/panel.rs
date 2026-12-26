@@ -1548,8 +1548,9 @@ impl WidgetKind {
     /// The widget a kind of value gets when nothing else says (panels.md,
     /// Exposed controls in a sub-patch, A parameter with no control of its
     /// own inside): a toggle for a whole number from 0 to 1 with no choice
-    /// names or with exactly Off and On, a select list for any other choice
-    /// names, up to [`MAX_SELECT_VALUES`], and a knob for anything else.
+    /// names or with exactly Off and On, a two-way box for exactly two other
+    /// names, neither held back, a select list for any other choice names, up
+    /// to [`MAX_SELECT_VALUES`], and a knob for anything else.
     pub fn derived(spec: &ParamSpec) -> Self {
         if !spec.options.integer {
             return Self::Knob;
@@ -1557,6 +1558,7 @@ impl WidgetKind {
         match spec.options.choices {
             _ if spec.is_off_on() => Self::Toggle,
             [] if spec.min == 0.0 && spec.max == 1.0 => Self::Toggle,
+            [_, _] if spec.options.held_back.is_empty() => Self::TwoWay,
             choices if (1..=MAX_SELECT_VALUES).contains(&choices.len()) => Self::Select,
             _ => Self::Knob,
         }

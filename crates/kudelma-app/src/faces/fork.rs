@@ -46,7 +46,7 @@ fn odds(d: &ModuleDescriptor, draw: &ForkDraw, params: &[f32]) -> String {
 }
 
 /// The still picture and its words: the path, and the face's name and odds,
-/// as "Chance fork, Follow mode. 70% A.".
+/// as "Chance fork, Latch off. 70% A.".
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
     use std::hash::{Hash, Hasher};
     let Some(draw) = draw_of(face) else {

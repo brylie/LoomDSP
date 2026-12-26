@@ -105,7 +105,7 @@ pub static ALL_PASS_STAGE: ModuleDescriptor = ModuleDescriptor {
         12,
         &[
             Widget::face(0, 0, 13, 6, &FACE),
-            Widget::select(3, 6, "order").wide(7),
+            Widget::two_way(3, 6, "order").wide(7),
             Widget::knob(3, 9, "frequency"),
             Widget::knob(7, 9, "resonance"),
         ],

@@ -163,7 +163,7 @@ fn function_generator_notes_hold() {
             }),
         )
         .param(param!(env::FUNCTION_GENERATOR, "time_mode"), 1.0)
-        .param(param!(env::FUNCTION_GENERATOR, "after"), 1.0)
+        .param(param!(env::FUNCTION_GENERATOR, "hold"), 1.0)
         .param(param!(env::FUNCTION_GENERATOR, "curve"), -0.3)
         .check(reference!("function_generator_notes_hold"));
 }

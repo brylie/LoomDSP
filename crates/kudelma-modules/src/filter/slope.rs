@@ -115,7 +115,7 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Slope::new(config))),
     panel: Panel::new(13, 12, &[
             Widget::face(0, 0, 13, 6, &FACE),
-            Widget::select(0, 6, "response").wide(7),
+            Widget::two_way(0, 6, "response").wide(7),
             Widget::select(7, 6, "slope"),
             Widget::knob(3, 9, "cutoff"),
             Widget::toggle(7, 9, "key_track"),

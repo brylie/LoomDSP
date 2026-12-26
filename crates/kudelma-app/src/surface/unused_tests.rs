@@ -43,7 +43,7 @@ fn an_unused_control_says_why_and_still_takes_edits() {
     let after = walk(&mut ui);
     assert_ne!(after, before, "it took the edit");
     assert!(after.ends_with("Not used in Jump"), "{after}");
-    ui.a11y_action(&on_tile("Move")[..], Action::Increment);
+    ui.a11y_action(&on_tile("Move: Jump")[..], Action::Click);
     let walking = walk(&mut ui);
     assert!(!walking.contains("Not used"), "{walking}");
     assert_eq!(walk_unused(&ui), None, "no longer dimmed");

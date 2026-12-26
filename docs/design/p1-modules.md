@@ -162,7 +162,7 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Inputs | `in` (audio, per channel, default 0), `level` (default 1) |
 | Output | `out` |
 | Parameters | `gain`: 0 to 2, default 1, shown in dB, smoothed over 5 ms. `response`: 0 Linear (default), 1 Exponential |
-| Panel | A select list for `response`, a knob for `gain` |
+| Panel | A two-way box for `response`, a knob for `gain` |
 
 - `out = in × curve(level) × gain`. Loudness lives here ([ADR-0072](../adr/0072-math-modules-are-single-purpose.md)).
 - **The curve.** A level below 0 counts as 0, which is silence in both responses. From 0 to 1, Linear is the level itself, and Exponential runs over 60 dB: level 1 is 0 dB, level 0.5 is −30 dB.

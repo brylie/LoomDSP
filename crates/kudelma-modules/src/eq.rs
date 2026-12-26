@@ -66,6 +66,10 @@ const fn slope(name: &'static str, label: &'static str, description: &'static st
     }
     .integer()
     .choices(&["Off", "12", "24"])
+    .off_is_a_choice(
+        "A cut's two slopes are amounts, so this is to be a switch and a two-way box. \
+         One list keeps the five sections in one row until then.",
+    )
 }
 
 /// `core.filter.eq`: five sections that shape the balance of frequencies.

@@ -39,7 +39,7 @@ fn voice_merge_retrigger() {
     Harness::new(&voice::MERGE)
         .reference_outputs(&[output!(voice::MERGE, "out"), output!(voice::MERGE, "gate")])
         .seconds(0.1)
-        .param(param!(voice::MERGE, "hand_off"), 1.0)
+        .param(param!(voice::MERGE, "retrigger"), 1.0)
         .bundle_input(
             input!(voice::MERGE, "in"),
             (0..8)

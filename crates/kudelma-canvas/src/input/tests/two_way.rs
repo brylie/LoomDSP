@@ -14,6 +14,7 @@ fn a_two_way_box_says_what_a_click_does_in_its_hover_text() {
         widgets: vec![widget(
             WidgetViewKind::TwoWay {
                 options: vec!["Seconds".into(), "Notes".into()],
+                icons: Vec::new(),
                 name: crate::NameSide::Above,
             },
             0,

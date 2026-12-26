@@ -55,7 +55,7 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 
 - Note picture face, with handles on **Time** (`time`), **Note length** (`note`)
 - Select: **Pattern** (`pattern`)
-- Select: **Time mode** (`time_mode`)
+- Two-way box: **Time mode** (`time_mode`)
 - Select: **Mode** (`mode`)
 - Number: **Repeats** (`repeats`)
 - Number: **Scale steps** (`scale_steps`)

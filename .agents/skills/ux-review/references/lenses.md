@@ -68,6 +68,7 @@ Does the same thing look and work the same everywhere? Principle 12 makes this a
 - Do sizes come from `style.rs`, and do buttons keep their roles? Is there more than one primary in a view? (`visual-system.md`)
 - Does one colour keep one meaning? Orange is for editable values, pink for modulation, light green for lights, red for danger. Note a new colour, or a reserved one used for something else.
 - Does one setting use one widget? Two choices should not be a radio on one tile and a toggle on the next (`panels.md`).
+- Does a menu open to show only two choices, or "Off" and some amounts? That is a finding (`panel-widgets.md`, "Which choice widget?").
 - Do tiles follow the same layout grammar? Compare neighbours in `gallery.png`.
 - Do the same words mean the same thing? Compare the tile, inspector, help, browser, and status bar. Are names in Title Case?
 - Do the same gestures work the same on the canvas, inspector, and matrix? Is Escape always "back out"?

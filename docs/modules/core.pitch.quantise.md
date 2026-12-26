@@ -37,8 +37,8 @@ Snaps a pitch to the nearest note of a scale, and pulses when the note changes.
 14 by 15 grid units.
 
 - Number line face
-- Select: **Mode** (`mode`)
-- Select: **Scale** (`scale`)
+- Two-way box: **Mode** (`mode`)
+- Two-way box: **Scale** (`scale`)
 - Step grid: **Scale notes** (`scale`), lanes Own scale
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

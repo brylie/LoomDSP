@@ -34,7 +34,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply.
 | Outputs | `out` (audio, `Stereo`), `factor` (modulation, mono): the gain applied, from 0 to 1, before make-up, Match, `output`, and `mix` |
 | Parameters | See the table below |
 | Display values | `reduction`: gain change in dB, from -36 to 0 |
-| Panel | The transfer face and the `reduction` meter beside it. A row with the `mode`, `detect`, and `make_up` select lists under them, each with its caption, then two rows of knobs: the curve (Threshold, Ratio, Knee, Range), then time and level (Attack, Hold, Release, Mix, Output). The tile is 18 units wide and 17 high. Controls that do nothing in the current mode are hidden ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). |
+| Panel | The transfer face and the `reduction` meter beside it. A row with the `mode` select list, the `detect` two-way box, and the `make_up` select list under them, each with its caption, then two rows of knobs: the curve (Threshold, Ratio, Knee, Range), then time and level (Attack, Hold, Release, Mix, Output). The tile is 18 units wide and 17 high. Controls that do nothing in the current mode are hidden ([ADR-0030](../adr/0030-panels-hide-controls-a-mode-does-not-use.md)). |
 
 | Parameter | Range | Default | Mapping and notes |
 |---|---|---|---|

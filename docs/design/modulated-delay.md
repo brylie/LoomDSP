@@ -67,7 +67,7 @@ How the Modulated delay sweeps a short delay and mixes its copies with the dry s
 
 ### Panel
 
-Select lists for Mode, Rate mode, and Note length (shown in Notes) in the first row; knobs for Rate (shown in Hertz), Delay, Depth, and Feedback (shown in Flanger and Through-zero) in the second; Spread, Mix (hidden in Vibrato), and Output in the third; a number for Copies (in Ensemble) in a fourth row of its own, with room for its caption below the knobs. Seed is in the inspector only. Face: none yet; it takes the Taps archetype ([module faces](module-faces.md#the-archetypes)), a stem at each copy's delay and a band for the sweep.
+Select lists for Mode and Note length (shown in Notes), with a two-way box for Rate mode between them, in the first row; knobs for Rate (shown in Hertz), Delay, Depth, and Feedback (shown in Flanger and Through-zero) in the second; Spread, Mix (hidden in Vibrato), and Output in the third; a number for Copies (in Ensemble) in a fourth row of its own, with room for its caption below the knobs. Seed is in the inspector only. Face: none yet; it takes the Taps archetype ([module faces](module-faces.md#the-archetypes)), a stem at each copy's delay and a band for the sweep.
 
 ## Acceptance criteria
 

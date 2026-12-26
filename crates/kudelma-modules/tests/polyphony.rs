@@ -1464,7 +1464,7 @@ fn removing_the_chosen_voice_hands_off_in_retrigger() {
         let out = c.add_module(&io::AUDIO_OUT).unwrap();
         c.set(source, param!(test_modules::VOICES, "voices"), 3.0).unwrap();
         c.set(merge, param!(voice::MERGE, "mode"), 4.0).unwrap();
-        c.set(merge, param!(voice::MERGE, "hand_off"), handoff).unwrap();
+        c.set(merge, param!(voice::MERGE, "retrigger"), handoff).unwrap();
         c.connect_ports(
             source,
             output!(test_modules::VOICES, "out"),

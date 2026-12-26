@@ -144,7 +144,7 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Comb::new(config))),
     panel: Panel::new(13, 12, &[
             Widget::face(0, 0, 13, 6, &FACE),
-            Widget::select(3, 6, "form").wide(7),
+            Widget::two_way(3, 6, "form").wide(7),
             Widget::knob(1, 9, "frequency"),
             Widget::knob(5, 9, "feedback"),
             Widget::knob(5, 9, "depth"),

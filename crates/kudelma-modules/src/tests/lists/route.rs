@@ -5,9 +5,9 @@ use kudelma_core::{ParamKey, param};
 /// The route set's part of [`super::INSPECTOR_ONLY`].
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
     param!(route::SELECTOR, "seed"),
-    param!(route::SELECTOR, "repeats"),
+    param!(route::SELECTOR, "allow_repeats"),
     param!(route::DISTRIBUTOR, "seed"),
-    param!(route::DISTRIBUTOR, "repeats"),
+    param!(route::DISTRIBUTOR, "allow_repeats"),
     param!(route::MATRIX, "fade"),
 ];
 

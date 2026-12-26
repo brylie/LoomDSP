@@ -116,7 +116,7 @@ An algorithm documents the input it accepts and does not check it in a release b
 
 The rules for every module with the Quality trait (TR-06, [ADR-0074](../adr/0074-quality-standard-is-todays-sound.md)). Each module's own spec says what each level does to it.
 
-1. **Two levels, Standard and High,** a select list named `quality` with those choices in that order, in every module with the trait. A module may give both the same meaning, but High always costs more and is cleaner.
+1. **Two levels, Standard and High,** a two-way box named `quality` with those choices in that order, in every module with the trait. A module may give both the same meaning, but High always costs more and is cleaner.
 2. **Standard is today's sound** and the default, also for a patch saved with no `quality`. Its read stays bit-identical to the plain call, so no saved patch and no reference render changes.
 3. **No level adds latency** until latency compensation exists (#538). A level that needs oversampling filters waits for it, as the Ladder's does.
 4. **A change crossfades over 5 ms** from the old sound to the new with linear gains, where the two are correlated, as two reads of one buffer are. A change back during a fade turns it round where it is.

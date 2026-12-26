@@ -202,7 +202,7 @@ fn changing_the_view_widens_the_tile_and_moves_its_output() {
     let key = mode_key(c);
     let narrow = plain.module(meter.0).unwrap().width();
     let port = plain.module(meter.0).unwrap().output_position(0);
-    let view = param!(display::METER, "view").index();
+    let view = param!(display::METER, "history").index();
     c.set_param(meter, view, 1.0).unwrap();
     assert_ne!(mode_key(c), key, "the scene must be rebuilt");
     let wide = build_flat(c, &BTreeMap::new(), &BTreeMap::new());
@@ -236,7 +236,7 @@ fn a_resized_history_takes_the_room() {
     let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
     let c = &mut parts.controller;
     let meter = c.add_module(&display::METER).unwrap();
-    let view = param!(display::METER, "view").index();
+    let view = param!(display::METER, "history").index();
     c.set_param(meter, view, 1.0).unwrap();
     c.commit().unwrap();
     let sizes = BTreeMap::from([(meter.0, (40, 20))]);
@@ -257,7 +257,7 @@ fn a_hidden_history_wants_no_probe() {
     c.commit().unwrap();
     assert!(history_outputs(c, &[meter.0]).is_empty());
     let (view, window) = (
-        c.param(meter, param!(display::METER, "view")).unwrap(),
+        c.param(meter, param!(display::METER, "history")).unwrap(),
         c.param(meter, param!(display::METER, "window")).unwrap(),
     );
     c.set_param(meter, view, 1.0).unwrap();

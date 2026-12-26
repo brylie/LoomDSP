@@ -146,8 +146,8 @@ pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
             // In the face's title band: they say how the rows under them grow.
             Widget::cases(0, 0, "rule"),
             Widget::face(0, 0, 16, 14, &rows::FACE),
-            Widget::select(0, 14, "source").wide(8),
-            Widget::select(8, 14, "start").wide(8),
+            Widget::two_way(0, 14, "source").wide(8),
+            Widget::two_way(8, 14, "start").wide(8),
             Widget::number(0, 17, "rule").wide(4),
             Widget::number(6, 17, "steps").wide(4),
             Widget::knob(13, 17, "length"),

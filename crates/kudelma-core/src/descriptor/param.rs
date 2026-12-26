@@ -208,6 +208,12 @@ pub struct ParamOptions {
     /// as it is exactly 0 there. A value that cannot be negative never
     /// shows a plus. Set with [`ParamSpec::signed`].
     pub signed: bool,
+    /// Why a select list may start with "Off", or `None`. "Off" beside
+    /// amounts of one thing is a switch and a setting of its own, so a list
+    /// that keeps it says why here, where a reviewer reads it. The screen
+    /// never shows it. Set with [`ParamSpec::off_is_a_choice`]
+    /// (panel-widgets.md, Which choice widget?).
+    pub off_reason: Option<&'static str>,
 }
 
 /// The words for a parameter whose range runs from a negative end through
@@ -392,6 +398,7 @@ impl ParamOptions {
         transient: false,
         unmodulated: false,
         signed: false,
+        off_reason: None,
     };
 }
 
@@ -1168,6 +1175,14 @@ impl ParamSpec {
     /// True if the parameter is [transient](Self::transient).
     pub const fn is_transient(&self) -> bool {
         self.options.transient
+    }
+
+    /// Says why a select list of this choice starts with "Off"
+    /// ([`ParamOptions::off_reason`]). A registry test refuses such a list
+    /// without a reason (`a_choice_widget_fits_its_choices`).
+    pub const fn off_is_a_choice(mut self, why: &'static str) -> Self {
+        self.options.off_reason = Some(why);
+        self
     }
 
     /// Names each value of a whole-number parameter, from `min` up: one name

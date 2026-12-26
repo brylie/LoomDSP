@@ -41,19 +41,19 @@ Sources that are not a plain oscillator: a sine that sweeps from one frequency t
 | End (`end`) | 1 Hz to 20 kHz, logarithmic | 20 kHz | The frequency at position 1. End below Start sweeps down. |
 | Time (`time`) | 10 ms to 60 s, logarithmic | 2 s | How long one sweep takes on the own position. |
 | Curve (`curve`) | Exponential, Linear | Exponential | Equal time per octave, or per hertz. |
-| Repeat (`repeat`) | Loop, Once | Loop | What the own position does at End. |
+| Loop (`loop`) | Off, On | On | What the own position does at End. |
 
 Rules:
 
 1. **It runs from the first frame.** With nothing patched, the own position starts at 0 on the first frame and rises by `1 / (Time × sample rate)` each frame. *Why:* a source makes a sound with nothing patched (rule 1 above). The trigger reads 0 with no cable, so nothing restarts it.
-2. **Loop starts again at Start,** and `done` fires on that frame. The position wraps, carrying what passed 1, so the sweeps keep their length at any sample rate.
+2. **With Loop on it starts again at Start,** and `done` fires on that frame. The position wraps, carrying what passed 1, so the sweeps keep their length at any sample rate.
 3. **The wave never steps.** A loop, a trigger, and a change of any setting change only the frequency, never the wave's phase `φ`, so the output is continuous. *Why:* the jump from End back to Start must not click (navigator, 2026-12-13: no fade, keep the phase continuous). There is no fade at either end: as a test signal the sweep stays exact, and a patch can shape it with an envelope.
-4. **Once sweeps once, then falls silent.** At End, `done` fires, and the sine keeps End's frequency until its phase reaches the next zero crossing (`φ` at a whole or half cycle). The output is then 0 until a trigger. *Why:* stopping mid-cycle would be a step in the wave. With nothing patched, Once sweeps once from load.
-5. **A trigger restarts the own position in both modes.** A rising edge sets the position to 0. After a silent Once, the wave starts from `φ = 0`, so it starts without a step.
-6. **A phase cable replaces the own position,** like a normalled jack. The position is the cable wrapped to 0 to 1, and `done` fires when it wraps: a jump of more than half in either direction, so a phase running backward wraps too, and on the first frame only at position 0. This is the shared wrap rule (`WrapDetector`, [phase and cycles](../learn/phase-and-cycles.md)), so `done` counts the same cycles as every other module that follows a phase. `trigger`, `time`, and `repeat` do nothing while the cable is there, and the own position holds. *Why:* a bar phase from the transport gives a sweep a bar long, so timing in beats needs no switch of its own (TR-02, navigator ruling, 2026-12-13).
+4. **With Loop off it sweeps once, then falls silent.** At End, `done` fires, and the sine keeps End's frequency until its phase reaches the next zero crossing (`φ` at a whole or half cycle). The output is then 0 until a trigger. *Why:* stopping mid-cycle would be a step in the wave. With nothing patched, it then sweeps once from load.
+5. **A trigger restarts the own position, with Loop on or off.** A rising edge sets the position to 0. After a silence, the wave starts from `φ = 0`, so it starts without a step.
+6. **A phase cable replaces the own position,** like a normalled jack. The position is the cable wrapped to 0 to 1, and `done` fires when it wraps: a jump of more than half in either direction, so a phase running backward wraps too, and on the first frame only at position 0. This is the shared wrap rule (`WrapDetector`, [phase and cycles](../learn/phase-and-cycles.md)), so `done` counts the same cycles as every other module that follows a phase. `trigger`, `time`, and `loop` do nothing while the cable is there, and the own position holds. *Why:* a bar phase from the transport gives a sweep a bar long, so timing in beats needs no switch of its own (TR-02, navigator ruling, 2026-12-13).
 7. **Bounds.** The frequency is held below half the sample rate (the phase step of `Phasor::step_for`). Start and End stay in their range, and Time in its range, on a modulated value too. A setting that is not a finite number keeps the last good one, and a phase cable that is not a finite number holds the position.
-8. **Pitch out** is `log2(f / middle C) × 0.1`, the frequency the wave plays on that frame, also while Once is silent (End's).
-9. **Face:** the path from Start to End, with a dot where the sweep is now ([the sweep face](module-faces.md#the-sweep-face)). Under it stand select lists for Curve and Repeat ([select lists](panel-widgets.md)), then Start, End, and Time.
+8. **Pitch out** is `log2(f / middle C) × 0.1`, the frequency the wave plays on that frame, also while it is silent (End's).
+9. **Face:** the path from Start to End, with a dot where the sweep is now ([the sweep face](module-faces.md#the-sweep-face)). Under it stand a [two-way box](panel-widgets.md#two-way-box) for Curve and a toggle for Loop, then Start, End, and Time.
 
 ## Modal resonator (MT-SRC-06)
 

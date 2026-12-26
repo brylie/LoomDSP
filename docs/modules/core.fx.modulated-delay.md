@@ -47,7 +47,7 @@ A short delay whose time sweeps, mixed with the dry sound: chorus, ensemble, fla
 24 by 6 grid units.
 
 - Select: **Mode** (`mode`)
-- Select: **Rate mode** (`rate_mode`)
+- Two-way box: **Rate mode** (`rate_mode`)
 - Select: **Note length** (`note`)
 - Number: **Copies** (`copies`)
 - Knob: **Rate** (`rate`)

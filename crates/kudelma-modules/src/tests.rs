@@ -359,7 +359,6 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "unit",
     "up",
     "used",
-    "view",
     "walk",
     "wow",
     "wrap",

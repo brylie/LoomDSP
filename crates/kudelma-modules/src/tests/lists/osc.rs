@@ -10,7 +10,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(osc::OSCILLATOR, "shape"),
     param!(osc::NOISE, "colour"),
     param!(osc::SWEEP, "curve"),
-    param!(osc::SWEEP, "repeat"),
+    param!(osc::SWEEP, "loop"),
     param!(osc::MODAL, "body"),
 ];
 

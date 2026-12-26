@@ -440,7 +440,8 @@ fn readout_widths(lines: &[String]) -> Vec<f32> {
 
 /// A face's stable name: its module, its kind of face, and its mode, such
 /// as "Ladder response curve, 24 dB slope" (module-faces.md, rule 2). Its
-/// values never enter it, so a value that moves never renames the node.
+/// values never enter it, so a value that moves never renames the node. A
+/// switch gives its name and its state: "Chance fork, Latch on".
 pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> String {
     // A lamp column drawn as keys is a key column (module-faces.md, The
     // lamp column, Keys).
@@ -457,7 +458,11 @@ pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Str
         let index = d.param_index(mode)?;
         let spec = &d.params[index];
         let choice = spec.choice_name(values.get(index).copied().unwrap_or(spec.default))?;
-        Some(format!("{choice} {}", spec.label.to_lowercase()))
+        Some(if spec.is_off_on() {
+            format!("{} {}", spec.label, choice.to_lowercase())
+        } else {
+            format!("{choice} {}", spec.label.to_lowercase())
+        })
     });
     match mode {
         Some(mode) => format!("{base}, {mode}"),

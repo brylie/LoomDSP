@@ -41,8 +41,8 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 12 by 12 grid units.
 
 - Time trace face
-- Select: **Mode** (`mode`)
-- Select: **Distribution** (`distribution`)
+- Two-way box: **Mode** (`mode`)
+- Two-way box: **Distribution** (`distribution`)
 - Range: **Low** (`low`) to **High** (`high`)
 - Knob: **Walk size** (`walk_size`)
 - Knob: **Glide** (`glide`)

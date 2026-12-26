@@ -144,7 +144,7 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
     panel: Panel::new(18, 15, &[
             Widget::face(0, 0, 18, 6, &picture::REPEAT_FACE),
             Widget::select(0, 6, "pattern"),
-            Widget::select(6, 6, "time_mode"),
+            Widget::two_way(6, 6, "time_mode"),
             Widget::select(12, 6, "mode"),
             Widget::number(0, 9, "repeats").wide(6),
             Widget::number(6, 9, "scale_steps").wide(6),

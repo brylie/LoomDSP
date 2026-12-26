@@ -42,7 +42,7 @@ A tubular bell and a singing bowl, calculated as you play. Their modes come in p
 17 by 12 grid units.
 
 - Body face, with handles on **Beats** (`beats`)
-- Select: **Instrument** (`instrument`)
+- Two-way box: **Instrument** (`instrument`)
 - Toggle: **Let ring** (`let_ring`)
 - Knob: **Hardness** (`hardness`)
 - Knob: **Beats** (`beats`)

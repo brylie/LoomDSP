@@ -11,7 +11,7 @@ pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(env::FUNCTION_GENERATOR, "time_mode"),
     param!(env::FUNCTION_GENERATOR, "rise_note"),
     param!(env::FUNCTION_GENERATOR, "fall_note"),
-    param!(env::FUNCTION_GENERATOR, "after"),
+    param!(env::FUNCTION_GENERATOR, "hold"),
     param!(env::FUNCTION_GENERATOR, "loop"),
     param!(env::SEGMENT_ENVELOPE, "time_mode"),
     param!(env::SEGMENT_ENVELOPE, "length_note"),

@@ -52,14 +52,15 @@ fn no_two_shown_widgets_overlap_for_any_mode_values() {
     );
 }
 
-/// Every built-in select list's choices fit its closed box, so the current
-/// choice is never cut (panels.md, Panel layout, principle 8). The room and
+/// The choices of every built-in select list and two-way box fit the box, so
+/// the current choice is never cut (panels.md, Panel layout, principle 8). The room and
 /// the size are the ones the tile draws the choice with. Each select is
 /// checked in every combination of mode values that shows it, so one shown
 /// only in another mode, such as the Delay's Interval, is checked too.
 #[test]
 fn every_select_choice_fits_its_box() {
     let mut checked = 0;
+    let mut cut = std::collections::BTreeSet::new();
     let mut interval = false;
     for (d, values) in kudelma_modules::registry()
         .iter()
@@ -67,7 +68,7 @@ fn every_select_choice_fits_its_box() {
     {
         let tile = tile_of(d, &values);
         for (index, w) in d.panel.widgets.iter().enumerate() {
-            if w.kind != WidgetKind::Select || tile.panel.widgets[index].hidden {
+            if !matches!(w.kind, WidgetKind::Select | WidgetKind::TwoWay) || tile.panel.widgets[index].hidden {
                 continue;
             }
             let param = &d.params[d.param_index(w.bind()).unwrap()];
@@ -83,10 +84,13 @@ fn every_select_choice_fits_its_box() {
             for choice in param.options.choices {
                 checked += 1;
                 let shown = kudelma_canvas::fit_label(choice, room, size);
-                assert_eq!(shown, *choice, "{}: `{choice}` is cut in its select box", d.id);
+                if shown != *choice {
+                    cut.insert(format!("{}: `{choice}` is cut to `{shown}`", d.id));
+                }
             }
         }
     }
+    assert!(cut.is_empty(), "in its box: {cut:#?}");
     assert!(checked > 60, "{checked} choices");
     assert!(interval, "the Delay's Interval was checked in Shimmer");
 }

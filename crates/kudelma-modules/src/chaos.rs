@@ -209,7 +209,7 @@ pub static ATTRACTOR: ModuleDescriptor = ModuleDescriptor {
         18,
         &[
             Widget::face(0, 0, 12, 12, &face::FACE),
-            Widget::select(0, 12, "system").wide(12),
+            Widget::two_way(0, 12, "system").wide(12),
             Widget::knob(2, 15, "rate"),
             Widget::knob(7, 15, "chaos"),
             Widget::light(0, 0, "step").beside("step"),

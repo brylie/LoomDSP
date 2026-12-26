@@ -186,7 +186,7 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
             Widget::select(0, 6, "pattern").wide(7),
             Widget::number(7, 6, "octaves").wide(4),
             Widget::select(12, 6, "mode"),
-            Widget::select(0, 9, "read").wide(7),
+            Widget::two_way(0, 9, "read").wide(7),
             Widget::number(7, 9, "division").wide(4),
             Widget::number(12, 9, "voices").wide(6),
             Widget::number(3, 12, "seed"),

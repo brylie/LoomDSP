@@ -282,6 +282,9 @@ pub enum WidgetViewKind {
     TwoWay {
         /// The two choices' names, first and second.
         options: Vec<String>,
+        /// Each choice's icon, before its word, or empty, as on a select
+        /// list.
+        icons: Vec<kudelma_style::Icon>,
         /// The side its name is on.
         name: NameSide,
     },

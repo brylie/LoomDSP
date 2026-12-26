@@ -126,17 +126,17 @@ pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(&["Exponential", "Linear"]),
         ParamSpec {
-            name: "repeat",
-            label: "Repeat",
-            description: "Loop starts again from Start. Once sweeps once, then falls silent until a trigger.",
+            name: "loop",
+            label: "Loop",
+            description: "On: starts again from Start. Off: sweeps once, then falls silent until a trigger.",
             min: 0.0,
             max: 1.0,
-            default: 0.0,
+            default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Loop", "Once"]),
+        .choices(&["Off", "On"]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Sweep::new(config))),
     panel: Panel::new(
@@ -144,8 +144,8 @@ pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
         13,
         &[
             Widget::face(0, 0, 15, 7, &SWEEP_FACE),
-            Widget::select(0, 7, "curve").wide(7),
-            Widget::select(7, 7, "repeat").wide(8),
+            Widget::two_way(2, 7, "curve").wide(7),
+            Widget::toggle(10, 7, "loop"),
             Widget::light(0, 0, "swept").beside("done"),
             Widget::symbol(0, 10, "start", crate::symbols::SYMBOL_START).wide(5),
             Widget::symbol(5, 10, "end", crate::symbols::SYMBOL_END).wide(5),
@@ -214,7 +214,7 @@ struct Sweep {
     end: f32,
     time: f32,
     curve: f32,
-    repeat: f32,
+    looping: f32,
     /// The last finite position a phase cable gave.
     cable: f64,
     sample_rate: f32,
@@ -227,7 +227,7 @@ impl Sweep {
     const END: usize = param_index!(SWEEP, "end");
     const TIME: usize = param_index!(SWEEP, "time");
     const CURVE: usize = param_index!(SWEEP, "curve");
-    const REPEAT: usize = param_index!(SWEEP, "repeat");
+    const LOOP: usize = param_index!(SWEEP, "loop");
     const PHASE_IN: usize = input_index!(SWEEP, "phase");
 
     /// A sweep at its start, with every parameter at its default.
@@ -239,7 +239,7 @@ impl Sweep {
             end: SWEEP.params[Self::END].default,
             time: SWEEP.params[Self::TIME].default,
             curve: SWEEP.params[Self::CURVE].default,
-            repeat: SWEEP.params[Self::REPEAT].default,
+            looping: SWEEP.params[Self::LOOP].default,
             cable: 0.0,
             sample_rate: config.sample_rate,
             swept: BlockFlag::default(),
@@ -266,7 +266,7 @@ impl Module for Sweep {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let own = io.uses_default(Self::PHASE_IN);
         let (start, end, time) = (io.param(Self::START), io.param(Self::END), io.param(Self::TIME));
-        let (curve, repeat) = (io.param(Self::CURVE), io.param(Self::REPEAT));
+        let (curve, looping) = (io.param(Self::CURVE), io.param(Self::LOOP));
         let ([gate, phase], [out, done, pitch_out]) = io.split::<2, 3>();
         let rate = f64::from(self.sample_rate);
         for i in 0..out.len() {
@@ -278,10 +278,10 @@ impl Module for Sweep {
                     self.sweep.restart();
                 }
                 let time = f64::from(bounded(time.at_or(i, self.time), SHORTEST, LONGEST, self.time));
-                let repeat = if repeat.at_or(i, self.repeat).round() >= 1.0 {
-                    Repeat::Once
-                } else {
+                let repeat = if looping.at_or(i, self.looping) >= 0.5 {
                     Repeat::Loop
+                } else {
+                    Repeat::Once
                 };
                 self.sweep.tick(start, end, curve, repeat, 1.0 / (time * rate), rate)
             } else {
@@ -312,7 +312,7 @@ impl Module for Sweep {
             Self::END => self.end = bounded(value, LOWEST_HZ, HIGHEST_HZ, self.end),
             Self::TIME => self.time = bounded(value, SHORTEST, LONGEST, self.time),
             Self::CURVE => self.curve = value,
-            Self::REPEAT => self.repeat = value,
+            Self::LOOP => self.looping = value,
             _ => {}
         }
     }

@@ -116,8 +116,8 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
         11,
         &[
             Widget::face(0, 0, 13, 5, &taps::LINE_FACE),
-            Widget::select(0, 5, "time_mode"),
-            Widget::select(7, 5, "quality"),
+            Widget::two_way(0, 5, "time_mode"),
+            Widget::two_way(7, 5, "quality"),
             // One place for the time: the two never show together
             // (panels.md, A shared place).
             Widget::knob(5, 8, "time"),
@@ -200,7 +200,7 @@ pub static ALLPASS: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Allpass::new(config))),
     panel: Panel::new(11, 11, &[
             Widget::face(0, 0, 11, 5, &taps::PASS_FACE),
-            Widget::select(2, 5, "quality").wide(7),
+            Widget::two_way(2, 5, "quality").wide(7),
             Widget::knob(2, 8, "time"),
             Widget::knob(6, 8, "feedback"),
         ]),

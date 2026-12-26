@@ -9,7 +9,7 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[param!(voice::SPREAD, "seed")];
 pub(super) const NON_KNOB: &[ParamKey] = &[
     param!(voice::ASSIGN, "mode"),
     param!(voice::MERGE, "mode"),
-    param!(voice::MERGE, "hand_off"),
+    param!(voice::MERGE, "retrigger"),
     param!(voice::SPREAD, "mode"),
 ];
 

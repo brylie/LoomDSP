@@ -53,7 +53,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 - Body face, with handles on **Position** (`position`)
 - Select: **Instrument** (`instrument`)
 - Select: **Technique** (`technique`)
-- Select: **Bow length** (`bow_length`)
+- Two-way box: **Bow length** (`bow_length`)
 - Knob: **Speed** (`speed`)
 - Knob: **Weight** (`weight`)
 - Knob: **Position** (`position`)

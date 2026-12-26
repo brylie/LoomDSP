@@ -52,7 +52,7 @@ How the Phaser sweeps a chain of all-pass stages and mixes it with the dry sound
 
 ### Panel
 
-Select lists for Stages, Rate mode, and Note length (shown in Notes) in the first row; knobs for Rate (shown in Hertz), Centre, Depth, and Feedback in the second; Stereo offset, Mix, and Output in the third. Face: none yet; it takes the Response curve archetype ([module faces](module-faces.md#the-archetypes)), the notches on a log-frequency axis moving with the sweep, the curves at the sweep's two ends drawn faint, and the readout "4 stages, 2 notches", as the design board's Phaser mockup draws it. Spoken line: "Phaser, 4 stages. Centre 800 Hz, depth 2 oct, rate 0.5 Hz. Feedback 50%." In Notes, "one sweep per 1 bar" takes the rate's place, and with a cable in `phase`, "swept by a cable". Reduced motion: the panel has nothing that moves.
+Select lists for Stages and Note length (shown in Notes), with a two-way box for Rate mode between them, in the first row; knobs for Rate (shown in Hertz), Centre, Depth, and Feedback in the second; Stereo offset, Mix, and Output in the third. Face: none yet; it takes the Response curve archetype ([module faces](module-faces.md#the-archetypes)), the notches on a log-frequency axis moving with the sweep, the curves at the sweep's two ends drawn faint, and the readout "4 stages, 2 notches", as the design board's Phaser mockup draws it. Spoken line: "Phaser, 4 stages. Centre 800 Hz, depth 2 oct, rate 0.5 Hz. Feedback 50%." In Notes, "one sweep per 1 bar" takes the rate's place, and with a cable in `phase`, "swept by a cable". Reduced motion: the panel has nothing that moves.
 
 ## Acceptance criteria
 

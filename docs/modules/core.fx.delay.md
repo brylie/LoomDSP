@@ -49,9 +49,9 @@ Echoes a sound in time with the music or in seconds, clean, like a tape, smeared
 
 - Taps face, with handles on **Time** (`time`), **Note length** (`note`), **Feedback** (`feedback`)
 - Select: **Mode** (`mode`)
-- Select: **Time mode** (`time_mode`)
+- Two-way box: **Time mode** (`time_mode`)
 - Select: **Note length** (`note`)
-- Select: **Change** (`change`)
+- Two-way box: **Change** (`change`)
 - Select: **Interval** (`interval`)
 - Knob: **Time** (`time`)
 - Number: **Taps** (`taps`)

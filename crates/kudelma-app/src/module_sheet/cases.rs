@@ -712,8 +712,8 @@ const CHANCE: &[Case] = &[
     Case::of("Held high, sent to A", &[("chance", Number(1.0))]).holding("trigger", 1.0),
     Case::of("Held high, sent to B", &[("chance", Number(0.0))]).holding("trigger", 1.0),
     Case::of(
-        "Latch, held high, sent to B",
-        &[("chance", Number(0.0)), ("mode", Choice("Latch"))],
+        "Latch on, held high, sent to B",
+        &[("chance", Number(0.0)), ("latch", Choice("On"))],
     )
     .holding("trigger", 1.0),
     Case::of("70%, the knob focused", &[("chance", Number(0.7))]).control("chance"),

@@ -38,7 +38,7 @@ A phase that runs across a number of bars, again and again from bar 1, or once f
 13 by 7 grid units.
 
 - Phase ring face
-- Select: **Mode** (`mode`)
+- Two-way box: **Mode** (`mode`)
 - Number: **Bars** (`bars`)
 - Light: **Fired** (`fired`): Flashes at the start of each span or run.
 - Light: **Ended** (`ended`): Flashes when a span or a run is over.
