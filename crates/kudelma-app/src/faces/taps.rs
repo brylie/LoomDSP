@@ -233,6 +233,7 @@ pub(crate) fn value(
     FaceValue {
         travel: Vec::new(),
         falls: Vec::new(),
+        tracks: Vec::new(),
         yields: Vec::new(),
         curves: Vec::new(),
         handles,

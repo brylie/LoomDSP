@@ -73,7 +73,7 @@ Any output can be assigned to any control, so the controls have no inputs of the
 | Hardness | 0 to 100% | 50% | The mallet, from soft to hard. 50% is the instrument's usual one. |
 | Ring | 0.2 to 3 | 1 | How long it rings, as a multiple of the real one's time |
 | Damp | 0 to 100% | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
-| Beats | 0 to 4 Hz | 1 Hz | How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster. |
+| Beats | 0 to 4 Hz | 1 Hz | How fast the pairs beat: the singing bowl's lowest pair beats this many times a second, and the tubular bell's, which sits higher, about 1.4 times as fast, with higher pairs faster still. |
 | Let ring | Off, On | On | On: a note rings out. Off: it stops when the gate ends. |
 | Octave | −4 to 4 | 0 | Shifts the pitch in octaves. In the inspector only. |
 
@@ -84,7 +84,7 @@ A bell is struck in one place, so Bells has no Position. It has no tube under it
 1. **Controls are relative to the instrument.** *Why:* a new Instrument then moves no knob, and sounds right at the defaults. Position is the one exception: it is the true place on the bar. *Why:* every bar has the same end and the same middle, so one number means the same place on each.
 2. **A control that an instrument does not have is hidden** (ADR-0030). A control that no instrument of a module has is not on that module.
 3. **A new Instrument, Pitch, Octave, Hardness, or Position acts at the next strike.** The other controls act at once, with no click. *Why:* a bar that rings cannot become another bar.
-4. **A strike adds to what rings, and takes half of it first.** *Why:* the mallet rests on the moving bar. So a roll builds up a little, and stays bounded.
+4. **A strike adds to what rings, and takes half of it first.** *Why:* the mallet rests on the moving bar. So a roll builds up a little, and stays bounded. This holds at the same pitch. A strike at a new pitch ends the old ring, with a short fade: one voice is one bar or one bell, and it has one pitch. Notes ring over each other on several voices, as on the real instrument, so a player who wants that gives the note source more voices, as MIDI Note's **Voices**.
 5. **Every note is equally loud at the defaults,** to the ear and over the instrument's range. Notes outside that range still play. Octave adds whole octaves to the note, on the pitch the strike reads, and a note it pushes past the range plays as any other.
 6. **Techniques are the controls,** with no list: a damped stroke is Damp, mallets are Hardness, a roll is repeated gates, and a pedal is Let ring.
 7. **The vibraphone's motor is an LFO assigned to Resonator.** *Why:* the real motor opens and shuts the tubes. An example patch shows it.
@@ -93,10 +93,10 @@ A bell is struck in one place, so Bells has no Position. It has no tube under it
 
 ### Face
 
-Both faces are the [body form](module-faces.md#the-body-form). A band around the body shows how far it swings, and shrinks as the note dies. The ring time is shown in seconds. It is the time that is heard, with Ring, Damp, and the tube counted in. With reduced motion the band steps four times a second. With many voices it shows voice 1, as every face does ([one voice](module-faces.md#one-voice)).
+Bars has the [body form](module-faces.md#the-body-form), and Bells the [bells form](module-faces.md#the-bells-form), which adds the bell's tones and its beat. On Bars a band around the body shows how far it swings, and shrinks as the note dies; on Bells the tones grow with the swing. The ring time is shown in seconds. It is the time that is heard, with Ring, Damp, and the tube counted in. With reduced motion the band steps four times a second. With many voices it shows voice 1, as every face does ([one voice](module-faces.md#one-voice)).
 
 - **Bars.** The body and the place it is hit. A line is the bar or the tine. A dot is Position, and drags. On the celesta and the kalimba, which are struck or plucked in one place, there is no dot, and the body takes its row.
-- **Bells.** A tube that hangs by one end, or a bowl on its foot. A bell is struck in one place, so there is never a dot, and the body always fills the face below the words.
+- **Bells.** A tube that hangs by its cord, or a bowl on its foot, with the mallet at its edge. Beside it, a stem for each tone, two close stems for each pair, and below, one line of the slowest pair's beat. A bell is struck in one place, so there is no Position dot; the one dot is Beats, on the beat line, and drags.
 
 ## Recipe
 
@@ -180,6 +180,9 @@ ring from 180 to 550 ms and later. The recording can include room sound.
 - [ ] Each instrument sounds the same, bit for bit, on its own module as it did on the one module before the split. The reference renders do not change.
 - [ ] Bars offers only its six instruments and Bells only its two, and neither has a control that none of its instruments uses.
 - [ ] Octave 0 plays as before, bit for bit; Octave −1 on middle C plays the C below, within 1 cent where the instrument is in tune; and a note pushed past the range plays as the range rule says.
+- [x] The Bells face draws the tones and the beat from the module's own tables and Beats, not from a stored drawing.
+- [x] On both bells a drag keeps the Beats dot under the pointer, and a press on the dot changes nothing.
+- [x] The hover text and the spoken line give Beats and the slowest pair's rate, linked, and the Beats help text says what it sets on each instrument.
 
 ## Out of scope
 

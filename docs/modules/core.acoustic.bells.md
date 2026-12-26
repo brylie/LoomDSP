@@ -33,7 +33,7 @@ A tubular bell and a singing bowl, calculated as you play. Their modes come in p
 | **Hardness** (`hardness`) | 0 to 1 (shown as 0% to 100%) | 50% | The mallet of the next strike, from soft to hard. 50% is the instrument's usual one. |
 | **Ring** (`ring`) | 0.2 to 3, logarithmic | 1 | How long it rings: 1 is as the real instrument does, and 2 is twice as long. |
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | A mallet or a hand left on it. At 100% only a dead stroke is left. |
-| **Beats** (`beats`) | 0 to 4 Hz | 1 Hz | How fast the two modes of each pair beat, for the lowest pair. Higher pairs beat faster. |
+| **Beats** (`beats`) | 0 to 4 Hz | 1 Hz | How fast the pairs beat: the singing bowl's lowest pair beats this many times a second, and the tubular bell's, which sits higher, about 1.4 times as fast, with higher pairs faster still. |
 | **Let ring** (`let_ring`) | Off or On | On | On: a note rings out. Off: it stops when the gate ends. |
 | **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Shifts the pitch in octaves. |
 
@@ -41,7 +41,7 @@ A tubular bell and a singing bowl, calculated as you play. Their modes come in p
 
 17 by 12 grid units.
 
-- Body face
+- Body face, with handles on **Beats** (`beats`)
 - Select: **Instrument** (`instrument`)
 - Toggle: **Let ring** (`let_ring`)
 - Knob: **Hardness** (`hardness`)
@@ -54,6 +54,8 @@ A tubular bell and a singing bowl, calculated as you play. Their modes come in p
 ## How it plays
 
 Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instrument** picks a tubular bell or a singing bowl. **Hardness**, **Ring**, and **Damp** start from the way that instrument usually is, so a new Instrument moves no knob. **Octave**, in the inspector, moves the note by whole octaves, read at the strike as **Pitch** is. Notes past the instrument's range still play.
+
+One voice is one bell: a strike at a new pitch ends the old ring. To let notes ring over each other, as on the real instrument, set **Voices** on MIDI Note to more than 1.
 
 Nothing is recorded. A bell rings at many frequencies at once, its modes, and the module calculates each of them as it dies away. A bell is never quite round, so each of its modes is a pair a little apart, and the two beat: the sound swells and fades as it dies. **Beats** sets how fast the lowest pair beats, and the higher pairs beat faster. At 0 every pair stands still.
 

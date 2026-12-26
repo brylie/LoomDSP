@@ -75,6 +75,9 @@ pub struct BodyPicture {
     pub place: f32,
     /// How much of the sound comes from the body behind a string, from 0 to 1.
     pub glow: f32,
+    /// A bell's tones and its beat, which it draws in place of the body form's
+    /// swing band (module-faces.md, The bells form); `None` for every other body.
+    pub bells: Option<super::bells::BellsPicture>,
 }
 
 /// How a body moves now, and the words that move with it. The overlay draws the one
@@ -91,6 +94,11 @@ pub struct BodyLive {
     pub moves: Option<f32>,
     /// The words at the top right: "Rings 0.7 s". Empty before the module has run.
     pub corner: String,
+    /// On a bell whose Beats is modulated, how many times a second its slowest
+    /// pair beats at the value it plays now, which the overlay draws dashed
+    /// over the set beat line; `None` with nothing modulated, or where the two
+    /// are one (module-faces.md, The bells form, The beat).
+    pub played: Option<f32>,
 }
 
 /// The skin in its plot: its middle, and half its width and height, as shares of
@@ -289,6 +297,10 @@ fn behind(plot: Rect, picture: &BodyPicture, style: &Style) -> Shape {
 /// reduced zoom step, where the holds are left out (module-faces.md, The body
 /// form, Reduced zoom).
 pub(crate) fn build(layout: &FaceLayout, picture: &BodyPicture, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
+    if let Some(bells) = &picture.bells {
+        super::bells::build(layout, bells, full, style, shapes);
+        return;
+    }
     if picture.shape == BodyShape::String {
         shapes.push(behind(layout.plot, picture, style));
     }
@@ -550,6 +562,13 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
     let FacePicture::Body(picture) = &value.picture else {
         return Vec::new();
     };
+    if let Some(bells) = &picture.bells {
+        let mut shapes = super::bells::stems(layout, bells, live.swing, style);
+        if let Some(played) = live.played {
+            shapes.extend(super::bells::played_line(layout, played, style));
+        }
+        return shapes;
+    }
     if picture.shape.is_moved() {
         return moved_marks(layout.plot, picture.shape, live, style);
     }

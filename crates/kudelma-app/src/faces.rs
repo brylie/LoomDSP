@@ -121,6 +121,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
         // One row: where it is struck, on a body that shows a handle for it now
         // (module-faces.md, The body form).
+        // None on a bell: its one handle is on the beat line, and its words
+        // are in the hover text (module-faces.md, The bells form).
+        FaceDraw::Body { tones: Some(_), .. } => (kudelma_canvas::Archetype::Body, 0),
         FaceDraw::Body { .. } => {
             let shows = |param| d.param_index(param).is_some_and(|index| d.is_shown(index, values));
             let struck = face.handles.iter().flat_map(|handle| handle.params()).any(shows);
@@ -607,6 +610,7 @@ pub(crate) fn value(
         falls: Vec::new(),
         yields: Vec::new(),
         ticks: peak_ticks(face, params, sample_rate),
+        tracks: Vec::new(),
     }
 }
 

@@ -1366,6 +1366,7 @@ fn a_body_glows_with_a_parameter_it_has() {
                 rattle: None,
                 moves: None,
                 words: |_| crate::BodyWords::Time("Rings"),
+                tones: None,
             },
             ..FACE
         }

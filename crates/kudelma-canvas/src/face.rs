@@ -14,12 +14,14 @@
 //! style (visual-system.md, How the definition is built).
 
 pub mod bar;
+pub mod bells;
 pub mod body;
 pub mod chain;
 pub mod contour;
 pub mod fan;
 pub(crate) mod handle;
 pub mod lamps;
+pub(crate) mod mallet;
 pub mod notes;
 pub mod number_line;
 pub mod phase_ring;
@@ -386,6 +388,15 @@ pub struct FaceValue {
     /// into one hump. Empty for every other face (module-faces.md, The
     /// curve's points).
     pub ticks: Vec<f32>,
+    /// Each handle's track, in handle order: its knob twin's position at
+    /// even places across the plot, from the plot's left edge at the first
+    /// to its right edge at the last, and infinity where a drag leaves the
+    /// value as it is: not NaN, so two equal tracks compare equal. A drag
+    /// on a handle with a track sets the value of the place the handle is
+    /// dragged to, so the handle stays under the pointer on an
+    /// axis that is not its knob's, as the bells form's Beats does
+    /// (module-faces.md, The bells form). Empty for most faces.
+    pub tracks: Vec<Vec<f32>>,
 }
 
 /// An archetype's own still picture. One variant per archetype that has
@@ -1358,8 +1369,10 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     let mut shapes = Vec::new();
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
-    // on its curve, a wave's on its cycle, a note picture's on its bars, and a split
-    // picture and a lifted one have their own line.
+    // on its curve, a wave's on its cycle, a note picture's on its bars, a
+    // bell's Beats on its beat line (module-faces.md, The bells form), and a
+    // split picture and a lifted one have their own line.
+    let bell = matches!(&value.picture, FacePicture::Body(picture) if picture.bells.is_some());
     let lined = !matches!(
         value.picture,
         FacePicture::Contour(_)
@@ -1367,7 +1380,7 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
             | FacePicture::Wave(_)
             | FacePicture::Notes(_)
             | FacePicture::Splits(_)
-    );
+    ) && !bell;
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
         if lined && place.lifted.is_none() {
             cutoff_line(layout, *place, style, &mut shapes);

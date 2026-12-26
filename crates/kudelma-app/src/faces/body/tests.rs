@@ -57,14 +57,64 @@ fn a_kalimba_has_no_place() {
     assert!(!value.line.contains("Position"), "{}", value.line);
 }
 
-/// A bell is struck in one place, so its face never has a handle.
+/// A bell's line names it, then its Beats with the rate one hears where the
+/// two differ, and the tube says its note stands where no tone is
+/// (module-faces.md, The bells form, The words).
 #[test]
-fn a_bell_has_no_handle() {
-    for index in [0.0, 1.0] {
-        let value = shown_bell(index);
-        assert!(value.handles.iter().all(|handle| !handle.shown), "{index}");
-        assert!(!value.line.contains("Position"), "{}", value.line);
-        assert!(value.line.starts_with("Bells body, "), "{}", value.line);
+fn a_bell_says_how_fast_it_beats() {
+    let tube = shown_bell(0.0);
+    assert_eq!(
+        tube.line,
+        "Bells body, Tubular bells instrument. Beats 1.00 Hz. The slowest pair beats 1.4 times a second. \
+         The note stands where no tone is.",
+    );
+    assert_eq!(
+        tube.readouts,
+        [(
+            "Beats".to_string(),
+            "1.00 Hz. The slowest pair beats 1.4 times a second".to_string()
+        )]
+    );
+    let bowl = shown_bell(1.0);
+    assert_eq!(bowl.line, "Bells body, Singing bowl instrument. Beats 1.00 Hz.");
+    assert!(!value_of_bars().line.contains("Beats"));
+}
+
+/// The Bars face, which has no tones.
+fn value_of_bars() -> FaceValue {
+    shown(0.0, BodyNow::default(), 1)
+}
+
+/// On both bells, the value a drag's track gives at any place across the beat
+/// line puts the dot back at that place, so it stays under the pointer; a place
+/// whose rate is past the knob's range holds the knob at its end
+/// (module-faces.md, The bells form, The handle).
+#[test]
+fn the_beats_dot_stays_under_the_pointer() {
+    let beats = param!(BELLS, "beats");
+    let spec = &BELLS.params[BELLS.param_index("beats").unwrap()];
+    for instrument in [0.0, 1.0] {
+        let track = shown_bell(instrument).tracks.remove(0);
+        let mut followed = 0;
+        for (step, &position) in track.iter().enumerate() {
+            let x = step as f32 / (track.len() - 1) as f32;
+            if !position.is_finite() {
+                assert!(x > 0.99 || x < 0.38, "{instrument}: no value at {x}");
+                continue;
+            }
+            let value = spec.denormalize(position);
+            if value <= spec.min + 1e-4 || value >= spec.max - 1e-4 {
+                continue;
+            }
+            let (mut controller, id) = one(&BELLS);
+            controller.set(id, param!(BELLS, "instrument"), instrument).unwrap();
+            controller.set(id, beats, value).unwrap();
+            let face = BELLS.face().unwrap().1;
+            let place = super::value(&BELLS, face, controller.graph().node(id).unwrap()).handles[0];
+            assert!((place.x - x).abs() < 1e-3, "{instrument}: {x} came back at {}", place.x);
+            followed += 1;
+        }
+        assert!(followed > 120, "{instrument}: only {followed} places follow");
     }
 }
 
@@ -91,7 +141,13 @@ const SHOWN: (u32, usize) = (crate::module_view::MODULE, 0);
 
 /// `patch` in the app, with motion, and only the module's tile on screen.
 fn opened(patch: kudelma_patch::Patch) -> crate::App {
-    let mut app = crate::module_sheet::open(patch, crate::preferences::ReducedMotion::Off).unwrap();
+    opened_with(patch, crate::preferences::ReducedMotion::Off)
+}
+
+/// `patch` in the app with motion as `motion` says, and only the module's
+/// tile on screen.
+fn opened_with(patch: kudelma_patch::Patch, motion: crate::preferences::ReducedMotion) -> crate::App {
+    let mut app = crate::module_sheet::open(patch, motion).unwrap();
     app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
     let _ = app.send(crate::Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(
         vec![SHOWN.0],
@@ -177,6 +233,7 @@ fn only_a_handle_has_a_readout_row() {
     assert_eq!(rows(&BARS, 0.0), 1, "a marimba");
     assert_eq!(rows(&BARS, 5.0), 0, "a kalimba");
     assert_eq!(rows(&BELLS, 0.0), 0, "tubular bells");
+    assert_eq!(rows(&BELLS, 1.0), 0, "a singing bowl");
 }
 
 /// A shaker tells how long its beads take to settle.
@@ -211,4 +268,173 @@ fn a_bowed_string_says_what_matters() {
     assert!(hard.line.ends_with("Growls."), "{}", hard.line);
     let many = shown_on(&STRING_SECTION, param!(STRING_SECTION, "players"), 5.0, now, 1);
     assert!(many.line.ends_with("12 players."), "{}", many.line);
+}
+
+/// With motion reduced, a bell's stems step: the swing they grow by changes at
+/// most once in each 250 ms, and still changes while it rings (module-faces.md, The
+/// bells form, Reduced motion).
+#[test]
+fn a_bells_stems_step_with_reduced_motion() {
+    let mut app = opened_with(
+        crate::module_view::driven(&BELLS),
+        crate::preferences::ReducedMotion::On,
+    );
+    let mut tracker = crate::lights::Tracker::default();
+    let mut changes = Vec::new();
+    let mut last = None;
+    for n in 0..90_u64 {
+        let swing = frame(&mut app, &mut tracker).swing;
+        if last != Some(swing) {
+            changes.push(n * 33);
+            last = Some(swing);
+        }
+    }
+    assert!(changes.len() > 2, "{changes:?}");
+    // The steps fall on a grid of 250 ms, so each slot of the grid has one
+    // change at most, at the first frame in it.
+    let slots: Vec<u64> = changes.iter().map(|ms| ms / 250).collect();
+    assert!(slots.windows(2).all(|pair| pair[0] < pair[1]), "{changes:?}");
+}
+
+/// Bells, with an LFO at `rate` Hz on its Beats, or none at 0, and motion
+/// reduced or not: the app, the module, and its face's widget.
+fn bells_under_lfo(rate: f32, reduced: bool) -> (crate::App, kudelma_core::ModuleId, usize) {
+    bells_lfo_on("beats", rate, reduced)
+}
+
+/// As [`bells_under_lfo`], with the LFO on parameter `param`.
+fn bells_lfo_on(param: &str, rate: f32, reduced: bool) -> (crate::App, kudelma_core::ModuleId, usize) {
+    use crate::Message;
+    let mut app = crate::tests::app();
+    app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
+    let c = &mut app.session.controller;
+    let bells = c.add_module(&BELLS).unwrap();
+    if rate > 0.0 {
+        let lfo = c.add_module(&kudelma_modules::lfo::LFO).unwrap();
+        c.set(lfo, param!(kudelma_modules::lfo::LFO, "rate"), rate).unwrap();
+        c.add_assignment_named(lfo, "out", bells, param, 0.3).unwrap();
+    }
+    app.commit();
+    if reduced {
+        let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+            crate::preferences::ReducedMotion::On,
+        )));
+    }
+    let _ = app.send(Message::Canvas(kudelma_canvas::CanvasEvent::VisibleDisplays(vec![
+        bells.0,
+    ])));
+    let widget = BELLS
+        .panel
+        .widgets
+        .iter()
+        .position(|w| w.face_spec().is_some())
+        .unwrap();
+    (app, bells, widget)
+}
+
+/// The played rate the face's overlay draws, on each of `frames` frames of 33
+/// ms, with a live frame each, as the window runs them.
+fn played_over(app: &mut crate::App, (id, widget): (kudelma_core::ModuleId, usize), frames: u64) -> Vec<Option<f32>> {
+    let mut tracker = crate::lights::Tracker::default();
+    (0..frames)
+        .map(|_| {
+            app.process(1_584);
+            if let Some(watch) = app.watched_lights() {
+                let readings: Vec<f32> = watch.read().iter().map(|&(_, r)| r).collect();
+                if let Some(change) = tracker.read(&watch.lights, &readings, app.clock.now()) {
+                    tracker.sent(&change);
+                    let _ = app.send(crate::Message::Lights(change.snapshot));
+                }
+            }
+            let _ = app.send(crate::Message::LiveFrame);
+            app.clock.advance(std::time::Duration::from_millis(33));
+            app.session.values.body_live(id.0, widget).and_then(|live| live.played)
+        })
+        .collect()
+}
+
+/// While an LFO moves a bell's Beats, the overlay has the played rate to draw
+/// dashed, and it moves; with nothing on Beats there is none; and the face's
+/// picture stays as it was, so its tile is not built again (module-faces.md, The bells form, The beat).
+#[test]
+fn a_modulated_beats_draws_its_played_line() {
+    let (mut still, id, widget) = bells_under_lfo(0.0, false);
+    assert!(played_over(&mut still, (id, widget), 20).iter().all(Option::is_none));
+    let (mut app, id, widget) = bells_under_lfo(2.0, false);
+    let _ = played_over(&mut app, (id, widget), 4);
+    let face = |app: &crate::App| app.session.values.get(id.0, widget).and_then(|v| v.face.clone());
+    let before = face(&app);
+    let played = played_over(&mut app, (id, widget), 40);
+    assert!(played.iter().any(Option::is_some), "{played:?}");
+    let mut moves: Vec<f32> = played.iter().flatten().copied().collect();
+    moves.dedup();
+    assert!(moves.len() > 10, "it moves with the LFO: {moves:?}");
+    assert!(
+        moves
+            .iter()
+            .all(|&hz| (0.0..).contains(&hz) && hz < 4.0 * 2f32.sqrt() + 1e-3),
+        "{moves:?}"
+    );
+    // The face's picture stays as it was, so its tile is not built again:
+    // the played line is a live value, which the overlay draws.
+    assert!(before.is_some());
+    assert_eq!(face(&app), before, "the picture stays");
+}
+
+/// With motion reduced, the played line steps: it changes at most once in
+/// each 250 ms (module-faces.md, The bells form, Reduced motion).
+#[test]
+fn a_played_line_steps_with_reduced_motion() {
+    let (mut app, id, widget) = bells_under_lfo(2.0, true);
+    let played = played_over(&mut app, (id, widget), 90);
+    let mut changes = Vec::new();
+    let mut last = None;
+    for (n, now) in played.iter().enumerate() {
+        if now.is_some() && *now != last {
+            changes.push(n as u64 * 33);
+        }
+        last = *now;
+    }
+    assert!(changes.len() > 2, "{changes:?}");
+    let slots: Vec<u64> = changes.iter().map(|ms| ms / 250).collect();
+    assert!(slots.windows(2).all(|pair| pair[0] < pair[1]), "{changes:?}");
+}
+
+/// The played line goes when its assignment is turned off, and an LFO on
+/// another control than Beats draws none (module-faces.md, The bells form,
+/// The beat).
+#[test]
+fn a_played_line_goes_with_its_assignment() {
+    let (mut app, id, widget) = bells_under_lfo(2.0, false);
+    assert!(played_over(&mut app, (id, widget), 20).iter().any(Option::is_some));
+    let (assignment, _) = app
+        .session
+        .controller
+        .graph()
+        .assignments()
+        .next()
+        .expect("the LFO's assignment");
+    app.session
+        .controller
+        .set_assignment_enabled(assignment, false)
+        .unwrap();
+    app.commit();
+    let after = played_over(&mut app, (id, widget), 20);
+    assert!(after.iter().skip(2).all(Option::is_none), "{after:?}");
+    let (mut ring, id, widget) = bells_lfo_on("ring", 2.0, false);
+    assert!(played_over(&mut ring, (id, widget), 20).iter().all(Option::is_none));
+}
+
+/// A bell's whole spoken line, in the body form's order: the name, the
+/// handle's words, then the live ones (module-faces.md, The bells form).
+#[test]
+fn a_bells_line_says_its_beat_then_how_long_it_rings() {
+    let (mut app, id, widget) = bells_under_lfo(0.0, false);
+    let _ = played_over(&mut app, (id, widget), 8);
+    let line = app.face_line(id.0, widget).expect("the face's line");
+    let beats = line.find("Beats 1.00 Hz.").expect("Beats");
+    let tick = line.find("The note stands where no tone is.").expect("the tick");
+    let rings = line.find("Rings").expect("Rings");
+    assert!(line.starts_with("Bells body, Tubular bells instrument."), "{line}");
+    assert!(beats < tick && tick < rings, "{line}");
 }

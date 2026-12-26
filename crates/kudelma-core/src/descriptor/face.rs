@@ -603,6 +603,35 @@ impl RingForm {
     }
 }
 
+/// One tone of a bell, as its module plays it: a mode, or a pair of modes
+/// that beat (module-faces.md, The bells form).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BodyTone {
+    /// Its pitch as a ratio to the note.
+    pub ratio: f32,
+    /// How loud it is in the module's table, for a blow that wakes every mode
+    /// alike.
+    pub level: f32,
+    /// For a pair, how many times a second it beats; `None` for one mode.
+    pub beat: Option<f32>,
+    /// For a pair, the upper mode's level as a share of the lower's, as the
+    /// module mixes them; 0 for one mode.
+    pub upper: f32,
+}
+
+/// What the bells form reads from its module (module-faces.md, The bells
+/// form).
+#[derive(Debug, Clone, Copy)]
+pub struct BodyTones {
+    /// The chosen instrument's tones, lowest first, by the module's
+    /// parameters: from the same tables and the same beat as its sound.
+    pub tones: fn(&[f32]) -> Vec<BodyTone>,
+    /// The parameter that sets how fast the pairs beat: the handle's twin.
+    pub beats: &'static str,
+    /// The parameter of the mallet, which the ring at the body's edge shows.
+    pub hardness: &'static str,
+}
+
 /// What a face's archetype needs from its module.
 #[derive(Debug, Clone, Copy)]
 pub enum FaceDraw {
@@ -727,6 +756,10 @@ pub enum FaceDraw {
         moves: Option<&'static str>,
         /// The words at its corner, by the module's parameters.
         words: fn(&[f32]) -> BodyWords,
+        /// A bell's tones and the parameter of their beat, which make it the
+        /// bells form (module-faces.md, The bells form); `None` for every
+        /// other body.
+        tones: Option<BodyTones>,
     },
     /// The contour a gate starts, with handles on its corners and a dot
     /// where voice 1 is (module-faces.md, The contour form).
@@ -1205,6 +1238,7 @@ impl PartialEq for FaceDraw {
                     rings: ar,
                     rattle: at,
                     moves: am,
+                    tones: an,
                     ..
                 },
                 Self::Body {
@@ -1213,9 +1247,17 @@ impl PartialEq for FaceDraw {
                     rings: br,
                     rattle: bt,
                     moves: bm,
+                    tones: bn,
                     ..
                 },
-            ) => ag == bg && a == b && ar == br && at == bt && am == bm,
+            ) => {
+                ag == bg
+                    && a == b
+                    && ar == br
+                    && at == bt
+                    && am == bm
+                    && an.map(|t| (t.beats, t.hardness)) == bn.map(|t| (t.beats, t.hardness))
+            }
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,

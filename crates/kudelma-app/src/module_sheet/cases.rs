@@ -769,17 +769,28 @@ const TRANSPORT: &[Case] = &[
 ];
 
 /// The bodies that Bars rings with besides its bar, each while it swings
-/// (module-faces.md, The body form).
+/// (module-faces.md, The body form). Velocity is held: the test sources'
+/// velocity is often 0 where a strike at a new pitch replaces the ring, which
+/// would show a silenced bar under the name.
 const BARS: &[Case] = &[
-    Case::of("Struck: marimba", &[("instrument", Choice("Marimba"))]).driven(),
-    Case::of("Plucked: kalimba", &[("instrument", Choice("Kalimba"))]).driven(),
+    Case::of("Struck: marimba", &[("instrument", Choice("Marimba"))])
+        .driven()
+        .holding("velocity", 0.8),
+    Case::of("Plucked: kalimba", &[("instrument", Choice("Kalimba"))])
+        .driven()
+        .holding("velocity", 0.8),
 ];
 
-/// The bodies that Bells rings with, each while it swings (module-faces.md,
-/// The body form).
+/// The bodies that Bells rings with, each just struck, so its stems stand
+/// taller than at rest (module-faces.md, The bells form, While it sounds).
+/// Velocity is held, as on Bars.
 const BELLS: &[Case] = &[
-    Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))]).driven(),
-    Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))]).driven(),
+    Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))])
+        .driven()
+        .holding("velocity", 0.8),
+    Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))])
+        .driven()
+        .holding("velocity", 0.8),
 ];
 
 /// The bow at both ends of its place and its weight, one without end, and the string

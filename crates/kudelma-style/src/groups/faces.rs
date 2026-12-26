@@ -402,6 +402,10 @@ crate::group! {
         line: Stroke,
         /// A cord's dot: its radius.
         hold: Size,
+        /// How strongly the mallet ring shows for the softest mallet, as a
+        /// share of `surfaces.text_dim`: 3:1 or more on the well, so every
+        /// state of the ring reads. The hardest shows it whole.
+        mallet: Ratio,
     }
 }
 

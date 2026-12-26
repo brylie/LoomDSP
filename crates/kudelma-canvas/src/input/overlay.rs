@@ -103,13 +103,16 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
-            (crate::face::FacePicture::Body(_), Some(values)) => {
+            (crate::face::FacePicture::Body(picture), Some(values)) => {
                 if let Some(live) = state
                     .faces
                     .body((module, widget))
                     .or_else(|| values.body_live(module, widget))
                 {
                     shapes.extend(crate::face::body::marks(layout, value, live, full, self.style));
+                } else if let Some(bells) = &picture.bells {
+                    // A bell's tones show before it has run, at rest.
+                    shapes.extend(crate::face::bells::stems(layout, bells, 0.0, self.style));
                 }
             }
             (crate::face::FacePicture::Bar(picture), Some(values)) => {
