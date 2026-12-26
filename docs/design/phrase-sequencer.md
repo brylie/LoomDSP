@@ -97,7 +97,7 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
    | The transport stops | The count holds. | They end. |
    | The transport runs again | The count goes on from there. | A note under the place starts (rule 6). |
    | The tempo changes | The position stays, so the place stays. Only the speed changes. | They sound on. |
-   | The Transport's reset, or a MIDI Start | The count is 0 and the anchor is bar 1. The module reads this from the transport itself, so it holds also with a cable in Reset. | They end. The marked phrase starts (rule 11). |
+   | The Transport's reset, or a MIDI Start | The count is 0 and the anchor is bar 1. The module reads this from the transport itself, so it holds also with a cable in Reset. | They end. If Play is high, the marked phrase starts (rule 11), also in a tile that is done. |
    | A trigger in the tile's Reset | The anchor moves to that frame. The transport does not move. | As above. |
    | Play goes low | The count runs on. | They end. |
    | A new time signature | The count and the anchor stay. The place is wrapped again, because the bar, and so the loop, has a new length. | It is a jump: they end, and a note under the new place starts. |
@@ -138,7 +138,7 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
     - **A new number of phrases asks for nothing.** The step is read again in silence. *Why:* "+" must not change what plays.
     - **On one frame,** the order is Reset, Play, Previous, Next, Random, Select, and then the loop end. So a request on the frame of the loop end is in time.
 
-    **With a cable in Select, the module waits 0.2 ms at each line before it decides** (10 frames at 48 kHz). A line here is the start, a loop end, or the bar or beat of Change at. A change at Now does not wait.
+    **With a cable in Select, the module waits 0.2 ms at each line before it decides** (rounded up to whole frames: 9 at 44.1 kHz, 10 at 48, 39 at 192). A line here is the start, a loop end, or the bar or beat of Change at. A change at Now does not wait.
 
     - *Why:* a phase that runs backward is exactly on the edge of a step at the line, and enters the next step a frame or two later. Without the wait, that request is late by a whole loop, and the order depends on the tempo.
     - *The cost:* the first notes of each loop, and Start, come 0.2 ms after the line. It is the same each time, and it never adds up, because the anchor is the line. The notes of the old loop still end on time. With no cable in Select, nothing waits.
@@ -147,7 +147,7 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
 
     **Random marks another phrase, and never the one that plays.** Each of the others is equally likely, from the module's seed, and one draw is used for each trigger. It is the rule of Selector's Random mode with Repeats at Avoid. With one phrase it does nothing. *Why in the module:* only the module knows which one plays and how many there are. A Reset starts the draws again, so the same patch gives the same order. *Why no setting for repeats:* the Random module into Select already allows them.
 
-11. **Play starts the marked phrase.** That is the step of Select if it has a cable, else a request that came while Play was low, else A. Reset does the same, and it also starts a tile that is done. So a tile with nothing in Play can play again. Select is a switched input here (ADR-0043): with no cable it asks for nothing. *Why A:* a part sounds the same each time it comes back ([arrangement](arrangement.md#rules), rule 6).
+11. **Play starts the marked phrase.** That is the step of Select if it has a cable, else a request that came while Play was low, else A. Reset does the same while Play is high, and it also starts a tile that is done. So a tile with nothing in Play can play again. Select is a switched input here (ADR-0043): with no cable it asks for nothing. *Why A:* a part sounds the same each time it comes back ([arrangement](arrangement.md#rules), rule 6).
 
 12. **Change at says when the marked phrase takes over:** at the end of the loop that plays, at the next bar, at the next beat, or on the frame of the request. Bars and beats are those of the transport, or of the cable in Bar phase, and not of the phrase. *Why:* a phrase that starts off the beat must not pull the next change off the beat too.
 
@@ -157,7 +157,7 @@ The notes are in the clips. The lengths are parameters, one for each phrase. *Wh
 
 14. **A round ends when the music comes back to A from another phrase,** by Next, Random, or Select. Previous and a pressed letter never count. In a tile with one phrase, each loop is a round.
 
-15. **Stop after ends the tile by itself, after a number of rounds or bars.** It counts from the last time Play rose or a reset came. On the frame where the next round would begin, or where that many bars have passed, the gates are low, `done` fires, and the tile is silent until Play rises again. After a jump of the position, the bars that were left are still left.
+15. **Stop after ends the tile by itself, after a number of rounds or bars.** It counts from the last time Play rose or a reset came. On the frame where the next round would begin, or where that many bars have passed, the gates are low, `done` fires, and the tile is silent until Play rises again, or a reset comes while Play is high (rule 11). A reset while Play is low, the tile's or the Transport's, keeps it silent: it moves the anchor and clears the count, and the next rise of Play starts the marked phrase. After a jump of the position, the bars that were left are still left.
 
     *Why in the tile:* a counter outside hears that the last round is over only when A has started again. It answers a sample later, and A's first note is then struck before the next block.
 
@@ -208,6 +208,7 @@ Two Phrase Sequencers can play the same voices through a [Note Join](note-join.m
 - [ ] With a cable in Select, no note of the old phrase starts at a line where the phrase changes, and Start fires once (test).
 - [ ] "+" with a cable in Select changes nothing that plays (test).
 - [ ] At a hand-over, no note of A sounds after the last round, and the first note of the next block sounds (test).
+- [ ] A tile that is done starts again on a reset with Play high, and stays silent on one with Play low, for the tile's Reset and the Transport's (test).
 - [ ] Stop after 32 bars fires Done on the frame 32 bars after Play rose, also when Play rose in the middle of a bar (test).
 - [ ] After 100 hand-overs between two blocks of 32 bars, at 120, 123, and 97.3 BPM, each block ends on the exact frame of its bar line (test).
 - [ ] After 1,000 changes at the loop end, the next loop still starts on the frame of its bar line (test).

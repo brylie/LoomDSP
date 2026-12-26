@@ -48,24 +48,26 @@ A module that plays one phrase of notes, by itself, from a trigger, or along a p
    - Play opens and closes the notes. Loop and Reset say "Not used while a phase cable is connected".
    - A step of more than half a turn is a wrap.
 
-4. **With no cable, Loop says what Play does.**
+4. **With no cable in Phase, a trigger plays the phrase once, and Loop says what a gate does.**
 
    | | Play rises | Play falls |
    |---|---|---|
-   | **Loop on** | The phrase starts from its beginning, and goes round. | The notes end. |
-   | **Loop off** | The phrase starts from its beginning, and plays once. | Nothing. It plays to its end. |
+   | **A trigger,** Loop on or off | The phrase starts from its beginning, and plays once. | Nothing. It plays to its end. |
+   | **A gate, Loop on** | The phrase starts from its beginning, and goes round. | The notes end. |
+   | **A gate, Loop off** | The phrase starts from its beginning, and plays once. | Nothing. It plays to its end. |
 
    - A new rise while it plays starts it again.
    - With nothing in Play, it starts at bar 1 and after each Reset.
    - A rise while the transport is stopped waits at the beginning.
    - The Transport's reset starts it again if Play is high. If not, it ends a run.
-   - *A trap:* a trigger is high for one frame, so with Loop on nearly nothing sounds. Play's hover text says "With a trigger, turn Loop off."
+   - **It was a trigger if Play falls 1 ms or less after it rose** (48 frames at 48 kHz, rounded down at other rates), with no reset between the two. Until then the two sound the same, so nothing waits to find out. *Why 1 ms:* a trigger is one frame, and no gate that a player hears as a gate is so short.
+   - *The cost:* a gate that is high for a frame by accident plays the whole phrase. Patched logic can make one where a feedback loop has its delay in an unlucky place, so the [worked example](arrangement.md#worked-example) places its delays by hand.
 
 5. **End fires each time the phrase comes to its end while it plays,** and also when a cable wraps, either way. *Why only while playing:* [arrangement](arrangement.md#rules), rule 3.
 
-   **With a cable in Play, a new loop waits 0.2 ms after the line** (10 frames at 48 kHz) before it starts its notes, and starts them if Play is still high then. A note that begins inside the wait starts at its end. Notes of the old loop end on time.
+   **With a cable in Play, a new loop waits 0.2 ms after the line** (rounded up to whole frames: 9 at 44.1 kHz, 10 at 48, 39 at 192) before it starts its notes, and starts them if Play is still high then. A note that begins inside the wait starts at its end. Notes of the old loop end on time.
 
-   - *Why:* logic that hears End answers one frame late for each feedback delay on its way (ADR-0002), and a song made of parts can have more than one. Without the wait, a cycle whose turn is over would strike its first note again. The [Phrase Sequencer](phrase-sequencer.md#what-plays-next) waits as long, for a cable in Select.
+   - *Why:* logic that hears End answers one frame late for each feedback delay on its way (ADR-0002), and a song made of parts can have more than one. Without the wait, a cycle whose turn is over would strike its first note again. The wait covers as many delays as it has frames, so 9 at 44.1 kHz. The worked example has one. The [Phrase Sequencer](phrase-sequencer.md#what-plays-next) waits as long, for a cable in Select.
    - *The cost:* 0.2 ms at each loop start. It does not add up, because the anchor is the line. A rise of Play does not wait. With no cable in Play, nothing waits.
 
 6. **To join the song in the middle of the phrase,** patch a Phase Span into Phase. Play then only opens and closes the notes. See [arrangement](arrangement.md#rules), rule 2.
@@ -76,9 +78,9 @@ A module that plays one phrase of notes, by itself, from a trigger, or along a p
 
 - [ ] With nothing in Play, a Phase Span with the same bars strikes the same notes on the same frames as no cable (test).
 - [ ] One slow ramp plays the whole phrase once, and a falling ramp plays it backward (test).
-- [ ] Each cell of rule 4 has a test, with a gate and with a trigger.
+- [ ] Each cell of rule 4 has a test. A gate of 48 frames at 48 kHz counts as a trigger, and one of 49 as a gate. A Reset between the rise and the fall makes it a gate (test).
 - [ ] Two Note Cycles that start each other through End, 100 times, end on the exact frame of their bar lines (test).
-- [ ] In the [worked example](arrangement.md#worked-example) of the arrangement, no cycle strikes a note after its last loop (test).
+- [ ] In the [worked example](arrangement.md#worked-example) of the arrangement, no cycle strikes a note after its last loop, and no Play gate is 1 ms or shorter (test). The test reads the number of delays from End to Play in the compiled schedule.
 - [ ] A new Note Cycle into a synth sounds with no other cable and no edit (test).
 - [ ] A chance of 0.5 plays the same notes again after a Reset (test).
 - [ ] The output is the same at block sizes 1, 77, and 512 (reference test).

@@ -42,4 +42,4 @@ Option 4.
 - **Nothing is built twice.** The editor and the player come with the Note Cycle, and the sequencer uses them.
 - **The dock has two kinds of content,** notes and Automation's lanes, and shows one at a time.
 - **Eight phrases is a limit,** because a module holds at most eight data slots.
-- **The arrangement specification keeps its rules and its worked example.** The catalogue has an entry for the second module.
+- **The arrangement specification changes in two rules and its worked example.** Rule 1: a note loop runs its own phase. Rule 2: to join in the middle is a cable or a switch, and not a mode. The worked example uses Note Cycles. The catalogue has an entry for the second module.
