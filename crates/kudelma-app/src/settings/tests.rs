@@ -872,26 +872,13 @@ fn open_new_and_quit_fade_out_first() {
 #[test]
 fn turning_an_input_off_releases_its_notes_and_is_saved() {
     let dir = folder("midi");
-    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Pad", "Keys"]));
-    let mut app = start(args(&dir), &fake);
-    let note = &midi::NOTE_IN;
-    app.add_module(note, kudelma_ui_core::Point::new(100.0, 100.0));
-    let id = *app.session.selection.iter().next().unwrap();
-    let gate = display!(midi::NOTE_IN, "gate").index();
-    let wait_for = |app: &App, value: f32| {
-        for _ in 0..200 {
-            if app.session.controller.display(kudelma_core::ModuleId(id), gate) == Some(value) {
-                return true;
-            }
-            std::thread::sleep(Duration::from_millis(5));
-        }
-        false
-    };
+    let fake = stepped(&["Pad", "Keys"]);
+    let (mut app, plays_until) = note_app(&dir, &fake);
     fake.play("Pad", &[0x90, 60, 100]);
-    assert!(wait_for(&app, 1.0), "the note plays");
+    assert!(plays_until(&app, 1.0), "the note plays");
 
     app.preferences(Message::Midi("Pad".into(), false));
-    assert!(wait_for(&app, 0.0), "and is released");
+    assert!(plays_until(&app, 0.0), "and is released");
     assert!(!fake.is_open("Pad"));
     assert!(fake.is_open("Keys"));
     assert!(fake.log.borrow().contains(&Event::MidiClosed("Pad".into())));
@@ -900,7 +887,7 @@ fn turning_an_input_off_releases_its_notes_and_is_saved() {
         ["Pad"]
     );
     fake.play("Keys", &[0x90, 62, 100]);
-    assert!(wait_for(&app, 1.0), "the other input still plays");
+    assert!(plays_until(&app, 1.0), "the other input still plays");
     assert!(app.session.engine.stream.is_playing(), "audio did not stop");
 }
 
@@ -911,18 +898,8 @@ fn turning_an_input_off_releases_its_notes_and_is_saved() {
 #[test]
 fn a_learned_panic_trigger_is_saved_and_runs_panic() {
     let dir = folder("panic");
-    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Pad"]));
-    let mut app = start(args(&dir), &fake);
-    let note = &midi::NOTE_IN;
-    app.add_module(note, kudelma_ui_core::Point::new(100.0, 100.0));
-    let id = kudelma_core::ModuleId(*app.session.selection.iter().next().unwrap());
-    let gate = display!(midi::NOTE_IN, "gate").index();
-    let wait_for = |app: &App, value: f32| {
-        (0..400).any(|_| {
-            std::thread::sleep(Duration::from_millis(5));
-            app.session.controller.display(id, gate) == Some(value)
-        })
-    };
+    let fake = stepped(&["Pad"]);
+    let (mut app, plays_until) = note_app(&dir, &fake);
 
     app.preferences(Message::Open);
     app.preferences(Message::PanicLearn);
@@ -931,10 +908,7 @@ fn a_learned_panic_trigger_is_saved_and_runs_panic() {
     assert_eq!(app.panic_line(), "Waiting for MIDI...");
     fake.play("Pad", &[0xB0, 102, 127]);
     assert!(
-        (0..400).any(|_| {
-            std::thread::sleep(Duration::from_millis(5));
-            app.session.controller.last_control_change().is_some()
-        }),
+        step_until(&fake, || app.session.controller.last_control_change().is_some()),
         "the control change reached the engine"
     );
     let _ = app.send(crate::Message::Midi);
@@ -945,32 +919,49 @@ fn a_learned_panic_trigger_is_saved_and_runs_panic() {
     assert!(!patch.contains("102"), "the trigger is not in the patch: {patch}");
 
     fake.play("Pad", &[0x90, 60, 100]);
-    assert!(wait_for(&app, 1.0), "the note plays");
+    assert!(plays_until(&app, 1.0), "the note plays");
     fake.play("Pad", &[0xB0, 102, 0]);
-    assert!(!wait_for(&app, 0.0), "a value of 0 does nothing");
+    assert!(!plays_until(&app, 0.0), "a value of 0 does nothing");
     fake.play("Pad", &[0xB0, 102, 127]);
-    assert!(wait_for(&app, 0.0), "127 runs panic and the note is released");
+    assert!(plays_until(&app, 0.0), "127 runs panic and the note is released");
 
     app.preferences(Message::PanicClear);
     assert_eq!(app.panic_line(), "None");
     assert_eq!(crate::preferences::load(&dir.join(FILE_NAME)).preferences.panic, None);
 }
 
-/// An app on the fake host with a MIDI Note module, and a check that
-/// waits for its gate light to read a value.
+/// A host whose one device plays only when the test steps it, with these
+/// MIDI inputs. So no test here waits for real time to pass, which a busy
+/// machine makes too short.
+fn stepped(midi: &[&str]) -> Rc<Fake> {
+    Rc::new(Fake {
+        tape: Some(kudelma_host_desktop::Tape::new()),
+        ..Fake::new(&[fake::device("Fake A")], midi)
+    })
+}
+
+/// Plays the device of a [`stepped`] host, a block at a time, until `done`.
+/// Gives back false when it is not after about 2 seconds of audio.
+fn step_until(fake: &Fake, done: impl Fn() -> bool) -> bool {
+    let tape = fake.tape.as_ref().expect("the host is stepped");
+    (0..400).any(|_| {
+        tape.step(256);
+        done()
+    })
+}
+
+/// An app on a [`stepped`] host with a MIDI Note module, and a check that
+/// plays until its gate light reads a value.
 fn note_app(dir: &std::path::Path, fake: &Rc<Fake>) -> (App, impl Fn(&App, f32) -> bool + use<>) {
     let mut app = start(args(dir), fake);
     let note = &midi::NOTE_IN;
     app.add_module(note, kudelma_ui_core::Point::new(100.0, 100.0));
     let id = kudelma_core::ModuleId(*app.session.selection.iter().next().unwrap());
     let gate = display!(midi::NOTE_IN, "gate").index();
-    let wait_for = move |app: &App, value: f32| {
-        (0..400).any(|_| {
-            std::thread::sleep(Duration::from_millis(5));
-            app.session.controller.display(id, gate) == Some(value)
-        })
-    };
-    (app, wait_for)
+    let fake = fake.clone();
+    let plays_until =
+        move |app: &App, value: f32| step_until(&fake, || app.session.controller.display(id, gate) == Some(value));
+    (app, plays_until)
 }
 
 /// An input plugged in while the app runs is opened without opening
@@ -979,8 +970,8 @@ fn note_app(dir: &std::path::Path, fake: &Rc<Fake>) -> (App, impl Fn(&App, f32) 
 fn an_input_plugged_in_is_opened_unless_it_is_off() {
     let dir = folder("plug");
     write(&dir, "(midi: (off: [\"Drums\"]))");
-    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &[]));
-    let (mut app, wait_for) = note_app(&dir, &fake);
+    let fake = stepped(&[]);
+    let (mut app, plays_until) = note_app(&dir, &fake);
     assert!(app.rig.midi.ports.is_empty());
     app.preferences(Message::Open);
     fake.plug("Keys");
@@ -995,7 +986,7 @@ fn an_input_plugged_in_is_opened_unless_it_is_off() {
     );
     assert_eq!(app.alerts.status(), "MIDI: \"Keys\" connected.");
     fake.play("Keys", &[0x90, 60, 100]);
-    assert!(wait_for(&app, 1.0), "a note on it plays");
+    assert!(plays_until(&app, 1.0), "a note on it plays");
 }
 
 /// Unplugging an input with a held note releases it in the engine, and
@@ -1004,13 +995,13 @@ fn an_input_plugged_in_is_opened_unless_it_is_off() {
 #[test]
 fn an_input_unplugged_releases_its_notes_and_comes_back() {
     let dir = folder("unplug");
-    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
-    let (mut app, wait_for) = note_app(&dir, &fake);
+    let fake = stepped(&["Keys"]);
+    let (mut app, plays_until) = note_app(&dir, &fake);
     fake.play("Keys", &[0x90, 60, 100]);
-    assert!(wait_for(&app, 1.0));
+    assert!(plays_until(&app, 1.0));
     fake.unplug("Keys");
     app.poll_midi();
-    assert!(wait_for(&app, 0.0), "the held note is released");
+    assert!(plays_until(&app, 0.0), "the held note is released");
     assert_eq!(app.alerts.status(), "MIDI: \"Keys\" disconnected.");
     assert!(!fake.is_open("Keys"));
     assert!(app.session.engine.stream.is_playing(), "the app keeps playing");
@@ -1019,9 +1010,9 @@ fn an_input_unplugged_releases_its_notes_and_comes_back() {
     app.poll_midi();
     assert_eq!(fake.open_count(), 1, "one connection, not two");
     fake.play("Keys", &[0x90, 60, 100]);
-    assert!(wait_for(&app, 1.0));
+    assert!(plays_until(&app, 1.0));
     fake.play("Keys", &[0x80, 60, 0]);
-    assert!(wait_for(&app, 0.0), "one note off ends it: it was not doubled");
+    assert!(plays_until(&app, 0.0), "one note off ends it: it was not doubled");
 }
 
 /// Two inputs hold the same note. Removing one keeps the note until the
@@ -1029,16 +1020,16 @@ fn an_input_unplugged_releases_its_notes_and_comes_back() {
 #[test]
 fn a_shared_note_ends_with_its_last_input() {
     let dir = folder("shared-note");
-    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys", "Pad"]));
-    let (mut app, wait_for) = note_app(&dir, &fake);
+    let fake = stepped(&["Keys", "Pad"]);
+    let (mut app, plays_until) = note_app(&dir, &fake);
     fake.play("Keys", &[0x90, 60, 100]);
     fake.play("Pad", &[0x90, 60, 100]);
-    assert!(wait_for(&app, 1.0));
+    assert!(plays_until(&app, 1.0));
     fake.unplug("Keys");
     app.poll_midi();
-    assert!(!wait_for(&app, 0.0), "the pad still holds the note");
+    assert!(!plays_until(&app, 0.0), "the pad still holds the note");
     fake.play("Pad", &[0x80, 60, 0]);
-    assert!(wait_for(&app, 0.0));
+    assert!(plays_until(&app, 0.0));
 }
 
 /// A quick replug between two polls, with a new port identity, counts as
@@ -1047,14 +1038,14 @@ fn a_shared_note_ends_with_its_last_input() {
 #[test]
 fn a_quick_replug_is_a_new_connection() {
     let dir = folder("replug");
-    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
-    let (mut app, wait_for) = note_app(&dir, &fake);
+    let fake = stepped(&["Keys"]);
+    let (mut app, plays_until) = note_app(&dir, &fake);
     fake.play("Keys", &[0x90, 60, 100]);
-    assert!(wait_for(&app, 1.0));
+    assert!(plays_until(&app, 1.0));
     fake.unplug("Keys");
     fake.plug("Keys");
     app.poll_midi();
-    assert!(wait_for(&app, 0.0), "the old connection's note is released");
+    assert!(plays_until(&app, 0.0), "the old connection's note is released");
     assert_eq!(fake.open_count(), 1);
     for _ in 0..10 {
         fake.play("Keys", &[0x90, 62, 100]);
@@ -1063,11 +1054,11 @@ fn a_quick_replug_is_a_new_connection() {
         fake.plug("Keys");
         app.poll_midi();
     }
-    assert!(wait_for(&app, 0.0), "no stuck note");
+    assert!(plays_until(&app, 0.0), "no stuck note");
     assert_eq!(fake.open_count(), 1, "no leaked connection");
     assert_eq!(app.open_midi_inputs(), ["Keys"]);
     fake.play("Keys", &[0x90, 64, 100]);
-    assert!(wait_for(&app, 1.0), "and it still plays");
+    assert!(plays_until(&app, 1.0), "and it still plays");
 }
 
 /// Two inputs with the same name are told apart by order.
@@ -1144,7 +1135,7 @@ fn an_unreadable_input_list_at_start_is_reported() {
 #[test]
 fn the_panic_section_learns_and_cancels() {
     let dir = folder("panic-window");
-    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Pad"]));
+    let fake = stepped(&["Pad"]);
     let mut app = start(args(&dir), &fake);
     app.preferences(Message::Open);
     assert!(app.preferences_model().is_some());
@@ -1161,10 +1152,7 @@ fn the_panic_section_learns_and_cancels() {
     app.preferences(Message::PanicLearn);
     fake.play("Pad", &[0x99, 36, 100]);
     assert!(
-        (0..400).any(|_| {
-            std::thread::sleep(Duration::from_millis(5));
-            app.session.controller.last_note_on().is_some()
-        }),
+        step_until(&fake, || app.session.controller.last_note_on().is_some()),
         "the note reached the engine"
     );
     let _ = app.send(crate::Message::Midi);
@@ -2035,7 +2023,7 @@ fn a_closed_midi_port_retries_its_release_when_the_queue_drains() {
 #[test]
 fn a_replacement_engine_retries_tracking_connected_midi_inputs() {
     let dir = folder("queued-midi-open");
-    let fake = Rc::new(Fake::new(&[fake::device("Fake A")], &["Keys"]));
+    let fake = stepped(&["Keys"]);
     let (mut app, _) = note_app(&dir, &fake);
     let module = kudelma_core::ModuleId(*app.session.selection.first().unwrap());
     let gate = display!(midi::NOTE_IN, "gate").index();
