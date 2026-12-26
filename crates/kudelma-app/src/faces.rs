@@ -88,7 +88,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // A number line has no readout row (navigator, #947 plan, question
         // 4); Divide's counts take one row under it.
         FaceDraw::NumberLine { form } => (
-            kudelma_canvas::Archetype::NumberLine,
+            kudelma_canvas::Archetype::NumberLine {
+                named: matches!(form, kudelma_core::LineForm::Remap { .. }),
+            },
             u8::from(matches!(form, kudelma_core::LineForm::Quotient { .. })),
         ),
         // A ring that can follow a phase has room for both rings. How many

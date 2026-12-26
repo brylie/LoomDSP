@@ -629,16 +629,16 @@ pub static REMAP: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Remap::new(config.sample_rate))),
     panel: Panel::new(
         17,
-        7,
+        8,
         &[
-            Widget::face(0, 0, 17, 4, &REMAP_FACE),
+            Widget::face(0, 0, 17, 5, &REMAP_FACE),
             // A 4-column cell for each knob, so "Out high" keeps clear of
             // the border, and a one-column gap between the In pair and
             // the Out pair (D3a look review, findings 1 and 6).
-            Widget::number(0, 4, "in_low").wide(4),
-            Widget::number(4, 4, "in_high").wide(4),
-            Widget::number(9, 4, "out_low").wide(4),
-            Widget::number(13, 4, "out_high").wide(4),
+            Widget::number(0, 5, "in_low").wide(4),
+            Widget::number(4, 5, "in_high").wide(4),
+            Widget::number(9, 5, "out_low").wide(4),
+            Widget::number(13, 5, "out_high").wide(4),
         ],
     ),
     displays: &[],
@@ -646,11 +646,16 @@ pub static REMAP: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Remap's face: two rulers, each on its own range ends, the input above
-/// and the output below (module-faces.md, G26). It has no handles: the
-/// rulers are drawn from the four knobs.
+/// Remap's face: a band on each of two rulers, the input's above and the
+/// output's below, with a handle on each of the four ends (module-faces.md,
+/// G26).
 static REMAP_FACE: FaceSpec = line_face(
-    &[],
+    &[
+        Handle::along("in_low"),
+        Handle::along("in_high"),
+        Handle::along("out_low"),
+        Handle::along("out_high"),
+    ],
     LineForm::Remap {
         input: "in",
         output: "out",

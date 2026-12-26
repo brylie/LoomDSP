@@ -560,9 +560,38 @@ const PITCH_QUANTISER: &[Case] = &[
     Case::of("In 12 octaves up: both past the end", &[]).holding("in", 1.2),
 ];
 
+/// Remap's bands: a flip, whose dashed lines cross, a narrow input band made
+/// wide, and an input past its band.
+const REMAP: &[Case] = &[
+    Case::of(
+        "Flipped",
+        &[("out_low", Set::Number(1.0)), ("out_high", Set::Number(-1.0))],
+    )
+    .holding("in", 0.5),
+    Case::of(
+        "A narrow band made wide",
+        &[
+            ("in_low", Set::Number(-0.2)),
+            ("in_high", Set::Number(0.3)),
+            ("out_low", Set::Number(-1.0)),
+        ],
+    )
+    .holding("in", 0.1),
+    Case::of(
+        "An input past its band",
+        &[
+            ("in_low", Set::Number(-0.5)),
+            ("in_high", Set::Number(0.5)),
+            ("out_high", Set::Number(0.5)),
+        ],
+    )
+    .holding("in", 0.8),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 41] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 42] = [
     (&level::SCALE, SCALE),
+    (&level::REMAP, REMAP),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
