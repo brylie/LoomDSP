@@ -9,6 +9,7 @@ impl CanvasModel<'_> {
     pub(super) fn still_state(&self, still: Still, now: Instant) -> CanvasInput {
         let mut state = CanvasInput {
             camera: still.camera,
+            size: still.size,
             // Already framed, so the first redraw keeps this camera.
             framed_key: Some(self.frame_key),
             level_key: Some(self.level_key),

@@ -34,6 +34,30 @@ The marker line is:
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 ```
 
+### The shape of a page
+
+Overview first, then the settings, then the theory for those who want it. *Why this order:* most people read one screen. They learn there what the module is for, and hear it work. The reasons are still on the page, for the reader who asks.
+
+| # | Section | Holds | Who writes it |
+|---|---|---|---|
+| 1 | The description | One or two plain sentences | The descriptor |
+| 2 | `## When to use it` | What it is for in two sentences, a short list of the modes if it has them, then **Try this:** with one thing to do and what you hear | People |
+| 3 | The tables | Parameters, inputs, and outputs | The descriptor |
+| 4 | `## Example patch` | What you hear, in a line or two, and the patch | People |
+| 5 | `## Why it works this way` | The surprises, each with its reason: theory, and at times a little history. Links to the explainer and the spec | People |
+| 6 | `## See also` | Up to four links | People |
+
+The app shows the page in this order. In the Markdown file the tables come first, because the generated part is above the marker line.
+
+- **About 250 words by hand,** without code and links, and up to 400 with a reason in the pull request. *Why:* half of the pages are under 200 words already. The longest have about 1,000, which few people read.
+- **No tables in the notes.** The app's help view shows none there (`every_bundled_page_uses_only_helps_markdown`). Use a list.
+- **Say each thing once.** The tables hold ranges and defaults, so the notes do not repeat them.
+- **Nothing is lost.** A line that is cut stands in the spec or an explainer, or moves there first.
+- **History is general and has a source.** It names no product and no maker (ADR-0018).
+- A page with no surprises has no section 5.
+
+[Multimode Filter](../modules/core.filter.multimode.md) is a short page in this shape, and [Delay](../modules/core.fx.delay.md) a long one.
+
 The index lists every module by family, in the module browser's order ([ADR-0029](../adr/0029-module-families-and-a-shared-palette.md)), with its name, ID, and description, and links to its page. It is all generated.
 
 ### Modules held back

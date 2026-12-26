@@ -55,7 +55,7 @@ Patch(
         PatchModule(id: 6, kind: "core.clock.counter@1", params: {"steps": 4.0}, position: Some((1220.0, 0.0))),
         PatchModule(id: 7, kind: "core.gate.chance@1", label: Some("Change chord?"), params: {"chance": 0.7, "seed": 7.0}, position: Some((1540.0, 0.0))),
         PatchModule(id: 8, kind: "core.mod.random@1", params: {"low": 0.0, "high": 0.99, "seed": 3.0}, position: Some((1800.0, 0.0))),
-        PatchModule(id: 9, kind: "core.note.chord@1", label: Some("Chord lane"), params: {"read": "Select", "steps": 6.0, "voices": 4.0, "octave": -1.0}, data: {
+        PatchModule(id: 9, kind: "core.seq.chords@1", label: Some("Chord lane"), params: {"voice_leading": "Off", "read": "Select", "steps": 6.0, "voices": 4.0, "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale7"),
                 1: Chord(root: Degree(4), shape: "scale7"),

@@ -529,3 +529,75 @@ fn a_tempo_change_does_not_stretch_a_gate() {
         assert_eq!(fired(&outs[0]), (500..1_000).collect::<Vec<_>>(), "{what}");
     }
 }
+
+/// The choice Percent of `length_mode`.
+const PERCENT: f32 = 3.0;
+
+/// In Percent, a gate lasts its share of the time between gates, from the
+/// second gate on. The first, with nothing measured, uses `length`.
+#[test]
+fn percent_is_a_share_of_the_time_between_gates() {
+    let params = [
+        (Shaper::LENGTH_MODE, PERCENT),
+        (Shaper::PERCENT, 0.25),
+        (Shaper::LENGTH, 0.5),
+    ];
+    let input = spans(36_000, &[(0, 1), (12_000, 12_001), (24_000, 24_001)]);
+    let played = play(&params, &input, &[]);
+    assert_eq!(played.gates, [(0, 500), (12_000, 15_000), (24_000, 27_000)]);
+}
+
+/// A change of tempo changes the length one gate later, since the time to
+/// the next gate is not known yet. A pause changes nothing.
+#[test]
+fn a_new_tempo_changes_the_length_one_gate_later() {
+    let params = [(Shaper::LENGTH_MODE, PERCENT), (Shaper::LENGTH, 0.01)];
+    let input = spans(3_000, &[(0, 1), (100, 101), (200, 201), (260, 261), (2_000, 2_001)]);
+    let played = play(&params, &input, &[]);
+    assert_eq!(
+        played.gates,
+        [(0, 10), (100, 150), (200, 250), (260, 290), (2_000, 2_030)]
+    );
+}
+
+/// At 100% the gates join into one, and `start` still fires for each.
+#[test]
+fn at_all_of_the_time_gates_join() {
+    let params = [
+        (Shaper::LENGTH_MODE, PERCENT),
+        (Shaper::PERCENT, 1.0),
+        (Shaper::LENGTH, 0.1),
+    ];
+    let input = spans(350, &[(0, 1), (100, 101), (200, 201)]);
+    let played = play(&params, &input, &[]);
+    assert_eq!(played.gates, [(0, 300)]);
+    assert_eq!(played.starts, [0, 100, 200]);
+}
+
+/// A share of less than one sample still gives a gate of one.
+#[test]
+fn the_shortest_share_is_one_sample() {
+    let params = [
+        (Shaper::LENGTH_MODE, PERCENT),
+        (Shaper::PERCENT, 0.01),
+        (Shaper::LENGTH, 0.001),
+    ];
+    let played = play(&params, &spans(40, &[(0, 1), (10, 11), (20, 21)]), &[]);
+    assert_eq!(played.gates, [(0, 1), (10, 11), (20, 21)]);
+}
+
+/// The length is set at the input's rise, and a delay does not change it.
+#[test]
+fn a_delay_does_not_change_the_share() {
+    let params = [
+        (Shaper::LENGTH_MODE, PERCENT),
+        (Shaper::LENGTH, 0.01),
+        (Shaper::DELAY, 0.03),
+    ];
+    let played = play(
+        &params,
+        &spans(300, &[(0, 1), (100, 101)]),
+        &[(110, Shaper::PERCENT, 0.9)],
+    );
+    assert_eq!(played.gates, [(30, 40), (130, 180)]);
+}

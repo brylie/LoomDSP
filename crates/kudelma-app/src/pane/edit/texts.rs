@@ -26,6 +26,7 @@ impl Texts {
             let owner = match item.kind {
                 TextKind::Caption(at)
                 | TextKind::Option(at, _)
+                | TextKind::LaneNumber(at, _)
                 | TextKind::Value(at)
                 | TextKind::Status(at)
                 | TextKind::Joiner(at) => Some(at),

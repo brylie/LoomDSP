@@ -235,3 +235,30 @@ fn turn_glides_inside_the_cycle() {
         }
     }
 }
+
+/// The face reads the last finite phase of a block and the output there, so
+/// it reads the same in one block as frame by frame, and a block with no
+/// finite phase leaves it as it was.
+#[test]
+fn the_mirrors_face_reads_the_last_finite_phase() {
+    let phase = [0.1, 0.25, f32::NAN];
+    let shown = |blocks: &[&[f32]]| {
+        let ModuleRole::Dsp(create) = MIRROR.role else {
+            unreachable!()
+        };
+        let mut m = create(&kudelma_core::ModuleConfig {
+            sample_rate: 48_000.0,
+            max_block: 3,
+        });
+        for block in blocks {
+            let mut outs = vec![vec![0.0; block.len()]; MIRROR.outputs.len()];
+            let mut refs: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+            run(m.as_mut(), 48_000.0, &[block], &[true], &mut refs, &[]);
+        }
+        let mut values = [0.0; 3];
+        m.displays(&mut values);
+        [values[0], values[1]]
+    };
+    assert_eq!(shown(&[&phase]), [0.25, 0.5]);
+    assert_eq!(shown(&[&phase[..1], &phase[1..2], &phase[2..]]), [0.25, 0.5]);
+}

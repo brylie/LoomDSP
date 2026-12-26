@@ -144,11 +144,26 @@ impl App {
         if traces.is_empty() {
             return;
         }
-        let shown: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
+        let outputs = scene::xy_outputs(&self.session.controller, &self.visible_owners());
+        let shown: Vec<_> = outputs
             .iter()
             .map(|scope| (scope.widget, self.session.engine.live.xy_probe(scope.source)))
             .collect();
+        // The faces whose own path moved, for their words.
+        let paths: Vec<(u32, usize)> = outputs
+            .iter()
+            .zip(&shown)
+            .filter(|(scope, (_, showing))| {
+                scope.path.is_some() && traces.iter().any(|(probe, _)| Some(*probe) == *showing)
+            })
+            .map(|(scope, _)| scope.widget)
+            .collect();
         self.give_traces(traces, &shown);
+        // They carry where the point is, so a screen reader gets them at
+        // most every 250 ms (module-faces.md, The shape form).
+        if !paths.is_empty() && self.session.path_words.open(self.clock.now(), crate::motion::STEP) {
+            self.say_traces(&paths);
+        }
     }
 
     /// Takes new spectra from the telemetry thread. A scope on the same probe

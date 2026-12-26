@@ -176,6 +176,8 @@ pub(crate) struct PatchSession {
     pub(crate) note_steps: BTreeMap<(u32, usize), (Option<f32>, crate::faces::notes::Playing)>,
     /// The 250 ms boundaries the time traces' live words are said on.
     pub(crate) trace_words: crate::motion::Gate,
+    /// The 250 ms boundaries the state space faces' live words are said on.
+    pub(crate) path_words: crate::motion::Gate,
     /// The tempo the taps faces draw at, which a live change moves at most
     /// every 100 ms (module-faces.md, The taps face, Drawing).
     pub(crate) face_tempo: crate::faces::FaceTempo,
@@ -183,6 +185,8 @@ pub(crate) struct PatchSession {
     /// ring the transport drives, every 250 ms otherwise (module-faces.md,
     /// Reduced motion).
     pub(crate) ring_steps: crate::faces::phase_ring::RingSteps,
+    /// When each phase of a ring of runners last started a cycle.
+    pub(crate) runner_fires: crate::faces::phase_ring::RunnerFires,
     /// The traces of the scopes on screen (`docs/design/panels.md`, Drawing
     /// the scope trace).
     pub(crate) traces: kudelma_canvas::ScopeTraces,
@@ -377,8 +381,10 @@ impl PatchSession {
             line_step: crate::motion::Gate::default(),
             note_steps: BTreeMap::new(),
             trace_words: crate::motion::Gate::default(),
+            path_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
+            runner_fires: crate::faces::phase_ring::RunnerFires::default(),
             traces: kudelma_canvas::ScopeTraces::new(),
             face_traces: kudelma_canvas::ScopeTraces::new(),
             carrying: BTreeSet::new(),

@@ -182,7 +182,7 @@ fn a_scroll_closes_the_menu_of_a_cell_it_hides() {
 #[test]
 fn a_shorter_length_clamps_the_scroll() {
     let text =
-        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.note.chord@1", params: {"steps": 64.0})])"#;
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.seq.chords@1", params: {"steps": 64.0})])"#;
     let mut app = crate::tests::app_with_text(text);
     let d = app.session.controller.graph().node(ModuleId(1)).unwrap().descriptor;
     let widget = d
@@ -191,7 +191,7 @@ fn a_shorter_length_clamps_the_scroll() {
         .iter()
         .position(|w| w.data_slot() == Some("chords"))
         .unwrap();
-    let steps = param!(note::CHORD, "steps").index();
+    let steps = param!(note::CHORD_SEQUENCER, "steps").index();
     app.scroll_grid(1, widget, 48);
     assert_eq!(app.session.data_widgets.views().first(1, widget), 48);
     let set_steps = |app: &mut crate::App, value: f32| {
@@ -247,7 +247,7 @@ fn a_let_go_by_a_scroll_is_said() {
 /// tile in view, and its grid's widget index.
 fn chord() -> (Ui, usize) {
     let text =
-        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.note.chord@1", params: {"steps": 64.0})])"#;
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.seq.chords@1", params: {"steps": 64.0})])"#;
     let mut ui = Ui::with_app(crate::tests::app_with_text(text));
     ui.centre_on(1);
     ui.zoom_canvas(1.0);
