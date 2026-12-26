@@ -331,6 +331,13 @@ const METERS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&crate::io::AUDIO_IN], &["out"]),
 ];
 
+/// True for a widget that sets a choice: a switch, a select list, or a
+/// two-way box.
+fn is_choice(kind: kudelma_core::WidgetKind) -> bool {
+    use kudelma_core::WidgetKind as K;
+    matches!(kind, K::Toggle | K::Select | K::TwoWay)
+}
+
 #[test]
 fn panels_follow_the_spec() {
     // docs/design/panels.md, Module panels on tiles: a knob for every
@@ -406,14 +413,7 @@ fn panels_follow_the_spec() {
             let non_knob = NON_KNOB;
             if non_knob.contains(&key) {
                 assert!(
-                    matches!(
-                        widget.map(|w| w.kind),
-                        Some(
-                            kudelma_core::WidgetKind::Toggle
-                                | kudelma_core::WidgetKind::Select
-                                | kudelma_core::WidgetKind::TwoWay
-                        )
-                    ),
+                    widget.is_some_and(|w| is_choice(w.kind)),
                     "{}.{}",
                     descriptor.id,
                     param.name
