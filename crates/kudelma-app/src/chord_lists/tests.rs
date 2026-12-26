@@ -96,7 +96,7 @@ fn a_scale_step_past_the_count_gets_its_own_choice() {
     assert_eq!(list.writes[list.current], Write::Root(ChordRoot::Degree(9)));
 }
 
-/// The Inversion list of a triad offers Module setting and its three
+/// The Inversion list of a triad offers Auto and its three
 /// positions, and shows the cell's inversion.
 #[test]
 fn the_inversion_list_follows_the_shape() {

@@ -77,7 +77,7 @@ These instruments carry a rhythm by their accents: a few strong strokes among ma
 
 ## Playing techniques
 
-- **A shaker that follows the beat:** set the LFO's **Sync** to Synced, and its **Cycles** to 8. In a 4/4 bar that is two waves to a beat, there and back each time. The Transport must run.
+- **A shaker that follows the beat:** set the LFO's **Rate mode** to Notes, and its **Cycles** to 8. In a 4/4 bar that is two waves to a beat, there and back each time. The Transport must run.
 - **A player who speeds up:** assign a slow LFO to the Rate of the one in Motion.
 - **Uneven hands:** set the LFO's **Shape** to Ramp up. The hand goes slowly one way and comes back at once, so there is one hard throw in each wave and not two.
 - **A duller, bigger one:** turn **Hardness** down, and **Size** up.

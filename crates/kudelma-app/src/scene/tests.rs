@@ -23,7 +23,8 @@ fn mode_values(d: &ModuleDescriptor) -> Vec<Vec<f32>> {
         .iter()
         .filter_map(|p| p.options.shown_when)
         .chain(d.panel.widgets.iter().filter_map(|w| w.shown_when))
-        .filter_map(|when| d.param_index(when.param));
+        .flat_map(|when| when.conditions())
+        .filter_map(|(param, _)| d.param_index(param));
     let mut modes: Vec<usize> = named.collect();
     modes.sort_unstable();
     modes.dedup();
@@ -69,6 +70,7 @@ fn tile_of(d: &'static kudelma_core::ModuleDescriptor, values: &[f32]) -> Module
         id: 0,
         title: d.name.to_string(),
         hover: kudelma_canvas::HoverText::default(),
+        choice_icon: None,
         icon: Some(d.family.icon()),
         position: Point::ORIGIN,
         inputs: d
@@ -133,7 +135,8 @@ fn default_and_every_mode(d: &kudelma_core::ModuleDescriptor) -> Vec<Vec<f32>> {
     let of_widgets = d.panel.widgets.iter().filter_map(|w| w.shown_when);
     let mut modes: Vec<usize> = of_params
         .chain(of_widgets)
-        .map(|when| d.param_index(when.param).expect("a parameter"))
+        .flat_map(|when| when.conditions())
+        .map(|(param, _)| d.param_index(param).expect("a parameter"))
         .collect();
     modes.sort_unstable();
     modes.dedup();

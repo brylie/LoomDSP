@@ -75,10 +75,32 @@ fn note_spans(gate: &[f32]) -> Vec<(usize, usize)> {
     spans
 }
 
+/// Criterion: as added, the module plays every note on time and at its own
+/// pitch, each up to 25% softer, and not all alike.
+#[test]
+fn the_defaults_only_soften_the_notes() {
+    let render = Harness::new(&VARIATION)
+        .frames(FRAMES)
+        .input(input!(VARIATION, "pitch"), Signal::constant(pitch(400.0)))
+        .input(input!(VARIATION, "gate"), notes())
+        .check_block_sizes();
+    let spans = note_spans(render.output(output!(VARIATION, "gate")));
+    let on_time: Vec<(usize, usize)> = (0..20).map(|n| (10 + n * 200, 110 + n * 200)).collect();
+    assert_eq!(spans, on_time);
+    let pitches = render.output(output!(VARIATION, "pitch"));
+    assert!(spans.iter().all(|&(start, _)| pitches[start] == pitch(400.0)));
+    let velocities = render.output(output!(VARIATION, "velocity"));
+    let played: Vec<f32> = spans.iter().map(|&(start, _)| velocities[start]).collect();
+    assert!(played.iter().all(|v| (0.75..=1.0).contains(v)), "{played:?}");
+    assert!(played.iter().any(|&v| v != played[0]), "{played:?}");
+}
+
 /// Criterion: chance 1 with every amount at 0 is the input, bit for bit.
 #[test]
-fn every_amount_at_its_default_passes_the_notes_through() {
-    let render = played(Harness::new(&VARIATION)).check_block_sizes();
+fn every_amount_at_zero_passes_the_notes_through() {
+    let render = played(Harness::new(&VARIATION))
+        .param(param!(VARIATION, "velocity"), 0.0)
+        .check_block_sizes();
     for frame in 0..FRAMES {
         let wave = (frame as f32 * 0.003).sin() * 0.05;
         let velocity = 0.4 + (frame / 300) as f32 * 0.04;
@@ -538,6 +560,7 @@ fn a_non_finite_value_keeps_the_last_finite_one() {
             input!(VARIATION, "gate"),
             Signal::from_fn(|f| if (10..150).contains(&f) { 1.0 } else { 0.0 }),
         )
+        .param(param!(VARIATION, "velocity"), 0.0)
         .check_block_sizes();
     assert!(render.output(output!(VARIATION, "pitch")).iter().all(|&x| x == 0.25));
     assert!(render.output(output!(VARIATION, "velocity")).iter().all(|&x| x == 0.5));

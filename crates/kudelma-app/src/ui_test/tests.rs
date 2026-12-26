@@ -4,6 +4,7 @@ use kudelma_core::{InputRef, OutputRef, ParamKey, input, output, param, param_in
 use kudelma_modules::{display, env, filter, fx, level, lfo, math, test_modules, transport, ui};
 use kudelma_test::TempDir;
 
+mod clock_mark;
 mod typing;
 
 /// Selects one module and finds a parameter label in its inspector.
@@ -241,42 +242,6 @@ fn an_output_drag_line_snaps_to_a_hovered_input() {
         Some(empty)
     );
     ui.release();
-}
-
-/// panels.md, acceptance: a transport-following input shows the clock
-/// mark with no cable, loses it when a cable is connected, and has it
-/// back when the cable is removed. Cables are made and pulled out by
-/// pointer, through the canvas.
-#[test]
-fn a_clock_mark_shows_only_while_the_input_follows_the_transport() {
-    let mut ui = Ui::open("modulation.ron");
-    // The LFO's phase input defaults to the bar phase; its other ports,
-    // and the filter's inputs, follow nothing.
-    let mark = |ui: &Ui| {
-        let snapshot = ui.app().ui_snapshot();
-        let lfo = snapshot.tiles.iter().find(|t| t.id == 5).expect("the LFO");
-        lfo.inputs[0].follows_transport
-    };
-    let canvas_mark = |ui: &Ui| ui.app().session.scene.module(5).and_then(|m| m.clock_mark_centre(0));
-    assert_eq!(mark(&ui), Some("bar_phase"));
-    assert!(canvas_mark(&ui).is_some());
-    let filter = ui.app().ui_snapshot();
-    let filter = filter.tiles.iter().find(|t| t.id == 4).expect("the filter");
-    assert!(filter.inputs.iter().all(|p| p.follows_transport.is_none()));
-
-    let from = ui.output(3, "out");
-    let to = ui.input(5, "phase");
-    ui.drag(from, to, 12);
-    assert!(connected(&ui, (3, 0), (5, 0)), "the drag made a cable");
-    assert_eq!(mark(&ui), None);
-    assert_eq!(canvas_mark(&ui), None);
-
-    // Pull the cable out of the input and drop it on empty canvas.
-    let away = Point::new(to.x - 60.0, to.y - 80.0);
-    ui.drag(to, away, 12);
-    assert!(!connected(&ui, (3, 0), (5, 0)), "the cable is gone");
-    assert_eq!(mark(&ui), Some("bar_phase"));
-    assert!(canvas_mark(&ui).is_some());
 }
 
 /// Turning a knob on a tile builds the panel controls again, but never

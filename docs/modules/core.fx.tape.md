@@ -58,30 +58,17 @@ The colour of analogue tape: soft saturation, the wow and flutter of an unsteady
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
-## What it does
+## When to use it
 
-Tape records the sound on a tape that is not there and plays it back. The tape rounds off loud peaks, loses some treble, lifts the lows a little, and can hiss, drift, and drop out. At its defaults it is a light touch at 15 inches per second. The [design](../design/tape.md) has every rule, and [Distortion and aliasing](../learn/distortion-and-aliasing.md) explains the curve.
+Use Tape to give a sound the colour of analogue tape: rounder peaks, softer treble, and a small lift in the lows. At its defaults it is a light touch.
 
-## Start here
+Three places to start:
 
-- **Warm a drum bus:** at **15 ips**, turn **Drive** up until the peaks round off. **Match** keeps the level steady.
-- **Let a pad breathe:** a little **Wow**, 10% to 30%.
-- **An old cassette:** **1⅞ ips**, some **Wow** and **Flutter**, **Hiss** at about −60 dB, and a few **Dropouts**.
+- **A warm drum bus:** Speed at 15 ips, with Drive turned up until the peaks round off.
+- **A pad that breathes:** Wow at 10% to 30%.
+- **An old cassette:** Speed at 1⅞ ips, some Wow and Flutter, Hiss at about −60 dB, and a few Dropouts.
 
-## The controls
-
-- **Speed** sets the treble, the bump of the lows, and the hiss together. A slower tape is duller and hisses more. It never changes the pitch.
-- **Drive** is how hard the sound is recorded. The treble reaches the tape 6 dB louder than the lows, so it bends first.
-- **Match** takes the added level out again. It is right for a sound near −6 dBFS. Turn it off to hear Drive get louder too.
-- **Head bump** lifts the lows by up to 6 dB, at 50 Hz on 1⅞ ips, 25 Hz on 7½ ips, 51 Hz on 15 ips, and 102 Hz on 30 ips. On 3¾ ips it is at 13 Hz, too low to hear.
-- **Hiss** is steady, also when nothing plays, so a patch with it on is never silent.
-- **Dropouts** come at random, up to about 90 a minute. Each dulls and then dips the sound, for up to a quarter of a second. Below 40% they are shallower as well as rarer.
-- **Seed**, in the inspector, picks which hiss, dropouts, and drift you get. Give each Tape in a patch its own, or their hiss adds up as one louder noise and they all drift together. A seed changed while it plays takes up to 4 seconds to drift apart.
-
-## Good to know
-
-- **Wow delays the sound.** At 100% that is about 3 ms, and up to 6 ms where the drift is latest, because it needs room to move early as well as late. Flutter needs far less, at most 0.1 ms. The delay glides in as you turn them up, so the pitch dips for a moment. With both at 0 there is no delay.
-- **Beside its dry sound** at half and half, Tape at 15 ips makes no comb filter, but the treble gets quieter: about 3 dB at 8 kHz and 5 dB at 10 kHz. A slower speed takes more.
+**Try this:** play drums through it and turn Drive up. Match keeps the level close to where it was, so you hear the peaks change and not the loudness. Turn Match off to hear the level rise too.
 
 ## Example patch
 
@@ -109,6 +96,16 @@ Patch(
     ],
 )
 ```
+
+## Why it works this way
+
+- **The treble bends first.** A tape machine boosts the treble before the tape and cuts it again after. So treble reaches the tape louder than the lows do.
+- **Wow makes the sound a little late.** A pitch that drifts needs room to move early as well as late. At 100% the sound is about 3 ms late, and up to 6 ms at the most. The pitch also dips for a moment while you turn Wow up. With Wow and Flutter at 0 there is no delay.
+- **Head bump does almost nothing at 3¾ ips.** The speed sets where the lift is, and at this one it is too low to hear.
+- **Hiss does not stop when the music does,** as on a real tape. A patch with Hiss on is never silent.
+- **Two Tapes need two Seeds.** With the same one, their hiss adds up as one louder noise and they drift together. Seed is in the inspector.
+
+The [design](../design/tape.md) has every rule, and [Distortion and aliasing](../learn/distortion-and-aliasing.md) explains the curve.
 
 ## See also
 

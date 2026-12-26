@@ -3,12 +3,13 @@
 //! (docs/design/living-systems.md). The algorithm is
 //! `kudelma_dsp::systems::pulse_coupled`, after Mirollo and Strogatz (1990).
 
+use super::ring_face;
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
-    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
-    param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceSpec, Module, ModuleConfig, ModuleDescriptor,
+    ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, RingForm,
+    SignalType, Widget, param_index,
 };
 use kudelma_dsp::systems::pulse_coupled::PulseCoupled;
 
@@ -142,12 +143,13 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
     // Each Fire output has its own lamp beside its jack: each is its own
     // output, not one set (module-faces.md, A lamp beside one jack).
     panel: Panel::new(
-        9,
-        3,
+        11,
+        12,
         &[
-            Widget::knob(0, 0, "rate"),
-            Widget::knob(3, 0, "spread"),
-            Widget::knob(6, 0, "pull"),
+            Widget::face(0, 0, 11, 9, &COUPLED_FACE),
+            Widget::knob(1, 9, "rate"),
+            Widget::knob(4, 9, "spread"),
+            Widget::knob(7, 9, "pull"),
             Widget::light(0, 0, "fired1").beside("fire1"),
             Widget::light(0, 0, "fired2").beside("fire2"),
             Widget::light(0, 0, "fired3").beside("fire3"),
@@ -160,10 +162,39 @@ pub static COUPLED: ModuleDescriptor = ModuleDescriptor {
         fire_light("fired2", "Fired 2"),
         fire_light("fired3", "Fired 3"),
         fire_light("fired4", "Fired 4"),
+        DisplaySpec {
+            name: "together",
+            label: "Together",
+            description: "How many of the phases last fired together, within 0.1 ms: 4 is all of them, 1 is all apart, and 0 is before the first.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                min: 0.0,
+                max: PHASES as f32,
+                unit: "",
+                format: kudelma_core::DisplayFormat::Number { decimals: 0 },
+            },
+            text: None,
+        },
     ],
     data: &[],
     roles: &[],
 };
+
+/// Coupled Phases' face: a dot for each phase on one ring (module-faces.md,
+/// Which phase ring is which).
+static COUPLED_FACE: FaceSpec = FaceSpec {
+    reads: &["fired1", "fired2", "fired3", "fired4", "together"],
+    ..ring_face(
+        &[],
+        RingForm::Runners {
+            outputs: ["phase1", "phase2", "phase3", "phase4"],
+            fired: ["fired1", "fired2", "fired3", "fired4"],
+            together: "together",
+        },
+    )
+};
+
+const _: () = assert!(PHASES == kudelma_core::RUNNERS);
 
 /// Coupled Phases' streams: phase `i`'s rate offset and start come from
 /// lane `i`.
@@ -190,6 +221,17 @@ struct Coupled {
     channel: usize,
     /// Whether each phase fired since its light last read it.
     fired: [BlockFlag; PHASES],
+    /// The frame it is on, counted from 1, and [`WINDOW`] in frames.
+    frame: u64,
+    window: u64,
+    /// The frame each phase last started a cycle on; 0 before its first.
+    last: [u64; PHASES],
+    /// The frame on which the window of the newest group closes, while it is
+    /// open.
+    closes: Option<u64>,
+    /// How many last started together, counted when the window closed, so it
+    /// never shows part of a group and holds until the next one.
+    together: usize,
 }
 
 impl Coupled {
@@ -214,6 +256,11 @@ impl Coupled {
             active: 1,
             channel: 0,
             fired: Default::default(),
+            frame: 0,
+            window: (WINDOW * config.sample_rate).round() as u64,
+            last: [0; PHASES],
+            closes: None,
+            together: 0,
         };
         coupled.draw(1);
         coupled.phases.set_phases(coupled.starts);
@@ -230,6 +277,26 @@ impl Coupled {
             self.starts[i] = f64::from(rng.draw());
         }
     }
+}
+
+/// How long after the first of a group another phase may start and count as
+/// in step with it, in seconds. Phases that have only just locked can slip a
+/// sample apart for a cycle, and still sound as one. It is no wider than that
+/// needs, since phases that run free pass one another, and a wide window
+/// would call each pass "together": at 20 Hz, 2 ms either way is 8% of a cycle.
+const WINDOW: f32 = 0.0001;
+
+/// The size of the largest group that last started within `window` frames of
+/// its first, from the frame each phase last started at, or 0 before the
+/// first.
+///
+/// The phases run at their own rates, so a group that fires together still
+/// slides apart between firings. That is why this looks at the firings and
+/// not at how near the phases are.
+fn together(last: &[u64; PHASES], window: u64) -> usize {
+    let started = || last.iter().copied().filter(|&at| at > 0);
+    let size = |first: u64| started().filter(|&at| at >= first && at - first <= window).count();
+    started().map(size).max().unwrap_or(0)
 }
 
 impl Module for Coupled {
@@ -264,11 +331,22 @@ impl Module for Coupled {
             let pull = f64::from(pull.at_or(i, self.pull).clamp(0.0, 0.5));
             let steps = core::array::from_fn(|n| rate * (1.0 + spread * self.offsets[n]));
             let fired = self.phases.tick(&steps, pull);
+            self.frame += 1;
+            if fired.contains(&true) && self.closes.is_none() {
+                self.closes = Some(self.frame + self.window);
+            }
             let now = self.phases.phases();
             for n in 0..PHASES {
                 phases[n][i] = (now[n] as f32).min(BELOW_ONE);
                 fires[n][i] = trigger(fired[n]);
                 self.fired[n].record(fired[n]);
+                if fired[n] {
+                    self.last[n] = self.frame;
+                }
+            }
+            if self.closes == Some(self.frame) {
+                self.closes = None;
+                self.together = together(&self.last, self.window);
             }
         }
     }
@@ -277,6 +355,7 @@ impl Module for Coupled {
         for (value, fired) in values.iter_mut().zip(&self.fired) {
             *value = fired.take();
         }
+        values[PHASES] = self.together as f32;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -297,6 +376,10 @@ impl Module for Coupled {
         self.reset.reset();
         self.phases.set_phases(self.starts);
         self.fired.iter().for_each(BlockFlag::clear);
+        self.frame = 0;
+        self.last = [0; PHASES];
+        self.closes = None;
+        self.together = 0;
     }
 }
 

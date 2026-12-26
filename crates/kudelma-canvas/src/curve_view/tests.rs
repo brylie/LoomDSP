@@ -49,6 +49,7 @@ fn tile(id: u32, x: f32) -> ModuleView {
         id,
         title: "Curve".into(),
         hover: HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![],

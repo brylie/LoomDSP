@@ -126,6 +126,8 @@ Here `f(p) = p (2 - p)`, so `p = 1 - sqrt(1 - x)`, which needs only exact arithm
 | Pull (`pull`) | 0 to 0.5, shown as a percent | 0.1 | How far each firing raises the other states. |
 | Seed (`seed`) | 1 to 65,535 | 1 | Picks each `d_i` and each start. In the inspector. |
 
+The panel is a [phase ring](module-faces.md#the-phase-ring-as-built) with a dot for each phase, 11 by 9 grid units, above the Rate, Spread, and Pull knobs. The display `together` is how many of the phases last fired within 0.1 ms of one another, 0 before the first.
+
 Rules:
 
 1. **A late phase moves most.** Because `f` curves downward, the same rise in state moves a phase near the end of its cycle further than one that has just fired. *Why:* this is what makes the group converge (Mirollo and Strogatz, section 3).
@@ -135,7 +137,6 @@ Rules:
 5. **A new seed changes the rates at once; the phases move to their new starts only on a reset.** *Why:* turning the seed should not make the phases jump.
 6. **Four lamps,** one beside each Fire jack, flash when it fires ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why one per jack:* each Fire is its own output, not one set shown as one thing.
 7. **Bound:** phases stay in 0 to 1.
-8. **Face:** none yet. It takes the Phase ring with a hand for each phase when that form is built.
 
 ## Drifting Cells (MT-MOD-09)
 
@@ -224,9 +225,12 @@ Rules:
 2. **Hénon steps on a wrap** of the phase, so a clock's phase patched in steps it once per beat. A path that escapes (only possible at settings outside Chaos's range) starts again from (0, 0), as `systems::henon` does.
 3. **A Chaos change takes effect at the next step.** *Why:* a change is a new system from the point where it is, as a turned knob on a real flow would be.
 4. **Spans are fixed** (rule 7): they cover each system's attractor at full Chaos, and a value past them is held at -1 or 1.
-5. **The scope follows System.** The panel (18 by 6) shows an XY scope of X against Z for Lorenz, its two lobes seen from the side, and of X against Y for Hénon; then the System list; then Rate and Chaos, with every row centred. The Step lamp stands beside the Step jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). The scope shows the last 16 cycles of the phase (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), 32 s at the default Rate, so the shape builds up: both lobes for Lorenz as a line, and Hénon's last 16 steps as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path. *Why:* each system's own picture is the one a player recognises from the books.
+5. **The panel** (12 by 18) has the face at the top, 12 by 12; then the System list, as wide as the face; then Rate and Chaos in a row. The Step lamp stands beside the Step jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
 6. **Bound:** Lorenz's speed is bounded on its attractor, and the `Stepper` holds at the last good state if a step would leave the finite numbers. Settings that are not finite move nothing.
-7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
+7. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), which follows System. Each system's own picture is the one a player recognises from the books.
+   - **Lorenz** draws X across and Z up, its two lobes seen from the side, with a path of 3 cycles of the phase, about 3 turns. The still shape is a stretch of the path from the module's start, and its mirror image. Where the point never settles, the stretch is 8 turns, chosen from 16,000 steps after the first 2,000: the 8 that end nearest to where they began and reach farthest out. The gap left, a few px at most, is spread over the stretch, so the shape is a closed line with no loose end. It is a sample of where the point goes, not every place: the path also runs a little outside it and into the open eyes. Where the point settles, the stretch is the way in, at most 12 turns. A point of the line stands wherever it has turned 10 degrees, or 4 degrees after a long straight piece. *Why 8 turns:* with the mirror they give both wings and their open eyes, and more turns lie so close that they fill in. *Why the mirror:* the equations stay the same when x and y change sign together, so at a low Chaos the point may settle on either lobe, and a still shape with one of them would leave the point off the picture. After a reset the point runs from the start to the shape within a turn.
+   - **Hénon** draws X across and Y up, as dots, with its last 16 steps bright. The still shape is the points of 2,000 steps after the first 100, each place once. *Why leave out the first steps:* the map jumps in from its start, and those dots are not on the shape. In a cycle, the shape is the cycle's few dots.
+   - **The place** in its words is the wing for Lorenz and the half for Hénon, as Side has it: right while x is above 0.
 
 ## Iterated map (MT-MOD-11)
 
@@ -301,7 +305,7 @@ The [Chaotic source](oscillators.md#chaotic-source) (MT-SRC-04) plays Logistic, 
 - [x] Pendulum's slow small swing lasts one unit of system time, energy holds within a part in a thousand with no friction and only falls with it, a release from the top falls, two releases 2^-30 apart part only when lifted high, and its phases move smoothly through a tumble (`systems::pendulum` tests). Exact sine and cosine are within 4.5e-16 of the platform's and match golden bits (`exact` tests).
 - [x] Wandering Particle's settled velocity spread is Speed within 5% at 44.1 and 48 kHz, and at 1 kHz with a 2 ms Glide, where only the exact update holds it; a direction lasts about Glide, and the walls hold it (`systems::brownian` tests).
 - [x] Fractal Noise is 0 at lattice points, has no jump in slope or curvature there, stays in -1 to 1 at every layer count, and repeats from its seed with golden bits (`gradient_noise` tests).
-- [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests).
+- [x] Coupled Phases with no pull runs each phase at its own rate exactly; with pull, identical phases fall into step from 20 random starts, and different rates lock; a group that fires together stays together (`systems::pulse_coupled` tests; `phase::coupled` tests). `together` counts a slip of a frame as in step, seldom counts phases that run free, at two sample rates, and is the same at any block size (`a_slip_of_a_frame_is_still_in_step`, `free_phases_seldom_count_as_in_step`, `how_many_are_in_step_is_the_same_at_any_block_size`).
 - [x] Drifting Cells: the cell is the nearest seed by brute force; the edge is the distance to the bisector; seed points stay on the plane, wander smoothly, and repeat from the seed and the clock; Cross fires on each change of cell; Reset repeats the wander (`systems::voronoi` tests; `field` tests).
 - [x] Escape-Time Fractal: c = 0, -1, and i stay inside; c = 1 escapes on the third step; the cusp is at 1/4; the Julia set of 0 is the unit circle; a large Julia constant widens the radius; a named set uses its own `c`; the Count readout says inside; steps carry and are capped at 4 per frame (`systems::escape_time` tests; `pattern` tests).
 - [x] No module allocates, holds a non-finite value, or leaves an input's normal unread (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/normals.rs`).

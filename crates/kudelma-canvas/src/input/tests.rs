@@ -61,6 +61,7 @@ pub(crate) fn module(id: u32, x: f32) -> ModuleView {
         id,
         title: String::new(),
         hover: crate::scene::HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port()],
@@ -78,7 +79,7 @@ fn body(module: &ModuleView) -> Point {
     Point::new(tile.center_x(), (rows + tile.y + tile.height) * 0.5)
 }
 
-fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
+pub(crate) fn widget(kind: WidgetViewKind, x: u8) -> WidgetView {
     WidgetView {
         takes_modulation: crate::scene::tests::takes_modulation(&kind),
         level: false,
@@ -458,6 +459,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
     let lane = |label: &str| GridLaneView {
         label: label.into(),
         form: LaneForm::Gates,
+        kind: None,
     };
     let grid = GridView {
         layout: Default::default(),
@@ -872,6 +874,7 @@ fn select_popup_preserves_choice_and_tile_gestures() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
                 app: None,
@@ -957,6 +960,7 @@ fn a_read_only_list_says_why_in_its_hover_text() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,
                     app: Some(crate::AppList {
@@ -1006,6 +1010,7 @@ fn the_shortcut_arrows_go_to_the_ends_of_an_open_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,
                     app,
@@ -1073,6 +1078,7 @@ fn select_popup_keyboard_choices_are_explicit() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
                 app: None,
@@ -1127,6 +1133,7 @@ fn hiding_the_focused_select_closes_it_and_uses_up_the_key() {
     let mut view = module(1, 0.0);
     let mut select = widget(
         WidgetViewKind::Select {
+            icons: Vec::new(),
             held: &[],
             name: crate::NameSide::Above,
             app: None,
@@ -1247,6 +1254,7 @@ fn stale_select_popup_passes_the_pointer_to_normal_handling() {
 #[test]
 fn select_popup_commits_to_its_own_widget_and_closes_with_no_edit() {
     let select = || WidgetViewKind::Select {
+        icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
         app: None,
@@ -1311,6 +1319,7 @@ fn long_list(count: usize) -> Scene {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
                 app: None,
@@ -1484,6 +1493,7 @@ fn typing_in_an_open_list_jumps_to_the_next_match() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
                 app: None,
@@ -3284,43 +3294,6 @@ fn escape() -> Event {
     })
 }
 
-/// A still image with `open` on a focused select list starts with its
-/// list open at the current choice, and on another control opens nothing
-/// (`kudelma-app --module-sheet`).
-#[test]
-fn a_still_opens_a_focused_select_list() {
-    let mut view = module(1, 0.0);
-    view.panel = PanelView {
-        width: 12,
-        height: 2,
-        widgets: vec![
-            widget(
-                WidgetViewKind::Select {
-                    held: &[],
-                    name: crate::NameSide::Above,
-                    app: None,
-                    options: vec!["ADSR".into(), "AD".into()],
-                },
-                0,
-            ),
-            widget(WidgetViewKind::TOGGLE, 6),
-        ],
-        ..PanelView::default()
-    };
-    let scene = Scene::new(vec![view], Vec::new());
-    let none = BTreeSet::new();
-    let still = |widget| Still {
-        focus: Some((1, widget)),
-        open: true,
-        ..Still::default()
-    };
-    let canvas = CanvasModel::new(&scene, &none);
-    let state = canvas.still_state(still(0), Instant::now());
-    assert_eq!(state.focus.popup().map(|popup| popup.highlight), Some(0));
-    let state = canvas.still_state(still(1), Instant::now());
-    assert!(state.focus.popup().is_none(), "a toggle has no list");
-}
-
 /// A still image starts with the pointer, pin, drag, and hover text it
 /// asks for, all in the first frame (`kudelma-app --screenshot`).
 #[test]
@@ -5054,6 +5027,7 @@ fn focus_left_by_the_selection_is_dropped_once_an_open_list_closes() {
         height: 2,
         widgets: vec![widget(
             WidgetViewKind::Select {
+                icons: Vec::new(),
                 held: &[],
                 name: crate::NameSide::Above,
                 app: None,
@@ -7039,6 +7013,7 @@ fn a_press_in_learn_mode_arms_no_app_list() {
             height: 2,
             widgets: vec![widget(
                 WidgetViewKind::Select {
+                    icons: Vec::new(),
                     held: &[],
                     name: crate::NameSide::Above,
                     app,
