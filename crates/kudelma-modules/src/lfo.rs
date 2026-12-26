@@ -403,6 +403,10 @@ static LFO_FACE: FaceSpec = FaceSpec {
         notes: None,
         row: has_words,
         words: Some(table_text),
+        words_left: false,
+        under: None,
+        tick: None,
+        note: None,
         place: Some(place_text),
         said: &["rate", "time", "note", "cycles", "amount", "offset", "skew"],
         capture: Some(WaveCapture {

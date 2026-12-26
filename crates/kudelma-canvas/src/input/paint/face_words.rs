@@ -8,8 +8,8 @@ use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
     /// A waveform face's words, dim, in the row under the picture: where a
-    /// slow cycle is now at the left, and its voices' notes or its table at
-    /// the right (module-faces.md, The Waveform face, The row of words).
+    /// slow cycle is now or the module's own readout at the left, and its
+    /// voices' notes or its table at the right (module-faces.md, The Waveform face, The row of words).
     /// Over bars its own words stand at the left of the band between the
     /// two, where neither runs (The Additive's picture).
     pub(super) fn paint_wave_words(
@@ -52,11 +52,8 @@ impl CanvasModel<'_> {
             run(&picture.place, Align::Left);
         }
         if !picture.notes.is_empty() {
-            let align = if layout.readouts.is_some() {
-                Align::Right
-            } else {
-                Align::Left
-            };
+            let left = picture.words_left || layout.readouts.is_none();
+            let align = if left { Align::Left } else { Align::Right };
             run(&picture.notes, align);
         }
     }

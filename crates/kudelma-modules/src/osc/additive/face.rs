@@ -45,6 +45,10 @@ static WAVE: FaceSpec = FaceSpec {
         // Its words stand in the band over the bars.
         row: |_| false,
         words: Some(words),
+        words_left: false,
+        under: None,
+        tick: None,
+        note: None,
         place: None,
         said: &[],
         capture: None,

@@ -11,8 +11,8 @@ use kudelma_core::{
 };
 use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF, comb::COMB, slope::SLOPE};
 use kudelma_modules::{
-    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, rand, time,
-    transport, ui, voice,
+    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, rand,
+    time, transport, ui, voice,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -374,6 +374,8 @@ fn the_built_faces_match_their_archetype() {
         (kudelma_modules::distort::shaper::SHAPER.id, Transfer),
         (lfo::LFO.id, Waveform),
         (osc::OSCILLATOR.id, Waveform),
+        (fx::subharmonic::SUBHARMONIC.id, Waveform),
+        (distort::reducer::REDUCER.id, Waveform),
         (osc::ADDITIVE.id, Waveform),
         (osc::WAVETABLE.id, Waveform),
         (logic::COMPARE.id, TimeTrace),

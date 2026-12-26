@@ -125,25 +125,29 @@ pub static REDUCER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "mix",
             label: "Mix",
-            description: "0 is the input alone, and 1 is the reduced signal alone.",
+            description: "0% is the input alone, and 100% is the reduced signal alone.",
             min: 0.0,
             max: 1.0,
             default: 1.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
+        .percent()
         .smooth(GLIDE_SECONDS),
         output_level("The level after everything else.", OUTPUT_TOP, GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Reducer::new(config))),
-    panel: Panel::new(21, 3, &[
-            Widget::knob(0, 0, "bits"),
-            Widget::toggle(3, 0, "dither"),
-            Widget::knob(6, 0, "rate"),
-            Widget::knob(9, 0, "jitter"),
-            Widget::toggle(12, 0, "smooth"),
-            Widget::knob(15, 0, "mix"),
-            Widget::knob(18, 0, "output"),
+    // The picture, the knobs in the order the sound happens, then what is
+    // set less often, with Output under Mix (shapers.md, Bit Reducer panel).
+    panel: Panel::new(12, 11, &[
+            Widget::face(0, 0, 12, 5, &face::FACE),
+            Widget::knob(0, 5, "rate"),
+            Widget::knob(3, 5, "jitter"),
+            Widget::knob(6, 5, "bits"),
+            Widget::knob(9, 5, "mix"),
+            Widget::toggle(0, 8, "smooth"),
+            Widget::toggle(3, 8, "dither"),
+            Widget::knob(9, 8, "output"),
         ])
     .spoken(spoken_line),
     displays: &[],
@@ -163,7 +167,7 @@ fn rate_words(hz: f32) -> String {
     }
 }
 
-/// The tile's spoken line, until its face is built (rule 26): "Bit
+/// The tile's spoken line (rule 26): "Bit
 /// Reducer. 8 bits at 8 kHz, jitter 0%, mix 100%.", with ", dither" and
 /// ", smooth" before the mix while they are on.
 fn spoken_line(read: &PanelRead<'_>) -> String {
@@ -386,5 +390,6 @@ impl Module for Reducer {
     }
 }
 
+mod face;
 #[cfg(test)]
 mod tests;

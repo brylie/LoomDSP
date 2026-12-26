@@ -377,7 +377,14 @@ pub(super) fn fill_wave(
     if captured.is_some() {
         description.push(crate::faces::wave::FOLLOWING.to_string());
     }
-    if crate::faces::voices(controller, id) > 1 && face_value.parts.len() < 3 && notes.is_empty() {
+    if let kudelma_core::FaceDraw::Waveform(draw) = face.draws {
+        description.extend(draw.note.map(str::to_string));
+    }
+    // Words that come from a display value come from voice 1's.
+    let one_voice =
+        matches!(face.draws, kudelma_core::FaceDraw::Waveform(draw) if draw.words_left) && !face.reads.is_empty();
+    let still = face_value.parts.len() < 3 && notes.is_empty();
+    if crate::faces::voices(controller, id) > 1 && (one_voice || still) {
         description.push(crate::faces::VOICE_ONE.to_string());
     }
     description.push(crate::faces::PRESS_S.to_string());

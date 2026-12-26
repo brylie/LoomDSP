@@ -434,7 +434,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                         form: kudelma_core::LineForm::Quotient { .. },
                     }
                 );
-                let how = if resets { crate::faces::RESET_COUNTS_HOW } else { "" };
+                let how = match face.draws {
+                    _ if resets => crate::faces::RESET_COUNTS_HOW,
+                    kudelma_core::FaceDraw::Waveform(draw) => draw.note.unwrap_or(""),
+                    _ => "",
+                };
                 ("", HoverText::new("", how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
                 // A scope of the module's state has no output to take its

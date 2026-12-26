@@ -120,6 +120,10 @@ static WAVETABLE_FACE: FaceSpec = FaceSpec {
         // The row says which wave plays, and the table.
         row: |_| true,
         words: None,
+        words_left: false,
+        under: None,
+        tick: None,
+        note: None,
         place: None,
         said: &["position"],
         capture: None,

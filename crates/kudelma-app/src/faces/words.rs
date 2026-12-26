@@ -45,6 +45,7 @@ fn words_of(spec: &kudelma_core::ParamSpec, value: f32) -> String {
         return spec.value_text(value);
     }
     match spec.unit {
+        "" if spec.options.integer => crate::param::format(spec, value),
         "Hz" => hz_words(value),
         "dB" | "s" => crate::param::format(spec, value),
         "" => format!("{value:.2}"),

@@ -139,6 +139,7 @@ pub(crate) fn outline(
         FacePicture::Wave(picture) => match picture.marks.get(index).copied().unwrap_or_default() {
             WaveMark::Level => [long, short],
             WaveMark::Sideways => [short, long],
+            WaveMark::Both => return Outline::dot(layout.handle_rect(place)),
         },
         _ => return Outline::dot(layout.handle_rect(place)),
     };

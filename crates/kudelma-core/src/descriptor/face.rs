@@ -908,7 +908,8 @@ pub struct LevelForm {
 #[derive(Debug, Clone, Copy)]
 pub enum WaveCycle {
     /// The parameters and the module's data, as the LFO's table: the output's
-    /// value at a place from 0 to 1 across the cycle, in time.
+    /// value at a place from 0 to 1 across the cycle, in time. NaN past a
+    /// place ends the line there.
     Params(fn(&[f32], &[crate::SlotData], f32) -> f32),
     /// The parameters and what the player drew, as the Additive's levels.
     Drawn(DrawnCycle),
@@ -965,6 +966,20 @@ pub struct WaveformDraw {
     /// its Wavetable shape reads; `None` for none, and an empty string says
     /// nothing.
     pub words: Option<super::PanelText>,
+    /// Whether `words` stand at the left of the row, as a module's readout
+    /// does, and not at its right.
+    pub words_left: bool,
+    /// A second wave, drawn thin and faint under the first on the same axis:
+    /// what goes in, as the input of the Subharmonic. `None` for none. As in
+    /// `wave`, NaN past a place ends the line there.
+    pub under: Option<fn(&[f32], f32) -> f32>,
+    /// A place across the face, from 0 to 1, marked by a short tick on its
+    /// floor, by the module's parameters; `None` for none.
+    pub tick: Option<fn(&[f32]) -> f32>,
+    /// One sentence on how the picture is drawn, for one that differs from
+    /// the sound on purpose, as the Bit Reducer's: its hover text and its
+    /// spoken description say it. `None` for none.
+    pub note: Option<&'static str>,
     /// Where the cycle is now, in words at the left of the row and in the
     /// whole line, for a cycle too slow to see move, as the LFO's in
     /// Time: "1 h 12 min into 3 h". It reads the phase from the displays.

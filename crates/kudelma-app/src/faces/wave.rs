@@ -6,7 +6,7 @@ pub(crate) mod stack;
 
 use super::FaceReadings;
 use super::contour::VOICE_READS;
-use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, HandlePlace, WaveMark, WavePicture};
+use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, HandlePlace, HandleStop, WaveMark, WavePicture};
 use kudelma_core::{
     DrawnCycle, FaceDraw, FaceSpec, MAX_VOICE_VALUES, ModuleDescriptor, ModuleId, Node, Pattern, SlotData, WaveCycle,
     WaveformDraw,
@@ -57,7 +57,8 @@ pub(crate) fn drawing(draw: &WaveformDraw, node: &Node, newest: Option<&Arc<Patt
 /// left to right, of `drawing` when the wave is drawn, and whether that
 /// wave is drawn smaller to fit its axis (module-faces.md, The Additive's
 /// picture). Empty when the module cannot say its cycle, as Wavetable before
-/// its table is built: no line, rather than one that says 0.
+/// its table is built: no line, rather than one that says 0. A wave by the
+/// parameters may also end before the cycle does, as the Subharmonic's.
 pub(crate) fn points(
     draw: &WaveformDraw,
     params: &[f32],
@@ -66,14 +67,7 @@ pub(crate) fn points(
 ) -> (Vec<[f32; 2]>, bool) {
     let mut to_fit = false;
     let points: Vec<[f32; 2]> = match (draw.wave, drawing) {
-        (WaveCycle::Params(wave), _) => (0..=POINTS)
-            .map(|i| {
-                let x = i as f32 / POINTS as f32;
-                // The last point is the cycle's end, read just before the wrap.
-                let at = if i == POINTS { 1.0 - 1e-6 } else { x };
-                [x, height(draw, wave(params, data, at))]
-            })
-            .collect(),
+        (WaveCycle::Params(wave), _) => return (heights(draw, |at| wave(params, data, at)), false),
         (WaveCycle::Drawn(drawn), Some(pattern)) => {
             let cycle = (drawn.cycle)(params, pattern, drawn.steps);
             let share = share_that_fits(draw, &cycle);
@@ -111,6 +105,20 @@ fn share_that_fits(draw: &WaveformDraw, cycle: &[f32]) -> f32 {
     })
 }
 
+/// The heights of `wave`, left to right, up to the place where it stops:
+/// its first value that is not a number.
+fn heights(draw: &WaveformDraw, wave: impl Fn(f32) -> f32) -> Vec<[f32; 2]> {
+    (0..=POINTS)
+        .map(|i| {
+            let x = i as f32 / POINTS as f32;
+            // The last point is the cycle's end, read just before the wrap.
+            let at = if i == POINTS { 1.0 - 1e-6 } else { x };
+            [x, height(draw, wave(at))]
+        })
+        .take_while(|[_, y]| y.is_finite())
+        .collect()
+}
+
 /// A captured cycle, which runs from phase 0, moved to the face's places,
 /// which start at the phase `start`: a ramp's jump at both edges.
 pub(crate) fn in_view(captured: &[[f32; 2]], start: f32) -> Vec<[f32; 2]> {
@@ -133,7 +141,8 @@ pub(crate) fn live_points(draw: WaveformDraw, node: &Node, live: &[f32], drawing
     let data = node.all_data();
     let (a, _) = points(&draw, &node.params, data, drawing);
     let (b, _) = points(&draw, live, data, drawing);
-    let same = a.iter().zip(&b).all(|(p, q)| (p[1] - q[1]).abs() < 1e-3);
+    // Two lines that stop at different places differ, however far they agree.
+    let same = a.len() == b.len() && a.iter().zip(&b).all(|(p, q)| (p[1] - q[1]).abs() < 1e-3);
     if same { Vec::new() } else { b }
 }
 
@@ -214,6 +223,8 @@ pub(crate) fn value(
             // The last level handle stands on the wave's top: a faint guide
             // runs across to it.
             top = shown.then_some(y);
+        } else if handle.across.is_some() {
+            marks.push(WaveMark::Both);
         } else {
             marks.push(WaveMark::Sideways);
         }
@@ -223,6 +234,12 @@ pub(crate) fn value(
         zero: height(&draw, 0.0),
         marks,
         top,
+        under: draw
+            .under
+            .map(|under| heights(&draw, |at| under(params, at)))
+            .unwrap_or_default(),
+        tick: draw.tick.map(|tick| tick(params)),
+        words_left: draw.words_left,
         notes: notes.to_string(),
         place: place.to_string(),
         live: Vec::new(),
@@ -231,10 +248,11 @@ pub(crate) fn value(
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
     (notes, place).hash(&mut hasher);
-    for [x, y] in &points {
+    for [x, y] in points.iter().chain(&picture.under) {
         x.to_bits().hash(&mut hasher);
         y.to_bits().hash(&mut hasher);
     }
+    picture.tick.map(f32::to_bits).hash(&mut hasher);
     for place in &handles {
         place.x.to_bits().hash(&mut hasher);
         place.y.to_bits().hash(&mut hasher);
@@ -252,8 +270,34 @@ pub(crate) fn value(
             columns: Vec::new(),
         }],
         picture: FacePicture::Wave(picture),
+        stops: (0..face.handles.len())
+            .map(|n| whole_stops(d, face, &draw, node, n))
+            .collect(),
         ..FaceValue::default()
     }
+}
+
+/// The stops of handle `n` on a whole number, one for each of its values;
+/// empty for a handle on any other number (module-faces.md, A whole number's
+/// handle).
+fn whole_stops(d: &ModuleDescriptor, face: &FaceSpec, draw: &WaveformDraw, node: &Node, n: usize) -> Vec<HandleStop> {
+    let name = face.handles[n].along;
+    let whole = d.param_index(name).map(|index| (index, &d.params[index]));
+    let Some((index, spec)) = whole.filter(|(_, spec)| spec.options.integer) else {
+        return Vec::new();
+    };
+    let mut set = node.params.clone();
+    let places = (spec.min as i32..=spec.max as i32).map(|value| {
+        set[index] = value as f32;
+        let [x, y] = (draw.handle)(&set, n);
+        HandlePlace {
+            x,
+            y: height(draw, y),
+            shown: true,
+            lifted: None,
+        }
+    });
+    super::stops(node, name, places)
 }
 
 /// The signal colour of the output the face draws: the captured output, or

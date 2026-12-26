@@ -351,8 +351,8 @@ impl ModuleDescriptor {
     }
 
     /// A waveform face reads its phase, writes a voices display, captures
-    /// from ports the module has, has an axis that runs up, and moves each
-    /// handle along one axis (module-faces.md, The Waveform face).
+    /// from ports the module has, has an axis that runs up, and fills its
+    /// row from one source (module-faces.md, The Waveform face).
     fn check_waveform_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Waveform(draw) = face.draws else {
             return Ok(());
@@ -395,11 +395,8 @@ impl ModuleDescriptor {
         if !(low.is_finite() && high.is_finite() && low < high) {
             return Err("a waveform face's axis is finite and runs up".to_string());
         }
-        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
-            return Err(format!(
-                "handle on `{}`: a waveform's handle moves along one axis",
-                handle.along
-            ));
+        if draw.words_left && (draw.words.is_none() || draw.notes.is_some() || draw.place.is_some()) {
+            return Err("a waveform face's row starts with one text: its own words, which it must have".to_string());
         }
         self.check_wave_stack(face, draw.stack)
     }

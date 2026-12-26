@@ -1,5 +1,5 @@
 //! Registry checks for a bar face that counts steps (module-faces.md,
-//! Counting steps).
+//! Counting steps), and for a waveform face's row (The Waveform face).
 
 use crate::descriptor::fixtures::*;
 use crate::descriptor::*;
@@ -63,6 +63,78 @@ fn a_bar_of_steps_reads_its_step_and_counts_by_a_whole_number() {
     assert!(error.contains("a whole number from 1"), "{error}");
 }
 
+/// A waveform face with those `words`, at the left of its row or not.
+const fn wave(words: Option<PanelText>, words_left: bool) -> FaceSpec {
+    FaceSpec {
+        kind: FaceKind::Waveform,
+        handles: &[],
+        reads: &[],
+        mode: None,
+        draws: FaceDraw::Waveform(WaveformDraw {
+            wave: crate::WaveCycle::Params(|_, _, _| 0.0),
+            handle: |_, _| [0.0, 0.0],
+            start: |_| 0.0,
+            range: [-1.0, 1.0],
+            phase: None,
+            out: None,
+            notes: None,
+            row: |_| true,
+            words,
+            words_left,
+            under: None,
+            tick: None,
+            note: None,
+            place: None,
+            said: &[],
+            capture: None,
+            stack: None,
+        }),
+    }
+}
+
+/// A module's own words at the left of the row need the words, and nothing
+/// else at the left.
+#[test]
+fn a_waveforms_row_needs_its_words() {
+    static GOOD: FaceSpec = wave(Some(|_| String::new()), true);
+    static RIGHT: FaceSpec = wave(Some(|_| String::new()), false);
+    static EMPTY: FaceSpec = wave(None, true);
+    assert_eq!(check(&GOOD), Ok(()));
+    assert_eq!(check(&RIGHT), Ok(()));
+    let error = check(&EMPTY).unwrap_err();
+    assert!(error.contains("a waveform face's row"), "{error}");
+}
+
+/// A waveform's handle may twin a whole number, alone or with a second one
+/// (module-faces.md, A whole number's handle).
+#[test]
+fn a_waveforms_handle_may_step_a_whole_number() {
+    static STEPS: FaceSpec = FaceSpec {
+        handles: &[Handle::along("steps")],
+        ..wave(None, false)
+    };
+    static BOTH: FaceSpec = FaceSpec {
+        handles: &[Handle::both("steps", "gain")],
+        ..wave(None, false)
+    };
+    let check = |face: &'static FaceSpec| {
+        let widgets: &'static [Widget] = Box::leak(Box::new([
+            Widget::face(0, 0, 12, 4, face),
+            Widget::knob(0, 4, "steps"),
+            Widget::knob(3, 4, "gain"),
+        ]));
+        ModuleDescriptor {
+            displays: &STEP,
+            params: &COUNTS,
+            panel: Panel::new(12, 7, widgets),
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&STEPS), Ok(()));
+    assert_eq!(check(&BOTH), Ok(()));
+}
+
 /// A cycle of zeros, for a wave the registry only looks at.
 fn flat(_: &[f32], _: &crate::Pattern, steps: usize) -> Vec<f32> {
     vec![0.0; steps + 1]
@@ -102,6 +174,10 @@ fn check_drawn(slot: &'static str, steps: usize, phase: Option<&'static str>) ->
             notes: None,
             row: |_| false,
             words: None,
+            words_left: false,
+            under: None,
+            tick: None,
+            note: None,
             place: None,
             said: &[],
             capture: None,
@@ -235,6 +311,10 @@ fn a_stack_of_waves_has_a_table_and_a_level_handle_on_its_position() {
                 notes: None,
                 row: |_| true,
                 words: None,
+                words_left: false,
+                under: None,
+                tick: None,
+                note: None,
                 place: None,
                 said: &[],
                 capture: None,

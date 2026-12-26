@@ -590,8 +590,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[6], 1, "the Envelope");
     assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
     assert_eq!(
-        faces[8], 5,
-        "the LFO, Phase Mirror, the Oscillator, the Additive, and Wavetable"
+        faces[8], 7,
+        "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
     );
     assert_eq!(
         faces[9], 6,
