@@ -209,6 +209,10 @@ pub(super) fn fill_voices(
     readings: &crate::faces::FaceReadings,
 ) {
     use crate::faces::voice_cells;
+    if let kudelma_core::FaceDraw::Parts(_) = face.draws {
+        crate::faces::parts::fill(values, controller, hierarchy, (id, node, index, face), readings);
+        return;
+    }
     let shown = readings
         .voices
         .get(&id.0)
@@ -1115,7 +1119,7 @@ pub(super) fn fill_any_face(
             fill_chain(values, controller, hierarchy, (id, node, index, face));
             return;
         }
-        kudelma_core::FaceDraw::Voices(_) => {
+        kudelma_core::FaceDraw::Voices(_) | kudelma_core::FaceDraw::Parts(_) => {
             fill_voices(values, controller, hierarchy, (id, node, index, face), readings);
             return;
         }

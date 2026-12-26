@@ -2,13 +2,17 @@
 //! each on its own pair of outputs, Bass to Part 4. Spec:
 //! `docs/design/polyphony.md`, Chord Parts.
 
+mod readout;
+#[cfg(test)]
+mod readout_tests;
 #[cfg(test)]
 mod tests;
 
+use self::readout::PartRows;
 use super::stereo_mean;
 use kudelma_core::{
-    Channels, Module, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
-    SignalType, input_index, output_index,
+    Channels, FaceDraw, FaceKind, FaceSpec, Module, ModuleDescriptor, ModuleRole, Panel, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index,
 };
 
 /// How many parts the module gives out: four, as Chord's four voices and
@@ -114,10 +118,20 @@ pub static PARTS: ModuleDescriptor = ModuleDescriptor {
     ],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Parts::new())),
-    panel: Panel::EMPTY,
+    panel: Panel::new(12, 0, &[Widget::face(0, 0, 0, 0, &PARTS_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
+};
+
+/// Chord Parts' face: beside each part's two outputs, a cell with the note
+/// it holds (module-faces.md, The part cells).
+static PARTS_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Parts,
+    handles: &[],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::Parts(readout::DRAW),
 };
 
 /// State for `core.voice.parts`: the pitch each part last had.
@@ -125,6 +139,8 @@ pub static PARTS: ModuleDescriptor = ModuleDescriptor {
 struct Parts {
     /// Each part's last pitch, Bass first, held while it has no note.
     last: [f32; PARTS_COUNT],
+    /// What each part holds, for the face.
+    rows: PartRows,
 }
 
 impl Parts {
@@ -155,6 +171,7 @@ impl Parts {
     const fn new() -> Self {
         Self {
             last: [Self::START; PARTS_COUNT],
+            rows: PartRows::new(Self::START),
         }
     }
 
@@ -200,6 +217,11 @@ impl Sorted {
         self.len += 1;
     }
 
+    /// How many voices count.
+    pub(crate) const fn len(&self) -> usize {
+        self.len
+    }
+
     /// The `rank`th note from the bottom, from 0, as (pitch, voice).
     pub(crate) fn get(&self, rank: usize) -> Option<(f32, usize)> {
         (rank < self.len).then(|| self.notes[rank])
@@ -221,8 +243,10 @@ impl Module for Parts {
                     sorted.add(stereo_mean(io, Self::PITCH_IN, voice, frame), voice);
                 }
             }
+            let mut held = [None; PARTS_COUNT];
             for (part, last) in self.last.iter_mut().enumerate() {
                 let note = sorted.get(part);
+                held[part] = note.map(|(pitch, _)| pitch);
                 let gate = note.map_or(0.0, |(_, voice)| Self::gate(io, voice, frame));
                 for side in 0..io.output_width(Self::PITCH_OUTS[part]).sides {
                     let pitch = match note {
@@ -239,14 +263,26 @@ impl Module for Parts {
                     io.voice_output(Self::GATE_OUTS[part], 0, side)[frame] = gate;
                 }
             }
+            self.rows.frame(sorted.len(), held);
         }
     }
 
     fn reset(&mut self) {
+        let rows = self.rows;
         *self = Self::new();
+        // The face's count moves on, so the screen reads the empty parts.
+        self.rows = rows.cleared(Self::START);
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
         kudelma_core::copy_state(self, other)
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.rows.version()
+    }
+
+    fn readout(&self, words: &mut [u32]) {
+        self.rows.write(words);
     }
 }

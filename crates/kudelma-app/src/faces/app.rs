@@ -47,6 +47,7 @@ impl crate::App {
             newest: self.newest_pattern(),
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
+            parts: self.session.part_cells.clone(),
         }
     }
 
@@ -302,6 +303,7 @@ impl crate::App {
                 | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
+                | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
                 | FaceDraw::StateSpace(_)
                 | FaceDraw::Splits(_) => false,
@@ -503,9 +505,9 @@ impl crate::App {
                 return Some(value.line);
             }
             FaceDraw::Fan(draw) => return fan::line_now(controller, id, face, &draw),
-            FaceDraw::Voices(_) => {
-                let cells = voice_cells::read_now(controller, id, face);
-                return Some(format!("{}. {}", value.line, voice_cells::live_words(&cells)));
+            FaceDraw::Voices(_) | FaceDraw::Parts(_) => {
+                let words = parts::cell_words(controller, id, d, face);
+                return Some(format!("{}. {words}", value.line));
             }
             FaceDraw::Body { .. } => {
                 let now = body::now(id, widget, d, face, &self.face_readings());

@@ -82,6 +82,9 @@ pub(super) struct Case {
     /// scale, through an Amplifier between the source and the module.
     /// `None` for full scale.
     pub(super) level_db: Option<f32>,
+    /// A Chord of this shape, its gate held high, cabled into the module's
+    /// pitch and gate.
+    pub(super) chord: Option<&'static str>,
 }
 
 impl Case {
@@ -107,7 +110,14 @@ impl Case {
             seconds: None,
             in_major: false,
             level_db: None,
+            chord: None,
         }
+    }
+
+    /// The case with a held Chord of `shape` cabled into it.
+    const fn chorded(mut self, shape: &'static str) -> Self {
+        self.chord = Some(shape);
+        self
     }
 
     /// The case with these other modules in its patch.
@@ -647,6 +657,16 @@ const LANES: &[Case] = &[Case::of(
 /// Chance's cases: a held gate sent each way, in each mode, and the odds
 /// on the focused knob, so the lit branch, its lamp, and "70% A" show
 /// (module-faces.md, The fork form).
+/// Chord Parts with a triad, a four-note chord, and one note at each end
+/// of the names, the lowest octave's minus sign included (module-faces.md,
+/// The part cells).
+const PARTS: &[Case] = &[
+    Case::of("C major: Part 4 has no note", &[]).chorded("Major"),
+    Case::of("C dominant 7: four parts", &[]).chorded("Dominant 7"),
+    Case::of("One note, C#4", &[]).holding("pitch", 1.0 / 120.0),
+    Case::of("One note, Bb−1", &[]).holding("pitch", -50.0 / 120.0),
+];
+
 const CHANCE: &[Case] = &[
     Case::of("Held high, sent to A", &[("chance", Number(1.0))]).holding("trigger", 1.0),
     Case::of("Held high, sent to B", &[("chance", Number(0.0))]).holding("trigger", 1.0),
@@ -735,7 +755,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 62] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 63] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -793,6 +813,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 62] = [
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
     (&rand::CHANCE, CHANCE),
+    (&voice::PARTS, PARTS),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),
     (&voice::MERGE, VOICE_MERGE),

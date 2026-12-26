@@ -35,6 +35,12 @@ Gives each note of a chord its own cable, from the bass up, so the bass, the inn
 
 None.
 
+## Panel
+
+12 by 0 grid units.
+
+- Part cells face
+
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
 ## When to use it
@@ -46,6 +52,7 @@ Chord Parts splits a chord into its parts, so each note can go its own way: the 
 - **A part with no note** keeps the last pitch it had, with its gate at 0, so a release still sounds on the right note.
 - **Ranks move on their frame.** When a note moves above another, the parts swap on that frame.
 - A one-voice cable is one note, on Bass.
+- **The tile** shows a cell beside each part's two outputs: orange with the note's name while the part holds a note, and dark while it does not. A screen reader hears each part's note, and how many notes were left out.
 
 ## Example patch
 

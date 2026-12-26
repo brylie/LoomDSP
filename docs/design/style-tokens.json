@@ -9349,6 +9349,29 @@
         }
       }
     },
+    "parts": {
+      "$description": "The part cells (module-faces.md, The part cells).",
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 44, "unit": "px" },
+        "$description": "A cell's width: room for the widest name, \"C#−1\".",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "height": {
+        "$type": "dimension",
+        "$value": { "value": 50, "unit": "px" },
+        "$description": "A cell's height: two port rows less the room between two cells.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
     "port_meter": {
       "$description": "The meter in a port row (module-faces.md, The meter in a port row).",
       "well": {

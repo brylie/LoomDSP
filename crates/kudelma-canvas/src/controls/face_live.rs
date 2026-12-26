@@ -125,6 +125,23 @@ impl PanelValues {
         true
     }
 
+    /// Sets what a face of part cells shows. Gives whether it changed. No
+    /// generation moves: the overlay and the paint list draw it on every
+    /// frame.
+    pub fn set_parts_live(&mut self, module: u32, widget: usize, live: crate::PartsLive) -> bool {
+        if self.parts_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.parts_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a face of part cells shows, if it has read anything.
+    pub fn parts_live(&self, module: u32, widget: usize) -> Option<&crate::PartsLive> {
+        self.parts_live.get(&(module, widget))
+    }
+
     /// What a face of voice cells shows, if it has read anything.
     pub fn voices_live(&self, module: u32, widget: usize) -> Option<&crate::VoicesLive> {
         self.voices_live.get(&(module, widget))
@@ -196,6 +213,7 @@ impl PanelValues {
             // A fork's two ways light as two lamps do.
             FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
+            FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Response

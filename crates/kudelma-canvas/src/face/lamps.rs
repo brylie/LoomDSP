@@ -254,7 +254,25 @@ impl ModuleView {
     /// output, so the labels keep one edge and read as a list
     /// (module-faces.md, A lamp beside one jack).
     pub(crate) fn lamp_label_start(&self) -> Option<f32> {
-        Some(self.lamp_line()? + kudelma_style::DARK.port_lamp_room())
+        let style = &kudelma_style::DARK;
+        let room = match self.parts_first() {
+            Some(_) => style.faces.parts.width + style.chrome.space.gap,
+            None => style.port_lamp_room(),
+        };
+        Some(self.lamp_line()? + room)
+    }
+
+    /// The top part's pitch output, on a tile with part cells: they stand
+    /// where a lamp column on the outputs would, two rows a part
+    /// (module-faces.md, The part cells).
+    pub(crate) fn parts_first(&self) -> Option<usize> {
+        self.panel.widgets.iter().find_map(|widget| match &widget.kind {
+            WidgetViewKind::Face(face) => match face.archetype {
+                Archetype::Parts { first } => Some(usize::from(first)),
+                _ => None,
+            },
+            _ => None,
+        })
     }
 
     /// The place of the lamp beside output `index`'s jack, where the label
@@ -309,6 +327,10 @@ impl ModuleView {
     /// The tile's lamp column, with whether its cells are keys and whether
     /// its ports draw their names.
     fn lamp_archetype(&self) -> Option<(bool, usize, usize, bool, bool)> {
+        if let Some(first) = self.parts_first() {
+            // Part cells stand as a named column on the outputs does.
+            return Some((true, first, crate::MAX_PART_CELLS * crate::PART_ROWS, false, true));
+        }
         self.panel.widgets.iter().find_map(|widget| match &widget.kind {
             WidgetViewKind::Face(face) => match face.archetype {
                 Archetype::Lamps {
@@ -338,7 +360,11 @@ impl ModuleView {
     /// port row. `None` for any other widget, which the panel grid places.
     pub(crate) fn port_widget_bounds(&self, kind: &WidgetViewKind) -> Option<Option<Rect>> {
         match kind {
-            WidgetViewKind::Face(face) if matches!(face.archetype, Archetype::Lamps { .. }) => Some(self.lamp_bounds()),
+            WidgetViewKind::Face(face)
+                if matches!(face.archetype, Archetype::Lamps { .. } | Archetype::Parts { .. }) =>
+            {
+                Some(self.lamp_bounds())
+            }
             WidgetViewKind::Face(face) if matches!(face.archetype, Archetype::Fork { .. }) => Some(self.fork_bounds()),
             WidgetViewKind::Light { beside: Some(port), .. } => Some(Some(self.port_lamp_bounds(*port))),
             _ => match kind.name_side() {
@@ -356,7 +382,10 @@ impl ModuleView {
     pub(crate) fn lamp_bounds(&self) -> Option<Rect> {
         let (output, first, rows, keys, _) = self.lamp_archetype()?;
         let top = self.port_row(output, first);
-        let side = cell_width(keys, &kudelma_style::DARK);
+        let side = match self.parts_first() {
+            Some(_) => kudelma_style::DARK.faces.parts.width,
+            None => cell_width(keys, &kudelma_style::DARK),
+        };
         let start = self
             .lamp_line()
             .filter(|_| output)

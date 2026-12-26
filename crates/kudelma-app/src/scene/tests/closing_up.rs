@@ -437,9 +437,14 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
                 // A fork stands between its ports' labels, on their rows
                 // (module-faces.md, The fork form).
                 if let kudelma_canvas::WidgetViewKind::Face(face) = &tile.panel.widgets[index].kind
-                    && matches!(face.archetype, kudelma_canvas::Archetype::Fork { .. })
+                    && matches!(
+                        face.archetype,
+                        kudelma_canvas::Archetype::Fork { .. } | kudelma_canvas::Archetype::Parts { .. }
+                    )
                 {
-                    let rect = tile.widget_bounds(index).expect("a fork has bounds");
+                    // And part cells, beside their parts' rows
+                    // (module-faces.md, The part cells).
+                    let rect = tile.widget_bounds(index).expect("a fork or part cells have bounds");
                     assert!(rect.width > 0.0, "{kind} at {size:?}");
                     continue;
                 }

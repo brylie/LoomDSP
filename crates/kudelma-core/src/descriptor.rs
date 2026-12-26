@@ -34,14 +34,15 @@ pub use face::{
     BarDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour,
     ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw,
     Followed, ForkDraw, Handle, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue,
-    MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords,
-    NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS,
-    ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, STATE_PATH_POINTS,
-    STATE_PATH_STEP, SignalForm, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StateArms, StateDraw,
-    StateHandle, StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape,
-    StateView, Stem, StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw,
-    TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell,
-    VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
+    MAX_PARTS, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps,
+    NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PitchJoin, PitchLine, PitchLineDraw,
+    PitchLineInput, ROW_STEPS, RUNNERS, ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState,
+    Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, Slope, SlopesDraw, SplitDots, SplitDraw,
+    SplitsDraw, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace,
+    StateRule, StateRun, StateShape, StateView, Stem, StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture,
+    TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange,
+    TransferDraw, TransferForm, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack,
+    WaveformDraw, no_marks,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
@@ -324,7 +325,8 @@ impl ModuleDescriptor {
             .find_map(|widget| match widget.face_spec()?.draws {
                 FaceDraw::Chain { words, .. }
                 | FaceDraw::ChordKeys { words, .. }
-                | FaceDraw::Voices(crate::VoicesDraw { words, .. }) => Some(words),
+                | FaceDraw::Voices(crate::VoicesDraw { words, .. })
+                | FaceDraw::Parts(crate::PartsDraw { words, .. }) => Some(words),
                 FaceDraw::Notes(draw) => Some(draw.readout),
                 FaceDraw::Rows(draw) => Some(draw.words),
                 _ => None,

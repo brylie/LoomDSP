@@ -689,7 +689,9 @@ fn every_pointer_target_is_at_least_24_px() {
                     kudelma_canvas::WidgetViewKind::Face(face)
                         if matches!(
                             face.archetype,
-                            kudelma_canvas::Archetype::Lamps { .. } | kudelma_canvas::Archetype::Fork { .. }
+                            kudelma_canvas::Archetype::Lamps { .. }
+                                | kudelma_canvas::Archetype::Fork { .. }
+                                | kudelma_canvas::Archetype::Parts { .. }
                         )
                 ) || matches!(
                     m.panel.widgets[i].kind,

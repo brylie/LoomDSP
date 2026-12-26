@@ -582,6 +582,16 @@ fn every_named_choice_is_a_list_or_a_toggle() {
     );
 }
 
+/// True when every widget of `d`'s panel stands on its port rows, as part
+/// cells do: the panel's width is then the tile's, which the cells and the
+/// labels beside them need (module-faces.md, The part cells).
+fn on_port_rows(d: &kudelma_core::ModuleDescriptor) -> bool {
+    d.panel.widgets.iter().all(|w| {
+        w.face_spec()
+            .is_some_and(|face| matches!(face.draws, kudelma_core::FaceDraw::Parts(_)))
+    })
+}
+
 /// No built-in panel is more than one grid unit wider than its widest
 /// row of widgets needs (principle 7: no empty quarters).
 #[test]
@@ -595,7 +605,7 @@ fn panels_are_no_wider_than_their_rows() {
             .max()
             .unwrap_or(0);
         assert!(
-            d.panel.width <= widest + 1 || d.panel.widgets.is_empty(),
+            d.panel.width <= widest + 1 || d.panel.widgets.is_empty() || on_port_rows(d),
             "{}: the panel is {} wide, its widest row {widest}",
             d.id,
             d.panel.width

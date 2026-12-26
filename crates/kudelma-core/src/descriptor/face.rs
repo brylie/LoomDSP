@@ -10,6 +10,7 @@ mod fan;
 mod fork;
 mod lamps;
 mod notes;
+mod parts;
 mod pitch_line;
 mod rows;
 mod slopes;
@@ -24,6 +25,7 @@ pub use fan::{FanDraw, VoiceFan};
 pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
+pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use slopes::{Slope, SlopesDraw};
@@ -88,6 +90,10 @@ pub enum FaceKind {
     /// The Event lanes archetype in its voice form: a cell for each voice a
     /// module sees (module-faces.md, The voice cells).
     Voices,
+    /// The Voice lanes archetype in its part form: a cell for each part of
+    /// a chord, from the bass up, with the note it holds
+    /// (module-faces.md, The part cells).
+    Parts,
     /// The Voice lanes archetype in its fan form: a dot for each voice, at the
     /// offset it gets (module-faces.md, The voice fan).
     Fan,
@@ -142,6 +148,7 @@ impl FaceKind {
             Self::Lamps => "lamp column",
             Self::Fork => "fork",
             Self::Voices => "voice cells",
+            Self::Parts => "part cells",
             Self::Fan => "voice fan",
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
@@ -847,6 +854,9 @@ pub enum FaceDraw {
     /// A cell for each voice the module sees: which are held, and which go
     /// to its output (module-faces.md, The voice cells).
     Voices(VoicesDraw),
+    /// A cell for each part of a chord, beside its two outputs, with the
+    /// note it holds (module-faces.md, The part cells).
+    Parts(PartsDraw),
     /// A dot for each voice, at the offset the module adds to it
     /// (module-faces.md, The voice fan).
     Fan(FanDraw),
@@ -1332,6 +1342,7 @@ impl FaceDraw {
             | Self::Lamps(_)
             | Self::Fork(_)
             | Self::Voices(_)
+            | Self::Parts(_)
             | Self::Fan(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
@@ -1363,6 +1374,7 @@ impl FaceSpec {
             | FaceDraw::Lamps(_)
             | FaceDraw::Fork(_)
             | FaceDraw::Voices(_)
+            | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
@@ -1417,6 +1429,7 @@ impl FaceSpec {
             | FaceDraw::Lamps(_)
             | FaceDraw::Fork(_)
             | FaceDraw::Voices(_)
+            | FaceDraw::Parts(_)
             | FaceDraw::Fan(_)
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)

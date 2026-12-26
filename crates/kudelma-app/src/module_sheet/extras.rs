@@ -46,6 +46,28 @@ pub(super) fn voices(patch: &mut Patch, module: &ModuleDescriptor, count: f32) {
     patch.cables.extend(extra.cables.into_iter().filter(takes));
 }
 
+/// A Chord of the shape named in place of `SHAPE`, its gate held high, into
+/// the pictured module's pitch and gate: Chord Parts' chords.
+const CHORD: &str = r#"Patch(version: 1, metadata: Metadata(name: "Chord"), modules: [
+    PatchModule(id: 210, kind: "core.math.constant@1", params: {"value": 1.0}),
+    PatchModule(id: 211, kind: "core.pitch.chord@1", params: {"shape": "SHAPE"}),
+], cables: [
+    PatchCable(from: (210, "out"), to: (211, "gate")),
+    PatchCable(from: (211, "pitch"), to: (1, "pitch")),
+    PatchCable(from: (211, "gate"), to: (1, "gate")),
+])"#;
+
+/// Adds a held Chord of `shape` to `patch`, cabled into the pictured
+/// module's pitch and gate.
+pub(super) fn chord(patch: &mut Patch, shape: &str) {
+    let extra = Patch::from_ron(&CHORD.replace("SHAPE", shape)).expect("the chord's sources read");
+    for (at, mut source) in extra.modules.into_iter().enumerate() {
+        source.position = Some((sources::FAR, at as f32 * sources::APART));
+        patch.modules.push(source);
+    }
+    patch.cables.extend(extra.cables);
+}
+
 /// Adds a Scale in C major to `patch`, with an id no other module takes.
 pub(super) fn c_major(patch: &mut Patch) {
     let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
