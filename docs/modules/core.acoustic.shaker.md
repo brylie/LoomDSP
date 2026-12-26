@@ -113,7 +113,8 @@ Patch(
 
 - [How struck things ring](../learn/how-struck-things-ring.md): what each small hit wakes.
 - [Drum](core.acoustic.drum.md)
-- [Bars and Bells](core.acoustic.bars-and-bells.md)
+- [Bars](core.acoustic.bars.md)
+- [Bells](core.acoustic.bells.md)
 - [LFO](core.mod.lfo.md)
 - [Multi-Lane Sequencer](core.seq.lanes.md): a rhythm and its accents in one row.
 - [Euclidean Rhythm](core.gate.euclidean.md)

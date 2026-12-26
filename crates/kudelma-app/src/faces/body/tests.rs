@@ -3,17 +3,16 @@
 use super::*;
 use crate::faces::tests::one;
 use kudelma_core::{ModuleDescriptor, ParamKey, param};
-use kudelma_modules::acoustic::{BARS_AND_BELLS, BOWED_STRING, PLUCKED_STRING, SHAKER, STRING_SECTION};
+use kudelma_modules::acoustic::{BARS, BELLS, BOWED_STRING, PLUCKED_STRING, SHAKER, STRING_SECTION};
 
-/// What the face says and draws for instrument `index`.
+/// What the face of Bars says and draws for instrument `index`.
 fn shown(index: f32, now: BodyNow, voices: u32) -> FaceValue {
-    shown_on(
-        &BARS_AND_BELLS,
-        param!(BARS_AND_BELLS, "instrument"),
-        index,
-        now,
-        voices,
-    )
+    shown_on(&BARS, param!(BARS, "instrument"), index, now, voices)
+}
+
+/// What the face of Bells says and draws for instrument `index`.
+fn shown_bell(index: f32) -> FaceValue {
+    shown_on(&BELLS, param!(BELLS, "instrument"), index, BodyNow::default(), 1)
 }
 
 /// The same on the face of `module`, whose instruments are `list`, with its live words.
@@ -33,7 +32,7 @@ fn shown_on(module: &'static ModuleDescriptor, list: ParamKey, index: f32, now: 
 #[test]
 fn the_line_reads_in_order() {
     let rest = shown(0.0, BodyNow::default(), 1);
-    assert_eq!(rest.line, "Bars and Bells body, Marimba instrument. Position 84%.");
+    assert_eq!(rest.line, "Bars body, Marimba instrument. Position 84%.");
     let now = BodyNow {
         swing: 0.4,
         rings: 0.72,
@@ -43,7 +42,7 @@ fn the_line_reads_in_order() {
     assert!(
         rings
             .line
-            .starts_with("Bars and Bells body, Marimba instrument. Position 84%. Rings 720 ms."),
+            .starts_with("Bars body, Marimba instrument. Position 84%. Rings 720 ms."),
         "{}",
         rings.line
     );
@@ -53,20 +52,37 @@ fn the_line_reads_in_order() {
 /// An instrument struck in one place has no handle and does not name one.
 #[test]
 fn a_kalimba_has_no_place() {
-    let value = shown(6.0, BodyNow::default(), 1);
+    let value = shown(5.0, BodyNow::default(), 1);
     assert!(!value.handles[0].shown);
     assert!(!value.line.contains("Position"), "{}", value.line);
+}
+
+/// A bell is struck in one place, so its face never has a handle.
+#[test]
+fn a_bell_has_no_handle() {
+    for index in [0.0, 1.0] {
+        let value = shown_bell(index);
+        assert!(value.handles.iter().all(|handle| !handle.shown), "{index}");
+        assert!(!value.line.contains("Position"), "{}", value.line);
+        assert!(value.line.starts_with("Bells body, "), "{}", value.line);
+    }
 }
 
 /// Each instrument draws what it is.
 #[test]
 fn each_instrument_has_its_shape() {
     use kudelma_canvas::BodyShape::{Bar, Bowl, Tine, Tube};
-    for (index, shape) in [Bar, Bar, Bar, Bar, Tube, Bowl, Tine, Bar].into_iter().enumerate() {
+    for (index, shape) in [Bar, Bar, Bar, Bar, Bar, Tine].into_iter().enumerate() {
         let FacePicture::Body(picture) = shown(index as f32, BodyNow::default(), 1).picture else {
             panic!("not a body");
         };
-        assert_eq!(picture.shape, shape, "{index}");
+        assert_eq!(picture.shape, shape, "bars {index}");
+    }
+    for (index, shape) in [Tube, Bowl].into_iter().enumerate() {
+        let FacePicture::Body(picture) = shown_bell(index as f32).picture else {
+            panic!("not a body");
+        };
+        assert_eq!(picture.shape, shape, "bells {index}");
     }
 }
 
@@ -107,7 +123,7 @@ fn frame(app: &mut crate::App, tracker: &mut crate::lights::Tracker) -> kudelma_
 #[test]
 fn a_note_moves_the_body() {
     let (module, widget) = SHOWN;
-    for descriptor in [&BARS_AND_BELLS, &PLUCKED_STRING] {
+    for descriptor in [&BARS, &BELLS, &PLUCKED_STRING] {
         let mut app = opened(crate::module_view::driven(descriptor));
         let mut tracker = crate::lights::Tracker::default();
         for _ in 0..4 {
@@ -147,8 +163,8 @@ fn settled_beads_are_at_rest() {
     assert_eq!(swings.last(), Some(&0.0));
 }
 
-/// A body has a row for its readout only while it shows a handle: a shaker has none, and
-/// neither have the bells, which do not use Position.
+/// A body has a row for its readout only while it shows a handle: a shaker has none,
+/// nor a kalimba, which is plucked in one place, nor a bell.
 #[test]
 fn only_a_handle_has_a_readout_row() {
     let rows = |module: &'static ModuleDescriptor, instrument: f32| {
@@ -158,8 +174,9 @@ fn only_a_handle_has_a_readout_row() {
         crate::faces::view(module, face, 12, 6, &values).readout_rows
     };
     assert_eq!(rows(&SHAKER, 0.0), 0);
-    assert_eq!(rows(&BARS_AND_BELLS, 0.0), 1, "a marimba");
-    assert_eq!(rows(&BARS_AND_BELLS, 4.0), 0, "tubular bells");
+    assert_eq!(rows(&BARS, 0.0), 1, "a marimba");
+    assert_eq!(rows(&BARS, 5.0), 0, "a kalimba");
+    assert_eq!(rows(&BELLS, 0.0), 0, "tubular bells");
 }
 
 /// A shaker tells how long its beads take to settle.

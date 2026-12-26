@@ -46,6 +46,7 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &join::<_, { count(INSPECTOR_ONLY
 /// The sets' parts of [`INSPECTOR_ONLY`], one line each.
 const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
+    acoustic::INSPECTOR_ONLY,
     chaos::INSPECTOR_ONLY,
     display::INSPECTOR_ONLY,
     field::INSPECTOR_ONLY,

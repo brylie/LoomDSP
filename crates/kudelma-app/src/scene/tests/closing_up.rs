@@ -592,24 +592,27 @@ fn the_descriptor_gives_the_size_of_the_closed_up_panel() {
     assert!(smaller > 0, "some panel closes up");
 }
 
-/// A row that closes up keeps the room its layout left before a long
-/// caption: on Bars and Bells, a Marimba hides Beats, and Position still
-/// stands a unit clear of Hardness, so their names do not run together
-/// (panels.md, A shared place).
+/// A row keeps the room its layout left before a long caption: on Bars,
+/// Position stands a unit clear of Hardness, and on Bells, Beats does, so
+/// their names do not run together (panels.md, A shared place).
 #[test]
 fn a_closed_row_keeps_room_for_a_long_caption() {
-    let d = &kudelma_modules::acoustic::BARS_AND_BELLS;
-    let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
-    let panel = panel_for(d, &values);
-    let at = |name: &str| {
-        panel
-            .widgets
-            .iter()
-            .find(|w| w.hover_title() == name && !w.hidden)
-            .unwrap()
-    };
-    let (hardness, position) = (at("Hardness"), at("Position"));
-    assert_eq!(position.x, hardness.x + 4, "a unit of room between the knobs");
+    for (d, next) in [
+        (&kudelma_modules::acoustic::BARS, "Position"),
+        (&kudelma_modules::acoustic::BELLS, "Beats"),
+    ] {
+        let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
+        let panel = panel_for(d, &values);
+        let at = |name: &str| {
+            panel
+                .widgets
+                .iter()
+                .find(|w| w.hover_title() == name && !w.hidden)
+                .unwrap()
+        };
+        let (hardness, after) = (at("Hardness"), at(next));
+        assert_eq!(after.x, hardness.x + 4, "{}: a unit of room between the knobs", d.id);
+    }
 }
 
 /// Each name on Note Repeat's last row stands centred under its own control,

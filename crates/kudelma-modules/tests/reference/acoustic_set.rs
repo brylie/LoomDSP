@@ -3,48 +3,92 @@
 use super::*;
 use kudelma_core::{input, param};
 
-/// Reference render for `core.acoustic.bars-and-bells`: a vibraphone struck
+/// Reference render for `core.acoustic.bars`: a vibraphone struck
 /// twice, the second time higher and softer, with Let ring off.
 #[test]
-fn bars_and_bells() {
-    Harness::new(&acoustic::BARS_AND_BELLS)
+fn bars() {
+    Harness::new(&acoustic::BARS)
         .seconds(0.25)
         .input(
-            input!(acoustic::BARS_AND_BELLS, "gate"),
+            input!(acoustic::BARS, "gate"),
             Signal::from_fn(|frame| f32::from(u8::from(frame % 6000 < 4000))),
         )
         .input(
-            input!(acoustic::BARS_AND_BELLS, "pitch"),
+            input!(acoustic::BARS, "pitch"),
             Signal::from_fn(|frame| if frame < 6000 { 0.0 } else { 0.07 }),
         )
         .input(
-            input!(acoustic::BARS_AND_BELLS, "velocity"),
+            input!(acoustic::BARS, "velocity"),
             Signal::from_fn(|frame| if frame < 6000 { 1.0 } else { 0.5 }),
         )
-        .param(param!(acoustic::BARS_AND_BELLS, "instrument"), 2.0)
-        .param(param!(acoustic::BARS_AND_BELLS, "let_ring"), 0.0)
-        .check(reference!("bars_and_bells"));
+        .param(param!(acoustic::BARS, "instrument"), 2.0)
+        .param(param!(acoustic::BARS, "let_ring"), 0.0)
+        .check(reference!("bars"));
 }
 
 /// Strike C6 twice on the glockenspiel. The second blow is light.
 #[test]
-fn bars_and_bells_glockenspiel() {
-    Harness::new(&acoustic::BARS_AND_BELLS)
+fn bars_glockenspiel() {
+    Harness::new(&acoustic::BARS)
         .seconds(0.5)
         .input(
-            input!(acoustic::BARS_AND_BELLS, "gate"),
+            input!(acoustic::BARS, "gate"),
             Signal::from_fn(|frame| f32::from(u8::from(frame % 12000 < 480))),
         )
         .input(
-            input!(acoustic::BARS_AND_BELLS, "pitch"),
+            input!(acoustic::BARS, "pitch"),
             Signal::from_fn(|_| kudelma_core::signal::pitch::from_midi_note(84.0)),
         )
         .input(
-            input!(acoustic::BARS_AND_BELLS, "velocity"),
+            input!(acoustic::BARS, "velocity"),
             Signal::from_fn(|frame| if frame < 12000 { 1.0 } else { 0.4 }),
         )
-        .param(param!(acoustic::BARS_AND_BELLS, "instrument"), 3.0)
-        .check(reference!("bars_and_bells_glockenspiel"));
+        .param(param!(acoustic::BARS, "instrument"), 3.0)
+        .check(reference!("bars_glockenspiel"));
+}
+
+/// Reference render for `core.acoustic.bells`: a tubular bell struck at G4,
+/// then a softer one a fourth higher, with Beats at 2 Hz and Let ring off for
+/// the second.
+#[test]
+fn bells() {
+    Harness::new(&acoustic::BELLS)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::BELLS, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame % 12000 < 8000))),
+        )
+        .input(
+            input!(acoustic::BELLS, "pitch"),
+            Signal::from_fn(|frame| {
+                kudelma_core::signal::pitch::from_midi_note(if frame < 12000 { 67.0 } else { 72.0 })
+            }),
+        )
+        .input(
+            input!(acoustic::BELLS, "velocity"),
+            Signal::from_fn(|frame| if frame < 12000 { 1.0 } else { 0.5 }),
+        )
+        .param(param!(acoustic::BELLS, "instrument"), 0.0)
+        .param(param!(acoustic::BELLS, "beats"), 2.0)
+        .param(param!(acoustic::BELLS, "let_ring"), 0.0)
+        .check(reference!("bells"));
+}
+
+/// A singing bowl struck once at A3, and left to ring.
+#[test]
+fn bells_singing_bowl() {
+    Harness::new(&acoustic::BELLS)
+        .seconds(0.5)
+        .input(
+            input!(acoustic::BELLS, "gate"),
+            Signal::from_fn(|frame| f32::from(u8::from(frame < 480))),
+        )
+        .input(
+            input!(acoustic::BELLS, "pitch"),
+            Signal::from_fn(|_| kudelma_core::signal::pitch::from_midi_note(57.0)),
+        )
+        .param(param!(acoustic::BELLS, "instrument"), 1.0)
+        .check(reference!("bells_singing_bowl"));
 }
 
 /// Reference render for `core.acoustic.plucked-string`: a koto plucked, bent up

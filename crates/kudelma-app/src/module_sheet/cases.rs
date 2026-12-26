@@ -639,7 +639,7 @@ const LOGIC: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 49] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 50] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&logic::COMPARE, COMPARE),
@@ -653,7 +653,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 49] = [
     (&distort::drive::DRIVE, DRIVE),
     (&distort::shaper::SHAPER, SHAPER),
     (&dynamics::DYNAMICS, DYNAMICS),
-    (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
+    (&acoustic::BARS, BARS),
+    (&acoustic::BELLS, BELLS),
     (&acoustic::BOWED_STRING, BOWED_STRING),
     (&acoustic::STRING_SECTION, STRING_SECTION),
     (&acoustic::DRUM, DRUM),
@@ -767,12 +768,18 @@ const TRANSPORT: &[Case] = &[
     ),
 ];
 
-/// The bodies that Bars and Bells rings with, each while it swings
+/// The bodies that Bars rings with besides its bar, each while it swings
 /// (module-faces.md, The body form).
-const BARS_AND_BELLS: &[Case] = &[
+const BARS: &[Case] = &[
+    Case::of("Struck: marimba", &[("instrument", Choice("Marimba"))]).driven(),
+    Case::of("Plucked: kalimba", &[("instrument", Choice("Kalimba"))]).driven(),
+];
+
+/// The bodies that Bells rings with, each while it swings (module-faces.md,
+/// The body form).
+const BELLS: &[Case] = &[
     Case::of("Struck: tubular bells", &[("instrument", Choice("Tubular bells"))]).driven(),
     Case::of("Struck: singing bowl", &[("instrument", Choice("Singing bowl"))]).driven(),
-    Case::of("Struck: kalimba", &[("instrument", Choice("Kalimba"))]).driven(),
 ];
 
 /// The bow at both ends of its place and its weight, one without end, and the string

@@ -1,7 +1,7 @@
 // Thumbs on tines, and a synthesiser below them. It plays on its own; if the transport is
 // stopped, turn on Run.
 //
-// The kalimba (Bars and Bells, MT-ACOUS-01) and the shaker (MT-ACOUS-08) are calculated as
+// The kalimba (Bars, MT-ACOUS-01) and the shaker (MT-ACOUS-08) are calculated as
 // they are played. The bass is a plain synthesiser voice: a saw, a ladder filter, and an
 // envelope. One swung Clock moves all of them.
 //
@@ -34,7 +34,7 @@ Patch(
                 Steps(on: [0, 2, 4, 6, 8, 10, 12, 14], values: [0.4, 0.15, 0.25, 0.1, 1.0, 0.2, 0.3, 0.1, 0.4, 0.15, 0.3, 0.1, 1.0, 0.2, 0.5, 0.1]),
             ]),
         }, position: Some((520.0, 0.0))),
-        PatchModule(id: 5, kind: "core.acoustic.bars-and-bells@1", label: Some("Kalimba"), params: {"instrument": "Kalimba"}, position: Some((2460.0, 0.0))),
+        PatchModule(id: 5, kind: "core.acoustic.bars@1", label: Some("Kalimba"), params: {"instrument": "Kalimba"}, position: Some((2460.0, 0.0))),
         PatchModule(id: 6, kind: "core.acoustic.shaker@1", label: Some("Shaker"), params: {"instrument": "Shaker"}, position: Some((1520.0, 0.0))),
         PatchModule(id: 7, kind: "core.mod.envelope-follower@1", label: Some("Listens to the shaker"), params: {"attack": 0.002, "release": 0.06, "gain": 4.0}, position: Some((1940.0, 0.0))),
         PatchModule(id: 8, kind: "core.osc.oscillator@1", label: Some("Bass"), params: {"shape": "Saw", "octave": -2.0}, position: Some((1940.0, 300.0))),

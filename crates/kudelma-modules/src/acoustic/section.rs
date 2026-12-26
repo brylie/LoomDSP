@@ -9,7 +9,7 @@ use kudelma_core::{
 use kudelma_dsp::bowed::section::{SEEDS, Section, Settings};
 
 use super::bowing::{self, CONTROLS, DISPLAYS, INPUTS, OUT, PLAYER, Player, share, starts};
-use super::{GLIDE, Knobs, bounded};
+use super::{GLIDE, Knobs, OCTAVE, bounded};
 use crate::osc::stream_channel;
 use crate::rand::{Streams, seed_from, seed_param};
 
@@ -52,7 +52,7 @@ static FACE: FaceSpec = FaceSpec {
 };
 
 /// The controls: each player's, and the section's.
-const PARAMS: [ParamSpec; CONTROLS + 6] = {
+const PARAMS: [ParamSpec; CONTROLS + 7] = {
     let [a, b, c, d, e, f, g, h, i] = PLAYER;
     // The players of a section turn their bows at moments of their own, so that no
     // turn is heard. An endless bow is what that sounds like.
@@ -120,6 +120,7 @@ const PARAMS: [ParamSpec; CONTROLS + 6] = {
         wander,
         lean,
         seed,
+        OCTAVE,
     ]
 };
 
@@ -197,6 +198,7 @@ impl StringSection {
     const WANDER: usize = param_index!(STRING_SECTION, "wander");
     const LEAN: usize = param_index!(STRING_SECTION, "lean");
     const SEED: usize = param_index!(STRING_SECTION, "seed");
+    const OCTAVE: usize = param_index!(STRING_SECTION, "octave");
 
     /// A section at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
@@ -252,11 +254,12 @@ impl Module for StringSection {
         let [players, difference, vibrato, wander, lean] =
             [Self::PLAYERS, Self::DIFFERENCE, Self::VIBRATO, Self::WANDER, Self::LEAN].map(|index| io.param(index));
         let seed = io.param(Self::SEED);
+        let octave = io.param(Self::OCTAVE);
         let (inputs, [out]) = io.split::<{ INPUTS.len() }, 1>();
         let read = |index: usize, value: f32| bounded(&STRING_SECTION.params[index], value);
         for (i, out) in out.iter_mut().enumerate() {
             let next = seed.map_or(i, self.seed, seed_from);
-            let (each, play) = self.player.tick(i, &params, &inputs);
+            let (each, play) = self.player.tick(i, &params, &octave, &inputs);
             if next != self.active && (self.section.is_new() || starts(&play, self.section.leader())) {
                 self.reseed(next);
             }
@@ -278,6 +281,7 @@ impl Module for StringSection {
         match index {
             Self::PLAYERS => self.players = value,
             Self::SEED => self.seed = seed_from(value),
+            Self::OCTAVE => self.player.set_octave(value),
             _ => {
                 if !self.knobs.set(index, value) {
                     self.player.set(index, value);

@@ -55,6 +55,7 @@ Two modules in the category Acoustic, with the same controls for the player:
 | Hair | 0 to 100% | 40% | How rough the bow's hair is, which is its noise |
 | Vibrato | 0 to 50 cents | 12 | How far the hand rocks the pitch up and down, about six times a second. At 0 the hand is still (rule 18). |
 | Seed | 1 to 65535 | 1 | Picks the noise of the hair, how the hand drifts, and the players of a section. A new one begins with the next stroke (rule 15). |
+| Octave | −4 to 4 | 0 | Shifts the pitch in octaves. In the inspector only. |
 
 A section also has:
 
@@ -93,7 +94,7 @@ The names are the ones that players and scores use. In plain words, Détaché is
 6. **Every note is about equally loud at the defaults.** Half of the loudness that a faster bow gives is evened out.
 7. **A note takes its technique when it starts,** and keeps it. A change is heard at the next note.
 8. **Martelé, staccato, and spiccato strokes are played to their end,** however short the key is down.
-9. **An instrument can play outside its normal range,** where the limits are not promised. The pitch stops at 30 Hz and at 4,410 Hz. In the highest notes of the violin, viola, and erhu, the tone changes a little with the sample rate. A High harmonic gets there soonest, as it sounds two octaves up: it goes no higher than 4,410 Hz, and at 3,520 Hz it is 4 to 12 cents flat. Far below a violin's body, the heaviest and fastest bow passes full scale by a few percent: 1.06 at 30 Hz. *Why:* such a growl is noise near 3 kHz, where the violin's body is at its strongest ([against recordings](#against-recordings)).
+9. **An instrument can play outside its normal range,** where the limits are not promised. The pitch stops at 30 Hz and at 4,410 Hz. Octave adds whole octaves to the note, on the pitch as it is read, so a slide still follows. It acts at once, as Pitch does, and a note it pushes past those limits stops there. In the highest notes of the violin, viola, and erhu, the tone changes a little with the sample rate. A High harmonic gets there soonest, as it sounds two octaves up: it goes no higher than 4,410 Hz, and at 3,520 Hz it is 4 to 12 cents flat. Far below a violin's body, the heaviest and fastest bow passes full scale by a few percent: 1.06 at 30 Hz. *Why:* such a growl is noise near 3 kHz, where the violin's body is at its strongest ([against recordings](#against-recordings)).
 10. **Each player in a section is a whole instrument.** Nothing is copied or blurred. The bows of a section are endless unless Bow length says Turns. *Why:* the players of a real section turn their bows at moments of their own, so that a listener hears no turn. A bow that turns drops its note by 13 to 30 dB for a moment, and twelve of them are heard as popping.
 11. **Bow goes up with one stroke and down with the next.** It tells the place on the bow, so a patch can see the turn coming. An endless bow goes up, or down when Speed is below 0 or the arm moves back. After each length it goes on from the other end.
 12. **Turn fires when the bow really begins to go the other way:** at its end, when the arm turns, with each turn of a Tremolo bow, and when Speed crosses 0. With Bow length at Turns, a new stroke turns it too, also one after a rest, as long as the bow has at least a tenth of its length ahead of it that way. With less, the stroke goes on the way it has room, as a player near the end of the bow does, and Turn does not fire. *Why:* a stroke that starts into the end of the bow turns at once, and the note starts with that turn. Measured on the double bass, such a note was 8 dB quieter over its first 300 ms than the same note from rest. The tenth is our own number. It does not fire for a Legato note, which goes on in the same bow, or for the first note. An endless bow has no end and goes on the same way with a new stroke, so only the arm, Speed, and Tremolo turn it.
@@ -199,6 +200,7 @@ The first texts on the rest were not opened: M. E. McIntyre, R. T. Schumacher, a
 - [x] A change of Technique during a note is not heard in that note.
 - [x] Output is the same for every block size and every run.
 - [x] The violin's body is within a third of an octave of four of its five Iowa takes in brightness, and the double bass's within a fifth of an octave of both ([against recordings](#against-recordings)). The body's curves hold it (`the_violin_is_bright_up_to_six_kilohertz`, `the_double_bass_falls_from_its_low_partials`, `the_plain_wave_has_the_high_cut`).
+- [ ] Octave 0 plays as before, bit for bit; Octave −1 on middle C plays the C below, within 1 cent where the instrument is in tune; and a note pushed past the range plays as the range rule says.
 
 ## Out of scope
 

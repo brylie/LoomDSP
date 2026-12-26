@@ -1,5 +1,6 @@
 {
-  "core.acoustic.bars-and-bells": "Listen for the shimmer after each vibraphone strike. Raise [Damp] until only the tap remains, then ease it back.",
+  "core.acoustic.bars": "Listen for the shimmer after each vibraphone strike. Raise [Damp] until only the tap remains, then ease it back.",
+  "core.acoustic.bells": "Listen to the tubular bell beat as it dies. Turn [Beats] down to 0 for a still tone, then up for a faster shimmer.",
   "core.acoustic.bowed-string": "Let the bow change direction a few times. Push [Weight] above 60% to hear the viola bend flat and grow rougher.",
   "core.acoustic.cymbal": "Listen to the strokes that ring open and to the close that stops them. Turn [Ring] up for a longer wash, then move [Position] toward the edge for a fuller, duller sound.",
   "core.acoustic.drum": "Follow the pitch just after the stick hits the drum. Raise [Pitch drop] to exaggerate the downward bend, then shorten [Ring] for a tighter thud.",
