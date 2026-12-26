@@ -438,9 +438,10 @@ fn the_oscillator_is_block_size_invariant_with_modulation_and_a_swap() {
         c.commit().unwrap();
         c.build_levels_now().unwrap();
         let mut heard = blocks(&mut parts, 4_096, block);
-        // A swap, ramped over 5 ms from the held output.
+        // A swap, ramped over 5 ms from the held output. Not to Pulse width,
+        // which `a_builtin_table_is_asked_for_until_it_plays` needs unbuilt.
         let c = &mut parts.controller;
-        c.set_data(wave, table, SlotData::Builtin(Builtin::PulseWidth)).unwrap();
+        c.set_data(wave, table, SlotData::Builtin(Builtin::Basic)).unwrap();
         c.build_levels_now().unwrap();
         heard.extend(blocks(&mut parts, 2_048, block));
         heard
