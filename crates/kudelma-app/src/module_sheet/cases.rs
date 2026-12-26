@@ -189,8 +189,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc, phase,
-    pitch, route, seq, time, transport,
+    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc,
+    phase, pitch, route, seq, time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -413,6 +413,20 @@ const LFO: &[Case] = &[
     Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
 ];
 
+/// The Chaotic Source's cases: Logistic where its tone has split into four,
+/// and in noise with the keys on the handle; Chaos modulated on Hénon; and
+/// Lorenz, whose scope stands alone. The sheet draws each system by itself.
+const CHAOTIC_SOURCE: &[Case] = &[
+    Case::of("Logistic, four values", &[("chaos", Number(0.45))]).driven(),
+    Case::of("Logistic, noise, the handle focused", &[("chaos", Number(0.62))]).focused("chaos"),
+    Case::of(
+        "Hénon, Chaos modulated",
+        &[("system", Choice("Hénon")), ("chaos", Number(0.5))],
+    )
+    .assigned("chaos"),
+    Case::of("Lorenz, no picture beside it", &[("system", Choice("Lorenz"))]).driven(),
+];
+
 /// The Oscillator's cases: Pulse with Width moved, and at its end; and the
 /// icons of its shapes (ADR-0110), in the open list, beside its longest word
 /// at the default zoom, and with an LFO on Shape, where they stay at the set
@@ -431,6 +445,14 @@ const OSCILLATOR: &[Case] = &[
     Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
         .zoomed(kudelma_canvas::DEFAULT_ZOOM),
     Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
+];
+
+/// Wavetable's cases: Position between two waves, at the last one with the
+/// keys on its handle, and moved by an LFO, whose wave now is dashed.
+const WAVETABLE: &[Case] = &[
+    Case::of("Position 0.5, between two waves", &[("position", Number(0.5))]),
+    Case::of("Position 1, focused", &[("position", Number(1.0))]).focused("position"),
+    Case::of("Position moved by an LFO", &[("position", Number(0.5))]).assigned("position"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
@@ -561,10 +583,11 @@ const PITCH_QUANTISER: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 41] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 43] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
+    (&chaos::CHAOTIC_SOURCE, CHAOTIC_SOURCE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
     (&note::REPEAT, NOTE_REPEAT),
@@ -590,6 +613,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 41] = [
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
     (&osc::OSCILLATOR, OSCILLATOR),
+    (&osc::WAVETABLE, WAVETABLE),
     (&phase::PHASE, PHASE),
     (&phase::SCALE, PHASE_SCALE),
     (&phase::SPLIT, PHASE_SPLIT),

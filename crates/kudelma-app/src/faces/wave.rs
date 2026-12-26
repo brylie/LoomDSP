@@ -2,6 +2,8 @@
 //! phase display value, and each voice's pitch (module-faces.md, The
 //! Waveform face).
 
+pub(crate) mod stack;
+
 use super::FaceReadings;
 use super::contour::VOICE_READS;
 use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, HandlePlace, WaveMark, WavePicture};
@@ -54,8 +56,8 @@ pub(crate) fn drawing(draw: &WaveformDraw, node: &Node, newest: Option<&Arc<Patt
 /// One cycle at `params` and the module's `data`, as heights on the axis,
 /// left to right, of `drawing` when the wave is drawn, and whether that
 /// wave is drawn smaller to fit its axis (module-faces.md, The Additive's
-/// picture). Empty when the module cannot say its cycle: no line, rather
-/// than one that says 0.
+/// picture). Empty when the module cannot say its cycle, as Wavetable before
+/// its table is built: no line, rather than one that says 0.
 pub(crate) fn points(
     draw: &WaveformDraw,
     params: &[f32],
@@ -224,6 +226,7 @@ pub(crate) fn value(
         notes: notes.to_string(),
         place: place.to_string(),
         live: Vec::new(),
+        stack: None,
     };
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -357,6 +360,32 @@ pub(crate) fn words(
         }
         _ => notes,
     }
+}
+
+/// The whole spoken line of the face now: its name and settings, its words,
+/// the table it shows, where a slow cycle is, and what goes in and out.
+pub(crate) fn line(
+    controller: &kudelma_core::Controller,
+    (id, node, widget, face): (ModuleId, &Node, usize, &FaceSpec),
+    readings: &FaceReadings,
+) -> String {
+    let words = words(controller, (id, node, widget, face), readings);
+    let mut value = value(
+        node.descriptor,
+        face,
+        node,
+        (&words, ""),
+        None,
+        readings.newest_of(id, face, node.descriptor),
+    );
+    stack::put_waves(controller, (id, node, face), &mut value);
+    let mut line = vec![value.line];
+    let place = place(controller, (id, node, widget, face), readings);
+    if !place.is_empty() {
+        line.push(format!("{place}."));
+    }
+    line.extend(now_words(id, widget, face, readings));
+    line.join(" ")
 }
 
 /// Where a cycle too slow to see move is now, in the module's own words, as

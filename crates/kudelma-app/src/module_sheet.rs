@@ -1000,8 +1000,11 @@ pub(crate) fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     let config = EngineConfig::with_sample_rate(SAMPLE_RATE);
     // The caller has checked that the module may be drawn, so the test
     // modules can load.
-    let loaded = Loaded::read_now(config, true, Source::Recovered(Box::new(patch)), &NoLibrary)?;
+    let mut loaded = Loaded::read_now(config, true, Source::Recovered(Box::new(patch)), &NoLibrary)?;
     loaded.log();
+    // A sheet does not run in real time, so its tables are ready before the
+    // first block (wavetables.md, rule 15), and a face can draw their waves.
+    crate::audio_data::load_now(&mut loaded);
     let mut rig = settings::Rig::empty();
     let mut preferences = rig.store.saved().clone();
     preferences.reduced_motion = motion;

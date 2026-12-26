@@ -354,7 +354,7 @@ const WAVETABLE_SHAPE: u32 = 5;
 const POSITION_PARAM: ParamSpec = ParamSpec {
     name: "position",
     label: "Position",
-    description: "Which frame of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed.",
+    description: "Which wave of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed.",
     min: 0.0,
     max: 1.0,
     default: 0.0,
@@ -410,6 +410,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
             phase: "phase",
             out: "out",
         }),
+        stack: None,
     }),
 };
 

@@ -538,6 +538,12 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "SAME",
         "how far apart two places on a control's range are the same whole number: a rounding, not a look",
     ),
+    // #1350: the split picture.
+    behaviour(
+        "crates/kudelma-app/src/faces/splits.rs",
+        "SAME",
+        "how near the live line stands to the set one before it is the same: a rounding, not a look",
+    ),
     // #951: gate lamps.
     behaviour(
         "crates/kudelma-app/src/lights.rs",

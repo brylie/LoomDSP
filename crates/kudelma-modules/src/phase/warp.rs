@@ -306,6 +306,7 @@ static MIRROR_FACE: FaceSpec = FaceSpec {
         place: None,
         said: &["turn"],
         capture: None,
+        stack: None,
     }),
 };
 

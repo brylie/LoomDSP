@@ -78,6 +78,12 @@ crate::group! {
         /// A state space face's shape and path (module-faces.md, The shape
         /// form).
         state: (FaceState),
+        /// A table's waves, one behind another (module-faces.md, A table's
+        /// waves).
+        stack: (FaceStack),
+        /// A split picture's dots and its upright line (module-faces.md, The
+        /// split picture).
+        splits: (FaceSplits),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -592,6 +598,40 @@ crate::group! {
 }
 
 crate::group! {
+    /// A waveform face that draws a table's waves one behind another
+    /// (module-faces.md, A table's waves). The shares are of the plot.
+    pub struct FaceStack {
+        /// How much of the colour the waves that do not play keep: the least
+        /// that stays a mark on the well.
+        faint: Ratio,
+        /// The line width of the waves that do not play.
+        faint_width: Stroke,
+        /// Where the last wave starts, as a share of the plot's width. The
+        /// rail stands left of it.
+        left: Ratio,
+        /// A wave's width, as a share of the plot's.
+        wave: Ratio,
+        /// A wave's height above or below its middle, at a level of 1, as a
+        /// share of the plot's height.
+        height: Ratio,
+        /// The width of the rail that the handle moves on.
+        rail: Size,
+    }
+}
+
+crate::group! {
+    /// A split picture (module-faces.md, The split picture).
+    pub struct FaceSplits {
+        /// A dot's width.
+        dot: Size,
+        /// How much of the signal's colour a dot keeps.
+        shade: Ratio,
+        /// The width of the upright line at the control's value.
+        line: Stroke,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -633,5 +673,8 @@ crate::group! {
         time_trace_lane: [Size; 2],
         /// A state space face in its shape form: across and down.
         state_space: Size,
+        /// A split picture: width and height. The strip of an XY scope six
+        /// grid units high.
+        splits: [Size; 2],
     }
 }

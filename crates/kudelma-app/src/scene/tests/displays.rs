@@ -503,6 +503,26 @@ fn only_the_shown_xy_scope_asks_for_a_probe() {
     assert!(!shown[0].dots, "Lorenz: a line");
 }
 
+/// The Chaotic Source's split picture stands beside a map's scope and goes
+/// with Lorenz's and Stochastic's, and the tile keeps its width, so no
+/// control moves when System does (oscillators.md, rule 42).
+#[test]
+fn the_split_picture_shows_for_the_maps_alone() {
+    use kudelma_modules::chaos::CHAOTIC_SOURCE;
+    let system = CHAOTIC_SOURCE.param_index("system").unwrap();
+    let (face, _) = CHAOTIC_SOURCE.face().expect("a face");
+    let mut values: Vec<f32> = CHAOTIC_SOURCE.params.iter().map(|p| p.default).collect();
+    let mut panel = |choice: f32| {
+        values[system] = choice;
+        crate::scene::panel_for(&CHAOTIC_SOURCE, &values)
+    };
+    for (choice, shown) in [(0.0, true), (1.0, true), (2.0, false), (3.0, false)] {
+        let panel = panel(choice);
+        assert_eq!(!panel.widgets[face].hidden, shown, "system {choice}");
+        assert_eq!(panel.width, 14, "system {choice}");
+    }
+}
+
 /// A mixer slot's bar and its fader's cap share one scale: a full-scale
 /// input at unity gain meets the cap, at three quarters of the travel;
 /// quieter sits below it; from 0 dB the level is over (module-faces.md, The

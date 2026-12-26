@@ -25,6 +25,7 @@ pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 pub(crate) mod pitch_line;
 mod ring;
+pub(crate) mod splits;
 pub(crate) mod state_space;
 pub(crate) mod taps;
 mod teeth;
@@ -154,8 +155,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
-        // No readouts: the controls under it show every value
-        // (module-faces.md, The shape form).
+        // Neither has readouts: the controls under it show every value
+        // (module-faces.md, The shape form, The split picture).
+        FaceDraw::Splits(_) => (kudelma_canvas::Archetype::Splits, 0),
         FaceDraw::StateSpace(draw) => (
             kudelma_canvas::Archetype::StateSpace {
                 signal: crate::scene::declared_signal(d, draw.view_at(values).x),
@@ -522,6 +524,7 @@ pub(crate) fn value(
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).
         FaceDraw::Notes(_) => return notes::value(d, face, node, &notes::Around::plain(tempo, sample_rate), None),
+        FaceDraw::Splits(draw) => return splits::value(d, face, &draw, node),
         FaceDraw::StateSpace(draw) => {
             return state_space::value(d, face, &draw, node, value_key(d, node, sample_rate, patched));
         }
@@ -1177,7 +1180,8 @@ impl crate::App {
                 | FaceDraw::Chain { .. }
                 | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
-                | FaceDraw::StateSpace(_) => false,
+                | FaceDraw::StateSpace(_)
+                | FaceDraw::Splits(_) => false,
             })
     }
 
@@ -1366,16 +1370,7 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::Waveform(_) => {
-                let readings = self.face_readings();
-                let words = wave::words(controller, (id, node, widget, face), &readings);
-                let mut line =
-                    vec![wave::value(d, face, node, (&words, ""), None, readings.newest_of(id, face, d)).line];
-                let place = wave::place(controller, (id, node, widget, face), &readings);
-                if !place.is_empty() {
-                    line.push(format!("{place}."));
-                }
-                line.extend(wave::now_words(id, widget, face, &readings));
-                return Some(line.join(" "));
+                return Some(wave::line(controller, (id, node, widget, face), &self.face_readings()));
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());
@@ -1402,6 +1397,7 @@ impl crate::App {
                 }
                 return Some(line.join(" "));
             }
+            FaceDraw::Splits(_) => return Some(line.join(" ")),
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();

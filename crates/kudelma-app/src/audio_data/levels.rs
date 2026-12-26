@@ -69,7 +69,13 @@ impl App {
         result: &Result<Done, LoadError>,
     ) -> Result<(), KudelmaError> {
         match result {
-            Ok(Done::Levels(levels)) => self.session.controller.set_levels(key, levels),
+            Ok(Done::Levels(levels)) => {
+                self.session.controller.set_levels(key, levels)?;
+                // A face that draws the table's waves reads the one that
+                // plays, which this changed.
+                self.refresh_values();
+                Ok(())
+            }
             Ok(Done::Audio(_)) => {
                 let why = "it is not a table".to_string();
                 self.session.audio.unbuilt.push((key.clone(), why));

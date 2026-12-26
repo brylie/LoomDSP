@@ -1149,3 +1149,18 @@ fn the_link_cases_show_their_states() {
     assert_eq!(state(send, "Another Send"), Some(LinkState::SendTaken));
     assert_eq!(state(receive, "Joined"), Some(LinkState::Joined));
 }
+
+/// A sheet draws the waves of the table that an empty slot plays, Basic's
+/// four, as the app does: its levels are built before the first block
+/// (`docs/design/wavetables.md`, rule 15).
+#[test]
+fn a_wavetable_sheet_shows_the_tables_waves() {
+    let patch = with_values(&kudelma_modules::osc::WAVETABLE, &[]);
+    let app = open(patch, ReducedMotion::Off).expect("the Wavetable opens");
+    let (index, _) = kudelma_modules::osc::WAVETABLE.face().expect("a face");
+    let face = app.session.values.get(1, index).and_then(|value| value.face.as_ref());
+    let kudelma_canvas::FacePicture::Wave(picture) = &face.expect("a value").picture else {
+        panic!("a wave picture");
+    };
+    assert_eq!(picture.stack.as_ref().map(|stack| stack.waves.len()), Some(4));
+}

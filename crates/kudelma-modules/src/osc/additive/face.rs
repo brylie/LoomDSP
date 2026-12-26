@@ -48,6 +48,7 @@ static WAVE: FaceSpec = FaceSpec {
         place: None,
         said: &[],
         capture: None,
+        stack: None,
     }),
 };
 
