@@ -474,3 +474,29 @@ fn the_unknown_table_warning_names_the_slot_by_its_label() {
         app.alerts.status()
     );
 }
+
+/// The Wavetable's face draws the table that plays: the old one while a
+/// new table's levels are built, and the new one as soon as they arrive
+/// (`docs/design/module-faces.md`, A table's waves).
+#[test]
+fn the_face_changes_when_the_new_table_plays() {
+    use kudelma_modules::osc::WAVETABLE;
+    let (mut app, _) = app_with_module();
+    let module = app.session.controller.add_module(&WAVETABLE).unwrap();
+    app.commit();
+    let _ = app.send(AppMessage::Tick);
+    app.refresh_values();
+    let (index, _) = WAVETABLE.face().unwrap();
+    let line = |app: &App| {
+        let value = app.session.values.get(module.0, index).and_then(|v| v.face.as_ref());
+        value.expect("a face").line.clone()
+    };
+    assert!(line(&app).ends_with("Basic, wave 1 of 4."), "{}", line(&app));
+    let held = crate::dialogs::fake::hold_work();
+    choose_table(&mut app, module, data_index!(WAVETABLE, "table"), 1);
+    app.refresh_values();
+    assert!(line(&app).ends_with("Basic, wave 1 of 4."), "{}", line(&app));
+    assert!(app.run_held_work(0), "its levels are built");
+    assert!(line(&app).ends_with("Harmonics, wave 1 of 64."), "{}", line(&app));
+    drop(held);
+}

@@ -76,8 +76,8 @@ fn svf_draws_its_patched_responses_and_says_them() {
     let none = value(d, face, node, 48_000.0, TEMPO, &|_| false);
     assert_eq!(none.curves.len(), 1);
     assert_eq!(none.curves[0].name, "Low-pass");
-    let two = value(d, face, node, 48_000.0, TEMPO, &|output| {
-        matches!(output, "low_pass" | "band_pass")
+    let two = value(d, face, node, 48_000.0, TEMPO, &|port| {
+        matches!(port, Port::Out("low_pass" | "band_pass"))
     });
     let names: Vec<&str> = two.curves.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["Low-pass", "Band-pass"]);
@@ -365,7 +365,7 @@ fn a_time_band_runs_from_the_anchor_on_a_log_axis() {
     let spec = kudelma_modules::ALL
         .iter()
         .find(|d| d.id == time::DELAY.id)
-        .map(|d| d.params[0])
+        .map(|d| d.params[param_index!(time::DELAY, "time")])
         .unwrap();
     assert_eq!(
         band_sentence(cable, &spec, 0.2, Some([0.34, 0.34]), axis).as_deref(),
@@ -513,7 +513,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
     // A key is wider than a cell, so the name "C#" fits inside it.
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    let mut faces = [0; 14];
+    let mut faces = [0; 17];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -560,6 +560,9 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Transfer => (kudelma_style::DARK.faces.min.contour, 10),
             kudelma_core::FaceKind::Notes => (kudelma_style::DARK.faces.min.notes, 12),
             kudelma_core::FaceKind::StateSpace => ([kudelma_style::DARK.faces.min.state_space; 2], 13),
+            kudelma_core::FaceKind::Voices => (kudelma_style::DARK.faces.min.voices, 14),
+            kudelma_core::FaceKind::Fan => (kudelma_style::DARK.faces.min.fan, 15),
+            kudelma_core::FaceKind::Splits => (kudelma_style::DARK.faces.min.splits, 16),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -586,23 +589,32 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[6], 1, "the Envelope");
     assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
-    assert_eq!(faces[8], 3, "the LFO, Phase Mirror, and the Oscillator");
+    assert_eq!(
+        faces[8], 5,
+        "the LFO, Phase Mirror, the Oscillator, the Additive, and Wavetable"
+    );
     assert_eq!(
         faces[9], 6,
         "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
     );
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(
-        faces[11], 7,
-        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Notes to Gates"
+        faces[11], 9,
+        "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
     );
-    assert_eq!(faces[12], 4, "Strum, Note Hold, Note Repeat, and Note Variation");
+    assert_eq!(
+        faces[12], 5,
+        "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
+    );
     assert_eq!(faces[13], 1, "the Attractor");
+    assert_eq!(faces[14], 1, "Voice Merge");
+    assert_eq!(faces[15], 1, "Voice Spread");
+    assert_eq!(faces[16], 1, "the Chaotic Source");
     // Both faces are 5 rows, so the Simple Delay's readouts fit under its
     // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,
     // rule 11).
-    for (id, size) in [(time::DELAY.id, (11, 11)), (time::ALLPASS.id, (11, 11))] {
+    for (id, size) in [(time::DELAY.id, (13, 11)), (time::ALLPASS.id, (11, 11))] {
         let d = kudelma_modules::registry().get(id).expect(id);
         assert_eq!((d.panel.width, d.panel.height), size, "{id}'s panel");
     }
@@ -692,9 +704,9 @@ fn a_faces_words_are_a_live_value() {
 }
 
 /// End to end: with a cable into Multimode Filter's cutoff input, the engine's
-/// reading reaches the band and the description; with an assignment on
-/// EQ's mid frequency, the modulated value does; and with neither, there
-/// is no band (module-faces.md, The band).
+/// reading reaches the band and the description, with motion reduced; with
+/// an assignment on EQ's mid frequency, the modulated value does; and with
+/// neither, there is no band (module-faces.md, The band).
 #[test]
 fn a_band_follows_a_cable_and_an_assignment() {
     use crate::Message;
@@ -707,6 +719,9 @@ fn a_band_follows_a_cable_and_an_assignment() {
     let eq = c.add_module(&eq::EQ).unwrap();
     let lfo = c.add_module(&lfo::LFO).unwrap();
     app.commit();
+    let _ = app.send(Message::Preferences(crate::settings::Message::ReducedMotion(
+        crate::preferences::ReducedMotion::On,
+    )));
     let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![svf.0, eq.0])));
     app.process(4_800);
     let _ = app.send(Message::Lights(app.watched_lights().expect("the face's read").read()));
@@ -830,12 +845,12 @@ fn a_faces_picture_is_cached_on_what_it_draws_from() {
     let (mut controller, svf) = one(&filter::SVF);
     let node = controller.graph().node(svf).unwrap();
     let d = node.descriptor;
-    let none = |_: &str| false;
+    let none = |_: Port<'_>| false;
     let key = value_key(d, node, 48_000.0, &none);
     assert_eq!(value_key(d, node, 48_000.0, &none), key, "nothing changed");
     assert_ne!(value_key(d, node, 44_100.0, &none), key, "the rate");
     assert_ne!(
-        value_key(d, node, 48_000.0, &|o: &str| o == "band_pass"),
+        value_key(d, node, 48_000.0, &|port| port == Port::Out("band_pass")),
         key,
         "a patched output"
     );
@@ -1024,38 +1039,6 @@ fn each_face_says_its_line() {
         line(crossover)
     );
     assert_eq!(line(spectrum), "Spectrum response curve. Silent.");
-}
-
-/// A face that reads no display value, EQ's, has its band moved by an
-/// assignment on each live frame, with no light reading and no full
-/// refresh (module-faces.md, The band).
-#[test]
-fn an_assignment_moves_a_faces_band_on_each_live_frame() {
-    use crate::Message;
-    use kudelma_canvas::CanvasEvent;
-    let mut app = crate::tests::app();
-    let c = &mut app.session.controller;
-    let eq = c.add_module(&eq::EQ).unwrap();
-    let lfo = c.add_module(&lfo::LFO).unwrap();
-    c.set(lfo, param!(lfo::LFO, "rate"), 2.0).unwrap();
-    c.assign(lfo, output!(lfo::LFO, "out"), eq, param!(eq::EQ, "mid_freq"), 0.5)
-        .unwrap();
-    app.commit();
-    let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![eq.0])));
-    let mut bands = Vec::new();
-    for _ in 0..8 {
-        app.process(2_400);
-        let _ = app.send(Message::LiveFrame);
-        bands.push(app.session.values.band(eq.0, 0, "mid_freq"));
-    }
-    assert!(bands.iter().all(Option::is_some), "a band on every frame: {bands:?}");
-    assert!(bands.windows(2).any(|pair| pair[0] != pair[1]), "it follows the LFO");
-    // Its moving end is the frequency the assignment gives, in Hz, not the
-    // knob position `Controller::modulated` reads.
-    let node = app.session.controller.graph().node(eq).unwrap();
-    let hz = modulated_hz(&app.session.controller, eq, node, eq_param(&app, eq, "mid_freq")).unwrap();
-    let [_, to] = bands.last().copied().flatten().unwrap();
-    assert!((to - axis_position(hz)).abs() < 1e-3, "{to} against {hz} Hz");
 }
 
 /// With reduced motion on, a modulated knob's live dot and a face's band

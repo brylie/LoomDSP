@@ -139,6 +139,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
@@ -189,6 +190,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Phase ring".into(),
     };
     let ring_layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(90.0, 90.0)), &ring_face);
@@ -214,6 +216,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Number line".into(),
     };
     let line_layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(165.0, 45.0)), &line_face);
@@ -292,6 +295,7 @@ fn svf() -> (Rect, FaceView) {
         readout_widths: Vec::new(),
         legend: legend(&["Lowpass", "Bandpass", "Highpass", "Notch"]),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     (Rect::new(Point::ORIGIN, Size::new(220.0, 180.0)), face)
@@ -438,7 +442,7 @@ fn drawn_heights(points: &[f32]) -> Vec<[(f32, f32); 2]> {
             1.0 - (p.y - layout.plot.y) / layout.plot.height,
         )
     };
-    curve_points(&layout, &curve, HALF_A_STROKE)
+    curve_points(&layout, &curve.points, HALF_A_STROKE)
         .filter(|(.., drawn)| *drawn)
         .map(|(from, to, _)| [place(from), place(to)])
         .collect()
@@ -564,7 +568,7 @@ fn a_dash_pattern_counts_the_width_of_a_part_outside() {
         points: FaceCurve::even(&[0.5, 1.5, 0.5]),
         ..FaceCurve::default()
     };
-    let pieces: Vec<_> = curve_points(&layout, &curve, HALF_A_STROKE).collect();
+    let pieces: Vec<_> = curve_points(&layout, &curve.points, HALF_A_STROKE).collect();
     let outside: f32 = pieces
         .iter()
         .filter(|(.., drawn)| !drawn)
@@ -698,6 +702,7 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
@@ -796,6 +801,7 @@ fn no_part_of_a_face_is_white() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
@@ -846,6 +852,7 @@ fn no_part_of_a_taps_face_is_white() {
             readout_widths: Vec::new(),
             legend: Vec::new(),
             measured: false,
+            bars_below: 0,
             name: "Delay taps".into(),
         };
         let mut stems: Vec<EchoStem> = (0..200)
@@ -974,6 +981,52 @@ fn a_crowded_column_is_filled_between_its_levels() {
     }
 }
 
+/// A live curve is dashed in the assignment colour, inside the graph's
+/// height: a part past the axis is not drawn. With no curves there is
+/// nothing (module-faces.md, The live curve).
+#[test]
+fn a_live_curve_is_dashed_and_cut_at_the_edge() {
+    let style = &kudelma_style::DARK;
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
+    let curve = vec![[0.0, 0.5], [0.5, 0.5], [1.0, -1.0]];
+    let lines = live_curve_lines(&layout, std::slice::from_ref(&curve), style);
+    assert!(lines.len() > 5, "dashes, not one line: {}", lines.len());
+    let width = style.canvas.controls.live_shape_line;
+    let as_drawn = Segment::with_width(
+        Point::ORIGIN,
+        Point::ORIGIN,
+        style.roles.assignment,
+        layout.area,
+        width,
+        1.0,
+    );
+    // The line leaves the graph a third of the way along its second half.
+    let right = layout.at(0.5 + 0.5 / 3.0, 0.0);
+    for line in &lines {
+        assert_eq!((line.colour(), line.width()), (as_drawn.colour(), width));
+        let (_, to) = line.ends();
+        assert!(
+            to.x <= right.x + 0.5 && to.y <= right.y + 1.0,
+            "{to:?} against {right:?}"
+        );
+    }
+    assert!(live_curve_lines(&layout, &[], style).is_empty());
+}
+
+/// A live mark is one solid line over the graph's height, in the assignment
+/// colour.
+#[test]
+fn a_live_mark_is_one_solid_line() {
+    let style = &kudelma_style::DARK;
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(200.0, 150.0)), 0);
+    let lines = live_mark_lines(&layout, &[0.25, 0.5], style);
+    assert_eq!(lines.len(), 2, "one piece each, no dashes");
+    for (line, x) in lines.iter().zip([0.25, 0.5]) {
+        assert_eq!(line.ends(), (layout.at(x, 0.0), layout.at(x, 1.0)));
+    }
+    assert!(live_mark_lines(&layout, &[], style).is_empty());
+}
+
 /// A measured face writes 100, 1k, and 10k under its plot, each at its own
 /// frequency and inside the face, and its plot is the same at every zoom
 /// step, since its trace is laid out once (module-faces.md, Spectrum's
@@ -981,6 +1034,7 @@ fn a_crowded_column_is_filled_between_its_levels() {
 #[test]
 fn a_measured_face_names_its_frequencies_under_the_plot() {
     let face = FaceView {
+        bars_below: 0,
         archetype: Archetype::ResponseCurve,
         width: 11,
         height: 6,

@@ -8,9 +8,11 @@ use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
     BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
     ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
-    param_index,
+    display_index, param_index,
 };
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceFrom, TraceLine, TraceMark};
+use kudelma_core::{
+    FaceDraw, FaceKind, FaceSpec, LampCells, LampLit, LampWords, LampsDraw, TraceDraw, TraceFrom, TraceLine, TraceMark,
+};
 
 mod bits;
 mod counter;
@@ -266,6 +268,14 @@ const WIDTH_RANGES: &[ParamRange] = &[
     ParamRange::new(0.0, 10.0),
 ];
 
+/// Threshold's control ranges: fine, the default, and wide, as Width's
+/// (p1-modules.md, Compare).
+const THRESHOLD_RANGES: &[ParamRange] = &[
+    ParamRange::new(-0.1, 0.1),
+    ParamRange::new(-1.0, 1.0),
+    ParamRange::new(-10.0, 10.0),
+];
+
 /// `core.logic.compare` (MT-LOGIC-01): a gate, or a pulse, from comparing
 /// two signals.
 pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
@@ -274,7 +284,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
     name: "Compare",
     category: "Logic",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Compares signals A and B: a gate while A is above, below, equal to, or near B, or one short pulse when A crosses B, with hysteresis to stop chatter.",
+    description: "Compares A with a level, B plus Threshold: a gate while A is above, below, equal to, or near the level, or one short pulse when A crosses it, with hysteresis to stop chatter.",
     inputs: &[
         PortSpec {
             name: "a",
@@ -289,7 +299,7 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
             name: "b",
             label: "B",
             signal: SignalType::Modulation,
-            description: "The threshold A is compared with, or the window's centre.",
+            description: "Added to Threshold: A is compared with the sum, the level, which is also the window's centre.",
             default: PortDefault::Value(0.0),
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -339,18 +349,34 @@ pub static COMPARE: ModuleDescriptor = ModuleDescriptor {
         }
         .ranges(WIDTH_RANGES, ParamRange::new(0.0, 1.0))
         .shown_when("mode", &[Compare::WINDOW_MODE as u32]),
+        ParamSpec {
+            name: "threshold",
+            label: "Threshold",
+            description: "The level A must pass. A cable in B is added to it.",
+            min: -10.0,
+            max: 10.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .signed()
+        .ranges(THRESHOLD_RANGES, ParamRange::new(-1.0, 1.0)),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Compare::new())),
-    panel: Panel::new(13, 9, &[
+    panel: Panel::new(13, 12, &[
             // The time trace across the tile, the controls under it
             // (module-faces.md, The time trace).
             Widget::face(0, 0, 13, 6, &COMPARE_FACE),
-            Widget::select(0, 6, "mode"),
-
-            // A 4-column cell for each knob, so the Hysteresis and Width
-            // captions keep apart (D3a look review, finding 8).
-            Widget::knob(6, 6, "hysteresis").wide(4),
-            Widget::knob(10, 6, "width"),
+            // Mode alone on its row, as wide as the face, so it never moves
+            // when Width hides.
+            Widget::select(0, 6, "mode").wide(13),
+            // The three controls measured from the level stand together.
+            // Threshold and Hysteresis are 4 columns wide, so their
+            // captions are not cut and keep apart from their neighbours'
+            // (D3a look review, finding 8).
+            Widget::knob(1, 9, "threshold").wide(4),
+            Widget::knob(5, 9, "hysteresis").wide(4),
+            Widget::knob(9, 9, "width"),
         ]),
     displays: &[],
     data: &[],
@@ -368,7 +394,8 @@ static COMPARE_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::TimeTrace(TraceDraw {
         lines: &[
             TraceLine::subject("a"),
-            TraceLine::threshold("b"),
+            // The level: B plus Threshold.
+            TraceLine::threshold("b").plus("threshold"),
             TraceLine::lane(TraceFrom::Output("gate")),
         ],
         range: None,
@@ -417,6 +444,8 @@ struct Compare {
     mode: u8,
     hysteresis: f32,
     width: f32,
+    /// The level with no cable in B: B plus this is what A is compared with.
+    threshold: f32,
     above: bool,
     below: bool,
     equal: bool,
@@ -430,6 +459,7 @@ impl Compare {
     const MODE: usize = param_index!(COMPARE, "mode");
     const HYSTERESIS: usize = param_index!(COMPARE, "hysteresis");
     const WIDTH: usize = param_index!(COMPARE, "width");
+    const THRESHOLD: usize = param_index!(COMPARE, "threshold");
     /// The modes, as their choice values.
     const ABOVE_MODE: u8 = 0;
     const BELOW_MODE: u8 = 1;
@@ -445,6 +475,7 @@ impl Compare {
             mode: Self::ABOVE_MODE,
             hysteresis: 0.0,
             width: 0.1,
+            threshold: 0.0,
             above: false,
             below: false,
             equal: false,
@@ -489,13 +520,17 @@ impl Module for Compare {
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let mode_mod = io.param(Self::MODE);
         let (hysteresis_mod, width_mod) = (io.param(Self::HYSTERESIS), io.param(Self::WIDTH));
+        let threshold_mod = io.param(Self::THRESHOLD);
         let ([a, b], [gate]) = io.split::<2, 1>();
         for (i, gate) in gate.iter_mut().enumerate() {
             // A modulated mode is the nearest choice, inside the list.
             let mode = mode_mod.map_or(i, self.mode, |v| v.round().clamp(0.0, f32::from(Self::LAST_MODE)) as u8);
             let hysteresis = hysteresis_mod.at_or(i, self.hysteresis).max(0.0);
             let width = width_mod.at_or(i, self.width).max(EQUAL_BAND);
-            *gate = trigger(self.step(mode, a[i], b[i], hysteresis, width));
+            // The level: B, whose normal is 0, plus Threshold, read each
+            // frame and not smoothed (p1-modules.md, Compare).
+            let level = b[i] + threshold_mod.at_or(i, self.threshold);
+            *gate = trigger(self.step(mode, a[i], level, hysteresis, width));
         }
     }
 
@@ -504,6 +539,7 @@ impl Module for Compare {
             Self::MODE => self.mode = (value as u8).min(Self::LAST_MODE),
             Self::HYSTERESIS => self.hysteresis = value,
             Self::WIDTH => self.width = value,
+            Self::THRESHOLD => self.threshold = value,
             _ => {}
         }
     }
@@ -527,20 +563,16 @@ const fn logic_input(name: &'static str, label: &'static str) -> PortSpec {
     }
 }
 
-/// `core.logic.logic` (MT-LOGIC-02): And, Or, and Xor of up to four gates.
+/// `core.logic.logic` (MT-LOGIC-02): And, Or, and Xor of two gates, or
+/// Not of one.
 pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
     id: "core.logic.logic",
     version: 1,
     name: "Logic",
     category: "Logic",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Combines up to four gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and Not.",
-    inputs: &[
-        logic_input("in1", "In 1"),
-        logic_input("in2", "In 2"),
-        logic_input("in3", "In 3"),
-        logic_input("in4", "In 4"),
-    ],
+    description: "Combines two gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and, with one input, Not; to join more, chain modules.",
+    inputs: &[logic_input("a", "A"), logic_input("b", "B")],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
@@ -580,17 +612,61 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
         Box::new(Logic {
             op: 0,
             invert: false,
-            gates: [GateReader::new(); 4],
+            gates: [GateReader::new(); 2],
+            lit: Default::default(),
         })
     }),
     panel: Panel::new(
         8,
         3,
-        &[Widget::select(0, 0, "mode").wide(5), Widget::toggle(5, 0, "invert")],
+        &[
+            Widget::face(0, 0, 0, 0, &LOGIC_FACE),
+            Widget::select(0, 0, "mode").wide(5),
+            Widget::toggle(5, 0, "invert"),
+            Widget::light(0, 0, "out").beside("out"),
+        ],
     ),
-    displays: &[],
+    displays: &[
+        DisplaySpec {
+            name: "inputs",
+            label: "Inputs",
+            description: "Which inputs are high: A, then B.",
+            kind: DisplayKind::Gate,
+            range: DisplayRange::gates(2),
+            text: None,
+        },
+        DisplaySpec {
+            name: "out",
+            label: "Out",
+            description: "Lit while the result is high.",
+            kind: DisplayKind::Gate,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+    ],
     data: &[],
     roles: &[],
+};
+
+/// Logic's lamps beside A and B, lit while that input is high
+/// (module-faces.md, The lamp column). An input with no cable has no
+/// cell; its name stays.
+static LOGIC_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Lamps,
+    handles: &[],
+    reads: &["inputs"],
+    mode: None,
+    draws: FaceDraw::Lamps(LampsDraw {
+        outputs: false,
+        first: 0,
+        cells: LampCells::Ports(2),
+        lit: LampLit::Mask("inputs"),
+        fade: None,
+        noun: "inputs",
+        words: LampWords::Port("high"),
+        off: Some("No input high."),
+        names: true,
+    }),
 };
 
 /// State for `core.logic.logic`: the operation, the invert flag, and one
@@ -600,12 +676,17 @@ pub static LOGIC: ModuleDescriptor = ModuleDescriptor {
 struct Logic {
     op: u8,
     invert: bool,
-    gates: [GateReader; 4],
+    gates: [GateReader; 2],
+    /// Whether A, B, and the output were high at any frame since the last
+    /// display read (telemetry.md, Gate values).
+    lit: [BlockFlag; 3],
 }
 
 impl Logic {
     const OP: usize = param_index!(LOGIC, "mode");
     const INVERT: usize = param_index!(LOGIC, "invert");
+    const INPUTS: usize = display_index!(LOGIC, "inputs");
+    const OUT: usize = display_index!(LOGIC, "out");
 }
 
 impl Module for Logic {
@@ -615,9 +696,9 @@ impl Module for Logic {
     }
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let connected: [bool; 4] = std::array::from_fn(|n| io.is_connected(n));
+        let connected: [bool; 2] = std::array::from_fn(|n| io.is_connected(n));
         let (op_mod, invert_mod) = (io.param(Self::OP), io.param(Self::INVERT));
-        let (inputs, [out]) = io.split::<4, 1>();
+        let (inputs, [out]) = io.split::<2, 1>();
         for (i, out) in out.iter_mut().enumerate() {
             // Modulated values count for this frame only; the base stays in
             // the fields.
@@ -625,13 +706,15 @@ impl Module for Logic {
             let invert = invert_mod.map_or(i, self.invert, |v| v >= 0.5);
             let mut count = 0;
             let mut high = 0;
-            for n in 0..4 {
+            for n in 0..2 {
                 // Every reader sees every frame, so a cable plugged in later
                 // starts from a known state.
                 let is_high = self.gates[n].read(inputs[n][i]);
                 if connected[n] {
                     count += 1;
                     high += usize::from(is_high);
+                    // An input with no cable is ignored, so its lamp never lights.
+                    self.lit[n].record(is_high);
                 }
             }
             // With no cable at all the result is low before `invert`.
@@ -641,8 +724,16 @@ impl Module for Logic {
                 1 => high > 0,
                 _ => high % 2 == 1,
             };
-            *out = trigger(result != invert);
+            let result = result != invert;
+            self.lit[2].record(result);
+            *out = trigger(result);
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        let [a, b, out] = &self.lit;
+        values[Self::INPUTS] = a.take() + 2.0 * b.take();
+        values[Self::OUT] = out.take();
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -654,7 +745,10 @@ impl Module for Logic {
     }
 
     fn reset(&mut self) {
-        self.gates = [GateReader::new(); 4];
+        self.gates = [GateReader::new(); 2];
+        // Defensive: the engine takes the flags after each block
+        // (telemetry.md, Gate values, rule 6).
+        self.lit.iter().for_each(BlockFlag::clear);
     }
 }
 

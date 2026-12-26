@@ -594,6 +594,10 @@ impl crate::App {
                 _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Crossings(_)) => CROSSINGS.to_string(),
                 Some((spec, _)) if node.is_some() && uncaptioned => spec.label.to_string(),
                 Some((spec, _)) if node.is_some() => whole_name(name, spec.label),
+                // A scope of the module's state is bound to nothing that
+                // could name it, so it has its hover text's title
+                // (panel-widgets.md, XY scope, A module's state).
+                None if name.is_empty() => view.hover.title.clone(),
                 _ => name,
             };
             let value = self.session.values.get(tile.id, index);

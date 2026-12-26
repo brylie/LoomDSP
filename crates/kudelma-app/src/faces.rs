@@ -19,19 +19,24 @@ pub(crate) mod bar;
 pub(crate) mod body;
 pub(crate) mod chain;
 pub(crate) mod contour;
+pub(crate) mod fan;
 pub(crate) mod lamps;
+mod live_curve;
 pub(crate) mod notes;
 pub(crate) mod number_line;
 pub(crate) mod phase_ring;
 pub(crate) mod pitch_line;
 mod ring;
+pub(crate) mod splits;
 pub(crate) mod state_space;
 pub(crate) mod taps;
 mod teeth;
 pub(crate) mod time_trace;
 pub(crate) mod transfer;
+pub(crate) mod voice_cells;
 pub(crate) mod wave;
 pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz};
+pub(crate) use live_curve::{Held, HeldCurves, live_curves, live_marks};
 pub(crate) use ring::BandRing;
 
 use kudelma_canvas::{
@@ -109,6 +114,11 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         ),
         // One row: the readout sentence (module-faces.md, The chain form).
         FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
+        // One row: what goes to the output (module-faces.md, The voice cells).
+        FaceDraw::Voices(_) => (kudelma_canvas::Archetype::Voices, 1),
+        // One row: how many voices, and the amount (module-faces.md, The voice
+        // fan).
+        FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
         // One row: where it is struck, on a body that shows a handle for it now
         // (module-faces.md, The body form).
         FaceDraw::Body { .. } => {
@@ -154,8 +164,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
-        // No readouts: the controls under it show every value
-        // (module-faces.md, The shape form).
+        // Neither has readouts: the controls under it show every value
+        // (module-faces.md, The shape form, The split picture).
+        FaceDraw::Splits(_) => (kudelma_canvas::Archetype::Splits, 0),
         FaceDraw::StateSpace(draw) => (
             kudelma_canvas::Archetype::StateSpace {
                 signal: crate::scene::declared_signal(d, draw.view_at(values).x),
@@ -176,6 +187,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         readout_widths,
         legend: legend(d, face),
         measured: face.is_measured(),
+        bars_below: 0,
         name: name(d, face, values),
     }
 }
@@ -396,7 +408,7 @@ fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kudelma_core::S
 /// The responses a face draws, by index in its responses: each patched
 /// output's, or the first when none is patched; or every response the mode
 /// has, for a face that draws them all (module-faces.md, Multimode Filter's responses).
-fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&str) -> bool) -> Vec<usize> {
+fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(Port<'_>) -> bool) -> Vec<usize> {
     let FaceDraw::ResponseCurve {
         responses,
         magnitude,
@@ -411,15 +423,15 @@ fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(&st
         return (0..responses.len()).filter(there).collect();
     }
     let chosen: Vec<usize> = (0..responses.len())
-        .filter(|&i| patched(responses[i]))
+        .filter(|&i| patched(Port::Out(responses[i])))
         .filter(there)
         .collect();
     if chosen.is_empty() { vec![0] } else { chosen }
 }
 
 /// A face's [`value_key`], with the tempo and the quarter notes in a bar for
-/// a taps face with beat ticks, the Delay's, whose time and ticks follow
-/// them (module-faces.md, The taps face, Drawing). Other faces have no
+/// a taps face that follows the tempo, the Delay's and the Simple Delay's,
+/// whose time follows them (module-faces.md, The taps face, Drawing). Other faces have no
 /// tempo, so a tempo change leaves their key.
 pub(crate) fn face_key(
     d: &ModuleDescriptor,
@@ -427,11 +439,17 @@ pub(crate) fn face_key(
     node: &Node,
     sample_rate: f32,
     tempo: kudelma_core::Tempo,
-    patched: &dyn Fn(&str) -> bool,
+    patched: &dyn Fn(Port<'_>) -> bool,
 ) -> u64 {
     use std::hash::{Hash, Hasher};
     let key = value_key(d, node, sample_rate, patched);
-    if !matches!(face.draws, FaceDraw::Taps { beats: true, .. }) {
+    if !matches!(
+        face.draws,
+        FaceDraw::Taps {
+            follows_tempo: true,
+            ..
+        }
+    ) {
         return key;
     }
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -444,7 +462,12 @@ pub(crate) fn face_key(
 /// The key a face's picture is cached on: its module's parameters, which
 /// of its outputs are patched, and the sample rate. Equal keys give equal
 /// pictures, so the curves are sampled again only when one changes.
-pub(crate) fn value_key(d: &ModuleDescriptor, node: &Node, sample_rate: f32, patched: &dyn Fn(&str) -> bool) -> u64 {
+pub(crate) fn value_key(
+    d: &ModuleDescriptor,
+    node: &Node,
+    sample_rate: f32,
+    patched: &dyn Fn(Port<'_>) -> bool,
+) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     for (index, param) in node.params.iter().enumerate() {
@@ -455,14 +478,25 @@ pub(crate) fn value_key(d: &ModuleDescriptor, node: &Node, sample_rate: f32, pat
             .hash(&mut hasher);
     }
     for output in d.outputs {
-        patched(output.name).hash(&mut hasher);
+        patched(Port::Out(output.name)).hash(&mut hasher);
+    }
+    // A lamp column has no slot for an input with no cable, so a cable
+    // added or taken away is a new picture (module-faces.md, The lamp column).
+    if d.panel
+        .widgets
+        .iter()
+        .any(|w| w.face_spec().is_some_and(|f| matches!(f.draws, FaceDraw::Lamps(_))))
+    {
+        for input in d.inputs {
+            patched(Port::In(input.name)).hash(&mut hasher);
+        }
     }
     sample_rate.to_bits().hash(&mut hasher);
     hasher.finish()
 }
 
 /// What a face shows now: its curves, its handles' places, and its spoken
-/// line in sentences. `patched` says whether an output has a cable, and
+/// line in sentences. `patched` says whether a port has a cable, and
 /// `tempo` is the transport's now, which a taps face's time may follow. It
 /// runs when its key changes ([`value_key`]), on the control thread.
 pub(crate) fn value(
@@ -471,7 +505,7 @@ pub(crate) fn value(
     node: &Node,
     sample_rate: f32,
     tempo: kudelma_core::Tempo,
-    patched: &dyn Fn(&str) -> bool,
+    patched: &dyn Fn(Port<'_>) -> bool,
 ) -> FaceValue {
     match face.draws {
         // With no controller here, it follows a patch with no Scale module
@@ -511,16 +545,22 @@ pub(crate) fn value(
                 chain::words(&kudelma_core::ChainState::default(), 1),
             );
         }
+        // Its voices live in the read-out, as a chain's notes do.
+        FaceDraw::Voices(_) => return voice_cells::value(name(d, face, &node.params), 0),
+        // With no controller here, it has no cable; the panel's live fill reads
+        // how many voices there are.
+        FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
         FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
-        FaceDraw::Lamps(_) => return lamps::value(d, face, node),
+        FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
-        FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None),
+        FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).
         FaceDraw::Notes(_) => return notes::value(d, face, node, &notes::Around::plain(tempo, sample_rate), None),
+        FaceDraw::Splits(draw) => return splits::value(d, face, &draw, node),
         FaceDraw::StateSpace(draw) => {
             return state_space::value(d, face, &draw, node, value_key(d, node, sample_rate, patched));
         }
@@ -528,21 +568,8 @@ pub(crate) fn value(
     }
     let params = &node.params;
     let mut curves = Vec::new();
-    if let FaceDraw::ResponseCurve {
-        responses,
-        magnitude,
-        range_db,
-        ..
-    } = face.draws
-    {
-        let places = curve_places(d, face, params, sample_rate);
-        let turns = curve_turns(face, params, sample_rate);
-        for index in drawn(face, params, sample_rate, patched) {
-            let level = |x: f32| height(magnitude(params, index, place_hz(x), sample_rate), range_db);
-            let (points, columns) = match &turns {
-                Some(turns) => teeth::teeth(turns, level),
-                None => (places.iter().map(|&x| [x, level(x)]).collect(), Vec::new()),
-            };
+    if let FaceDraw::ResponseCurve { responses, .. } = face.draws {
+        for Line { index, points, columns } in curve_lines(d, face, params, sample_rate, patched, false) {
             // A module with one output needs no name on its one curve.
             let name = if d.outputs.len() > 1 {
                 d.outputs
@@ -566,6 +593,7 @@ pub(crate) fn value(
     let parts = spoken(d, face, node, &curves);
     let readouts = handle_readouts(d, face, node);
     FaceValue {
+        travel: Vec::new(),
         readouts,
         key: value_key(d, node, sample_rate, patched),
         curves,
@@ -580,6 +608,64 @@ pub(crate) fn value(
         yields: Vec::new(),
         ticks: peak_ticks(face, params, sample_rate),
     }
+}
+
+/// One response's line on a face, with the fill where its teeth crowd.
+struct Line {
+    /// The response, by its index in the face's `responses`.
+    index: usize,
+    /// The line's points, left to right.
+    points: Vec<[f32; 2]>,
+    /// The fill, a box per column (module-faces.md, A curve with many teeth).
+    columns: Vec<[f32; 4]>,
+}
+
+/// The line of each response a face draws at the parameters `params`: the
+/// knobs' for the solid curves, or with `live` the ones in use now, whose lines
+/// have no fill.
+fn curve_lines(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    params: &[f32],
+    sample_rate: f32,
+    patched: &dyn Fn(Port<'_>) -> bool,
+    live: bool,
+) -> Vec<Line> {
+    let FaceDraw::ResponseCurve {
+        magnitude,
+        range_db,
+        whole,
+        ..
+    } = face.draws
+    else {
+        return Vec::new();
+    };
+    let places = curve_places(d, face, params, sample_rate);
+    let turns = curve_turns(face, params, sample_rate);
+    let line = |index: usize| {
+        let level = |x: f32| height(magnitude(params, index, place_hz(x), sample_rate), range_db);
+        let (points, columns) = match &turns {
+            Some(turns) if live => (teeth::tops(turns, level), Vec::new()),
+            Some(turns) => teeth::teeth(turns, level),
+            None => {
+                let points = match whole {
+                    Some(whole) => {
+                        let hz: Vec<f32> = places.iter().map(|&x| place_hz(x)).collect();
+                        let levels = whole(params, index, &hz, sample_rate);
+                        let pairs = places.iter().zip(levels);
+                        pairs.map(|(&x, db)| [x, height(db, range_db)]).collect()
+                    }
+                    None => places.iter().map(|&x| [x, level(x)]).collect(),
+                };
+                (points, Vec::new())
+            }
+        };
+        Line { index, points, columns }
+    };
+    drawn(face, params, sample_rate, patched)
+        .into_iter()
+        .map(line)
+        .collect()
 }
 
 /// A level's height on a face whose axis is `range_db`, from 0 at its floor
@@ -775,6 +861,23 @@ pub(crate) fn settings(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> Ve
 mod words;
 use words::{join_and, sentence_case};
 
+/// A port of a module by its name, for asking whether it has a cable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Port<'a> {
+    /// An output, named so.
+    Out(&'a str),
+    /// An input, named so.
+    In(&'a str),
+}
+
+/// Whether each port of module `id` has a cable, as the faces ask it.
+pub(crate) fn cabled<'a>(graph: &'a Graph, id: ModuleId, d: &'a ModuleDescriptor) -> impl Fn(Port<'_>) -> bool + 'a {
+    move |port| match port {
+        Port::Out(output) => is_patched(graph, id, d, output),
+        Port::In(input) => is_fed(graph, id, d, input),
+    }
+}
+
 /// True when an output of module `id` named `output` has a cable.
 pub(crate) fn is_patched(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, output: &str) -> bool {
     let Some(port) = d.outputs.iter().position(|p| p.name == output) else {
@@ -846,6 +949,10 @@ pub(crate) struct FaceReadings {
     /// While motion is reduced, what each phase ring shows, held between
     /// its steps, by (module, widget).
     pub(crate) held_rings: std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs>,
+    /// While motion is reduced, what each note picture's module holds and
+    /// plays, held between its steps, by (module, widget). In full motion the
+    /// picture reads the module itself.
+    pub(crate) held_notes: std::collections::BTreeMap<(u32, usize), notes::Playing>,
     /// The starts of each ring of runners' phases, by (module, widget), as
     /// [`phase_ring::RunnerFires`] keeps them.
     pub(crate) fired_runners: std::collections::BTreeMap<(u32, usize), phase_ring::Fired>,
@@ -864,9 +971,36 @@ pub(crate) struct FaceReadings {
     /// axis, by (module, widget), while it captures (module-faces.md, The
     /// Waveform face, Captured).
     pub(crate) captures: std::collections::BTreeMap<(u32, usize), Vec<[f32; 2]>>,
+    /// The pattern a stroke draws now and the engine does not have yet, with
+    /// its module and slot: a drawn wave shows it at once.
+    pub(crate) newest: Option<(ModuleId, usize, std::sync::Arc<kudelma_core::Pattern>)>,
     /// True while motion is reduced: a bar face then fills its beat whole
     /// (module-faces.md, The bar form).
     pub(crate) reduced: bool,
+    /// What each face of voice cells shows, by module, as the light thread
+    /// last woke it: with its rings (module-faces.md, The voice cells).
+    pub(crate) voices: std::collections::BTreeMap<u32, voice_cells::Shown>,
+}
+
+impl FaceReadings {
+    /// The newest pattern of the slot that `face` of module `id` draws, if a
+    /// stroke is under way there.
+    pub(crate) fn newest_of(
+        &self,
+        id: ModuleId,
+        face: &FaceSpec,
+        d: &ModuleDescriptor,
+    ) -> Option<&std::sync::Arc<kudelma_core::Pattern>> {
+        let FaceDraw::Waveform(kudelma_core::WaveformDraw {
+            wave: kudelma_core::WaveCycle::Drawn(drawn),
+            ..
+        }) = face.draws
+        else {
+            return None;
+        };
+        let (module, slot, pattern) = self.newest.as_ref()?;
+        (*module == id && d.data_index(drawn.slot) == Some(*slot)).then_some(pattern)
+    }
 }
 
 /// The tempo the taps faces draw at. An edit of the Transport's tempo or
@@ -975,12 +1109,51 @@ impl crate::App {
             bar,
             reads,
             held_rings: Default::default(),
+            held_notes: Default::default(),
             fired_runners: Default::default(),
             tempo: None,
             ramped_from: None,
             held_axes: self.session.gestures.held_axes().clone(),
             captures: self.session.wave_captures.clone(),
+            newest: self.newest_pattern(),
             reduced: self.motion_reduced(),
+            voices: self.session.voice_cells.clone(),
+        }
+    }
+
+    /// Reads the voices of each face of voice cells that the light thread
+    /// woke, and starts or takes off its rings (module-faces.md, The voice
+    /// cells).
+    pub(crate) fn take_voices(&mut self, woken: &[(u32, crate::lights::readouts::Wake)]) {
+        use crate::lights::readouts::Wake;
+        if woken.is_empty() {
+            return;
+        }
+        let now = self.clock.now();
+        let hold = if self.motion_reduced() {
+            crate::motion::STEP
+        } else {
+            crate::lights::FADE
+        };
+        let controller = &self.session.controller;
+        let shown = &mut self.session.voice_cells;
+        shown.retain(|id, _| controller.graph().node(ModuleId(*id)).is_some());
+        for &(module, wake) in woken {
+            let id = ModuleId(module);
+            let face = controller.graph().node(id).and_then(|node| {
+                let mut faces = node.descriptor.panel.widgets.iter().filter_map(|w| w.face_spec());
+                faces.find(|face| matches!(face.draws, FaceDraw::Voices(_)))
+            });
+            let Some(face) = face else {
+                continue;
+            };
+            let cells = voice_cells::read_now(controller, id, face);
+            match shown.get_mut(&module).filter(|_| wake != Wake::New) {
+                Some(shown) => shown.step(cells, now, hold, wake == Wake::Settled),
+                None => {
+                    shown.insert(module, voice_cells::Shown::first(cells));
+                }
+            }
         }
     }
 
@@ -1004,6 +1177,51 @@ impl crate::App {
             };
             self.session.gestures.hold_axis((module.0, widget), seconds);
         }
+    }
+
+    /// Holds the axis of the voice fan of `module` where it is now, for the
+    /// rest of a drag of its handle (module-faces.md, The voice fan). Its knob
+    /// does not hold it.
+    pub(crate) fn hold_fan_axis(&mut self, module: ModuleId) {
+        let Some(node) = self.session.controller.graph().node(module) else {
+            return;
+        };
+        let voices = fan::count(&self.session.controller, module);
+        for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+            if let Some(FaceDraw::Fan(draw)) = w.face_spec().map(|face| face.draws)
+                && let Some(side) = fan::side(&draw, node, voices)
+            {
+                self.session.gestures.hold_axis((module.0, widget), side);
+            }
+        }
+    }
+
+    /// What each note picture shows of its module while motion is reduced. The
+    /// light thread moves a picture's one read at most every 250 ms, so the
+    /// module is read again only when that read moved (module-faces.md, The
+    /// note picture, Reduced motion).
+    pub(crate) fn step_notes(&mut self) -> std::collections::BTreeMap<(u32, usize), notes::Playing> {
+        let session = &mut self.session;
+        let controller = &session.controller;
+        let mut held = std::collections::BTreeMap::new();
+        for (id, node) in controller.graph().nodes() {
+            for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+                let Some(face) = w.face_spec().filter(|face| notes::readout_len(face) > 0) else {
+                    continue;
+                };
+                let read = session.lights.get(&(id.0, widget, 0)).copied();
+                let kept = session.note_steps.remove(&(id.0, widget)).filter(|kept| kept.0 == read);
+                let kept = kept.unwrap_or_else(|| (read, notes::Playing::now(controller, id, face, false)));
+                held.insert((id.0, widget), kept);
+            }
+        }
+        // Only the pictures of modules still in the patch are kept.
+        session.note_steps = held;
+        session
+            .note_steps
+            .iter()
+            .map(|(&face, (_, playing))| (face, playing.clone()))
+            .collect()
     }
 
     /// Holds each upright handle on the faces of `tile` on the side it stands
@@ -1151,7 +1369,10 @@ impl crate::App {
                 | FaceDraw::Chain { .. }
                 | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
-                | FaceDraw::StateSpace(_) => false,
+                | FaceDraw::Voices(_)
+                | FaceDraw::Fan(_)
+                | FaceDraw::StateSpace(_)
+                | FaceDraw::Splits(_) => false,
             })
     }
 
@@ -1210,7 +1431,14 @@ impl crate::App {
             .face_trace(module, widget)
             .map(|trace| trace.now.as_slice())
             .unwrap_or_default();
-        time_trace::live_words(d, draw.lines, now)
+        let adds = time_trace::added_by_cable(d, draw.lines, node, |port| {
+            let to = kudelma_core::InputRef {
+                module: kudelma_core::ModuleId(module),
+                port,
+            };
+            self.session.controller.graph().source_of(to).is_some()
+        });
+        time_trace::live_words(d, draw.lines, now, &adds)
     }
 
     /// A measured face's description: its words from the spectrum now,
@@ -1272,13 +1500,15 @@ impl crate::App {
         let node = graph.node(id)?;
         let d = node.descriptor;
         let face = d.panel.widgets.get(widget)?.face_spec()?;
-        let patched = |output: &str| is_patched(graph, id, d, output);
+        let patched = cabled(graph, id, d);
         let tempo = crate::scene::tempo_now(controller);
         let value = value(d, face, node, controller.config().sample_rate, tempo, &patched);
         let mut line = value.parts;
         match face.draws {
             FaceDraw::Notes(_) => {
-                let around = notes::Around::now(controller, tempo);
+                // Spoken when asked for, so it says what plays at that moment.
+                let playing = notes::Playing::now(controller, id, face, false);
+                let around = notes::Around::now(controller, tempo).with(playing);
                 let mut line = notes::value(d, face, node, &around, None).parts;
                 let live = notes::live_params(controller, id, node);
                 line.extend(live.and_then(|live| notes::live_words(face, node, &live)));
@@ -1329,6 +1559,11 @@ impl crate::App {
                 );
                 return Some(value.line);
             }
+            FaceDraw::Fan(draw) => return fan::line_now(controller, id, face, &draw),
+            FaceDraw::Voices(_) => {
+                let cells = voice_cells::read_now(controller, id, face);
+                return Some(format!("{}. {}", value.line, voice_cells::live_words(&cells)));
+            }
             FaceDraw::Body { .. } => {
                 let now = body::now(id, widget, d, face, &self.face_readings());
                 line.extend(body::live_words(&body::corner(face, node, now), voices(controller, id)));
@@ -1340,25 +1575,18 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::Waveform(_) => {
-                let readings = self.face_readings();
-                let words = wave::words(controller, (id, node, widget, face), &readings);
-                let mut line = vec![wave::value(d, face, node, (&words, ""), None).line];
-                let place = wave::place(controller, (id, node, widget, face), &readings);
-                if !place.is_empty() {
-                    line.push(format!("{place}."));
-                }
-                line.extend(wave::now_words(id, widget, face, &readings));
-                return Some(line.join(" "));
+                return Some(wave::line(controller, (id, node, widget, face), &self.face_readings()));
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());
                 line.push(bar::live_words(face, &live, bar::beats(face, node)));
                 return Some(line.join(" "));
             }
-            FaceDraw::Lamps(_) => {
+            FaceDraw::Lamps(draw) => {
                 let live = lamps::live(id, widget, face, node, &self.face_readings());
                 line.push(lamps::live_words(d, face, &live));
-                if voices(controller, id) > 1 {
+                let every = draw.words == kudelma_core::LampWords::Voices;
+                if !every && voices(controller, id) > 1 {
                     line.push(VOICE_ONE.to_string());
                 }
                 return Some(line.join(" "));
@@ -1375,6 +1603,7 @@ impl crate::App {
                 }
                 return Some(line.join(" "));
             }
+            FaceDraw::Splits(_) => return Some(line.join(" ")),
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();

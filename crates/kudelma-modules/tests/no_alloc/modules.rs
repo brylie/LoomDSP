@@ -230,6 +230,13 @@ fn delay_and_allpass_never_allocate_while_sweeping_parameters_and_inputs() {
             .controller
             .set(delay, param!(time::DELAY, "time"), delay_time)
             .unwrap();
+        // Every third step plays a note at the tempo in place of the knob.
+        for (param, value) in [
+            (param!(time::DELAY, "time_mode"), f32::from(u8::from(i % 3 == 2))),
+            (param!(time::DELAY, "note"), (i % 20) as f32),
+        ] {
+            parts.controller.set(delay, param, value).unwrap();
+        }
         parts
             .controller
             .set(allpass, param!(time::ALLPASS, "time"), ap_time)

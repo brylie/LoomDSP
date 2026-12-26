@@ -915,6 +915,37 @@ fn shaken_instruments_never_allocate() {
     });
 }
 
+/// The Additive's partials, with every setting and the drawing moving, their
+/// way back into line, a new seed, and a copy.
+#[test]
+fn partials_never_allocate() {
+    use kudelma_dsp::additive::{Bank, Settings};
+    let mut bank = Bank::new(f64::from(RATE), 1);
+    assert_no_alloc(|| {
+        for i in 0..4 * FRAMES {
+            let along = (i % FRAMES) as f64 / FRAMES as f64;
+            bank.draw(|k| if k % 2 == i / 500 % 2 { along } else { 1.0 });
+            bank.set(Settings {
+                partials: 1 + i % 64,
+                slope: 4.0 * along - 2.0,
+                balance: 2.0 * along - 1.0,
+                stretch: along,
+                drift: 1.0 - along,
+            });
+            bank.advance_read_at(0.001, 0.002);
+            let _ = bank.partials().at(along);
+        }
+        bank.set(Settings::DEFAULT);
+        for _ in 0..FRAMES {
+            bank.advance(0.001);
+        }
+        let mut copy = bank;
+        copy.restart(2);
+        copy.settle();
+        copy.advance(0.001);
+    });
+}
+
 /// Each bowed string with each technique, by its gate and by a moving arm, the
 /// change from one to the next, a copy, and a reset. Then a section whose players
 /// come and go.

@@ -31,6 +31,7 @@ fn the_mark_rings_the_cell_inside_its_edge_on_a_band_of_tile() {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: true,
+        under_face: false,
     };
     let place = GridPlace::new(Point::ORIGIN, 0);
     let cell = view.cell_rect(place, 0, 3);

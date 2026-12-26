@@ -53,6 +53,8 @@ pub(crate) struct EngineWatchers {
     /// engine but keeps these watchers, so a new generation gets a new list,
     /// and no list is ever read with another engine's reader.
     light_list: Option<(u64, Watched<Vec<lights::Entry>>)>,
+    /// The read-outs on screen, which the same thread follows.
+    readout_list: Watched<Vec<lights::readouts::Entry>>,
     /// Meters, scopes, spectra, and pairs (`monitor.rs`).
     monitor: Option<Watcher>,
     /// Control changes, for mappings and learn mode (`learn.rs`).
@@ -67,16 +69,20 @@ impl EngineWatchers {
     fn light_watch(&mut self, generation: u64, on_screen: Option<lights::OnScreen>) -> Option<lights::Watch> {
         if !matches!(&self.light_list, Some((made_for, _)) if *made_for == generation) {
             self.light_list = Some((generation, Watched::default()));
+            self.readout_list = Watched::default();
         }
         let (_, list) = self.light_list.as_ref()?;
         let Some(on_screen) = on_screen else {
             list.set(Vec::new());
+            self.readout_list.set(Vec::new());
             return None;
         };
+        self.readout_list.set(on_screen.readouts);
         list.set(on_screen.lights);
         Some(lights::Watch {
             reader: on_screen.reader,
             list: list.clone(),
+            readouts: self.readout_list.clone(),
             generation,
         })
     }

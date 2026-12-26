@@ -25,9 +25,10 @@ pub fn strum_picture(input: &NotesInput<'_>) -> NotePicture {
         (direction == Direction::Random).then_some(&mut rng),
     );
     let span = input.span(start_delay(time, chord.len(), input.sample_rate));
+    let end = input.keys_end(span);
     let bar = |note: usize, start: u64| NoteBar {
         start,
-        end: Some(span),
+        end: Some(end),
         pitch: EXAMPLE_CHORD[note],
         velocity: EXAMPLE_VELOCITY,
     };
@@ -43,6 +44,7 @@ pub fn strum_picture(input: &NotesInput<'_>) -> NotePicture {
             .map(|(place, &note)| bar(note, start_delay(time, place, input.sample_rate)))
             .collect(),
         run: None,
+        steps: None,
         span,
         goes_on: false,
     }
@@ -79,6 +81,7 @@ pub(super) static STRUM_FACE: FaceSpec = FaceSpec {
         choice_place: None,
         own_scale: None,
         rows: false,
+        readout: 0,
         lifted: false,
     }),
 };

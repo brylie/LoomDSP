@@ -134,6 +134,7 @@ impl Preview {
             &Hierarchy::flat(),
             scope,
             &mut LiveSource::Now,
+            None,
         );
     }
 

@@ -25,15 +25,18 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod driven;
 mod face_fill;
+mod live_curves;
 mod live_positions;
 mod live_shape;
 mod port_view;
 mod sounding;
 use driven::{driven_run, driven_tiles};
+pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use driven::{driven_ports, driven_toggle};
+pub(crate) use live_curves::update_live_curves;
 pub(crate) use live_positions::{HeldPositions, LiveSource};
 pub(crate) use sounding::update_sounding;
 
@@ -267,13 +270,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     name: NameSide::Above,
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
-                WidgetKind::Meter if w.beside.is_some() => {
-                    let output = d.output_index(w.bind());
-                    WidgetViewKind::PortMeter {
-                        output: output.is_some(),
-                        port: output.or_else(|| d.input_index(w.bind())).unwrap_or(0),
-                    }
-                }
+                WidgetKind::Meter if w.beside.is_some() => port_meter_view(d, w),
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
@@ -288,12 +285,14 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     height,
                     status,
                     strip,
+                    lines,
                     ..
                 } => WidgetViewKind::Readout {
                     width,
                     height,
                     status: status.is_some(),
                     strip,
+                    lines,
                 },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
@@ -312,7 +311,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     },
                 },
                 WidgetKind::Face { face, width, height } => {
-                    WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
+                    let view = crate::faces::view(d, face, width, height, values);
+                    WidgetViewKind::Face(Box::new(kudelma_canvas::FaceView {
+                        bars_below: d.bars_below(w).map_or(0, |(_, units)| units),
+                        ..view
+                    }))
                 }
                 WidgetKind::Shape { width, decorative, .. } => WidgetViewKind::Shape {
                     width,
@@ -361,7 +364,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 (kind, _) => kind,
             };
-            let kind = kind.named(if d.in_title_band(w) {
+            let row = w.beside.filter(|_| w.is_control()).and_then(|port| d.input_index(port));
+            let kind = kind.named(if let Some(row) = row {
+                NameSide::InPortRow(row)
+            } else if d.in_title_band(w) {
                 NameSide::OnFace
             } else if d.names_below(w, values) {
                 NameSide::Below
@@ -1097,13 +1103,15 @@ pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveS
 /// those modules' shape previews, in `scope`. Values that
 /// did not change leave the panel generation alone, so the canvas rebuilds
 /// nothing, and a dot off screen or at the header-and-jacks step asks for no frame.
-/// Live positions come from `source`.
+/// Live positions come from `source`; `newest` is a stroke's data that the
+/// engine does not have yet.
 pub fn update_live_values(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
+    newest: crate::data_widgets::Newest<'_>,
 ) {
     let graph = controller.graph();
     let mut done = BTreeSet::new();
@@ -1145,7 +1153,7 @@ pub fn update_live_values(
             }
         }
     }
-    update_live_shapes(values, controller, hierarchy, scope, source, &done);
+    update_live_shapes(values, controller, hierarchy, scope, source, (&done, newest));
 }
 
 /// Updates the live shape of each shape preview in `scope` whose module has
@@ -1157,7 +1165,7 @@ fn update_live_shapes(
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
-    moved: &BTreeSet<(ModuleId, usize)>,
+    (moved, newest): (&BTreeSet<(ModuleId, usize)>, crate::data_widgets::Newest<'_>),
 ) {
     // The set is in module order, so a module's parameters are together.
     let moved: Vec<(ModuleId, usize)> = moved.iter().copied().collect();
@@ -1180,7 +1188,8 @@ fn update_live_shapes(
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
-                if let Some(points) = face_fill::modulated(face, node, controller, live) {
+                let side = face_fill::fan_side(values, id, index);
+                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, side) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 continue;
@@ -1232,6 +1241,8 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1366,11 +1377,14 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Contour(_)
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
+                    | kudelma_core::FaceDraw::Voices(_)
+                    | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Notes(_)
-                    | kudelma_core::FaceDraw::StateSpace(_),
+                    | kudelma_core::FaceDraw::StateSpace(_)
+                    | kudelma_core::FaceDraw::Splits(_),
                 )
                 | None => {
                     continue;
@@ -1410,10 +1424,12 @@ pub fn modulated_faces<'g>(
         .flat_map(move |(id, node)| {
             let d = node.descriptor;
             d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
-                // A note picture has no band: its live line shows what moves.
-                let face = w
-                    .face_spec()
-                    .filter(|face| face.reads.is_empty() && !matches!(face.draws, kudelma_core::FaceDraw::Notes(_)))?;
+                // A note picture and a voice fan have no band: a live line
+                // shows what moves.
+                let face = w.face_spec().filter(|face| {
+                    use kudelma_core::FaceDraw::{Fan, Notes};
+                    face.reads.is_empty() && !matches!(face.draws, Notes(_) | Fan(_))
+                })?;
                 let moved: Vec<usize> = face
                     .handles
                     .iter()
@@ -1464,8 +1480,8 @@ pub type TempoReadings<'a> = (
 );
 
 /// The faces whose picture follows the tempo, by module and widget: those
-/// with `FaceDraw::Taps::beats`, the Delay's, and the note pictures whose
-/// time is a note length.
+/// with `FaceDraw::Taps::follows_tempo`, the Delay's and the Simple Delay's, and
+/// the note pictures whose time is a note length.
 fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, usize)> + '_ {
     graph.nodes().flat_map(|(id, node)| {
         node.descriptor
@@ -1475,8 +1491,13 @@ fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, u
             .enumerate()
             .filter_map(move |(index, w)| {
                 let face = w.face_spec()?;
-                let follows = matches!(face.draws, kudelma_core::FaceDraw::Taps { beats: true, .. })
-                    || crate::faces::notes::follows_tempo(face, node);
+                let follows = matches!(
+                    face.draws,
+                    kudelma_core::FaceDraw::Taps {
+                        follows_tempo: true,
+                        ..
+                    }
+                ) || crate::faces::notes::follows_tempo(face, node);
                 follows.then_some((id, index))
             })
     })
@@ -1536,6 +1557,8 @@ pub fn update_tempo_faces(
             continue;
         };
         if let kudelma_core::FaceDraw::Notes(_) = face.draws {
+            // A picture whose time follows the tempo reads no read-out.
+            let playing = crate::faces::notes::Playing::default();
             let face = (id, node, index, face);
             face_fill::fill_notes(
                 values,
@@ -1543,7 +1566,7 @@ pub fn update_tempo_faces(
                 hierarchy,
                 face,
                 tempo,
-                (None, ramped_from.is_some()),
+                (None, ramped_from.is_some(), playing),
             );
             continue;
         }
@@ -2082,6 +2105,15 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
         DisplayKind::Trigger => format!("{}: dark", display.label),
         DisplayKind::Gate if crate::lights::gate_is_on(position) => format!("{}: on", display.label),
         DisplayKind::Gate => format!("{}: off", display.label),
+    }
+}
+
+/// The view of a meter in a port row, with the port whose row it shares.
+fn port_meter_view(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> WidgetViewKind {
+    let output = d.output_index(w.bind());
+    WidgetViewKind::PortMeter {
+        output: output.is_some(),
+        port: output.or_else(|| d.input_index(w.bind())).unwrap_or(0),
     }
 }
 

@@ -161,6 +161,7 @@ pub static SEGMENT_ENVELOPE: ModuleDescriptor = ModuleDescriptor {
         kind: DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
+            pins: Some([0.0, 0.0]),
             markers: &[
                 CurveMarker::new(HOLD, "Hold"),
                 CurveMarker::new(LOOP_START, "Loop start").starts(),

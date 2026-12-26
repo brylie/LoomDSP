@@ -24,7 +24,7 @@ Patch(
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.16}, position: Some((480.0, -540.0))),
         PatchModule(id: 7, kind: "core.voice.merge@1", position: Some((160.0, -40.0))),
         PatchModule(id: 8, kind: "core.io.audio-out@1", position: Some((480.0, 180.0))),
-        PatchModule(id: 9, kind: "core.display.scope@1", position: Some((120.0, 180.0))),
+        PatchModule(id: 9, kind: "core.display.scope@1", position: Some((120.0, 260.0))),
     ],
     cables: [
         PatchCable(from: (2, "pitch"), to: (3, "pitch")),

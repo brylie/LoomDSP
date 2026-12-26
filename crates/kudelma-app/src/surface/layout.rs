@@ -102,12 +102,14 @@ fn surface_widget(
             height,
             status,
             strip,
+            lines,
             ..
         } => WidgetViewKind::Readout {
             width,
             height,
             status: status.is_some(),
             strip,
+            lines,
         },
         WidgetKind::Scope => WidgetViewKind::Scope {
             signal: shown_signal(graph, hierarchy, instance, item),

@@ -16,6 +16,7 @@ fn on_a_tile(lanes: usize, steps: u8) -> GridView {
         names: crate::data_view::LABEL_UNITS,
         scrolls: steps > 16,
         picker: false,
+        under_face: false,
     }
 }
 

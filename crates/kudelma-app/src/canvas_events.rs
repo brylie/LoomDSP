@@ -205,6 +205,7 @@ impl App {
                     && before.part != after.part
                 {
                     self.a11y.curve_level = None;
+                    self.alerts.release_result();
                 }
                 self.a11y.curve = curve;
             }
@@ -230,6 +231,7 @@ impl App {
                 self.a11y.piano = None;
                 // Keys that leave a curve take back its grab's line too.
                 if self.a11y.curve.take().is_some() {
+                    self.alerts.release_result();
                     let said = crate::canvas::access::curve_said();
                     self.alerts.uncover_hint_from(&said.each_ref().map(String::as_str));
                 }
@@ -479,6 +481,11 @@ impl App {
                     self.disconnect_through_hierarchy(port);
                 } else if self.session.controller.disconnect(input).is_ok() {
                     self.commit();
+                }
+            }
+            CanvasEvent::HoldAxis { module, widget, part } => {
+                if let Some(target) = self.control_target(module, crate::surface::WidgetIndex(widget), part) {
+                    self.hold_fan_axis(target.module);
                 }
             }
             CanvasEvent::SetControl {

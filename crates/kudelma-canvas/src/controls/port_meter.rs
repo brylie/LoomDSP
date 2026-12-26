@@ -2,7 +2,8 @@
 //! over right, and the clip light after it (module-faces.md, The meter in a
 //! port row).
 
-use super::{WidgetValue, clip_light, slot};
+use super::meter::clip_light;
+use super::{WidgetValue, slot};
 use crate::scene::{ModuleView, ROW};
 use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;

@@ -11,6 +11,15 @@ const TEMPO: Tempo = Tempo {
     quarters_per_bar: 4.0,
 };
 
+/// The Simple Delay's parameters, at their defaults but for `values`.
+fn line_params(values: &[(usize, f32)]) -> Vec<f32> {
+    let mut params: Vec<f32> = DELAY.params.iter().map(|p| p.default).collect();
+    for &(index, value) in values {
+        params[index] = value;
+    }
+    params
+}
+
 /// The `time_now` a line, `d`, at `rate` publishes after a block with its
 /// Time knob, parameter `time`, at `seconds` and nothing on its Time input.
 fn time_now(d: &kudelma_core::ModuleDescriptor, time: usize, rate: f32, seconds: f32) -> f32 {
@@ -45,7 +54,7 @@ fn time_now(d: &kudelma_core::ModuleDescriptor, time: usize, rate: f32, seconds:
 #[test]
 fn the_delay_lines_time_is_its_time_now() {
     for (rate, seconds) in [(48_000.0, 0.2), (48_000.0, 0.0001), (48_000.0, 2.0), (8_000.0, 0.0001)] {
-        let (time, held) = line_time(&[seconds], TEMPO, f64::from(rate));
+        let (time, held) = line_time(&line_params(&[(LINE_TIME, seconds)]), TEMPO, f64::from(rate));
         let now = time_now(&DELAY, LINE_TIME, rate, seconds);
         assert!(
             (time as f32 - now).abs() < 1e-7,
@@ -53,7 +62,10 @@ fn the_delay_lines_time_is_its_time_now() {
         );
         assert_eq!(held, rate == 8_000.0, "{rate} Hz, {seconds} s");
     }
-    assert_eq!(line_time(&[0.0001], TEMPO, 8_000.0), (1.0 / 8_000.0, true));
+    assert_eq!(
+        line_time(&line_params(&[(LINE_TIME, 0.0001)]), TEMPO, 8_000.0),
+        (1.0 / 8_000.0, true)
+    );
 }
 
 /// The Simple Delay's picture is one stem at its time, at full level, and the
@@ -61,7 +73,7 @@ fn the_delay_lines_time_is_its_time_now() {
 /// its time (module-faces.md, The taps face, by module).
 #[test]
 fn the_delay_line_draws_one_stem_and_says_its_time() {
-    let picture = line_stems(&[0.2], TEMPO, 48_000.0);
+    let picture = line_stems(&line_params(&[]), TEMPO, 48_000.0);
     assert_eq!(picture.time, f64::from(0.2f32));
     assert!(!picture.held);
     assert_eq!(
@@ -72,22 +84,64 @@ fn the_delay_line_draws_one_stem_and_says_its_time() {
             faded: false
         }]
     );
-    assert_eq!(picture.handles, [[0.2, 1.0]]);
+    assert_eq!(picture.handles, [[0.2, 1.0], [0.375, 1.0]], "Time, and 1/8 dotted");
     let read = PanelRead {
         data: &[],
         displays: &[0.2],
-        params: &[0.2],
+        params: &line_params(&[]),
         tempo: 120.0,
         quarters_per_bar: 4.0,
         inputs_cabled: 0,
         link: None,
     };
     assert_eq!(line_words(&read), "Simple Delay. 200 ms.");
-    let FaceDraw::Taps { axis, beats, .. } = LINE_FACE.draws else {
+    let FaceDraw::Taps {
+        axis,
+        beats,
+        follows_tempo,
+        ..
+    } = LINE_FACE.draws
+    else {
         unreachable!()
     };
     assert_eq!(axis, [0.0001, 2.0], "the Time knob's own range");
-    assert!(!beats, "a line has no tempo");
+    assert!(follows_tempo && !beats, "a note follows the tempo, with no ticks");
+}
+
+/// In Notes the picture's stem stands at the note's time and the Note
+/// handle on it, and the words say the time and the note; a note over 2 s
+/// is drawn and said held there, with its handle at its own length
+/// (module-faces.md, The taps face, by module).
+#[test]
+fn the_delay_line_draws_and_says_its_note() {
+    let said = |params: &[f32], time: f64, tempo: Tempo| {
+        line_words(&PanelRead {
+            data: &[],
+            displays: &[time as f32],
+            params,
+            tempo: tempo.bpm,
+            quarters_per_bar: tempo.quarters_per_bar,
+            inputs_cabled: 0,
+            link: None,
+        })
+    };
+    let params = line_params(&[(LINE_MODE, 1.0)]);
+    let picture = line_stems(&params, TEMPO, 48_000.0);
+    assert_eq!((picture.time, picture.held), (0.375, false));
+    assert_eq!(picture.handles[1], [0.375, 1.0]);
+    assert_eq!(picture.handle_stems, [None, Some(0)]);
+    assert_eq!(
+        said(&params, picture.time, TEMPO),
+        "Simple Delay. 375 ms, a dotted eighth."
+    );
+    let slow = Tempo { bpm: 40.0, ..TEMPO };
+    let bar = NOTE_LENGTHS.iter().position(|n| *n == "1 bar").unwrap() as f32;
+    let params = line_params(&[(LINE_MODE, 1.0), (LINE_NOTE, bar)]);
+    let picture = line_stems(&params, slow, 48_000.0);
+    assert_eq!((picture.time, picture.held), (2.0, true));
+    assert_eq!(picture.handles[1], [6.0, 1.0], "at the note's own length");
+    assert_eq!(picture.handle_stems, [None, None]);
+    assert_eq!(said(&params, picture.time, slow), "Simple Delay. Held at 2.0 s, 1 bar.");
 }
 
 /// The Diffuser's face takes its time from the code its `process` runs:
@@ -221,7 +275,7 @@ fn the_time_handle_names_the_stem_it_sits_on() {
         params[LINE_TIME] = seconds;
         line_stems(&params, TEMPO, 48_000.0).handle_stems
     };
-    assert_eq!(line(0.0103), [Some(0)]);
+    assert_eq!(line(0.0103), [Some(0), None]);
     let pass = |seconds: f32, gain: f32, rate: f64| {
         let mut params: Vec<f32> = ALLPASS.params.iter().map(|p| p.default).collect();
         params[PASS_TIME] = seconds;

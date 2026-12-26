@@ -151,6 +151,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(osc::SWEEP, "end"),
             param!(osc::SWEEP, "time"),
             param!(osc::MODAL, "octave"),
+            // Beside an input, where a knob has no room.
+            param!(osc::ADDITIVE, "tune"),
             param!(osc::ADDITIVE, "octave"),
             param!(phase::PHASE, "octave"),
             param!(transport::TRANSPORT, "beats"),
@@ -304,6 +306,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&gate::SHAPER, &env::ENVELOPE_FOLLOWER], &["gate"]),
     (&[&gate::REPEATER], &["fired"]),
     (&[&logic::STATE_MACHINE], &["changed"]),
+    (&[&logic::LOGIC], &["out"]),
     (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
     (&[&phys::BOUNCE], &["landed"]),
     (&[&field::VORONOI], &["cross"]),

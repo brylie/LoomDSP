@@ -74,6 +74,7 @@ pub fn variation_picture(input: &NotesInput<'_>) -> NotePicture {
             highest: EXAMPLE_PITCH + reach,
             levels: notes.iter().map(|note| note.map(|note| note.velocity)).collect(),
         }),
+        steps: None,
         notes_out: notes.into_iter().flatten().collect(),
         span,
         goes_on: false,
@@ -125,6 +126,7 @@ pub(super) static VARIATION_FACE: FaceSpec = FaceSpec {
         choice_place: None,
         own_scale: Some("scale"),
         rows: false,
+        readout: 0,
         lifted: true,
     }),
 };

@@ -27,6 +27,8 @@ pub struct NotesPicture {
     /// The velocity that comes out for each of `notes_in`, from 0 to 1, or
     /// `None` for one that stays silent. Empty draws no columns.
     pub levels: Vec<Option<f32>>,
+    /// Its steps, where the axis counts steps and not time.
+    pub steps: Option<StepMarks>,
     /// True where the key has a row of its own, which "in" names.
     pub rows: bool,
     /// True when more notes follow past the picture.
@@ -39,8 +41,33 @@ pub struct NotesPicture {
     pub live: Vec<[f32; 2]>,
     /// The words under the picture.
     pub readout: String,
-    /// How long the axis is, in words.
+    /// How long the axis is, in words. Empty where it counts steps.
     pub span: String,
+}
+
+/// The marks of a picture whose axis counts steps: the keys stand at the left
+/// of a line, and the steps at its right.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct StepMarks {
+    /// Where the line stands along the axis, from 0 to 1.
+    pub divide: f32,
+    /// The step that plays now, by its place in `notes_out`.
+    pub now: Option<usize>,
+    /// True where the steps before it fade back to the notes' colour. False
+    /// with reduced motion.
+    pub fades: bool,
+}
+
+impl StepMarks {
+    /// How white the note at `place` is: whole for the one that plays now,
+    /// `faded` for the ones just before it, the newest first, and `None` for
+    /// the rest.
+    fn white(&self, place: usize, faded: [f32; 2]) -> Option<f32> {
+        match self.now?.checked_sub(place)? {
+            0 => Some(1.0),
+            ago => faded.get(ago - 1).copied().filter(|_| self.fades),
+        }
+    }
 }
 
 /// One note's bar.
@@ -189,6 +216,18 @@ fn levels(layout: &FaceLayout, picture: &NotesPicture, style: &Style, pictures: 
         .push(rule(layout, ends, style.faces.grid, style.faces.grid_width, style));
 }
 
+/// The line between the keys and the steps they play, over the height of the
+/// well.
+fn divide(layout: &FaceLayout, x: f32, style: &Style, lines: &mut Vec<Segment>) {
+    let x = layout.at(x, 0.0).x;
+    let room = style.faces.notes.bar * 0.5;
+    let ends = [
+        Point::new(x, layout.plot.y - room),
+        Point::new(x, layout.plot.y + layout.plot.height + room),
+    ];
+    lines.push(rule(layout, ends, style.faces.grid, style.faces.grid_width, style));
+}
+
 /// The line from the start of a run to its handle, so the handle reads as how
 /// far a note may move and not as the end of the first one.
 fn lead(layout: &FaceLayout, value: &FaceValue, style: &Style, lines: &mut Vec<Segment>) {
@@ -225,14 +264,17 @@ pub(crate) fn build(
             notes.hollow,
         ));
     }
-    for note in picture.notes_out.iter().filter(|note| note.from < 1.0) {
-        pictures.shapes.push(Shape::new(
-            clear_bar(layout, note, &picture.notes_out, height, style),
-            notes.radius,
-            style.roles.pitch,
-            Color::TRANSPARENT,
-            0.0,
-        ));
+    for (place, note) in picture.notes_out.iter().enumerate().filter(|(_, note)| note.from < 1.0) {
+        let bar = clear_bar(layout, note, &picture.notes_out, height, style);
+        let filled = |colour: Color| Shape::new(bar, notes.radius, colour, Color::TRANSPARENT, 0.0);
+        pictures.shapes.push(filled(style.roles.pitch));
+        let white = picture.steps.and_then(|steps| steps.white(place, notes.faded));
+        if let Some(share) = white {
+            pictures.shapes.push(filled(style.faces.now.faded(share)));
+        }
+    }
+    if let Some(steps) = &picture.steps {
+        divide(layout, steps.divide, style, pictures.lines);
     }
     for y in on_marks(picture) {
         chevron(layout, y, style, pictures.lines);
@@ -291,7 +333,7 @@ fn chevron(layout: &FaceLayout, y: f32, style: &Style, lines: &mut Vec<Segment>)
 /// plays now: dashed, over the height of the plot, with a filled triangle at
 /// its top. Dashes mean a live value, and the triangle says so without
 /// colour.
-fn live_line(layout: &FaceLayout, x: f32, style: &Style, pictures: &mut Picture<'_>) {
+pub(super) fn live_line(layout: &FaceLayout, x: f32, style: &Style, pictures: &mut Picture<'_>) {
     let colour = style.roles.assignment;
     let head = style.faces.notes.head;
     let x = layout.at(x, 0.0).x;
@@ -350,7 +392,9 @@ pub(crate) fn labels<'a>(layout: &FaceLayout, picture: &'a NotesPicture, style: 
         let (left, y) = (layout.plot.x, row.center_y());
         words.push((picture.readout.as_str(), Point::new(left, y), Side::Start));
         let right = Point::new(left + layout.plot.width, y);
-        words.push((picture.span.as_str(), right, Side::End));
+        if !picture.span.is_empty() {
+            words.push((picture.span.as_str(), right, Side::End));
+        }
     }
     words
 }

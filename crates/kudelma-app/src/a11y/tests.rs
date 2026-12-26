@@ -13,6 +13,7 @@ use kudelma_canvas::{CanvasEvent, ControlPart};
 use kudelma_core::{data_index, input, output, param};
 use kudelma_modules::{clock, display, distort, eq, filter, fx, gate, io, lfo, mix, osc, test_modules, transport, ui};
 
+mod additive;
 mod announced;
 mod bars_grid;
 mod curve;
@@ -6385,7 +6386,7 @@ fn a_curve_reads_its_points_in_its_axis_words() {
     let points = places
         .iter()
         .zip([0.0, 0.5, 0.8, 0.1, 0.3, 0.9, 1.0])
-        .map(|(&x, y)| kudelma_core::CurvePoint { x, y, bend: 0.0 })
+        .map(|(&x, y)| kudelma_core::CurvePoint::new(x, y))
         .collect();
     let (curve, _) = kudelma_core::Curve::new(points, []);
     app.session

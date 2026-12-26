@@ -328,7 +328,7 @@ fn a_surface_readout_keeps_its_own_text() {
 }
 
 /// The Delay's Echo time keeps its own words on a surface, from the display
-/// value's own text: "1 bar" at 20 BPM reads "1 bar, held at 8.0 s"
+/// value's own text: "2 bars" at 20 BPM reads "2 bars, held at 16.0 s"
 /// (module-faces.md, The taps face, Acceptance criteria).
 #[test]
 fn a_surface_says_the_delays_hold_in_its_own_words() {
@@ -344,7 +344,7 @@ fn a_surface_says_the_delays_hold_in_its_own_words() {
     let spec = &fx::delay::DELAY;
     assert!(spec.displays[0].text.is_some(), "the Echo time has its own words");
     let note = spec.params.iter().find(|p| p.name == "note").unwrap();
-    let bar = note.options.choices.iter().position(|&name| name == "1 bar").unwrap();
+    let bar = note.options.choices.iter().position(|&name| name == "2 bars").unwrap();
     // The patch's Transport sets the tempo.
     let transport = kudelma_core::ModuleId(at(&app, &[2]));
     let controller = &mut app.session.controller;
@@ -360,7 +360,7 @@ fn a_surface_says_the_delays_hold_in_its_own_words() {
     controller.commit().unwrap();
     app.run_engine(4_800);
     let kit = at(&app, &[1]);
-    assert_eq!(shown(&app, kit, "Meter").text, "1 bar, held at 8.0 s");
+    assert_eq!(shown(&app, kit, "Meter").text, "2 bars, held at 16.0 s");
 }
 
 /// Displays through two levels, and in a stack, show the innermost module's

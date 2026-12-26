@@ -303,26 +303,31 @@ fn segment_envelope_loop() {
             x: 0.0,
             y: 0.0,
             bend: 0.5,
+            smooth: false,
         },
         CurvePoint {
             x: 0.2,
             y: 0.8,
             bend: -0.4,
+            smooth: false,
         },
         CurvePoint {
             x: 0.5,
             y: 0.3,
             bend: 0.4,
+            smooth: false,
         },
         CurvePoint {
             x: 0.7,
             y: 0.8,
             bend: 0.0,
+            smooth: false,
         },
         CurvePoint {
             x: 1.0,
             y: 0.0,
             bend: 0.0,
+            smooth: false,
         },
     ];
     let markers = [("loop_start".to_string(), 1), ("loop_end".to_string(), 3)];

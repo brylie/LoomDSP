@@ -720,6 +720,7 @@ static FACE: FaceSpec = FaceSpec {
         every_response: false,
         peaks: None,
         turns: None,
+        whole: None,
         line: None,
     },
 };
@@ -866,6 +867,7 @@ fn the_registry_refuses_each_bad_face() {
             every_response: false,
             peaks: None,
             turns: None,
+            whole: None,
             line: None,
         },
         ..FACE
@@ -885,6 +887,7 @@ fn the_registry_refuses_each_bad_face() {
             every_response: false,
             peaks: None,
             turns: None,
+            whole: None,
             line: None,
         },
         ..FACE
@@ -1111,6 +1114,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             empty: None,
             status: None,
             strip: false,
+            lines: 0,
         },
         WidgetKind::Meter,
         WidgetKind::Scope,
@@ -1552,6 +1556,7 @@ fn a_joined_box_needs_its_partner_beside_it() {
     }
 }
 
+mod band_reads;
 mod line_faces;
 mod shared_axis;
 mod taps_faces;

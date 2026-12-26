@@ -14,6 +14,7 @@ fn layout() -> FaceLayout {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: String::new(),
     };
     FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 160.0)), &view)

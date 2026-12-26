@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::faces::tests::one;
-use kudelma_modules::note::{HOLD, REPEAT, STRUM, VARIATION};
+use kudelma_modules::note::{ARPEGGIATOR, HOLD, REPEAT, STRUM, VARIATION};
 
 /// A node of `module` with its defaults, and then `params` set.
 fn node(module: &'static ModuleDescriptor, params: &[(&str, f32)]) -> Node {
@@ -161,6 +161,35 @@ fn a_held_axis_keeps_its_span() {
     };
     assert_eq!(picture.span, "250 ms");
     assert!((seconds(&draw(&STRUM), &node, &around()) - 1.0).abs() < 1e-6);
+}
+
+/// While a drag holds a long axis and Time gets short, the keys of Strum and
+/// Roll stay down to the axis's end, and Roll's copies go on to it, in a
+/// number that is quick to draw. On a short axis no note ends before it
+/// starts.
+#[test]
+fn a_held_axis_is_full_when_time_gets_short() {
+    let bars = |module: &'static ModuleDescriptor, params: &[(&str, f32)], held: f32| {
+        let held = value(module, face(module), &node(module, params), &around(), Some(held));
+        let FacePicture::Notes(picture) = held.picture else {
+            panic!("a note picture");
+        };
+        (picture.notes_in, picture.notes_out)
+    };
+    let (keys, notes) = bars(&STRUM, &[("time", 0.02)], 1.0);
+    assert!(keys.iter().chain(&notes).all(|note| note.to == Some(1.0)), "{notes:?}");
+    for time in [0.05, 0.01] {
+        let (keys, notes) = bars(&REPEAT, &[("pattern", 1.0), ("time", time)], 10.0);
+        assert_eq!(keys[0].to, Some(1.0));
+        assert!(notes.last().unwrap().from > 0.98, "Roll at {time} s goes on to the end");
+        assert!(notes.len() <= 130, "Roll at {time} s draws {} bars", notes.len());
+        assert!(
+            (notes[1].from - time / 10.0).abs() < 1e-5,
+            "the first copy is the handle's"
+        );
+    }
+    let (_, notes) = bars(&STRUM, &[("time", 0.2)], 0.25);
+    assert!(notes.iter().all(|note| note.to.unwrap() > note.from), "{notes:?}");
 }
 
 /// The live line stands where the handle would, in seconds, and only while
@@ -481,4 +510,36 @@ fn a_drag_keeps_the_axis_until_it_ends() {
     let _ = ui.redraw();
     assert!(strum_picture(&ui).seconds > span, "a longer axis after the drag");
     assert_eq!(ui.app().session.positions[&STRUM_TILE], place, "the tile stays");
+}
+
+/// The Arpeggiator says its pattern, how many steps it takes before it
+/// starts again, and its gate length. Its handle ends the first step.
+#[test]
+fn the_arpeggiator_says_its_pattern() {
+    let line = |params: &[(&str, f32)]| shown(&ARPEGGIATOR, params).0.line;
+    assert_eq!(
+        line(&[("octaves", 2.0)]),
+        "Arpeggiator, Up. 2 octaves, 6 steps. Gate length 50%."
+    );
+    assert_eq!(
+        line(&[("pattern", 2.0)]),
+        "Arpeggiator, Up and down. 1 octave, 4 steps. Gate length 50%."
+    );
+    assert_eq!(
+        line(&[("pattern", 4.0), ("gate_length", 1.0)]),
+        "Arpeggiator, Random. 1 octave, 3 steps. Gate length 100%. Random, seeded."
+    );
+    let (value, picture) = shown(&ARPEGGIATOR, &[("gate_length", 0.25)]);
+    assert_eq!(picture.readout, "Example: 8 steps shown");
+    assert_eq!(picture.span, "", "its axis is not time");
+    let steps = picture.steps.expect("it counts steps");
+    assert_eq!(steps.now, None);
+    let keys_end = picture.notes_in[0].to.unwrap();
+    assert!(keys_end < steps.divide && steps.divide < picture.notes_out[0].from);
+    let handle = value.handles[0];
+    assert!(handle.shown);
+    assert_eq!(
+        (Some(handle.x), handle.y),
+        (picture.notes_out[0].to, picture.notes_out[0].y)
+    );
 }

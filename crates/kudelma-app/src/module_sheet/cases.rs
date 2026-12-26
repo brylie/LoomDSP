@@ -67,6 +67,10 @@ pub(super) struct Case {
     /// True to play the case as the Driven cell is played, with its
     /// sources cabled in, so a moving picture shows.
     pub(super) driven: bool,
+    /// This many voices for a module that shows each one: the case has a
+    /// source of so many gates, some held, some let go, and some not
+    /// started yet, and is played.
+    pub(super) voices: Option<f32>,
     /// True to put a Scale and Tuning module playing C major in the
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
@@ -96,6 +100,7 @@ impl Case {
             zoom: None,
             companions: &[],
             driven: false,
+            voices: None,
             in_major: false,
             level_db: None,
         }
@@ -124,6 +129,12 @@ impl Case {
     /// The case played in C major, from a Scale and Tuning module.
     const fn in_major(mut self) -> Self {
         self.in_major = true;
+        self
+    }
+
+    /// The case with this many voices, played.
+    const fn of_voices(mut self, voices: f32) -> Self {
+        self.voices = Some(voices);
         self
     }
 
@@ -201,8 +212,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, mix, note, osc,
-    phase, pitch, route, seq, time, transport,
+    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, mix, note,
+    osc, phase, pitch, route, seq, time, transport, voice,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -217,11 +228,16 @@ const DELAY: &[Case] = &[
         &[("taps", Number(4.0)), ("feedback", Number(0.25))],
     ),
     Case::of(
-        "Notes, 1 bar dotted at 30 BPM: held at 8.0 s, the band from an LFO on Note",
-        &[("time_mode", Choice("Notes")), ("note", Choice("1 bar dotted"))],
+        "Notes, 2 bars dotted at 30 BPM: held at 16.0 s, the band from an LFO on Note",
+        &[("time_mode", Choice("Notes")), ("note", Choice("2 bars dotted"))],
     )
     .at(30.0)
     .assigned("note"),
+    Case::of(
+        "Notes, 4 bars at 60 BPM: 16.0 s, past the end of the axis",
+        &[("time_mode", Choice("Notes")), ("note", Choice("4 bars"))],
+    )
+    .at(60.0),
     Case::of(
         "1 ms, feedback 99%",
         &[("time", Number(0.001)), ("feedback", Number(0.99))],
@@ -297,11 +313,42 @@ const NOTE_VARIATION: &[Case] = &[
     .assigned("delay"),
 ];
 
-/// The Simple Delay's cases: the ends of its time and the middle.
+/// The Arpeggiator's cases: each way its page can be crowded, a page that
+/// plays, and an LFO on Gate length.
+const ARPEGGIATOR: &[Case] = &[
+    Case::of(
+        "Up and down, 4 octaves",
+        &[("pattern", Choice("Up and down")), ("octaves", Number(4.0))],
+    ),
+    Case::of(
+        "Random, 2 octaves, playing",
+        &[("pattern", Choice("Random")), ("octaves", Number(2.0))],
+    )
+    .driven(),
+    Case::of("Gate length 100%", &[("gate_length", Number(1.0))]),
+    Case::of("Down, an LFO on Gate length", &[("pattern", Choice("Down"))]).assigned("gate_length"),
+];
+
+/// The Simple Delay's cases: the ends of its time and the middle, a note at
+/// the tempo, a note held at 2 s, and the longest words.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
     Case::of("Time 200 ms", &[("time", Number(0.2))]),
     Case::of("Time 2.0 s", &[("time", Number(2.0))]),
+    Case::of("Notes, 1/8 dotted", &[("time_mode", Choice("Notes"))]),
+    Case::of(
+        "Notes, 1/16 triplet at High quality",
+        &[
+            ("time_mode", Choice("Notes")),
+            ("note", Choice("1/16 triplet")),
+            ("quality", Choice("High")),
+        ],
+    ),
+    Case::of(
+        "Notes, 4 bars triplet at 40 BPM: held at 2.0 s",
+        &[("time_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
+    )
+    .at(40.0),
 ];
 
 /// The Diffuser's cases: its feedback near both ends, at half each way, and
@@ -425,6 +472,20 @@ const LFO: &[Case] = &[
     Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
 ];
 
+/// The Chaotic Source's cases: Logistic where its tone has split into four,
+/// and in noise with the keys on the handle; Chaos modulated on Hénon; and
+/// Lorenz, whose scope stands alone. The sheet draws each system by itself.
+const CHAOTIC_SOURCE: &[Case] = &[
+    Case::of("Logistic, four values", &[("chaos", Number(0.45))]).driven(),
+    Case::of("Logistic, noise, the handle focused", &[("chaos", Number(0.62))]).focused("chaos"),
+    Case::of(
+        "Hénon, Chaos modulated",
+        &[("system", Choice("Hénon")), ("chaos", Number(0.5))],
+    )
+    .assigned("chaos"),
+    Case::of("Lorenz, no picture beside it", &[("system", Choice("Lorenz"))]).driven(),
+];
+
 /// The Oscillator's cases: Pulse with Width moved, and at its end; and the
 /// icons of its shapes (ADR-0110), in the open list, beside its longest word
 /// at the default zoom, and with an LFO on Shape, where they stay at the set
@@ -443,6 +504,14 @@ const OSCILLATOR: &[Case] = &[
     Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
         .zoomed(kudelma_canvas::DEFAULT_ZOOM),
     Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
+];
+
+/// Wavetable's cases: Position between two waves, at the last one with the
+/// keys on its handle, and moved by an LFO, whose wave now is dashed.
+const WAVETABLE: &[Case] = &[
+    Case::of("Position 0.5, between two waves", &[("position", Number(0.5))]),
+    Case::of("Position 1, focused", &[("position", Number(1.0))]).focused("position"),
+    Case::of("Position moved by an LFO", &[("position", Number(0.5))]).assigned("position"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
@@ -572,16 +641,28 @@ const PITCH_QUANTISER: &[Case] = &[
     Case::of("In 12 octaves up: both past the end", &[]).holding("in", 1.2),
 ];
 
+/// Logic with A alone cabled, high and low, so its cell lights or shows
+/// its dark slot, and B's place stays empty with its name (module-faces.md,
+/// The lamp column, Names).
+const LOGIC: &[Case] = &[
+    Case::of("A alone, high", &[]).holding("a", 1.0),
+    Case::of("A alone, low", &[]).holding("a", 0.0),
+    Case::of("A alone, Not", &[("invert", Choice("On"))]).holding("a", 1.0),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 42] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 50] = [
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
+    (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
+    (&chaos::CHAOTIC_SOURCE, CHAOTIC_SOURCE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
     (&note::REPEAT, NOTE_REPEAT),
     (&note::VARIATION, NOTE_VARIATION),
+    (&note::ARPEGGIATOR, ARPEGGIATOR),
     (&distort::drive::DRIVE, DRIVE),
     (&distort::shaper::SHAPER, SHAPER),
     (&dynamics::DYNAMICS, DYNAMICS),
@@ -603,6 +684,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 42] = [
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
     (&osc::OSCILLATOR, OSCILLATOR),
+    (&osc::WAVETABLE, WAVETABLE),
     (&phase::PHASE, PHASE),
     (&phase::SCALE, PHASE_SCALE),
     (&phase::SPLIT, PHASE_SPLIT),
@@ -616,6 +698,53 @@ const OWN: [(&ModuleDescriptor, &[Case]); 42] = [
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
     (&filter::comb::COMB, COMB),
+    (&logic::LOGIC, LOGIC),
+    (&voice::MERGE, VOICE_MERGE),
+    (&voice::SPLIT, VOICE_SPLIT),
+    (&voice::SPREAD, VOICE_SPREAD),
+];
+
+/// Voice Merge's cells at the counts a player meets: one voice, one row of
+/// cells, two rows, the most that fit four across, and all 16
+/// (module-faces.md, The voice cells).
+const VOICE_MERGE: &[Case] = &[
+    Case::of("One voice", &[]).of_voices(1.0),
+    Case::of("4 voices, Average", &[("mode", Choice("Average"))]).of_voices(4.0),
+    Case::of("6 voices, Highest", &[("mode", Choice("Highest"))]).of_voices(6.0),
+    Case::of("8 voices, Sum", &[]).of_voices(8.0),
+    Case::of("9 voices, Lowest", &[("mode", Choice("Lowest"))]).of_voices(9.0),
+    Case::of("16 voices, Last", &[("mode", Choice("Last"))]).of_voices(16.0),
+    Case::of("16 voices, Sum", &[]).of_voices(16.0),
+];
+
+/// Voice Split's lamps: every output with a voice, two, one with the highest
+/// number, none, and a cable of one voice (module-faces.md, Voice numbers in
+/// the lamps).
+const VOICE_SPLIT: &[Case] = &[
+    Case::of("One voice", &[]).of_voices(1.0),
+    Case::of("4 voices, First 3", &[("first", Number(3.0))]).of_voices(4.0),
+    Case::of("4 voices, First 5", &[("first", Number(5.0))]).of_voices(4.0),
+    Case::of("16 voices, First 9", &[("first", Number(9.0))]).of_voices(16.0),
+    Case::of("16 voices, First 16", &[("first", Number(16.0))]).of_voices(16.0),
+];
+
+/// Voice Spread's fan in each mode, at the counts a player meets, below 0, and
+/// with the numbers too close to all show (module-faces.md, The voice fan).
+const VOICE_SPREAD: &[Case] = &[
+    Case::of("One voice", &[]).of_voices(1.0),
+    Case::of("4 voices, as added", &[]).of_voices(4.0),
+    Case::of("4 voices, Even", &[("mode", Choice("Even")), ("amount", Number(0.007))]).of_voices(4.0),
+    Case::of(
+        "4 voices, Series, below 0",
+        &[("mode", Choice("Series")), ("amount", Number(-0.007))],
+    )
+    .of_voices(4.0),
+    Case::of("4 voices, Random", &[("amount", Number(0.007))]).of_voices(4.0),
+    Case::of("Handle focused", &[("amount", Number(0.007))])
+        .of_voices(4.0)
+        .focused("amount"),
+    Case::of("16 voices, Even", &[("mode", Choice("Even")), ("amount", Number(0.01))]).of_voices(16.0),
+    Case::of("16 voices, Random", &[("amount", Number(0.01))]).of_voices(16.0),
 ];
 
 /// The Transport's bar in the meters a player meets most, each part way
@@ -921,6 +1050,29 @@ const SHAPER: &[Case] = &[
     Case::of("Bias moved by an LFO at +9 dB, driven", &[("bias", Number(0.0))])
         .assigned("bias")
         .driven(),
+];
+
+/// Compare's cases (p1-modules.md, Compare): the level set by Threshold
+/// alone, drawn solid and dim; the level live, B plus Threshold, dashed,
+/// with a cable in B; Window with Width shown; and a negative Threshold
+/// with its hold zone.
+const COMPARE: &[Case] = &[
+    Case::of("Threshold 0.5, no cable in B, A at 0.3", &[("threshold", Number(0.5))]).holding("a", 0.3),
+    Case::of("Threshold 0.5 over a cable in B, driven", &[("threshold", Number(0.5))]).driven(),
+    Case::of(
+        "Window round Threshold 0.5, Width 0.2, A at 0.4",
+        &[
+            ("mode", Choice("Window")),
+            ("threshold", Number(0.5)),
+            ("width", Number(0.2)),
+        ],
+    )
+    .holding("a", 0.4),
+    Case::of(
+        "Above, Threshold −0.25, Hysteresis 0.1, A at 0",
+        &[("threshold", Number(-0.25)), ("hysteresis", Number(0.1))],
+    )
+    .holding("a", 0.0),
 ];
 
 /// The cases of this module, in sheet order.

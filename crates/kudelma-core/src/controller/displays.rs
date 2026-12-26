@@ -30,6 +30,14 @@ impl Controller {
         fresh
     }
 
+    /// A module's read-out store, to watch how often the engine writes it
+    /// from another thread ([`crate::ReadoutStore::writes`]). `None` for a
+    /// module with no read-out. The words are read with
+    /// [`Controller::readout`] alone.
+    pub fn readout_store(&self, module: ModuleId) -> Option<Arc<crate::ReadoutStore>> {
+        self.readouts.get(&module).cloned()
+    }
+
     /// The live value of a modulated parameter: the last frame of the
     /// latest block, as a position from 0 to 1, before any module input
     /// adds to it. `None` when the parameter is not modulated, has no cell

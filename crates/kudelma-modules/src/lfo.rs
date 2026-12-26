@@ -15,8 +15,8 @@ use kudelma_core::{
     ProcessContext, SignalType, Widget, data_index, display_index, input_index, param_index,
 };
 use kudelma_core::{
-    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, SlotData, WaveCapture, WaveformDraw, roles,
-    seconds_text,
+    Builtin, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, PanelRead, SlotData, WaveCapture, WaveCycle,
+    WaveformDraw, roles, seconds_text,
 };
 use kudelma_dsp::oscillator::{SlowWave, skew_corner, skew_phase};
 use kudelma_dsp::phase::{LAST, Phasor};
@@ -354,7 +354,7 @@ const WAVETABLE_SHAPE: u32 = 5;
 const POSITION_PARAM: ParamSpec = ParamSpec {
     name: "position",
     label: "Position",
-    description: "Which frame of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed.",
+    description: "Which wave of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed.",
     min: 0.0,
     max: 1.0,
     default: 0.0,
@@ -394,7 +394,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
     reads: &["phase_now"],
     mode: Some("shape"),
     draws: FaceDraw::Waveform(WaveformDraw {
-        wave: lfo_cycle,
+        wave: WaveCycle::Params(lfo_cycle),
         handle: lfo_handle,
         start: lfo_start,
         range: [-1.0, 1.0],
@@ -410,6 +410,7 @@ static LFO_FACE: FaceSpec = FaceSpec {
             phase: "phase",
             out: "out",
         }),
+        stack: None,
     }),
 };
 

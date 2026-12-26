@@ -142,11 +142,17 @@ pub(crate) struct PatchSession {
     /// While motion is reduced, each face's range over the last second, by
     /// module, widget, and handle parameter (module-faces.md, The band).
     pub(crate) face_ranges: crate::scene::FaceRanges,
+    /// What each face of voice cells shows, by module, as the light thread
+    /// last woke it (module-faces.md, The voice cells).
+    pub(crate) voice_cells: BTreeMap<u32, crate::faces::voice_cells::Shown>,
     /// While motion is reduced, the last second of the faces whose band
     /// follows a modulated parameter, which no light reading brings: EQ's
     /// and Crossover's. A face that reads a display value keeps its ring on
     /// the light thread (`lights.rs`).
     pub(crate) band_rings: std::collections::HashMap<(u32, usize, usize), crate::faces::BandRing>,
+    /// When each response curve's live curve was last apart from the solid
+    /// one (module-faces.md, The live curve).
+    pub(crate) held_curves: crate::faces::HeldCurves,
     /// The live positions taken at the last 250 ms boundary, while motion is
     /// reduced (module-faces.md, Reduced motion). Empty in full motion.
     pub(crate) held_positions: scene::HeldPositions,
@@ -170,6 +176,10 @@ pub(crate) struct PatchSession {
     pub(crate) line_lasts: BTreeMap<kudelma_core::OutputRef, f32>,
     /// The 250 ms boundaries those steps fall on.
     pub(crate) line_step: crate::motion::Gate,
+    /// While motion is reduced, what each note picture shows of its module,
+    /// with the reading of its light that it was read at, by (module,
+    /// widget).
+    pub(crate) note_steps: BTreeMap<(u32, usize), (Option<f32>, crate::faces::notes::Playing)>,
     /// The 250 ms boundaries the time traces' live words are said on.
     pub(crate) trace_words: crate::motion::Gate,
     /// The 250 ms boundaries the state space faces' live words are said on.
@@ -367,7 +377,9 @@ impl PatchSession {
             chord_lists: crate::chord_lists::ChordLists::default(),
             lights: BTreeMap::new(),
             face_ranges: BTreeMap::new(),
+            voice_cells: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
+            held_curves: Default::default(),
             held_positions: scene::HeldPositions::default(),
             wave_captures: BTreeMap::new(),
             meter_levels: std::collections::HashMap::new(),
@@ -375,6 +387,7 @@ impl PatchSession {
             count_resets: BTreeMap::new(),
             line_lasts: BTreeMap::new(),
             line_step: crate::motion::Gate::default(),
+            note_steps: BTreeMap::new(),
             trace_words: crate::motion::Gate::default(),
             path_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),

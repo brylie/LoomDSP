@@ -37,6 +37,8 @@ pub struct ReadoutStore {
     back: AtomicU8,
     /// The reader's buffer. Only the reader reads and writes it.
     front: AtomicU8,
+    /// How many times the engine wrote, wrapping round.
+    writes: AtomicU32,
 }
 
 impl ReadoutStore {
@@ -50,6 +52,7 @@ impl ReadoutStore {
             middle: AtomicU8::new(1),
             back: AtomicU8::new(0),
             front: AtomicU8::new(2),
+            writes: AtomicU32::new(0),
         }
     }
 
@@ -82,6 +85,16 @@ impl ReadoutStore {
         // buffer with Acquire.
         let old = self.middle.swap(back | FRESH, Ordering::AcqRel);
         self.back.store(old & WHICH, Ordering::Relaxed);
+        // After the hand-over, so a thread that sees the new count finds
+        // the new words (Acquire in `writes`).
+        self.writes.fetch_add(1, Ordering::Release);
+    }
+
+    /// How many times the engine has written, wrapping round. Any thread may
+    /// call it, and it takes nothing from the reader, so a watcher can tell
+    /// that there is something new to read (telemetry.md, Module read-outs).
+    pub fn writes(&self) -> u32 {
+        self.writes.load(Ordering::Acquire)
     }
 
     /// Reader side: takes the newest write if there is one, and returns

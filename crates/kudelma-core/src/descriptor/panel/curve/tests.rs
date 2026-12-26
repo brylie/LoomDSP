@@ -12,6 +12,7 @@ static SLOTS: [DataSlotSpec; 2] = [
         kind: DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
+            pins: None,
             markers: &[],
         }),
         saved: true,
@@ -208,6 +209,7 @@ fn a_bad_curve_slot_is_the_slot_checks_to_name() {
         kind: DataKind::Curve(CurveSpec {
             wrap: false,
             odd: false,
+            pins: None,
             markers: &[CurveMarker::new("a", "A"), CurveMarker::new("a", "A")],
         }),
         saved: true,

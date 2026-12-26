@@ -1604,6 +1604,7 @@ impl App {
         if !reduced {
             self.session.face_ranges.clear();
             self.session.band_rings.clear();
+            self.session.note_steps.clear();
             self.session.ring_steps = crate::faces::phase_ring::RingSteps::default();
         }
         self.drop_stale_count_resets();
@@ -1630,6 +1631,7 @@ impl App {
             let boundary = self.session.line_step.open(now, crate::motion::STEP);
             // The rings step from the readings as they are now.
             readings.held_rings = self.step_rings(&readings, boundary, now);
+            readings.held_notes = self.step_notes();
             if boundary {
                 self.session.line_lasts = readings.lasts.clone();
             }
@@ -1669,6 +1671,7 @@ impl App {
             &self.session.lights,
         );
         self.refresh_sounding();
+        self.refresh_live_curves();
         self.follow_larger_list();
         self.session.data_widgets.fill_pickers(
             &mut self.session.values,
@@ -3335,6 +3338,7 @@ Delete or Backspace removes the selection.\n\
 Drag a knob up or down; Shift for fine steps; double-click resets it.\n\
 Tab and Shift-Tab select modules in reading order. Enter focuses the selected module's first control.\n\
 With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle or button.\n\
+On a curve, Enter goes in to its points. Left and Right choose a point or a line, and Enter grabs it. On a point, C turns it smooth or into a corner, and Delete removes it.\n\
 Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it.\n\
 While a patch or a library item is being checked, Escape cancels the check. An open menu, a field, or a selection takes Escape first.\n\
 Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\

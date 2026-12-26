@@ -44,6 +44,7 @@ pub fn hold_picture(input: &NotesInput<'_>) -> NotePicture {
         notes_in: vec![bar(Some(key))],
         notes_out: vec![bar((!latched).then_some(length))],
         run: None,
+        steps: None,
         // Longer than the key, so its name has room after it.
         span: input.span(length.max(key + 1)),
         goes_on: false,
@@ -101,6 +102,7 @@ pub(super) static HOLD_FACE: FaceSpec = FaceSpec {
         choice_place: Some(note_place),
         own_scale: None,
         rows: true,
+        readout: 0,
         lifted: true,
     }),
 };
