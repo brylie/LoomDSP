@@ -45,14 +45,15 @@ How Stutter loops a slice of the sound while a gate is high, and slows the sound
 7. **Both at once.** The stop reads what the repeat gives, so a stop during a repeat slows the repeat.
 8. **Mix and Output.** Mix blends the dry sound and the repeated or slowed sound, linearly. At its default of 100% the effect replaces the sound. Output sets the level after the mix, up to +12 dB. Both glide over 10 ms.
 9. **Frames, not time.** Every rule counts frames, so the output is the same at any block size, and the same patch gives the same bits.
-10. **Spoken line.** Until a face is built, the tile speaks "Stutter. 125 ms, forwards." In Notes the length is the note.
+10. **The picture.** The module publishes what its [face](module-faces.md#the-slice-form) shows as a [read-out](telemetry.md#module-read-outs): what is heard, as the lowest and highest sample of short steps, the caught slice, and where it is read. The picture never changes the sound. It is published at most 60 times a second, and only while sound or a slice moves in it, which the display value `picture_moves` says.
 
 ### Panel
 
-19 × 5 units, every row centred:
+17 × 11 units, every row centred:
 
-- Row 0: select Time mode, select Note length (in Notes only), and toggle Reverse.
-- Row 2: knobs Length (in Seconds only), Stop time, Mix, and Output.
+- Row 0: the face, 17 × 5 units, in [the slice form](module-faces.md#the-slice-form). Its handle is Length in Seconds and Note length in Notes.
+- Row 5: select Time mode, select Note length (in Notes only), and toggle Reverse.
+- Row 8: knobs Length (in Seconds only), Stop time, Mix, and Output.
 
 ## Acceptance criteria
 
@@ -69,10 +70,10 @@ How Stutter loops a slice of the sound while a gate is high, and slows the sound
 - [x] The same bits at block sizes 1 and 512 with both gates moving (`any_block_size_gives_the_same_bits`), and against a reference render forwards and backwards (`tests/reference/buffer_repeat_*.wav`).
 - [x] A copy taken mid-repeat carries the repeat on (`a_copy_carries_a_live_repeat`).
 - [x] No allocation in `process` or `copy_state_from`, no lasting NaN, reset, and glides (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/reset.rs`, `tests/param_glide.rs`).
+- [ ] The picture listens, catches the slice for its first Length, goes round with it, and listens again (`the_picture_follows_the_gate`), and its length is the sound's in Seconds and in Notes (`the_face_and_the_sound_agree_on_the_length`). In silence nothing is published (`silence_publishes_nothing`).
 
 ## Out of scope
 
-- A face. The Waveform face needs the recorded-into buffer slot of [module data](module-data.md), which is not built; this module keeps its buffer private.
 - A gate that rises again inside the 2 ms return splice, or a stop that rises again inside the 5 ms return fade, starts at once and does not finish the fade.
 - A speed-up after a stop (a tape start). The sound returns at speed 1 over a short fade.
 - Repeats quantised to the transport's grid inside the module. A clock gate into `repeat` gives that.

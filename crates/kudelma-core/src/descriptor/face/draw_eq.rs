@@ -93,6 +93,8 @@ impl PartialEq for FaceDraw {
             (Self::Notes(a), Self::Notes(b)) => {
                 a.choice_place.is_some() == b.choice_place.is_some() && a.own_scale == b.own_scale && a.rows == b.rows
             }
+            (Self::Slice(a), Self::Slice(b)) => a == b,
+            (Self::Stems(a), Self::Stems(b)) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -114,6 +116,8 @@ impl PartialEq for FaceDraw {
                 | Self::Fan(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
+                | Self::Slice(_)
+                | Self::Stems(_)
                 | Self::TimeTrace(_)
                 | Self::Split(_)
                 | Self::Slopes(_)

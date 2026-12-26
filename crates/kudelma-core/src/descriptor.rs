@@ -34,15 +34,17 @@ pub use face::{
     BarDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour,
     ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw,
     Followed, ForkDraw, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm,
-    LineValue, MAX_PARTS, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun,
-    NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PitchJoin, PitchLine, PitchLineDraw,
-    PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns,
-    RingForm, RowsDraw, RowsState, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, Slope, SlopesDraw,
+    LineValue, MAX_PARTS, MAX_TONES, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace,
+    NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PitchJoin, PitchLine,
+    PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks,
+    ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS,
+    SLICE_SCALES, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SliceDraw, SliceMode, SliceState, Slope, SlopesDraw,
     SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
-    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView, Stem, StemKind, StepPattern,
-    SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, TraceDraw, TraceFrom,
-    TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells,
-    VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
+    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView, Stem, StemKind, StemTones, StemsDraw,
+    StemsState, StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, Tone,
+    TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm,
+    VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
+    slice_scale,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
@@ -323,6 +325,8 @@ impl ModuleDescriptor {
             .widgets
             .iter()
             .find_map(|widget| match widget.face_spec()?.draws {
+                FaceDraw::Slice(_) => Some(SliceState::WORDS),
+                FaceDraw::Stems(_) => Some(StemsState::WORDS),
                 FaceDraw::Chain { words, .. }
                 | FaceDraw::ChordKeys { words, .. }
                 | FaceDraw::Voices(crate::VoicesDraw { words, .. })

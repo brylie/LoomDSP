@@ -10287,6 +10287,160 @@
         }
       }
     },
+    "slice": {
+      "$description": "A slice face's bracket and playhead (module-faces.md, The slice form).",
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 2.75, "unit": "px" },
+        "$description": "The width of the bracket's lines.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "arm": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The length of the short arms at the bracket's ends.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "playhead": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "The width of the playhead.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "trail": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "How far the playhead's trail reaches behind it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "trail_alpha": {
+        "$type": "number",
+        "$value": 0.22,
+        "$description": "The opacity of the trail beside the playhead, at full speed.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "gap": {
+        "$type": "number",
+        "$value": 0.3,
+        "$description": "The space between two columns, as a share of a column's step.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "clear": {
+        "$type": "dimension",
+        "$value": { "value": 10.75, "unit": "px" },
+        "$description": "The room between the loudest column and the bracket, which keeps the sound clear of the handle on the floor.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      }
+    },
+    "stems": {
+      "$description": "A stems face's stems and hanging bars (module-faces.md, The response curve's stems form).",
+      "wide": {
+        "$type": "dimension",
+        "$value": { "value": 2.75, "unit": "px" },
+        "$description": "The width of a stem and its bar, where the face has room.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "thin": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Their width where the face has many tones.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "apart": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "Stems closer together than this draw the louder one alone.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "bar_min": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "The shortest ring bar, so a tone that dies at once shows one.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "dash": {
+        "$description": "The marks and spaces of the line at the first tone's ring time.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 4, "unit": "px" },
+          "$description": "The marks and spaces of the line at the first tone's ring time.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 3, "unit": "px" },
+          "$description": "The marks and spaces of the line at the first tone's ring time.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of that line and of the floor.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -10726,6 +10880,52 @@
           "$type": "dimension",
           "$value": { "value": 90, "unit": "px" },
           "$description": "A split picture: width and height. The strip of an XY scope six grid units high.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "slice": {
+        "$description": "A slice face with its row of readouts: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "A slice face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 85.25, "unit": "px" },
+          "$description": "A slice face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "stems": {
+        "$description": "A stems face with its row of readouts: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "A stems face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 85.25, "unit": "px" },
+          "$description": "A stems face with its row of readouts: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

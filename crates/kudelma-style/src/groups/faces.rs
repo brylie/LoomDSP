@@ -100,6 +100,12 @@ crate::group! {
         /// A split picture's dots and its upright line (module-faces.md, The
         /// split picture).
         splits: (FaceSplits),
+        /// A slice face's bracket and playhead (module-faces.md, The slice
+        /// form).
+        slice: (FaceSlice),
+        /// A stems face's stems and hanging bars (module-faces.md, The
+        /// response curve's stems form).
+        stems: (FaceStems),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -838,6 +844,49 @@ crate::group! {
 }
 
 crate::group! {
+    /// A slice face's columns, bracket, and playhead (module-faces.md, The
+    /// slice form). Its sound takes the Audio colour, faint outside the
+    /// slice by `faces.trace.faint_audio`.
+    pub struct FaceSlice {
+        /// The width of the bracket's lines.
+        line: Stroke,
+        /// The length of the short arms at the bracket's ends.
+        arm: Size,
+        /// The width of the playhead.
+        playhead: Stroke,
+        /// How far the playhead's trail reaches behind it.
+        trail: Size,
+        /// The opacity of the trail beside the playhead, at full speed.
+        trail_alpha: Ratio,
+        /// The space between two columns, as a share of a column's step.
+        gap: Ratio,
+        /// The room between the loudest column and the bracket, which
+        /// keeps the sound clear of the handle on the floor.
+        clear: Spacing,
+    }
+}
+
+crate::group! {
+    /// A stems face's stems, ring bars, and lines (module-faces.md, The
+    /// response curve's stems form). A stem that would ring takes the Audio
+    /// colour, faint by `faces.trace.faint_audio`.
+    pub struct FaceStems {
+        /// The width of a stem and its bar, where the face has room.
+        wide: Stroke,
+        /// Their width where the face has many tones.
+        thin: Stroke,
+        /// Stems closer together than this draw the louder one alone.
+        apart: Spacing,
+        /// The shortest ring bar, so a tone that dies at once shows one.
+        bar_min: Size,
+        /// The marks and spaces of the line at the first tone's ring time.
+        dash: [Size; 2],
+        /// The width of that line and of the floor.
+        line: Stroke,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -890,5 +939,9 @@ crate::group! {
         /// A split picture: width and height. The strip of an XY scope six
         /// grid units high.
         splits: [Size; 2],
+        /// A slice face with its row of readouts: width and height.
+        slice: [Size; 2],
+        /// A stems face with its row of readouts: width and height.
+        stems: [Size; 2],
     }
 }

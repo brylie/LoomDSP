@@ -719,4 +719,35 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "LEAST_REACH",
         "the input peak under which no reach is drawn, as silence: measuring",
     ),
+    // #1350: the slice and the stems forms.
+    behaviour(
+        "crates/kudelma-app/src/faces/slice.rs",
+        "SCROLLS",
+        "the shortest axis whose sound scrolls, in seconds: behaviour (module-faces.md, The slice form)",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/slice.rs",
+        "START",
+        "where a slice starts, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/stems.rs",
+        "START",
+        "where the frequency axis starts, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/stems.rs",
+        "FOOT",
+        "how high the stems stand, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/stems.rs",
+        "FLOOR",
+        "where the floor lies, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/stems.rs",
+        "HANG",
+        "how high the bars hang from, as a share of the plot: the picture's own shape, not a size in px",
+    ),
 ];

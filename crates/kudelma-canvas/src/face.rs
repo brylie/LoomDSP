@@ -33,10 +33,12 @@ pub(crate) mod phase_axis;
 pub mod phase_ring;
 mod response;
 pub mod rows;
+pub mod slice;
 pub mod slopes;
 pub mod split;
 pub mod splits;
 pub mod state_space;
+pub mod stems;
 pub mod sweep;
 pub mod taps;
 mod ticks;
@@ -216,6 +218,12 @@ pub enum Archetype {
     /// The values a system settles on, at every setting of one control
     /// (module-faces.md, The split picture).
     Splits,
+    /// The last of the sound and the slice a module caught
+    /// (module-faces.md, The slice form).
+    Slice,
+    /// The tones a body rings with (module-faces.md, The response curve's
+    /// stems form).
+    Stems,
 }
 
 impl Archetype {
@@ -246,6 +254,8 @@ impl Archetype {
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
             Self::Splits => DARK.faces.min.splits,
+            Self::Slice => DARK.faces.min.slice,
+            Self::Stems => DARK.faces.min.stems,
         }
     }
 
@@ -270,6 +280,8 @@ impl Archetype {
             | Self::Fan
             | Self::Waveform
             | Self::TimeTrace { .. }
+            | Self::Slice
+            | Self::Stems
             | Self::Split
             | Self::Slopes
             | Self::Sweep
@@ -549,6 +561,12 @@ pub enum FacePicture {
     StateSpace(state_space::StatePicture),
     /// A split picture's dots, and its control's value now.
     Splits(splits::SplitsPicture),
+    /// A slice face: all of it moves, so the overlay draws it, and the
+    /// still picture is the well alone.
+    Slice,
+    /// A stems face: its grid, floor, and handle are still, and the overlay
+    /// draws its tones.
+    Stems(stems::StemsPicture),
 }
 
 impl FacePicture {
@@ -954,7 +972,8 @@ pub(crate) fn build(
                 &mut Picture { shapes, lines, over },
             );
         }
-        FacePicture::TimeTrace => {}
+        FacePicture::TimeTrace | FacePicture::Slice => {}
+        FacePicture::Stems(_) => stems::build(layout, value, full, style, shapes, over),
         FacePicture::Sweep(picture) => {
             sweep::build(
                 layout,
@@ -1261,6 +1280,8 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Fan(_)
         | FacePicture::StateSpace(_)
         | FacePicture::Transfer(_)
+        | FacePicture::Slice
+        | FacePicture::Stems(_)
         | FacePicture::Splits(_)
         | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),

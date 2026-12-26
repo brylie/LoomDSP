@@ -894,7 +894,7 @@ impl Sheet {
             bounds,
             now,
         };
-        let (input, events) = {
+        let (mut input, events) = {
             let model = app.canvas_model().overview(None).still(still);
             let mut input = CanvasInput::still(&model, still, now);
             let mut events = Vec::new();
@@ -910,6 +910,14 @@ impl Sheet {
         for event in events {
             app.canvas_event(event);
         }
+        // A moving face takes its new picture on the canvas's next tick, so
+        // the cell waits for it, as the app does.
+        let model = app.canvas_model().overview(None).still(still);
+        let ticked = Moment {
+            now: now + kudelma_style::limits::FACE_TICK,
+            ..moment(at + DRAG)
+        };
+        input.handle(&model, &Event::Redraw, ticked);
         self.drags.push(input);
         cell.drag = Some(self.drags.len() - 1);
         self.cells.push(cell);

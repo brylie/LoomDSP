@@ -1030,6 +1030,26 @@ fn a_dragged_cell_draws_the_drag() {
     assert_ne!(drawn, record(&mut svf, &still));
 }
 
+/// A dragged cell shows a moving face's picture where the drag took it, so
+/// another tick changes nothing: Stutter's bracket ends at its handle.
+#[test]
+fn a_dragged_cell_shows_the_newest_picture() {
+    let mut stutter = sheet(fx::buffer_repeat::BUFFER_REPEAT.id, SHORT);
+    let dragged = cell(&stutter, "Face handle dragged");
+    let drawn = record(&mut stutter, &dragged);
+    let (still, bounds) = stutter.still(&dragged);
+    let app = &stutter.patches[dragged.patch];
+    let model = app.canvas_model().overview(None).still(still);
+    let later = Moment {
+        pointer: None,
+        bounds,
+        now: app.clock.now() + Duration::from_secs(1),
+    };
+    stutter.drags[dragged.drag.unwrap()].handle(&model, &Event::Redraw, later);
+    drop(model);
+    assert_eq!(drawn, record(&mut stutter, &dragged));
+}
+
 /// Each named case holds its values, its tempo, and its pose, and a case
 /// that names what the module does not have is an error.
 #[test]

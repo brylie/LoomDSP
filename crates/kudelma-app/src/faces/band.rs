@@ -166,6 +166,8 @@ pub(crate) fn band_terms(
         | FaceDraw::Slopes(_)
         | FaceDraw::Sweep(_)
         | FaceDraw::TimeTrace(_)
+        | FaceDraw::Slice(_)
+        | FaceDraw::Stems(_)
         | FaceDraw::Notes(_)
         | FaceDraw::StateSpace(_)
         | FaceDraw::Splits(_) => None,

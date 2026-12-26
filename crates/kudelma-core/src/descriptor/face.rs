@@ -14,10 +14,12 @@ mod parts;
 mod pitch_line;
 mod response;
 mod rows;
+mod slice;
 mod slopes;
 mod split;
 mod splits;
 mod state;
+mod stems;
 mod sweep;
 mod taps;
 mod trace;
@@ -33,6 +35,9 @@ pub use response::{
     HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, StandAt,
 };
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
+pub use slice::{
+    SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, SliceDraw, SliceMode, SliceState, slice_scale,
+};
 pub use slopes::{Slope, SlopesDraw};
 pub use split::SplitDraw;
 pub use splits::{SplitDots, SplitsDraw};
@@ -40,6 +45,7 @@ pub use state::{
     ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
     StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
 };
+pub use stems::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
 pub use sweep::SweepDraw;
 pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
@@ -134,6 +140,10 @@ pub enum FaceKind {
     /// settles on, at every setting of one control (module-faces.md, The
     /// split picture).
     Splits,
+    /// The Time trace archetype in its slice form: the last of the sound, a
+    /// bracket round the part a module caught, and where it plays it
+    /// (module-faces.md, The slice form).
+    Slice,
 }
 
 impl FaceKind {
@@ -165,6 +175,7 @@ impl FaceKind {
             Self::Notes => "note picture",
             Self::StateSpace => "state space",
             Self::Splits => "split picture",
+            Self::Slice => "slice",
         }
     }
 }
@@ -791,6 +802,13 @@ pub enum FaceDraw {
     /// The last seconds of the module's signals, scrolling to the left
     /// (module-faces.md, The time trace). Its lines come from scope probes.
     TimeTrace(TraceDraw),
+    /// The last of the sound and the slice a module caught, read from its
+    /// read-out (module-faces.md, The slice form).
+    Slice(SliceDraw),
+    /// The tones a body rings with, how loud and how long each does: the
+    /// response curve in its stems form (module-faces.md, The response
+    /// curve's stems form).
+    Stems(StemsDraw),
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
@@ -1271,6 +1289,8 @@ impl FaceDraw {
             | Self::Fan(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
+            | Self::Slice(_)
+            | Self::Stems(_)
             | Self::Split(_)
             | Self::Slopes(_)
             | Self::Sweep(_)
@@ -1304,6 +1324,8 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
+            | FaceDraw::Slice(_)
+            | FaceDraw::Stems(_)
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
@@ -1359,6 +1381,8 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
+            | FaceDraw::Slice(_)
+            | FaceDraw::Stems(_)
             | FaceDraw::StateSpace(_)
             | FaceDraw::Splits(_)
             | FaceDraw::Split(_)

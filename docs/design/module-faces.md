@@ -5,7 +5,7 @@ What a module tile shows between its ports and its controls, so a player can see
 - **Kind:** living specification.
 - **Status:** Implemented in M2.5 for three archetypes (ADR-0053, Agreed 2026-11-27).
   - The response curve is **Implemented** with [#946](https://github.com/brylie/LoomDSP/issues/946), on Multimode Filter, Gentle Filter, Ladder, EQ, Crossover, and Spectrum, with the face widget, its focus and handles, S, the band, reduced motion across the canvas, and the frame budget; its acceptance criteria are ticked below. Formant ([filters](filters.md#formant-mt-filter-08)) takes it, with a point and a tick at each peak and its own spoken line.
-  - The response curve's **stems form** is **Agreed** (navigator, 2026-12-14), for Modal ([#1217](https://github.com/brylie/LoomDSP/issues/1217)) and Additive ([#1218](https://github.com/brylie/LoomDSP/issues/1218)); its code lands with its first user ([The response curve's stems form](#the-response-curves-stems-form)).
+  - The response curve's **stems form** is **Agreed** (navigator, 2026-12-14), for Modal ([#1217](https://github.com/brylie/LoomDSP/issues/1217)) and Additive ([#1218](https://github.com/brylie/LoomDSP/issues/1218)); the Resonant Body is its first user, with bars that hang under the stems (Brylie, 2026-12-25) ([The response curve's stems form](#the-response-curves-stems-form)).
   - The number line is **Implemented** with [#947](https://github.com/brylie/LoomDSP/issues/947), on Add, Subtract, Divide, Depth and Offset, Convert, Macro, and Phase Wrap and Fold, and with [#1027](https://github.com/brylie/LoomDSP/issues/1027) on Remap, with Divide's counts and the probes its dots read ([The number line](#the-number-line)).
   - The phase ring is **Implemented** with #947, on Phase Generator, Phase Ratio, Phase Shift, Clock, and Euclidean Rhythm, and with [#116](https://github.com/brylie/LoomDSP/issues/116) on Clock to Phase and with [#576](https://github.com/brylie/LoomDSP/issues/576) on Phase Mirror, with its beat step under reduced motion and its marks in the frame budget ([The phase ring as built](#the-phase-ring-as-built)).
   - The Event lanes archetype's **bar form** is **Agreed** and built for the Transport, which drew a phase ring before (Brylie's decision, 2026-12-18; [The bar form](#the-bar-form)).
@@ -44,7 +44,7 @@ Module names are the built modules' labels, or the catalogue's working names for
 
 | Face | Used by | Draws | Drag | Redraw | Screen reader hears, and when | Reduced motion |
 |---|---|---|---|---|---|---|
-| **Response curve** (build first) | Multimode Filter, Ladder, Gentle Filter, Slope Filter, Comb Filter, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant | Magnitude on a log-Hz axis with an octave grid (Spectrum: lines at 100 Hz, 1 kHz, and 10 kHz), or [the phase](#the-phase-axis) for a module that changes only the phase; a cutoff handle; a dashed curve at the values in use now, while a cable or an assignment moves one ([The live curve](#the-live-curve)) | Cutoff along x; resonance or gain along y | On change. The live curve moves While playing when an input is patched or an assignment moves a parameter ([The live curve](#the-live-curve)). Spectrum is Continuous. | "Multimode Filter: Low-pass and band-pass. Cutoff 1.2 kHz, resonance 0.40. Cutoff input moves the cutoff 1.2 to 1.8 kHz." Name and settings always; the sweep range while focused, at most every 250 ms. Spectrum: "Spectrum. Peak at 220 Hz, minus 12 dB." The peak at most every 250 ms ([Spectrum's face](#spectrums-face)). | No live curve. [The band](#the-band) shows the range of the cutoff over the last second, as a still shape. Spectrum: a still snapshot, refreshed once a second and labelled with its age, as the scope's. |
+| **Response curve** (build first) | Multimode Filter, Ladder, Gentle Filter, Slope Filter, Comb Filter, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, Resonant Body (the stems form: [The response curve's stems form](#the-response-curves-stems-form)) | Magnitude on a log-Hz axis with an octave grid (Spectrum: lines at 100 Hz, 1 kHz, and 10 kHz), or [the phase](#the-phase-axis) for a module that changes only the phase; a cutoff handle; a dashed curve at the values in use now, while a cable or an assignment moves one ([The live curve](#the-live-curve)) | Cutoff along x; resonance or gain along y | On change. The live curve moves While playing when an input is patched or an assignment moves a parameter ([The live curve](#the-live-curve)). Spectrum is Continuous. | "Multimode Filter: Low-pass and band-pass. Cutoff 1.2 kHz, resonance 0.40. Cutoff input moves the cutoff 1.2 to 1.8 kHz." Name and settings always; the sweep range while focused, at most every 250 ms. Spectrum: "Spectrum. Peak at 220 Hz, minus 12 dB." The peak at most every 250 ms ([Spectrum's face](#spectrums-face)). | No live curve. [The band](#the-band) shows the range of the cutoff over the last second, as a still shape. Spectrum: a still snapshot, refreshed once a second and labelled with its age, as the scope's. |
 | **Number line** (build first) | Add, Subtract, Divide, Depth and Offset, Remap, Convert, Function, Macro, Phase Wrap and Fold, Pitch Quantiser, Scale and Tuning, Chord ([The chord keyboard](#the-chord-keyboard)) | An axis in the port's units; dots for the inputs and the output; arrows for adding. Depth and Offset, Remap, and Convert draw two rulers, the input above and the output below (G26); Remap draws a band on each | Offset, Remap's four ends, limits, the constant's value | On change, in any transport state, for settings, the equation, and the dots for inputs. | "Add. A 0.64 plus B minus 0.58 equals 0.06." The equation on focus, then at most every 250 ms while it changes. | Dots step every 250 ms; the equation text carries the values. |
 | **Phase ring** (build first) | Phase Generator, Phase Ratio, Phase Shift, Phase Split, Phase Span, Clock, Clock to Phase, Euclidean Rhythm, Euclidean Rings (the four-ring picture waits until a sub-patch can show a face; the built-in shows the sub-patch tile), Coupled phases | A track ring, an arc from 0, and a hand. Where a face has two rings, the outer is the input and the inner the output. Event modules: marks on the ring | The hand, for shift or rotation; on Phase Shift, the orange arc between its hands; on Phase Ratio and Phase Split, a whole number, from its place on the ring. No scroll gesture ([Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring)) | While playing | "Phase Ratio, 3 over 2. Input 0.37, output 0.56. Both meet at 0 every 2 bars." Ratio and meeting point always; positions while focused, at most every 250 ms. | The hand steps instead of sweeping, and the arc fills in steps: once per beat while the transport runs and drives the ring, every 250 ms otherwise ([Reduced motion](#reduced-motion)). |
 | **Waveform** | Oscillator, Wavetable, LFO, Phase Mirror, Scope, Subharmonic, Bit Reducer | One cycle of the shape at the current settings; a dot at the current phase ([The Waveform face](#the-waveform-face)). Wavetable: its table's waves, one behind another ([A table's waves](#a-tables-waves)) | Pulse width; Wavetable's Position; the LFO's Offset, Amount, and Skew; Phase Mirror's Turn; the Subharmonic's Division; the Bit Reducer's Rate and Bits | On change. The phase dot is While playing; Scope is Continuous. | "Oscillator waveform, Saw shape. C4, E4, G4." On focus, and when the voice list changes. | The phase dot steps every 250 ms, and a captured cycle refreshes at most once a second. Scope shows a still snapshot, refreshed once a second and labelled with its age. |
@@ -119,7 +119,7 @@ Which built modules use each of the faces M2.5 builds:
 
 | Face | Built modules |
 |---|---|
-| Response curve | Multimode Filter, Ladder, Gentle Filter, Slope Filter, Comb Filter, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant |
+| Response curve | Multimode Filter, Ladder, Gentle Filter, Slope Filter, Comb Filter, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, Formant, Resonant Body |
 | Number line | Add, Subtract, Divide, Depth and Offset, Remap, Convert, Macro, Phase Wrap and Fold |
 | Phase ring | Phase Generator, Phase Ratio, Phase Shift, Phase Split, Phase Span, Coupled Phases, Clock, Clock to Phase, Euclidean Rhythm |
 | Taps | Delay, Simple Delay, Diffuser, Modulated Delay |
@@ -129,13 +129,14 @@ Which built modules use each of the faces M2.5 builds:
 | Event lanes, the fork form | Chance |
 | Event lanes, the voice cells | Voice Merge |
 | Time trace | Compare, Slew, Sample and Hold, Random, Multiply |
+| Slice | Stutter |
 | State space, the shape form | Attractor, Chaos Steps, Pendulum, Drifting Cells, Escape-Time Fractal |
 | State space, the split picture | Chaotic Source |
 | Split | Ring Modulator |
 | Slopes | Noise |
 | Sweep | Swept Sine |
 
-That is 57 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
+That is 59 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
 ### A face as a focus stop
 
@@ -440,14 +441,36 @@ Spectrum's face measures, so it has no handle and no band. It draws the Spectrum
 
 ### The response curve's stems form
 
-**Status:** Agreed (navigator, 2026-12-14), for Modal ([#1217](https://github.com/brylie/LoomDSP/issues/1217)) and Additive ([#1218](https://github.com/brylie/LoomDSP/issues/1218)). It is the response curve's form for a module whose picture is a set of partials, not a curve, as the Tape form is the taps face's form in one mode: not a new archetype (ADR-0053). Its code lands with its first user. Draft: the Additive's version 2 does not use it. Its bars already show its partials, so its face is the [Waveform](#the-waveform-face), and Modal is the form's first user.
+**Status:** Agreed (navigator, 2026-12-14), for Modal ([#1217](https://github.com/brylie/LoomDSP/issues/1217)) and Additive ([#1218](https://github.com/brylie/LoomDSP/issues/1218)). The Resonant Body's ring bars, handle, and live levels: the module designer, with the hanging bars decided by Brylie, 2026-12-25 ([#1350](https://github.com/brylie/Kudelma/issues/1350)). The Additive's version 2 does not use it: its bars already show its partials, so its face is the [Waveform](#the-waveform-face).
 
-- **What it draws:** one stem for each partial or mode, on the response curve's own axis, 20 Hz to 20 kHz on a log scale, with its octave grid. A stem's top is the partial's level in dB on the face's `range_db`, and a stem below the floor is not drawn. *Why dB, when the taps face is linear:* the stems share the curve's dB axis, and partials span 40 dB or more (1/k at k = 64 is −36 dB), so on a linear axis most would vanish.
-- **Close stems merge** as the taps face's do (`faces.taps.stem_gap`, at most `MAX_STEMS`, 64). A stem is 2 px wide in `text_dim`, with a 6 px cap at its top so its level is exact; the fundamental is drawn in the audio colour. The octave grid stays as it is: it is decoration, under the stems.
-- **The axis is absolute Hz, and it moves with pitch.** *Why:* it is the axis every response curve shares, so a Formant's peaks and an Additive's stems read in one frame, and a player sees which partials the peaks lift. A ratio axis would be a new axis with its own grid, and it would hide aliasing near the top. The stems sit at the pitch of the first voice playing, and at the `pitch` input's normal, middle C, while nothing plays. They move While playing as a note changes; with reduced motion they step at most every 250 ms, as the band does.
-- **The stem list:** `pub type SpectrumStems = fn(&[f32], f32, f32) -> Vec<SpectrumStem>`, from the parameter values, the base frequency in Hz, and the sample rate, with `SpectrumStem { hz: f32, level: f32 }` and a linear level. It runs on the control thread when a parameter or the base pitch changes, never on the audio thread, as `TapsStems` does, and the module computes it from the code its `process` uses, so the picture is the sound. It joins `FaceDraw::ResponseCurve` as `stems: Option<SpectrumStems>` beside `magnitude`.
-- **No handle.** The face is a focus stop for its spoken line, from the module through the panel's spoken path: "Resonant Body, Bar. 16 modes, first at 220 Hz." At the Reduced step the labels drop, and the stems and merged lines stay.
-- **Out of scope:** each mode's live level as it rings and decays, which needs a display per mode; draggable stem tops, which are a data slot of their own spec.
+It is the response curve's form for a module whose picture is a set of partials, not a curve, as the Tape form is the taps face's form in one mode: not a new archetype (ADR-0053).
+
+- **What it draws:** one stem for each partial or mode, on the response curve's own axis, 20 Hz to 20 kHz on a log scale. A stem's height is the partial's level in dB. A stem below the floor is not drawn, and neither is one outside the axis. *Why dB, when the taps face is linear:* partials span 40 dB or more (1/k at k = 64 is −36 dB), so on a linear axis most would vanish.
+- **The axis is absolute Hz, and it moves with pitch.** *Why:* it is the axis every response curve shares, so a Formant's peaks and a body's stems read in one frame, and a player sees which partials the peaks lift. A ratio axis would be a new axis with its own grid, and it would hide aliasing near the top. The stems stand at voice 1's pitch, and at the `pitch` input's normal, middle C, while nothing plays.
+- **The tones come from the module:** `StemsDraw::tones`, from the parameter values, the pitch at the input, and the sample rate, gives each tone's frequency, level, and ring time. It runs on the control thread, never on the audio thread, and uses the code that `process` uses, so the picture is the sound. The form is a draw of its own, `FaceDraw::Stems`, under the response curve's kind, as Spectrum's is. *Why:* a response curve's handles move along a frequency, and a stems face's do not.
+
+**The Resonant Body's face** answers "which tones ring, how loud, and for how long?"
+
+- **Up is how loud.** A faint stem shows how loud a strike makes each tone, and a bright stem on it how loud the tone rings now. So after a strike the bright stems fall, each at its own speed. The level axis runs from −48 dB to 0 dB, where 0 dB is the loudest tone of a strike. A tone driven louder stops at the top.
+- **Down is how long.** Under each stem hangs a bar in `text_dim`, as wide as the stem and as long as the tone rings, on the scale of Decay's knob. *Why down, and not to the right:* the stems stand close together, so bars to the right would run into the next stem and be cut, and then none would say how long its tone rings.
+- **The grid** is a line at 100 Hz, 1 kHz, and 10 kHz, over the floor.
+- **The handle** is Decay, a short bar in a margin of its own at the left edge. It moves up and down only, and a thin dashed line runs from it across the plot. The first tone's bar ends on that line. With no Damping every bar does, and with more the higher tones' bars shrink away from it. *Why not on the first bar:* the stems move with each note, so the handle would run away from the pointer.
+- **Longer is lower,** so a drag down raises Decay. The arrow keys follow the knob twin ([ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md)): Up and Right raise it.
+- **Many tones.** With more than 16 tones the stems are thin. Where two stand closer than 4 px, only the one that a strike makes louder is drawn, with its own bar.
+- **The stems stand at the knobs' Tune, Octave, and other settings,** moved by the Pitch input. An assignment on a parameter moves the bright levels, not the places.
+- **The readout** is Decay at the left, and Tune and Octave at the right: "Decay 1.5 s" and "Tune 0  Octave 0".
+- **Spoken:** "Resonant Body response curve, String body. Decay 1.5 s. 16 tones, the first at 262 Hz. Ringing." The pitch in it changes at most every 250 ms.
+- **Reduced motion:** the stems step every 250 ms.
+- **Frames.** The pitch and the levels are the module's [read-out](telemetry.md#module-read-outs). The app asks for frames only while a tone rings, so a silent body costs no redraw.
+
+Acceptance:
+
+- [ ] The stems are the modes that sound, at the module's pitch, and a strike starts each at its stem's level (`the_stems_are_the_modes_that_ring`); a mode that cannot ring has none (`only_modes_that_can_ring_have_a_stem`).
+- [ ] The stem stands on the floor and the bar hangs under it (`a_tone_stands_on_the_floor_and_hangs_under_it`), and the first bar ends at the handle (`the_first_bar_ends_at_the_handle`).
+- [ ] The handle goes down as Decay rises, and a drag follows the pointer (`the_handle_goes_down_as_the_tone_rings_longer`); it has a margin of its own (`the_handle_has_its_own_margin`).
+- [ ] Close tones draw the louder one (`close_tones_draw_the_louder`), and many tones have thin stems (`many_tones_have_thin_stems`).
+- [ ] The stems follow the pitch (`the_stems_follow_the_pitch`), and step with reduced motion (`the_picture_steps_with_reduced_motion_and_the_words_always`).
+- [ ] The picture rests in silence (`the_picture_moves_while_a_mode_rings`).
 
 ### The live curve
 
@@ -1584,6 +1607,39 @@ A parameter with named choices, such as Noise's Colour or an Oscillator's Shape,
 Every other modulated parameter follows the refresh in full motion, and steps every 250 ms with [reduced motion](#reduced-motion). A dot that moves on its own path, such as a phase, is not a parameter's value, so it follows the refresh as before. The sound is never held.
 
 - [x] In full motion, a modulated choice changes only at a 250 ms boundary, and a modulated knob follows at once (`full_motion_holds_a_choice`).
+
+### The slice form
+
+Stutter's face is the Time trace archetype in its **slice form**: the last of the sound, a bracket round the part the module caught, and a playhead where it reads it. It answers "what is caught, and how long is it?" before the player presses Repeat, and "where is it now?" after.
+
+**The axis.** Time runs across, linear. The slice starts at one quarter of the width, always. Before it stands the sound just before it, and after it the slice. The part after the start is 100, 200, or 500 ms, or 1, 2, or 5 s, the first that holds the slice. The sound is 120 columns, 30 before the start and 90 after it, each from the lowest to the highest sample in it.
+
+| Moment | Picture |
+|---|---|
+| Listening | The recent sound scrolls in from the start to the left, faint. The bracket is grey and empty, as long as the next slice. |
+| Catching, the first pass | The strip stands still. A white playhead runs from the start, and the slice fills behind it. |
+| Repeating | The bracket is white and the slice bright. The playhead goes round it, and runs from the end to the start on a backward pass. |
+| A shorter Length while it repeats | The bracket's end moves in at the next loop start, as the sound does. The rest of the caught sound stays, faint. |
+| The gate falls | The slice goes, and the strip scrolls again. |
+
+- **The handle** stands on the floor at the bracket's right end. It is Length in Seconds and Note length in Notes, where it snaps to the nearest note ([A choice as a handle's twin](#a-choice-as-a-handles-twin)).
+- **The axis holds still** during a drag, as the contour form's does, and while a slice is caught. A Length set past its end leaves the handle at the end, with an arrow that says the slice goes on. The axis is chosen again when the drag ends, or when the repeat does.
+- **At the end of the axis** the whole handle and its gap stand inside the well.
+- **Under 1 s the listening strip steps** every 250 ms, in every motion setting. *Why:* at the default the strip holds 67 ms of sound. Scrolled, all of it would be new every four frames, which flickers and shows nothing.
+- **A stop** slows what is heard, so the strip's waves stretch and its scroll slows until both stand still. During a repeat the playhead slows, and the trail behind it fades with the speed.
+- **The readout** is the slice's length at the left and what the module does at the right: "Length 125 ms" and "Repeating".
+- **Spoken:** "Stutter slice. Length 125 ms. Repeats forwards. Listening."
+- **Reduced motion:** no playhead, and the sound's columns step every 250 ms on every axis.
+- **Frames.** What the face draws is the module's [read-out](telemetry.md#module-read-outs). The app asks for frames only while the module says that its picture moves, so a silent Stutter costs no redraw.
+
+Acceptance:
+
+- [ ] Only the repeating slice is bright, and only up to its end (`only_the_repeating_slice_is_bright`).
+- [ ] The loudest sound stays clear of the bracket and the handle (`the_sound_stays_clear_of_the_handle`), and a handle at the axis's end has room (`a_handle_at_the_end_has_room`).
+- [ ] The bracket is white only while the slice goes round (`the_bracket_says_what_goes_round`), and the trail stands behind the playhead and fades with the speed (`the_trail_follows_the_playhead_and_fades`).
+- [ ] One handle shows, at the slice's end (`the_handle_ends_the_slice`), and the note handle stands on its note (`the_note_handle_stands_on_its_choice`).
+- [ ] The axis holds while a slice is caught (`the_axis_holds_while_a_slice_is_caught`).
+- [ ] The strip steps under 1 s and with reduced motion, and scrolls else (`short_strips_step_and_long_ones_scroll`); a slice and the last picture show at once (`a_new_mode_and_the_last_picture_show_at_once`).
 
 ### One voice
 

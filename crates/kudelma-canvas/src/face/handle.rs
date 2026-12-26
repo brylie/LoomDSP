@@ -145,7 +145,8 @@ pub fn stand_apart(handles: &mut [HandlePlace], bar: Option<usize>, layout: &Fac
 }
 
 /// Handle `index`'s shape at `place`: a short bar for one that moves one way
-/// on a contour, a wave, a taps face, or a hi-hat's top plate, else a dot.
+/// on a contour, a wave, a taps face, a stems face, or a hi-hat's top plate,
+/// else a dot.
 pub(crate) fn outline(
     layout: &FaceLayout,
     value: &FaceValue,
@@ -167,6 +168,7 @@ pub(crate) fn outline(
             WaveMark::Both => return Outline::dot(layout.handle_rect(place)),
         },
         FacePicture::Taps(picture) => return super::taps::handle_shape(layout, picture, index, place, style),
+        FacePicture::Stems(_) => [long, short],
         _ => return Outline::dot(layout.handle_rect(place)),
     };
     Outline::centred(layout.handle_centre(place), size, style.canvas.controls.handle_radius)

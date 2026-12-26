@@ -505,12 +505,15 @@ pub(crate) fn band_source(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32],
 /// (module-faces.md, The taps face, In Notes mode the Note handle takes its
 /// place). Empty for any other face.
 pub(crate) fn alternates(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<(usize, usize)> {
-    let FaceDraw::Taps {
-        choice_place: Some(_), ..
-    } = face.draws
-    else {
+    if !matches!(
+        face.draws,
+        FaceDraw::Taps {
+            choice_place: Some(_),
+            ..
+        } | FaceDraw::Slice(_)
+    ) {
         return Vec::new();
-    };
+    }
     let param = |handle: &kudelma_core::Handle| d.param_index(handle.along).and_then(|i| d.params.get(i));
     let time = face
         .handles

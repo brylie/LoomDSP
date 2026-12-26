@@ -239,22 +239,10 @@ impl CanvasModel<'_> {
                 }
             }
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
-                if let Some(live) = state
-                    .faces
-                    .transfer((module, widget))
-                    .or_else(|| values.transfer_live(module, widget))
-                {
-                    shapes.extend(crate::face::transfer::marks(layout, live, self.style));
-                    if let Some(ends) = live.reach {
-                        shapes.extend(crate::face::transfer::reach_marks(
-                            layout,
-                            value,
-                            ends,
-                            full,
-                            self.style,
-                        ));
-                    }
-                }
+                shapes.extend(self.transfer_marks(state, (module, widget), (layout, value), values, full));
+            }
+            (crate::face::FacePicture::Slice | crate::face::FacePicture::Stems(_), Some(values)) => {
+                shapes.extend(self.read_out_marks(state, (module, widget), (layout, value), values, full));
             }
             (
                 crate::face::FacePicture::Response
@@ -283,9 +271,63 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Wave(_)
+                | crate::face::FacePicture::Slice
+                | crate::face::FacePicture::Stems(_)
                 | crate::face::FacePicture::Sweep(_),
                 None,
             ) => {}
+        }
+        shapes
+    }
+
+    /// A transfer face's dot, and at the full step the reach its gain moves
+    /// over (module-faces.md, The transfer curve).
+    fn transfer_marks(
+        &self,
+        state: &CanvasInput,
+        face: (u32, usize),
+        (layout, value): (&crate::face::FaceLayout, &crate::face::FaceValue),
+        values: &PanelValues,
+        full: bool,
+    ) -> Vec<Shape> {
+        let Some(live) = state
+            .faces
+            .transfer(face)
+            .or_else(|| values.transfer_live(face.0, face.1))
+        else {
+            return Vec::new();
+        };
+        let mut shapes = Vec::new();
+        shapes.extend(crate::face::transfer::marks(layout, live, self.style));
+        if let Some(ends) = live.reach {
+            shapes.extend(crate::face::transfer::reach_marks(
+                layout,
+                value,
+                ends,
+                full,
+                self.style,
+            ));
+        }
+        shapes
+    }
+
+    /// The moving part of a slice or a stems face, from its module's
+    /// read-out (module-faces.md, The slice form, The response curve's stems
+    /// form).
+    fn read_out_marks(
+        &self,
+        state: &CanvasInput,
+        face: (u32, usize),
+        (layout, value): (&crate::face::FaceLayout, &crate::face::FaceValue),
+        values: &PanelValues,
+        full: bool,
+    ) -> Vec<Shape> {
+        let mut shapes = Vec::new();
+        if let Some(live) = state.faces.slice(face).or_else(|| values.slice_live(face.0, face.1)) {
+            shapes.extend(crate::face::slice::marks(layout, value, live, full, self.style));
+        }
+        if let Some(live) = state.faces.stems(face).or_else(|| values.stems_live(face.0, face.1)) {
+            shapes.extend(crate::face::stems::marks(layout, live, self.style));
         }
         shapes
     }

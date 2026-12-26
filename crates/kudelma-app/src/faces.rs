@@ -33,11 +33,13 @@ pub(crate) mod pitch_line;
 mod ring;
 pub(crate) mod rows;
 mod scale;
+pub(crate) mod slice;
 pub(crate) mod slopes;
 pub(crate) mod split;
 pub(crate) mod splits;
 pub(crate) mod stand;
 pub(crate) mod state_space;
+pub(crate) mod stems;
 pub(crate) mod sweep;
 pub(crate) mod taps;
 mod teeth;
@@ -102,13 +104,13 @@ pub(crate) fn tile_view(
     }
 }
 
-/// The face's view for the scene: its size, its handles with their knob
-/// twins, whether it has a row of readouts, and its stable name.
-pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
+/// The face's handles for the scene: which way each moves, its parameters
+/// with their knob twins, and the handle that takes its place in another
+/// mode.
+fn handle_views(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Vec<HandleView> {
     let mut alternates = taps::alternates(d, face);
     alternates.extend(notes::alternates(d, face, values));
-    let handles = face
-        .handles
+    face.handles
         .iter()
         .enumerate()
         .map(|(index, handle)| HandleView {
@@ -129,7 +131,13 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
                 })
                 .collect(),
         })
-        .collect();
+        .collect()
+}
+
+/// The face's view for the scene: its size, its handles with their knob
+/// twins, whether it has a row of readouts, and its stable name.
+pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8, values: &[f32]) -> FaceView {
+    let handles = handle_views(d, face, values);
     let (archetype, readout_rows) = match face.draws {
         // A number line has no readout row (navigator, #947 plan, question
         // 4); Divide's counts take one row under it.
@@ -235,6 +243,11 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
+        // One row: the slice's length, and what the module does
+        // (module-faces.md, The slice form).
+        FaceDraw::Slice(_) => (kudelma_canvas::Archetype::Slice, 1),
+        // One row: how long the first tone rings, and what sets its pitch.
+        FaceDraw::Stems(_) => (kudelma_canvas::Archetype::Stems, 1),
     };
     let readout_widths = match face.draws {
         FaceDraw::Taps { .. } => readout_widths(&taps_readouts(d, face)),
@@ -664,6 +677,13 @@ pub(crate) fn value<'c>(
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Fork(_) => return fork::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
+        // The module's own state picks the axis while a slice is caught,
+        // which the live fill reads; with no controller here it listens.
+        FaceDraw::Slice(draw) => {
+            let axis = slice::axis(&draw, &kudelma_core::SliceState::default(), &node.params, tempo);
+            return slice::value(d, face, node, tempo, axis);
+        }
+        FaceDraw::Stems(_) => return stems::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
         FaceDraw::Split(_) => return split::value(d, face, node, false, None),
@@ -1097,6 +1117,12 @@ pub(crate) struct FaceReadings {
     /// The pattern a stroke draws now and the engine does not have yet, with
     /// its module and slot: a drawn wave shows it at once.
     pub(crate) newest: Option<(ModuleId, usize, std::sync::Arc<kudelma_core::Pattern>)>,
+    /// What each slice face shows now, held between its steps, by (module,
+    /// widget) (module-faces.md, The slice form).
+    pub(crate) slices: std::collections::BTreeMap<(u32, usize), kudelma_core::SliceState>,
+    /// What each stems face shows now, held between its steps, by (module,
+    /// widget) (module-faces.md, The response curve's stems form).
+    pub(crate) stems: std::collections::BTreeMap<(u32, usize), stems::StemsShown>,
     /// True while motion is reduced: a bar face then fills its beat whole
     /// (module-faces.md, The bar form).
     pub(crate) reduced: bool,

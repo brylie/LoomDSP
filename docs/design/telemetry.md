@@ -131,6 +131,8 @@ The UI reads a read-out only while a face that needs it is on screen, and only w
 - **It moved.** The count changed, so the UI reads the words and draws the face again. With reduced motion this is at most every 250 ms, and the last change is never lost.
 - **It settled.** Nothing changed for 120 ms, or 250 ms with reduced motion, since the last wake. The UI then takes off the marks that show only for a moment, such as the ring on a new note ([the voice cells](module-faces.md#the-voice-cells)). *Why the light thread says so:* a still patch sends the UI nothing else, so a mark would stay until something moved.
 
+A picture that moves all the time, as Stutter's and the Resonant Body's while it sounds, asks for every live frame in place of this.
+
 A module that sees every voice, such as Voice Merge, reads them all out this way: the number of voices, which of them go to its output, and two words for each voice, with its pitch, whether it is held, and how often it has started. *Why a count of starts:* a short note can start and end between two readings, and the count moves all the same.
 
 ## Voice values

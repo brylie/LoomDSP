@@ -99,7 +99,7 @@ Rules:
 7. **A Body change clears every mode,** because the old ring belongs to another body. A smaller Modes clears the modes it drops.
 8. **Bounds.** `in` is held at ±1000, as the filters' ringing input (`guard_ringing`). A setting that is not a finite number keeps the last good one, a pitch that is not a number keeps the last good pitch, and a mode whose state is not finite starts again at rest. A state smaller than 10⁻²⁰ is set to 0, so a ring ends in exact silence and never runs on subnormal numbers (filters.md, rule 6).
 9. **Not the Filter Bank.** The Filter Bank (MT-FILTER-09) splits a sound passing through into even bands. The Modal resonator rings at a body's own ratios, with a decay in seconds, and makes a sound from a trigger alone.
-10. **Face:** none yet. The panel is Body and Modes over Tune, Octave, Decay, and Damping, then Position. Its look comes from the module designer's boards, after the working build.
+10. **Face:** the tones it rings with, on the response curve's stems form ([module faces](module-faces.md#the-response-curves-stems-form)): how loud each rings stands up, and how long hangs down. The tile is 16 by 11 units, with a 16 by 5 face over Body and Modes, then Tune, Octave, Position, Damping, and Decay.
 
 ## Additive oscillator (MT-SRC-03)
 

@@ -47,6 +47,8 @@ impl ModuleDescriptor {
                 }
             }
             FaceDraw::Parts(draw) => self.check_parts_draw(face, draw)?,
+            FaceDraw::Slice(draw) => self.check_slice_draw(face, &draw)?,
+            FaceDraw::Stems(draw) => self.check_stems_draw(face, &draw)?,
             FaceDraw::Chain { words, .. } => {
                 if words == 0 || words > crate::MAX_READOUT {
                     return Err(format!(
@@ -141,6 +143,36 @@ impl ModuleDescriptor {
                     ));
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Checks a slice face: it reads the value that says it moves, and each
+    /// handle is a time (module-faces.md, The slice form).
+    fn check_slice_draw(&self, face: &FaceSpec, draw: &crate::SliceDraw) -> Result<(), String> {
+        if !face.reads.contains(&draw.moving) {
+            return Err(format!("a slice face moves by `{}`, so it must read it", draw.moving));
+        }
+        if face.handles.iter().any(|h| h.across.is_some() || h.level) {
+            return Err("each handle of a slice face is a time, along the axis".to_string());
+        }
+        Ok(())
+    }
+
+    /// Checks a stems face: it reads what moves it, what it writes beside
+    /// the readout is a parameter, and its one handle goes up and down
+    /// (module-faces.md, The response curve's stems form).
+    fn check_stems_draw(&self, face: &FaceSpec, draw: &crate::StemsDraw) -> Result<(), String> {
+        for name in [draw.pitch, draw.moving] {
+            if !face.reads.contains(&name) {
+                return Err(format!("a stems face moves by `{name}`, so it must read it"));
+            }
+        }
+        if let Some(missing) = draw.beside.iter().find(|name| self.param_index(name).is_none()) {
+            return Err(format!("writes `{missing}` beside the readout: no such parameter"));
+        }
+        if !matches!(face.handles, [handle] if handle.level && handle.across.is_none()) {
+            return Err("a stems face has one handle, up and down: how long the tones ring".to_string());
         }
         Ok(())
     }

@@ -174,6 +174,8 @@ fn face_lights(
         | kudelma_core::FaceDraw::Slopes(_)
         | kudelma_core::FaceDraw::Sweep(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
+        | kudelma_core::FaceDraw::Slice(_)
+        | kudelma_core::FaceDraw::Stems(_)
         | kudelma_core::FaceDraw::StateSpace(_)
         | kudelma_core::FaceDraw::Splits(_) => false,
     };
@@ -603,6 +605,8 @@ impl App {
             scope,
             (reduced.then_some(&session.face_ranges), session.face_tempo.now()),
         );
+        self.update_slices(now);
+        self.update_stems(now);
     }
 
     /// Works out every response curve's live curve after a refresh, which may
@@ -727,8 +731,8 @@ pub(crate) fn window_message(event: &kudelma_ui::WindowEvent) -> Option<Message>
 /// place, as the transport moves through it; a rows face's step; a taps
 /// face's running edge and the copies of its sweep;
 /// a transfer face's level and reduction, which its dot follows, or its
-/// reach; and a
-/// waveform's phase.
+/// reach; a waveform's phase; and whether a slice face or a stems face
+/// moves.
 fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
     match draws {
         kudelma_core::FaceDraw::Body {
@@ -742,6 +746,8 @@ fn swings(draws: kudelma_core::FaceDraw, name: &str) -> bool {
         }
         kudelma_core::FaceDraw::Transfer(draw) => draw.form.reads().contains(&name),
         kudelma_core::FaceDraw::Waveform(draw) => draw.phase == Some(name),
+        kudelma_core::FaceDraw::Slice(draw) => draw.moving == name,
+        kudelma_core::FaceDraw::Stems(draw) => draw.moving == name,
         _ => false,
     }
 }

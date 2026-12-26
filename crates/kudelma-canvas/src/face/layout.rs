@@ -62,6 +62,9 @@ impl FaceLayout {
             layout.plot.x += column;
             layout.plot.width -= column;
         }
+        if matches!(face.archetype, Archetype::Stems) {
+            layout.plot = stems::plot(&layout);
+        }
         // A signed taps face keeps a column left of its plot for the direct
         // sound, which has no place on a log axis.
         let direct = taps::direct_room(&layout);
@@ -162,6 +165,8 @@ impl FaceLayout {
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform
+            | Archetype::Slice
+            | Archetype::Stems
             | Archetype::Split
             | Archetype::Slopes
             | Archetype::Sweep
@@ -276,6 +281,8 @@ impl FaceLayout {
             | Archetype::Chain
             | Archetype::ChordKeys
             | Archetype::Body { round: false }
+            | Archetype::Slice
+            | Archetype::Stems
             | Archetype::Rows { .. }
             | Archetype::Contour { .. }
             | Archetype::Split
