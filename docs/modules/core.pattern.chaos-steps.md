@@ -36,9 +36,9 @@ Applies the logistic map, an iterated map, once per cycle of its phase and holds
 
 ## Panel
 
-15 by 6 grid units.
+12 by 15 grid units.
 
-- XY scope: **Previous** (`previous`) across, **Out** (`out`) up
+- State space face, with handles on **Chaos** (`chaos`)
 - Knob: **Rate** (`rate`)
 - Knob: **Chaos** (`chaos`)
 - Knob: **Start** (`start`)
@@ -52,7 +52,7 @@ One line of arithmetic, applied again and again, can settle, repeat, or never re
 
 **Chaos** is the only control that changes the character. At 0% the value settles on one number, 1 − 1/r with r = 2.8, about 0.64, and stays. Raise Chaos past about 17% (r = 3) and the value splits into a cycle of 2: a two-note riff. Past about 54% it splits again into 4, then 8, then, from about 64%, it never repeats. At 100% it wanders over the whole range from 0 to 1. Between the cycles and chaos there are narrow windows where a cycle comes back, such as a cycle of 3 near 86% (r = 3.83).
 
-**Previous** is the value before the last step. The scope plots each value against the next: the return map. Every point lies on one hump-shaped curve, a settled value is a single point, and a cycle of 4 is four points the trace goes round.
+**Previous** is the value before the last step. The picture plots each value against the next: the return map. The bright hump is the map itself, and the grey diagonal is where a value would be its own next. The staircase between them is the last 32 steps: up or down to the hump for the next value, then across to the diagonal, again and again. A settled value is a single point, a cycle of 4 is a closed path that touches the hump at four points, and chaos fills the square. Drag the bar on top of the hump to change **Chaos**.
 
 **Start** is where **Reset** puts the value. With no cable, the transport's return to bar 1 resets it, so the same run plays from the top every time. With **Phase** unpatched, the map steps at **Rate**. Patch a clock's beat phase in to step it once per beat.
 

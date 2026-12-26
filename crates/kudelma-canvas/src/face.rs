@@ -20,13 +20,14 @@ pub mod chain;
 pub mod contour;
 pub mod fan;
 pub(crate) mod handle;
+pub mod image;
 pub mod lamps;
 pub(crate) mod mallet;
 pub mod notes;
 pub mod number_line;
 pub mod phase_ring;
-pub mod splits;
 pub mod rows;
+pub mod splits;
 pub mod state_space;
 pub mod taps;
 pub mod time_trace;
@@ -171,6 +172,8 @@ pub enum Archetype {
     StateSpace {
         /// The colour of the output it draws across.
         signal: kudelma_style::SignalRole,
+        /// How its path is drawn.
+        path: state_space::PathForm,
     },
     /// The values a system settles on, at every setting of one control
     /// (module-faces.md, The split picture).
@@ -1173,7 +1176,14 @@ pub(crate) fn build(
         }
         FacePicture::TimeTrace => {}
         FacePicture::StateSpace(picture) => {
-            state_space::build(layout, picture, style, &mut Picture { shapes, lines, over });
+            state_space::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
         }
         FacePicture::Splits(picture) => {
             let out = &mut Picture { shapes, lines, over };
@@ -1295,6 +1305,24 @@ fn response(
     if full {
         over.extend(handle_marks(layout, value, style));
     }
+}
+
+/// The image of the face at `key`, if it has one that is worked out and the
+/// face is large enough for its picture (ADR-0107).
+pub(crate) fn face_image(
+    layout: &FaceLayout,
+    key: (u32, usize),
+    value: Option<&FaceValue>,
+    values: &crate::PanelValues,
+    style: &Style,
+) -> Option<image::DrawnImage> {
+    let FacePicture::StateSpace(picture) = &value?.picture else {
+        return None;
+    };
+    let image = values
+        .face_image(key.0, key.1)
+        .filter(|_| picture.image && layout.fits)?;
+    Some(image::drawn(layout, key, image, picture.signal, style))
 }
 
 /// The fill where a curve's teeth crowd, a box per column, cut to the plot. A
@@ -1448,15 +1476,17 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
     // on its curve, a wave's on its cycle, a note picture's on its bars, a
-    // bell's Beats on its beat line (module-faces.md, The bells form), a
-    // shell's Size on its edge, a hi-hat's Pedal on its top plate, and a
-    // split picture and a lifted one have their own line.
+    // state space's on its shape, a bell's Beats on its beat line
+    // (module-faces.md, The bells form), a shell's Size on its edge, a
+    // hi-hat's Pedal on its top plate, and a split picture and a lifted one
+    // have their own line.
     let bell = matches!(&value.picture, FacePicture::Body(picture)
         if picture.bells.is_some()
             || matches!(picture.shape, body::BodyShape::Shell { .. } | body::BodyShape::Plates { .. }));
     let lined = !matches!(
         value.picture,
         FacePicture::Contour(_)
+            | FacePicture::StateSpace(_)
             | FacePicture::Transfer(_)
             | FacePicture::Wave(_)
             | FacePicture::Notes(_)
@@ -1495,6 +1525,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Body(_)
         | FacePicture::Notes(_)
         | FacePicture::Fan(_)
+        | FacePicture::StateSpace(_)
         | FacePicture::Transfer(_)
         | FacePicture::Splits(_)
         | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
@@ -1506,8 +1537,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Rows(_)
         | FacePicture::Lamps(_)
         | FacePicture::Voices(_)
-        | FacePicture::TimeTrace
-        | FacePicture::StateSpace(_) => Vec::new(),
+        | FacePicture::TimeTrace => Vec::new(),
     }
 }
 

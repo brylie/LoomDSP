@@ -140,7 +140,7 @@ impl App {
     }
 
     /// Takes new XY traces from the telemetry thread.
-    pub(crate) fn take_xy(&mut self, traces: Vec<(ProbeId, kudelma_canvas::Trace)>) {
+    pub(crate) fn take_xy(&mut self, mut traces: Vec<(ProbeId, kudelma_canvas::Trace)>) {
         if traces.is_empty() {
             return;
         }
@@ -149,6 +149,20 @@ impl App {
             .iter()
             .map(|scope| (scope.widget, self.session.engine.live.xy_probe(scope.source)))
             .collect();
+        // A live picture is its module's state, which becomes what the face
+        // draws here, where the module's settings are.
+        let graph = self.session.controller.graph();
+        for (scope, (_, showing)) in outputs.iter().zip(&shown).filter(|(scope, _)| scope.points > 0) {
+            let (module, widget) = scope.widget;
+            let Some(node) = graph.node(kudelma_core::ModuleId(module)) else {
+                continue;
+            };
+            if let Some(draw) = crate::faces::state_space_at(node.descriptor, widget)
+                && let Some((_, trace)) = traces.iter_mut().find(|(probe, _)| Some(*probe) == *showing)
+            {
+                crate::faces::state_space::place_live(&draw, &node.params, trace);
+            }
+        }
         // The faces whose own path moved, for their words.
         let paths: Vec<(u32, usize)> = outputs
             .iter()

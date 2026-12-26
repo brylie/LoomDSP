@@ -300,7 +300,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold; and the note picture on
 /// Note Hold, Note Repeat, Strum, and Note Variation; and the shape form on
-/// Attractor. Spectrum's face draws its
+/// Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time
+/// Fractal. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
@@ -390,6 +391,10 @@ fn the_built_faces_match_their_archetype() {
         (voice::SPLIT.id, Lamps),
         (voice::SPREAD.id, Fan),
         (kudelma_modules::chaos::CHAOTIC_SOURCE.id, Splits),
+        (kudelma_modules::chaos::ITERATED_MAP.id, StateSpace),
+        (kudelma_modules::phys::PENDULUM.id, StateSpace),
+        (kudelma_modules::field::VORONOI.id, StateSpace),
+        (kudelma_modules::pattern::ESCAPE_TIME.id, StateSpace),
     ];
     let registry = kudelma_modules::registry();
     let mut found = Vec::new();

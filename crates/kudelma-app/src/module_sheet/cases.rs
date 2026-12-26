@@ -644,6 +644,14 @@ const REDUCER: &[Case] = &[
     Case::of("Smooth on", &[("smooth", Choice("On"))]),
 ];
 
+/// The Chaos Steps' cases: a cycle of four as played, and an
+/// LFO on Chaos, whose hump as played is dashed over the set one
+/// (module-faces.md, The shape form).
+const CHAOS_STEPS: &[Case] = &[
+    Case::of("Driven, a cycle of 4: Chaos 58%", &[("chaos", Number(0.58))]).driven(),
+    Case::of("Chaos 50%, moved by an LFO", &[("chaos", Number(0.5))]).assigned("chaos"),
+];
+
 /// Pitch Quantiser's cases: a pitch past each end of the line. In On
 /// trigger mode the held output is left behind by its input, and an input
 /// past the furthest axis is held at its end (module-faces.md, The pitch
@@ -695,7 +703,8 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 54] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 55] = [
+    (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&level::SCALE, SCALE),
     (&level::REMAP, REMAP),
     (&route::MUTE, MUTE),

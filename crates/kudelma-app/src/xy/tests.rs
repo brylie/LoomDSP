@@ -318,12 +318,16 @@ fn a_state_trace_drops_points_older_than_its_window() {
 fn a_path_ends_at_the_newest_pair() {
     let mut trace = XyTrace::new(RATE);
     let frames = (6.0 * RATE) as usize;
-    trace.set_path(frames, kudelma_core::STATE_PATH_POINTS);
+    trace.set_path(frames, kudelma_core::STATE_PATH_POINTS, true);
     let mut pairs = sines(frames + 1_001, 0.5, 0.25);
-    *pairs.last_mut().expect("pairs") = [1.0, -1.0];
+    // A move under a step, so the newest pair is not one the path keeps.
+    let [x, y] = pairs[pairs.len() - 2];
+    let newest = [x + 0.01, y];
+    *pairs.last_mut().expect("pairs") = newest;
     feed(&mut trace, 0, &pairs);
     let path = trace.path(1.0, 0.0);
-    assert_eq!(path.points.last(), Some(&[1.0, -1.0]));
+    assert_eq!(path.points.last(), Some(&point(newest, 1.0, 0.0, false)));
+    assert!(path.points.len() > 100, "a long path");
     // Each kept point is about a step from the one before it, however fast
     // the signal is. A frame's x is half as wide as a value.
     let steps = path.points[..path.points.len() - 2].windows(2);
@@ -340,7 +344,7 @@ fn a_path_ends_at_the_newest_pair() {
 fn a_fast_point_leaves_a_path_of_the_same_length() {
     let turns = |frames_a_turn: f32| {
         let mut trace = XyTrace::new(RATE);
-        trace.set_path(RATE as usize, 100);
+        trace.set_path(RATE as usize, 100, true);
         let circle = |i: usize| {
             let at = std::f32::consts::TAU * i as f32 / frames_a_turn;
             [0.5 * at.cos(), 0.5 * at.sin()]
@@ -365,7 +369,195 @@ fn a_fast_point_leaves_a_path_of_the_same_length() {
 #[test]
 fn a_path_at_rest_still_has_its_point() {
     let mut trace = XyTrace::new(RATE);
-    trace.set_path(48_000, 400);
+    trace.set_path(48_000, 400, true);
     feed(&mut trace, 0, &[[0.0, 0.0]; 960]);
     assert_eq!(trace.path(1.0, 0.0).points.last(), Some(&[0.5, 0.0]));
+}
+
+/// A flow that jumps, as on a reset, starts its path again at the new place,
+/// so no line crosses the shape, whether the jump falls inside a chunk or
+/// between two. A map jumps at every step and keeps its points (module-faces.md,
+/// The shape form, The path).
+#[test]
+fn a_jump_starts_a_flows_path_again() {
+    let chunk = kudelma_core::PAIR_CHUNK;
+    let after = |before: usize, joined: bool| {
+        let mut trace = XyTrace::new(RATE);
+        trace.set_path(RATE as usize, 100, joined);
+        let old = (0..before).map(|i| [0.3 + 0.002 * (i % 200) as f32, 0.5]);
+        let new = (0..50).map(|i| [0.05, -0.96 + 0.002 * i as f32]);
+        feed(&mut trace, 0, &old.chain(new).collect::<Vec<_>>());
+        trace.path(1.0, 0.0).points
+    };
+    for before in [3 * chunk, 3 * chunk + chunk / 2] {
+        let flow = after(before, true);
+        assert!(flow.len() > 2, "a path at the new place");
+        assert!(flow.iter().all(|[_, y]| *y < 0.0), "{before}: nothing of the old place");
+        let map = after(before, false);
+        assert!(map.iter().any(|[_, y]| *y > 0.0), "{before}: a map keeps its points");
+    }
+}
+
+/// Lorenz's X and Z from the Attractor itself at its fastest Rate, with a
+/// high Reset at each frame in `resets`. 44.1 kHz is the slowest rate a
+/// device plays at here, so its frames move the furthest.
+fn fastest_lorenz(frames: usize, resets: &[usize]) -> Vec<[f32; 2]> {
+    use kudelma_core::{ModuleConfig, ModuleRole, param};
+    use kudelma_modules::chaos::ATTRACTOR;
+    const SLOWEST: f32 = 44_100.0;
+    let ModuleRole::Dsp(create) = ATTRACTOR.role else {
+        unreachable!("a module with sound code")
+    };
+    let mut module = create(&ModuleConfig {
+        sample_rate: SLOWEST,
+        max_block: frames,
+    });
+    let rate = param!(ATTRACTOR, "rate").index();
+    module.set_param(rate, ATTRACTOR.params[rate].max);
+    module.set_param(param!(ATTRACTOR, "chaos").index(), 1.0);
+    module.reset();
+    let phase = vec![0.0; frames];
+    let mut reset = phase.clone();
+    for &frame in resets {
+        reset[frame] = 1.0;
+    }
+    let mut outs = vec![vec![0.0; frames]; ATTRACTOR.outputs.len()];
+    let mut slices: Vec<&mut [f32]> = outs.iter_mut().map(Vec::as_mut_slice).collect();
+    kudelma_core::testing::run(
+        module.as_mut(),
+        SLOWEST,
+        &[&phase, &reset],
+        &[false, true],
+        &mut slices,
+        &[],
+    );
+    let output = |name| {
+        ATTRACTOR
+            .outputs
+            .iter()
+            .position(|port| port.name == name)
+            .expect("an output")
+    };
+    let (x, z) = (&outs[output("x")], &outs[output("z")]);
+    x.iter().zip(z).map(|(&x, &z)| [x, z]).collect()
+}
+
+/// The path a flow leaves by `pairs`, over a window that holds them all.
+fn whole_path(pairs: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let mut trace = XyTrace::new(RATE);
+    trace.set_path(pairs.len(), kudelma_core::STATE_PATH_POINTS, true);
+    feed(&mut trace, 0, pairs);
+    trace.path(1.0, 0.0).points
+}
+
+/// The fastest Rate moves Lorenz's point far less than a jump in one frame, so
+/// its path is never cut and reaches its full length (module-faces.md, The
+/// shape form, The path).
+#[test]
+fn the_fastest_rate_does_not_cut_the_path() {
+    let pairs = fastest_lorenz(88_200, &[]);
+    let furthest = pairs
+        .windows(2)
+        .map(|p| (p[1][0] - p[0][0]).hypot(p[1][1] - p[0][1]))
+        .fold(0.0, f32::max);
+    assert!(furthest > 0.0 && furthest < PATH_JUMP * 0.25, "{furthest}");
+    assert_eq!(
+        whole_path(&pairs).len(),
+        kudelma_core::STATE_PATH_POINTS + 1,
+        "a full path"
+    );
+}
+
+/// A reset in the middle of the Attractor's path leaves only what the point
+/// did after it: the path from the start, with no line back to the old place.
+#[test]
+fn a_reset_starts_the_attractors_path_again() {
+    let at = 30_000;
+    let pairs = fastest_lorenz(at + 1_000, &[at]);
+    let moved = (pairs[at][0] - pairs[at - 1][0]).hypot(pairs[at][1] - pairs[at - 1][1]);
+    assert!(moved > PATH_JUMP, "the reset moves the point far: {moved}");
+    let path = whole_path(&pairs);
+    assert!(path.len() > 2, "a path after the reset");
+    assert_eq!(path, whole_path(&pairs[at..]));
+}
+
+/// A map keeps each step it takes, also one much shorter than a flow's step,
+/// so its staircase does not break where it settles (module-faces.md, The
+/// shape form, The path).
+#[test]
+fn a_map_keeps_every_step() {
+    let mut trace = XyTrace::new(RATE);
+    trace.set_path(RATE as usize, 32, false);
+    let near = kudelma_core::STATE_PATH_STEP * 0.1;
+    let pairs: Vec<[f32; 2]> = (0..10)
+        .flat_map(|step| [[near * step as f32, near * (step + 1) as f32]; 100])
+        .collect();
+    feed(&mut trace, 0, &pairs);
+    // Ten kept, and the newest again.
+    assert_eq!(trace.path(1.0, 0.0).points.len(), 11);
+}
+
+/// Pendulum's arms, as its face reads them.
+fn pendulums_arms() -> Option<kudelma_core::StateArms> {
+    let (_, face) = kudelma_modules::phys::PENDULUM.face().expect("a face");
+    face.state_space().expect("a state space face").view_at(&[]).arms
+}
+
+/// Pendulum's pairs are its two angles as phases, and its path is the way of
+/// the tip, with the arms' joints from the pivot as they are now.
+#[test]
+fn a_pendulums_angles_become_its_tip_and_arms() {
+    let mut trace = XyTrace::new(RATE);
+    trace.set_path(RATE as usize, kudelma_core::STATE_PATH_POINTS, true);
+    trace.set_arms(pendulums_arms());
+    // The inner arm points right, and the outer hangs.
+    feed(&mut trace, 0, &[[0.75, 0.5]; 10]);
+    let drawn = trace.path(1.0, 0.0);
+    let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() < 1e-3 && (a[1] - b[1]).abs() < 1e-3;
+    let [pivot, elbow, tip] = drawn.joints[..] else {
+        panic!("a pivot, an elbow, and a tip");
+    };
+    assert!(near(pivot, [0.5, 0.0]) && near(elbow, [0.75, 0.0]) && near(tip, [0.75, -0.5]));
+    assert_eq!(drawn.points.last(), Some(&tip));
+}
+
+/// An angle's phase falls from 1 to 0 as an arm goes over the top, but the
+/// tip moves on, so a tumble does not cut the path.
+#[test]
+fn a_tumble_does_not_cut_the_path() {
+    let mut trace = XyTrace::new(RATE);
+    let turn = RATE as usize;
+    trace.set_path(turn, kudelma_core::STATE_PATH_POINTS, true);
+    trace.set_arms(pendulums_arms());
+    // Both arms in one line, once round from straight down.
+    let pairs: Vec<[f32; 2]> = (0..turn).map(|i| [(0.5 + i as f32 / turn as f32).fract(); 2]).collect();
+    feed(&mut trace, 0, &pairs);
+    // The way round a circle of radius 1, in steps of the path.
+    let around = (std::f32::consts::TAU / kudelma_core::STATE_PATH_STEP) as usize;
+    let kept = trace.path(1.0, 0.0).points.len();
+    assert!(kept.abs_diff(around) < around / 20, "{kept} points, not {around}");
+}
+
+/// A live picture is the newest one that arrived whole, without its unused
+/// points, even when chunks cut it in two or a chunk was lost.
+#[test]
+fn a_live_picture_waits_until_it_is_whole() {
+    let mut trace = XyTrace::new(RATE);
+    assert!(trace.whole(3).points.is_empty());
+    let picture = |at: f32| [[at, 0.0], [f32::NAN; 2], [0.5, at]];
+    let next = feed_state(&mut trace, 0, 0, &picture(0.25));
+    assert_eq!(trace.whole(3).points, [[0.25, 0.0], [0.5, 0.25]]);
+    let [first, second, last] = picture(0.75);
+    let next = feed_state(&mut trace, next, 128, &[first, second]);
+    assert_eq!(trace.whole(3).points, [[0.25, 0.0], [0.5, 0.25]], "half has come");
+    let next = feed_state(&mut trace, next, 128, &[last]);
+    assert_eq!(trace.whole(3).points, [[0.75, 0.0], [0.5, 0.75]]);
+    // A lost chunk: what follows is still cut at the right places.
+    feed_state(
+        &mut trace,
+        next + 2,
+        256,
+        &[[0.9, 0.9], [0.125, 0.0], [f32::NAN; 2], [0.5, 0.125]],
+    );
+    assert_eq!(trace.whole(3).points, [[0.125, 0.0], [0.5, 0.125]]);
 }

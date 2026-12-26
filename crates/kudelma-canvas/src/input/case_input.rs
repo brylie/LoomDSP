@@ -10,8 +10,7 @@ use super::overlay::marks;
 use super::panel_input::KeyPress;
 use super::*;
 use crate::cases;
-use crate::scene::{HoverText, WidgetViewKind};
-use std::borrow::Cow;
+use crate::scene::WidgetViewKind;
 
 /// What the status line says over a square.
 pub const CASE_HINT: &str = "Click to flip this case of the rule.";
@@ -148,7 +147,7 @@ impl CanvasModel<'_> {
         module: u32,
         widget: usize,
         place: usize,
-    ) -> Option<(&str, &HoverText, Option<Cow<'_, str>>, Rect)> {
+    ) -> Option<super::hover_text::HoverContent<'_>> {
         let tile = self.scene.module(module)?;
         let hover = &tile.panel.widgets.get(widget)?.hover;
         let mut words = cases::case_gives(self.rule_of(module, widget), place).to_owned();
@@ -157,7 +156,7 @@ impl CanvasModel<'_> {
             words.push_str(&format!(", {label}"));
         }
         let square = cases::case_square(tile.widget_bounds(widget)?, place, self.style);
-        Some((cases::case_name(place), hover, Some(words.into()), square))
+        Some((cases::case_name(place).into(), hover, Some(words.into()), square))
     }
 }
 

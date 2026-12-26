@@ -49,6 +49,7 @@ mod editing;
 mod edits;
 #[cfg(test)]
 mod example_tests;
+mod face_images;
 mod faces;
 mod file_commands;
 mod files;
@@ -1975,6 +1976,8 @@ impl App {
                         dots: scope.dots,
                         rotate: scope.rotate,
                         path: scope.path,
+                        arms: scope.arms,
+                        points: scope.points,
                     };
                     Some((self.session.engine.live.xy_probe(scope.source)?, scope.widget, settings))
                 }),
@@ -2002,6 +2005,7 @@ impl App {
             xy,
             waves,
             time_traces: self.time_trace_wants(),
+            images: self.image_wants(),
             peak_resets: self.peak_resets(),
             full_traces: self.session.seen.full_traces(),
             reduced_motion: self.motion_reduced(),

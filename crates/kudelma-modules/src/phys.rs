@@ -2,6 +2,8 @@
 //! (docs/design/living-systems.md). The algorithms are in
 //! `kudelma_dsp::systems`; these modules add ports, parameters, and guards.
 
+mod pendulum_face;
+
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::signal::{EdgeDetector, trigger};
 use kudelma_core::{
@@ -13,10 +15,6 @@ use kudelma_dsp::systems::bounce::Bounce as Ball;
 use kudelma_dsp::systems::brownian::{Brownian as Particle, Settings};
 use kudelma_dsp::systems::flow::Stepper;
 use kudelma_dsp::systems::pendulum::{self, DoublePendulum, STEPS_PER_SWING};
-
-/// How many slow swings Pendulum's scope shows: enough for the tip's path to
-/// show how it tumbles (living-systems.md, Pendulum, rule 6).
-const SCOPE_SWINGS: u16 = 4;
 
 /// The shortest arc Bounce takes, in seconds. A shorter one would be a
 /// buzz, so the ball rests instead (living-systems.md, Bounce).
@@ -296,15 +294,17 @@ pub static PENDULUM: ModuleDescriptor = ModuleDescriptor {
         .percent(),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Pendulum::new(config))),
-    panel: Panel::new(9, 9, &[
-            Widget::xy_scope(0, 0, "x", "y")
-                .trail_cycles("rate", SCOPE_SWINGS)
-                .captioned("")
-                .wide(9),
-            Widget::knob(0, 6, "rate"),
-            Widget::knob(3, 6, "lift"),
-            Widget::knob(6, 6, "friction"),
-        ]),
+    panel: Panel::new(
+        12,
+        15,
+        &[
+            Widget::face(0, 0, 12, 12, &pendulum_face::FACE),
+            Widget::knob(0, 12, "rate"),
+            Widget::knob(4, 12, "lift"),
+            Widget::knob(8, 12, "friction"),
+        ],
+    )
+    .half_right(&[12]),
     displays: &[],
     data: &[],
     roles: &[],

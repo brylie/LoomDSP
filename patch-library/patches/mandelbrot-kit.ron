@@ -183,7 +183,7 @@ Patch(
         // A slow circle through the view, round the set's edge, once every
         // 20 seconds.
         PatchModule(id: 2, kind: "core.mod.lfo@1", label: Some("Path"), params: {"rate": 0.05, "amount": 0.6}, position: Some((0.0, 0.0))),
-        PatchModule(id: 3, kind: "core.pattern.escape-time@1", params: {"centre_x": -0.75, "centre_y": 0.1, "zoom": 2.5}, position: Some((500.0, 0.0))),
+        PatchModule(id: 3, kind: "core.pattern.escape-time@1", params: {"centre_x": -0.25, "centre_y": 0.1, "zoom": 2.5}, position: Some((500.0, 0.0))),
         // Eleven hits spread over the bar's sixteenths. For each one, Chance
         // picks a drum, and the closer the point is to the set, the more often
         // it picks the low one.

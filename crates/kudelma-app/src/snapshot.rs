@@ -677,7 +677,7 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
     let mut cut = Cut(Vec::new());
     let style = crate::canvas::canvas_style();
     kudelma_canvas::for_each_tile_text(module, style, |item| {
-        if let Some(shown) = item.caption_replacement(module, style, active, learn) {
+        if let Some(shown) = item.caption_replacement(module, style, active.as_slice(), learn) {
             cut.0.push((item.kind, shown.into_owned()));
             return;
         }

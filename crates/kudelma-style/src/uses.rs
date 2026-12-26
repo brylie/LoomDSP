@@ -474,6 +474,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // 4.5:1. The rest of its floors are in `keys_meet_their_floors`.
     colour("faces.keys.natural", Use::Mark, &[("surfaces.slot", Floor::Mark)]),
     colour("faces.keys.text", Use::Text, &[("roles.light_on", Floor::Text)]),
+    colour("faces.state.inside", Use::Decoration, NONE),
     // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",

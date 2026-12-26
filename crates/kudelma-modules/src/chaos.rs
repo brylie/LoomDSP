@@ -6,6 +6,7 @@
 
 mod face;
 mod source_face;
+mod steps_face;
 
 use crate::osc::stream_channel;
 use crate::own_phase::{
@@ -28,10 +29,6 @@ use kudelma_dsp::systems::iterated_map::IteratedMap as Map;
 /// Lorenz steps per cycle of the phase: 128 steps of 1/128 is one unit of
 /// Lorenz's time, about one turn round a lobe.
 const LORENZ_STEPS_PER_CYCLE: f64 = 1.0 / LORENZ_STEP;
-
-/// How many steps Chaos Steps's return map shows: enough for a cycle of 8
-/// to come round four times, and for chaos to trace the parabola.
-const RETURN_MAP_CYCLES: u16 = 32;
 
 /// The System choice for Hénon's map.
 const HENON: u32 = 1;
@@ -437,22 +434,17 @@ pub static ITERATED_MAP: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(IteratedMap::new(config))),
     panel: Panel::new(
+        12,
         15,
-        6,
         &[
-            // The return map, each value against the next (May 1976).
-            Widget::xy_scope(0, 0, "previous", "out")
-                .trail_cycles("rate", RETURN_MAP_CYCLES)
-                .unipolar()
-                .dots()
-                .captioned("")
-                .wide(9),
-            Widget::knob(9, 0, "rate"),
-            Widget::knob(12, 0, "chaos"),
-            Widget::knob(9, 3, "start"),
+            Widget::face(0, 0, 12, 12, &steps_face::FACE),
+            Widget::knob(0, 12, "rate"),
+            Widget::knob(4, 12, "chaos"),
+            Widget::knob(8, 12, "start"),
             Widget::light(0, 0, "step").beside("step"),
         ],
-    ),
+    )
+    .half_right(&[12]),
     displays: &[DisplaySpec {
         name: "step",
         label: "Step",

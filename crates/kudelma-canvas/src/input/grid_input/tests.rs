@@ -495,7 +495,7 @@ fn hover_words(canvas: &CanvasModel<'_>, at: Point) -> Option<(String, Option<St
     state.cursor = Some(at);
     let target = canvas.hover_target(&state)?;
     let (label, _, value, _) = canvas.hover_content(&state, target)?;
-    Some((label.to_owned(), value.map(String::from), target))
+    Some((label.into_owned(), value.map(String::from), target))
 }
 
 /// A cell hovers with its lane, its step, and what it holds: a gate's

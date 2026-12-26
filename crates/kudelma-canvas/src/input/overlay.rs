@@ -177,6 +177,12 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::contour::marks(layout, live, self.style));
                 }
             }
+            // The live path is drawn over the still picture, so the handles
+            // are drawn again over the path. The Reduced step has neither.
+            (crate::face::FacePicture::StateSpace(_), _) if full => {
+                shapes.extend(crate::face::handle_marks(layout, value, self.style));
+            }
+            (crate::face::FacePicture::StateSpace(_), _) => {}
             (crate::face::FacePicture::Taps(picture), Some(values)) => {
                 if let Some(live) = state
                     .faces
@@ -209,7 +215,6 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Notes(_)
                 | crate::face::FacePicture::Fan(_)
-                | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_)
                 | crate::face::FacePicture::Chain(_),
                 _,
@@ -303,6 +308,15 @@ impl CanvasModel<'_> {
                     overlay
                         .shapes
                         .extend(self.handle_glow(state, (module.id, widget), &layout, value, handle));
+                }
+                // A state space's point now, over its handle in every state.
+                if matches!(value.picture, crate::face::FacePicture::StateSpace(_)) {
+                    let trace = self.traces.and_then(|traces| {
+                        crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest)
+                    });
+                    overlay
+                        .shapes
+                        .extend(crate::face::state_space::point_over(&layout, value, trace, self.style));
                 }
                 if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
                     continue;

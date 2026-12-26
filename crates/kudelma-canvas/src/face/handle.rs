@@ -159,6 +159,7 @@ pub(crate) fn outline(
         FacePicture::Body(picture) if matches!(picture.shape, crate::face::body::BodyShape::Plates { .. }) => {
             [long, short]
         }
+        FacePicture::StateSpace(picture) if picture.bars.get(index) == Some(&true) => [long, short],
         FacePicture::Wave(picture) => match picture.marks.get(index).copied().unwrap_or_default() {
             WaveMark::Level => [long, short],
             WaveMark::Sideways => [short, long],

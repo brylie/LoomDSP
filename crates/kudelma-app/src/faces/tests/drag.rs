@@ -81,6 +81,57 @@ fn a_drag_on_svfs_handle_moves_its_twins_and_not_the_tile() {
     assert_eq!(ui.app().session.positions[&SVF_TILE], place, "the tile stays");
 }
 
+/// While Multimode Filter's handle is held, both knobs show their values in
+/// place of their names, and the names come back when it is let go; at rest
+/// the handle's hover text is titled with both and gives both values
+/// (module-faces.md, A handle is a hit target).
+#[test]
+fn a_held_handle_shows_both_its_values() {
+    let mut ui = svf_at_full();
+    let (handle, _) = svf_handle(&mut ui);
+    let twins = |ui: &Ui| {
+        let session = &ui.app().session;
+        let panel = &session.scene.module(SVF_TILE).unwrap().panel;
+        ["Cutoff", "Resonance"].map(|label| {
+            let index = panel.widgets.iter().position(|w| w.is_control() && w.label == label);
+            let value = session.values.get(SVF_TILE, index.expect("the knob")).unwrap();
+            value.text.clone()
+        })
+    };
+    let count = |ui: &mut Ui, text: &str| {
+        let texts = ui.view_text(crate::canvas::View::Canvas, &[]).expect("the canvas");
+        texts
+            .iter()
+            .filter(|painted| matches!(painted, kudelma_ui::paint::testing::Painted::Text { text: t, .. } if t == text))
+            .count()
+    };
+    let _ = ui.move_to(handle);
+    let _ = ui.redraw();
+    let _ = ui.wake_after(kudelma_canvas::HOVER_DELAY + std::time::Duration::from_millis(10));
+    let [cutoff, resonance] = twins(&ui);
+    assert_eq!(count(&mut ui, "Cutoff and Resonance"), 1, "the hover text's title");
+    let both = format!("Cutoff {cutoff}, Resonance {resonance}");
+    assert_eq!(count(&mut ui, &both), 1, "the hover text's values: {both}");
+    let names = ["Cutoff", "Resonance"].map(|name| count(&mut ui, name));
+
+    let _ = ui.press();
+    let _ = ui.move_to(kudelma_ui_core::Point::new(handle.x + 20.0, handle.y - 15.0));
+    let _ = ui.redraw();
+    let held = ["Cutoff", "Resonance"].map(|name| count(&mut ui, name));
+    assert_eq!(held, names.map(|n| n - 1), "each knob's name gives way");
+    for value in twins(&ui) {
+        assert!(count(&mut ui, &value) >= 1, "{value} shows");
+    }
+    let _ = ui.release();
+    let _ = ui.move_to(kudelma_ui_core::Point::new(handle.x + 200.0, handle.y - 200.0));
+    let _ = ui.redraw();
+    assert_eq!(
+        ["Cutoff", "Resonance"].map(|name| count(&mut ui, name)),
+        names,
+        "let go"
+    );
+}
+
 /// A drag on Multimode Filter's face away from its handle moves the tile and no
 /// parameter (module-faces.md, A face as a focus stop).
 #[test]

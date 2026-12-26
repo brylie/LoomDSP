@@ -329,6 +329,16 @@ impl Style {
         mix(self.surfaces.face_well, self.signal(role), share)
     }
 
+    /// An older dot of an orbit over an image, from grey (0) to the newest
+    /// of them (1), which stays dimmer than the white of the point now.
+    pub fn orbit(&self, age: f32) -> Color {
+        mix(
+            self.surfaces.text_dim,
+            self.faces.now,
+            age * self.faces.state.orbit_near,
+        )
+    }
+
     /// An XY scope's line fading with its `age`, from the canvas (0) to its
     /// signal's colour (1).
     pub fn trace_fade(&self, role: SignalRole, age: f32) -> Color {

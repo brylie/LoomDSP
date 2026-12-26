@@ -35,7 +35,7 @@ impl Texts {
                 TextKind::Title | TextKind::Badge | TextKind::Unknown | TextKind::Port(_) => return,
             };
             // A caption gives way to the controller that is mapped.
-            let learned = item.caption_replacement(tile, style, None, learn);
+            let learned = item.caption_replacement(tile, style, &[], learn);
             let bounds = match learned {
                 Some(text) => TextItem {
                     content: text,
