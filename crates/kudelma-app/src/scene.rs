@@ -672,12 +672,6 @@ fn close_up_columns(panel: &mut PanelView, hidden: &[bool]) {
     }
 }
 
-/// The width and height of a module's panel at its default values, in grid
-/// units, which is the size a new tile gets.
-pub fn default_panel_size(d: &ModuleDescriptor) -> (u8, u8) {
-    d.panel_size(&[])
-}
-
 /// Hides the marked widgets and closes the panel up around them, keeping
 /// its width (ADR-0030). A row that loses a widget closes its gap, each
 /// widget keeps the gap it had to the next one, up to one unit more than

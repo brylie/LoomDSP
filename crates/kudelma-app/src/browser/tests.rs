@@ -461,12 +461,14 @@ fn a_right_click_on_empty_canvas_opens_the_browser_and_adds_there() {
         .iter()
         .find(|(id, _)| !before.contains(id))
         .expect("a module was added");
+    // The free place nearest to the click, snapped to the grid.
     let world = world_of(empty);
-    assert_eq!((x % GRID, y % GRID), (0.0, 0.0), "module {added} sits on the grid");
-    assert!(
-        (x - world.x).abs() <= GRID && (y - world.y).abs() <= GRID,
-        "module {added} at ({x}, {y}), the click at {world:?}"
-    );
+    let wished = Point::new((world.x / GRID).round() * GRID, (world.y / GRID).round() * GRID);
+    let tiles = ui.app().session.scene.modules();
+    let (tile, others): (Vec<_>, Vec<_>) = tiles.iter().partition(|m| m.id == added);
+    let bounds = |tiles: Vec<&kudelma_canvas::ModuleView>| tiles.into_iter().map(|m| m.bounds()).collect::<Vec<_>>();
+    let place = kudelma_canvas::nearest_free(&bounds(tile), &bounds(others), wished, None);
+    assert_eq!(Point::new(x, y), place, "module {added}, the click at {world:?}");
 }
 
 /// Typing one character in the browser's search changes one panel, the

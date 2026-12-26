@@ -1067,7 +1067,10 @@ fn a_full_panel_grows_for_an_edit_and_refuses_expose() {
         tile: kit,
         mode: kudelma_patch::Mode::Select,
     }));
-    assert_eq!(ui.app().alerts.status(), "The Kit panel is now taller than 64 rows.",);
+    // Its tile makes room on its own level (free-places.md).
+    let said = ui.app().alerts.status();
+    let start = "The Kit panel is now taller than 64 rows. Kit grew and moved";
+    assert!(said.starts_with(start), "{said}");
     assert!(height(&ui) > before);
     ui.app_mut().undo();
     assert_eq!(height(&ui), before);

@@ -2,7 +2,7 @@ use super::*;
 use crate::{App, Args, Message, tests};
 use kudelma_canvas::CanvasEvent;
 use kudelma_core::{InputRef, ModuleId, OutputRef};
-use kudelma_ui_core::{Key, Modifiers};
+use kudelma_ui_core::{Key, Modifiers, Size};
 use std::path::PathBuf;
 
 /// The subtractive example patch, with no audio.
@@ -104,7 +104,7 @@ fn add_scope_and_meter_on_an_output_and_a_cable() {
             assert!(graph.cables().any(|c| c == (source, to)), "the clicked cable stays");
             let tile = app.session.scene.module(id).unwrap().bounds();
             assert!(tile.x > world.x, "the new tile is right of where the menu opened");
-            assert!(!tiles.iter().any(|t| t.intersects(tile)), "{probe:?} overlaps a tile");
+            assert!(kudelma_canvas::is_free(&[tile], &tiles), "{probe:?} is too near a tile");
             assert_eq!(
                 app.session
                     .edits

@@ -89,6 +89,9 @@ pub(crate) struct PatchSession {
     /// it when the step is recorded (sub-patches.md, Copies and editing).
     /// `None` outside an edit, and empty while nothing is linked.
     pub(crate) linked_before: Option<BTreeMap<String, String>>,
+    /// The tile sizes the edit in progress began with, and the last tile
+    /// that grew in one and made room (`growth.rs`).
+    pub(crate) growth: crate::growth::Growth,
     /// Modulation gestures in progress: the Add modulation list, an output
     /// dragged onto the inspector, an arc drag, a placeholder label.
     pub(crate) gestures: gestures::Gestures,
@@ -396,6 +399,7 @@ impl PatchSession {
             edits: edits::Edits::default(),
             step_name: None,
             linked_before: None,
+            growth: crate::growth::Growth::default(),
             gestures: gestures::Gestures::default(),
             value_draft: None,
             learn: learn::Learn::default(),

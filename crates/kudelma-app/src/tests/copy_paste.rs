@@ -69,7 +69,7 @@ fn a_paste_lands_at_the_snapped_point_is_selected_and_is_one_undo_step() {
 }
 
 #[test]
-fn duplicate_from_the_keyboard_is_one_step_offset_by_two_grid_units() {
+fn duplicate_from_the_keyboard_is_one_step_beside_the_original() {
     let mut app = app();
     let (sine, _) = two_selected(&mut app);
     let before = app.session.controller.graph().nodes().count();
@@ -78,9 +78,23 @@ fn duplicate_from_the_keyboard_is_one_step_offset_by_two_grid_units() {
     assert_eq!(step_name(&app).as_deref(), Some("duplicate 2 modules"));
     let first = *app.session.selection.iter().next().unwrap();
     assert_ne!(first, sine.0);
+    // Two steps right and down is on the original, so the copy goes on to
+    // the nearest place free of it, and keeps its arrangement.
+    let place = |id: u32| {
+        let (x, y) = app.session.positions[&id];
+        Point::new(x, y)
+    };
+    let copies: Vec<u32> = app.session.selection.iter().copied().collect();
     assert_eq!(
-        app.session.positions[&first],
-        (2.0 * kudelma_canvas::GRID, 2.0 * kudelma_canvas::GRID)
+        place(copies[1]) - place(copies[0]),
+        kudelma_ui_core::Vector::new(240.0, 0.0)
+    );
+    let (group, others): (Vec<_>, Vec<_>) = app.session.scene.modules().iter().partition(|m| copies.contains(&m.id));
+    let bounds = |tiles: Vec<&kudelma_canvas::ModuleView>| tiles.into_iter().map(|m| m.bounds()).collect::<Vec<_>>();
+    let wished = Point::new(2.0 * kudelma_canvas::GRID, 2.0 * kudelma_canvas::GRID);
+    assert_eq!(
+        place(first),
+        kudelma_canvas::nearest_free(&bounds(group), &bounds(others), wished, None)
     );
     app.undo();
     assert_eq!(app.session.controller.graph().nodes().count(), before);

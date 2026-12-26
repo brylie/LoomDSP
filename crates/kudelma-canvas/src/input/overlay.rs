@@ -503,6 +503,7 @@ impl CanvasModel<'_> {
             }
         }
         self.panel_edit_marks(state, visible, &mut overlay);
+        self.landing_outline(state, visible, &mut overlay);
         overlay
     }
 

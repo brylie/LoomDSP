@@ -185,6 +185,7 @@ impl App {
         if self.session.linked_before.is_none() {
             self.session.linked_before = Some(self.linked_fingerprints());
         }
+        self.watch_growth();
         let (controller, hierarchy, level, positions, sizes) = (
             &self.session.controller,
             &self.session.hierarchy,
@@ -246,6 +247,7 @@ impl App {
     pub(crate) fn record(&mut self) {
         // A command's name is for this step only, also when no step is made.
         let step_name = self.session.step_name.take();
+        self.make_room();
         self.unlink_edited();
         let (controller, hierarchy, level, positions, sizes) = (
             &self.session.controller,
@@ -278,6 +280,7 @@ impl App {
         } else {
             self.session.step_name.take()
         };
+        self.make_room();
         self.unlink_edited();
         let (controller, hierarchy, level, positions, sizes) = (
             &self.session.controller,
@@ -494,6 +497,7 @@ impl App {
             self.session.edits.history.undo_step()
         };
         let Some(mut step) = step.cloned() else { return };
+        self.forget_growth();
         let verb = if forward { "Redo" } else { "Undo" };
         // A fade in progress is finished and committed first, so its
         // modules are free when the step is measured; the step's own swap,
@@ -1118,9 +1122,10 @@ impl App {
         self.add_group_in(group, origin, verb, done, None);
     }
 
-    /// [`App::add_group`], and with `free_in`, the group then moves, whole,
-    /// to the nearest free place in that view, as an item added from the
-    /// toolbar does (`browser/placement.rs`), in the same undo step.
+    /// [`App::add_group`]. The group goes, whole, to the free place nearest
+    /// to `origin`, or with `free_in`, to the one nearest to the middle of
+    /// that view, as an item added from the toolbar does
+    /// (`browser/placement.rs`), in the same undo step.
     pub(crate) fn add_group_in(
         &mut self,
         group: &clipboard::Group,
@@ -1177,9 +1182,7 @@ impl App {
                     app.assignments_renumbered(&added.renamed);
                     app.session.selection = added.ids.iter().copied().collect();
                     let committed = app.commit();
-                    if let Some(view) = free_in {
-                        app.move_to_free_place(&added.ids, view);
-                    }
+                    app.move_to_free_place(&added.ids, free_in);
                     let mut status = group.done(done);
                     let panels = (!added.notes.is_empty()).then(|| crate::file_commands::join_notes(&added.notes));
                     for note in group.notes().into_iter().chain(panels) {

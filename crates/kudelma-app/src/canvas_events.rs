@@ -398,6 +398,10 @@ impl App {
                     let min_w = (min.width / kudelma_canvas::GRID).ceil() as u8;
                     let min_h = (min.height / kudelma_canvas::GRID).ceil() as u8;
                     let size = (size.0.clamp(min_w, min_w.max(64)), size.1.clamp(min_h, min_h.max(64)));
+                    let unit = kudelma_canvas::GRID;
+                    let wished = kudelma_ui_core::Size::new(f32::from(size.0) * unit, f32::from(size.1) * unit);
+                    let free = self.session.scene.free_tile_size(module, wished);
+                    let size = ((free.width / unit) as u8, (free.height / unit) as u8);
                     let current = (
                         (tile.width() / kudelma_canvas::GRID) as u8,
                         (tile.height() / kudelma_canvas::GRID) as u8,

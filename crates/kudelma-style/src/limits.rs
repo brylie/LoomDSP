@@ -21,3 +21,8 @@ pub const REDUCED_STEP: Duration = Duration::from_millis(250);
 /// history, a face's curve) is a snapshot refreshed this often, labelled
 /// with its age (module-faces.md, Reduced motion).
 pub const SNAPSHOT: Duration = Duration::from_secs(1);
+
+/// How long the outline of a tile that grew takes to slide to its new place
+/// (free-places.md, A tile that grows). With reduced motion it does not
+/// slide.
+pub const TILE_SLIDE: Duration = Duration::from_millis(200);

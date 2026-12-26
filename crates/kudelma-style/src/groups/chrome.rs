@@ -282,9 +282,6 @@ crate::group! {
         /// How far, in canvas grid cells, the probe menu opens from the
         /// port's tile.
         probe_gap_cells: Ratio,
-        /// How far, in canvas grid cells, a second probe menu steps from the
-        /// first.
-        probe_step_cells: Ratio,
         /// The inspector's value box, and the typed field in its place.
         value_field: Size,
         /// The fewest pixels of drag up or down for a value box's whole

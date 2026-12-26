@@ -492,7 +492,8 @@ impl Custom<App> for CanvasElement {
                 self.ticked = Some(moment.now);
                 self.sync(app, &model, at)
             }
-            // The measuring animation moves the camera and sends nothing.
+            // The measuring animation moves the camera, and a tile that
+            // grew slides its outline. Neither sends anything.
             CustomEvent::Frame => self.input.animation_frame(&model, at),
             _ => self.input.pass(&model, at),
         };
@@ -1098,6 +1099,7 @@ impl App {
             .matrix_line(self.matrix_line())
             .overview(self.map_view())
             .centre_request(self.session.outline.centre.0, self.session.outline.centre.1)
+            .grown_request(self.session.growth.shown.0, self.session.growth.shown.1)
             .expose_tip(self.pane_open.then_some(crate::pane::edit::expose::EXPOSE_TIP))
             .expose_check(|module, widgets| self.shows_expose_tip(module, widgets))
             .animate(self.animating)

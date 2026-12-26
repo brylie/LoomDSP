@@ -47,7 +47,7 @@ Auto layout places every tile a level shows, structural tiles included, by the s
 ## Out of scope
 
 - Moving modules that already have a position.
-- Placement of pasted modules ([clipboard](clipboard.md)) and modules added from the browser ([module browser](module-browser.md)). They go where the user is working.
+- Placement of pasted modules ([clipboard](clipboard.md)) and modules added from the browser ([module browser](module-browser.md)). They go to the [free place](free-places.md) nearest to where the user is working.
 - Full crossing minimisation (many sweeps, or routing cables around tiles). One pass by sources, and a second pass that only breaks ties by targets, are enough for patches of the size people write by hand.
 - The `--generate` test patches, which have their own grid layout.
 

@@ -81,11 +81,11 @@ The exact wording can change while building. Each step must have a name.
 |---|---|
 | Add a module | The add. Undo removes the module. |
 | Delete modules | The whole delete, however many modules are selected. It includes the cables, modulation assignments, and MIDI mappings that went with them. |
-| Move modules | One drag, for all selected modules together. A drag that ends where it started is not a step. |
+| Move modules | One drag, for all selected modules together, with its landing on a [free place](free-places.md#dragging). A drag that ends where it started is not a step, and neither is one that Escape puts back. |
 | Connect | The cable. If it replaced a cable into the same input, undo brings the old cable back. |
 | Disconnect | The removed cable. |
 | One drag that removes a cable and adds another (moving a cable end to another input) | Both changes, as one step. |
-| Change a parameter by a knob, slider, list, or other control, on a tile or in the inspector | One gesture. A single click or key press on a control is a gesture of its own. Holding an arrow key so that it repeats, and further arrow presses within 500 ms of the release, are one gesture. A gesture that ends at its starting value is not a step. |
+| Change a parameter by a knob, slider, list, or other control, on a tile or in the inspector | One gesture. A single click or key press on a control is a gesture of its own. Holding an arrow key so that it repeats, and further arrow presses within 500 ms of the release, are one gesture. A gesture that ends at its starting value is not a step. A tile that grew from it and [made room](free-places.md#a-tile-that-grows) is part of the step. |
 | Double-click a control to reset it to its default | The reset, as one step. |
 | Pick a parameter's control range in the inspector ([control ranges](control-ranges.md)) | The new range, and the value it clamped, together. |
 | Pick a choice name in the inspector ([choice names](panels.md#choice-names)) | The pick, as one step. |
