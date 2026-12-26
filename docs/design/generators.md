@@ -199,7 +199,7 @@ A loop of notes that slowly changes as it goes round.
 
 **Status:** Waiting for the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)), in M4. Agreed with Brylie on 2026-12-13 as a built-in sub-patch, not a module.
 
-The goal, in Brylie's words: "like a piano roll with multiple playheads bouncing back and forth", each moved by phase. It is several Note cycles read from one phase, each through Phase reverse, ratio, and shift, with Pitch math for transposition. Its panel matters more than how few modules it takes: the player sees the stored phrase once, as a piano roll, with every playhead moving over it. That view is specified with the Note cycle's editor.
+The goal, in Brylie's words: "like a piano roll with multiple playheads bouncing back and forth", each moved by phase. It is several Note cycles read from one phase, each through Phase reverse, ratio, and shift, with Pitch math for transposition. Its panel matters more than how few modules it takes: the player sees the stored phrase once, as a piano roll, with every playhead moving over it. That view has no specification yet. The [note editor](note-editor.md) shows one phrase and one place.
 
 ## Out of scope
 

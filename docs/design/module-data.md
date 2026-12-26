@@ -164,7 +164,7 @@ A `Chords` lane holds at most one entry in each step: a chord, or `Rest`, which 
 
 ### Notes
 
-A clip of notes, which the Note cycle (MT-ARR-01, [#52](https://github.com/brylie/LoomDSP/issues/52)) plays. The rules here say what a clip is and which events it gives. The module and its editor are #52's.
+A clip of notes, which the [Note Cycle](note-cycle.md) and the [Phrase Sequencer](phrase-sequencer.md) play, and the [note editor](note-editor.md) edits. The rules here say what a clip is and which events it gives.
 
 | Field | Meaning |
 |---|---|
@@ -175,7 +175,7 @@ A clip of notes, which the Note cycle (MT-ARR-01, [#52](https://github.com/bryli
 | `chance` | 0 to 1, how likely the note plays. 1 when left out. |
 
 - **A note has start values only.** It holds no pressure or bend that changes over its length. *Why:* a curve for each note can be added later as a new field.
-- **A clip holds up to 1,024 notes,** in the order they are stored. It has no length of its own: the module's `length` parameter is the only one.
+- **A clip holds up to 1,024 notes,** in the order they are stored. It has no length of its own: the module has a length parameter for each clip.
 - **A beat in a clip is a quarter note,** as the transport's position counts, in every time signature: the transport's own beat follows the bottom number, a clip's does not. A change of the time signature moves the bar lines and not the notes, so it can change how many notes are inside the loop.
 - **Notes that start at or past the end of the loop** are kept and not played.
 - **A note that is longer than the loop** plays for one loop, and is stored as it is.
@@ -197,13 +197,14 @@ A clip of notes, which the Note cycle (MT-ARR-01, [#52](https://github.com/bryli
 The player of a clip (`NotePlayer` in `kudelma-core`) follows a position in beats, which a module gives it for each frame:
 
 - **A step forward** of any size strikes each note on the way once.
-- **A step back** ends every note that sounds and starts none. Play goes on from there.
-- **A jump** ends every note that sounds. Notes that start at the position of the jump, or after it, are new. A module gives the beat where play starts as the jump, and then the position of the first frame, so a first frame that lands just after a start plays that note ([polyphony](polyphony.md#allocation), rule 27).
+- **A step back** plays the clip backward: it strikes each note at its end and ends it at its start. When the direction turns, a note under the position sounds on.
+- **A jump** ends every note that sounds, and starts each note that the position is inside, for what is left of it. A pitch held on both sides of the jump sounds on ([Phrase Sequencer](phrase-sequencer.md#the-place), rule 6). A module gives the beat where play starts as the jump, and then the position of the first frame, so a first frame that lands just after a start plays that note ([polyphony](polyphony.md#allocation), rule 27).
+- **Not built yet:** playing backward, and starting a note in its middle. The player starts no notes on a step back, and after a jump only those that start there or later.
 - **A position that is not a finite number** is ignored.
 - **A reset** forgets the notes that sound, with no ends. The module that resets it must have silenced its outputs itself.
 - **A change of the clip or of the loop's length** is heard on the next frame.
 
-When a jump of the phase counts as a step or as a jump, where play starts, how notes are struck while the phase runs backward, restart and join, what happens when play stops, and how chance is drawn are [#52](https://github.com/brylie/LoomDSP/issues/52)'s.
+When a change of the phase is a step or a jump, where play starts, what happens when play stops, and how chance is drawn are in the specifications of the two modules.
 
 ### Tunings
 
@@ -749,4 +750,4 @@ Recording:
 - A single-file bundle (zip) for patches with audio. Leaning: an "export as zip" command later, if players ask.
 - Converting data between kinds or between parts.
 - Editing audio (cut, fade, normalise). The waveform widget only sets markers.
-- The module that reads notes, and its editor: the Note cycle ([#52](https://github.com/brylie/LoomDSP/issues/52)). The Chord Sequencer and its picker are in [P2 modules](p2-modules.md#chord-sequencer-mt-seq-07).
+- The modules that read notes, and their editor: [Note Cycle](note-cycle.md), [Phrase Sequencer](phrase-sequencer.md), and the [note editor](note-editor.md). The Chord Sequencer and its picker are in [P2 modules](p2-modules.md#chord-sequencer-mt-seq-07).

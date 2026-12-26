@@ -159,11 +159,11 @@ Goal: a chord progression and a set of note clips play an 8-voice instrument, an
 2. Connect it to an 8-voice synth voice. When the chord changes, notes the two chords share keep sounding on the same voice, so their envelopes do not restart.
 3. Add a Strum between them, so each chord rolls from the lowest note to the highest.
 4. Add a polyphonic Note Cycle, 4 bars long. Record a melody with overlapping notes into it from a MIDI keyboard, quantised to the beat. Fix two notes by hand in its note editor.
-5. Make three more note cycles with variations. A Looper Group plays them round robin, as in UC8, while the chord sequencer runs on.
+5. Copy the phrase into a Phrase Sequencer, and make three variations of it there. A cable from its Start to its Next plays them round robin, while the chord sequencer runs on.
 6. Change the patch scale with a trigger. The step written as a scale step follows the new scale. The steps written by name stay as written.
 7. Send the same notes out as MIDI to a hardware synth.
 
-Requirements: FR-SIG-08, FR-VOICE-01 to FR-VOICE-04, FR-LIB-13, FR-LIB-19, FR-LIB-20, FR-LIB-21, FR-LIB-29, FR-MIDI-04. Open questions: OQ-15 (recording); OQ-16 (how notes travel on cables) is settled by ADR-0038. Specifications: [polyphony](../design/polyphony.md), which follows this use case's chord sequencer and note cycle end to end, [arrangement](../design/arrangement.md), and [scale and tuning](../design/scale-and-tuning.md).
+Requirements: FR-SIG-08, FR-VOICE-01 to FR-VOICE-04, FR-LIB-13, FR-LIB-19, FR-LIB-20, FR-LIB-21, FR-LIB-29, FR-MIDI-04. Open questions: OQ-15 (recording); OQ-16 (how notes travel on cables) is settled by ADR-0038. Specifications: [polyphony](../design/polyphony.md), which follows this use case's chord sequencer and note cycle end to end, [Note Cycle](../design/note-cycle.md), [Phrase Sequencer](../design/phrase-sequencer.md), [note editor](../design/note-editor.md), [arrangement](../design/arrangement.md), and [scale and tuning](../design/scale-and-tuning.md).
 
 ### UC11. Trace the signal path of a patch by ear (Eero, Sanna)
 

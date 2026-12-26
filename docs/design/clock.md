@@ -96,7 +96,7 @@ A module can declare a **default** for any input. The default is used while noth
 - The default is part of the module's static descriptor. It does not change with the module's parameters. A module whose mode picks another source, such as Euclidean Rhythm's Clock mode, ignores the default in that mode; a cable in that input still drives the module in every mode ([ADR-0066](../adr/0066-a-patched-phase-cable-always-wins.md)). *Why:* the compiler binds inputs when the patch changes, not when a parameter moves, so binding stays off the audio thread.
 - `PortIo::is_connected` still reports cables only. An input that follows its default reports false. *Why:* a module can still tell whether the user patched something, for example to show it or to pick a different behaviour.
 
-Examples: Note Cycle and Audio Cycle default their bar phase input to the transport (FR-LIB-20). Phase Ratio defaults its phase input to bar phase (see Phase Ratio details).
+Examples: Audio Cycle and Phrase Sequencer default their bar phase input to the transport (FR-LIB-20). [Note Cycle](note-cycle.md) runs its own phase, one turn for each phrase, in time with the transport. Phase Ratio defaults its phase input to bar phase (see Phase Ratio details).
 
 ### An unpatched Reset follows the song
 
@@ -109,7 +109,7 @@ Examples: Note Cycle and Audio Cycle default their bar phase input to the transp
   - **Phase Generator and LFO.** Each is heard as it moves, so a restart in the middle of a cycle clicks. An LFO that follows the bar is in line with bar 1 already.
   - **Clock Quantise, Repeater, and Gate Shaper.** Each holds events, and a restart drops them. A launch made while the song is stopped must still play on bar 1.
 - The Transport's own `reset` is a switch jack: a cable takes over from its button (ADR-0076).
-- **To keep a module going over a return to bar 1,** patch a Constant at 0 into its `reset`.
+- **To keep a module going over a return to bar 1,** patch a Constant at 0 into its `reset`. Note Cycle and Phrase Sequencer go back all the same, because their place is the song's position ([Phrase Sequencer](phrase-sequencer.md#the-place), rule 4).
 - **Only a return to bar 1 resets.** A new time signature or a new song position does not, though both are jumps.
 - **The reset comes before a trigger on the same frame,** so a clock on bar 1 plays the first step, not the second ([edges](p2-modules.md#rules-for-all-modules-here)).
 - **A new module with a `reset` input follows this rule,** and its spec gives the reason when it does not. A test lists every `reset` input with its default (`every_reset_input_has_a_decided_default`).
