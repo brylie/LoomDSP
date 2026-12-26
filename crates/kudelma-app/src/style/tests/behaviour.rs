@@ -30,11 +30,6 @@ const fn behaviour(file: &'static str, name: &'static str, reason: &'static str)
 pub(super) const BEHAVIOUR: &[Behaviour] = &[
     // #942: the list as the literal rule found the code.
     behaviour(
-        "crates/kudelma-canvas/src/input/face_input.rs",
-        "SAME_CHOICE",
-        "how close two positions of a control are when they are one choice: a number tolerance",
-    ),
-    behaviour(
         "crates/kudelma-app/src/bench.rs",
         "MAX_SECONDS",
         "the longest benchmark run, a guard against a typo",
@@ -457,6 +452,38 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "BACK_IN",
         "how much farther in than the way out the zoom must go to leave icons view: a gesture",
     ),
+    // #1352: the pitch line.
+    behaviour(
+        "crates/kudelma-app/src/faces/pitch_line.rs",
+        "REACH",
+        "how many octaves a pitch line shows each side of its middle C: what the picture means",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/pitch_line.rs",
+        "FURTHEST",
+        "the furthest C an axis is centred on: past every note name",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/pitch_line.rs",
+        "SAME_PLACE",
+        "how close a tick is to a C to take its place: a rounding allowance",
+    ),
+    // #1352: the note picture.
+    behaviour(
+        "crates/kudelma-app/src/faces/notes.rs",
+        "OCTAVE",
+        "an octave in the units of a pitch: the signal's own scale",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/notes.rs",
+        "ON_C",
+        "how far a pitch may lie from a C and still be on it: a rounding allowance",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/notes.rs",
+        "LEVELS",
+        "the share of a note picture that its velocity columns take: a layout share",
+    ),
     // #951: the taps face.
     behaviour(
         "crates/kudelma-app/src/faces/taps.rs",
@@ -506,10 +533,21 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "TRAVEL",
         "a crossing level's drag throw for its whole range: a gesture",
     ),
+    behaviour(
+        "crates/kudelma-canvas/src/input/face_input.rs",
+        "SAME",
+        "how far apart two places on a control's range are the same whole number: a rounding, not a look",
+    ),
     // #951: gate lamps.
     behaviour(
         "crates/kudelma-app/src/lights.rs",
         "GATE_LOW_TOP",
         "one brightness level under full, so a gate light's value says whether the gate is high: a reading, not a look",
+    ),
+    // #1350: the reach on Drive's and Wave Shaper's curve.
+    behaviour(
+        "crates/kudelma-app/src/faces/transfer.rs",
+        "LEAST_REACH",
+        "the input peak under which no reach is drawn, as silence: measuring",
     ),
 ];

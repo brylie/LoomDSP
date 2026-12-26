@@ -51,8 +51,9 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 
 ## Panel
 
-18 by 9 grid units.
+18 by 15 grid units.
 
+- Note picture face, with handles on **Time** (`time`), **Note length** (`note`)
 - Select: **Pattern** (`pattern`)
 - Select: **Time mode** (`time_mode`)
 - Select: **Mode** (`mode`)
@@ -60,10 +61,10 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 - Number: **Scale steps** (`scale_steps`)
 - Number: **Voices** (`voices`)
 - Knob: **Time** (`time`)
-- Knob: **Note length** (`note`)
-- Knob: **Repeat velocity** (`repeat_velocity`)
-- Knob: **Ratio** (`ratio`)
+- Select: **Note length** (`note`)
 - Knob: **Gate length** (`gate_length`)
+- Knob: **Ratio** (`ratio`)
+- Knob: **Repeat velocity** (`repeat_velocity`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -71,7 +72,7 @@ Repeats notes as fading echoes, at a steady rate while held, or faster or slower
 
 Put it between a note source and a synth to repeat each note as new notes: an echo you can play into, a drum roll, or a ball that bounces to rest.
 
-- **Pattern** Echo plays **Repeats** copies a gap apart, each softer by **Velocity**. Roll repeats at full velocity while the key is down and stops when it comes up. Bounce is Echo with each gap **Ratio** times the last: below 1 the copies speed up, above 1 they slow down.
+- **Pattern** Echo plays **Repeats** copies a gap apart, each softer by **Repeat velocity**. Roll repeats at full velocity while the key is down and stops when it comes up. Bounce is Echo with each gap **Ratio** times the last: below 1 the copies speed up, above 1 they slow down.
 - **Time mode** sets the gap in seconds, or as a note length at the tempo.
 - **Scale steps** moves each copy along the scale from the one before, so 1 climbs a scale and −2 falls in thirds. It follows the patch scale, or the module's own with Scale set to Own in the inspector.
 - **Gate length** is how much of a gap each copy lasts.

@@ -134,8 +134,8 @@ fn a_drag_on_the_bit_reducers_handle_moves_rate_and_bits() {
 }
 
 /// The Subharmonic's handle snaps to each whole Division's place, under the
-/// pointer to the wave's end and back (module-faces.md, A whole number as a
-/// handle's twin).
+/// pointer to the wave's end and back (module-faces.md, A whole number's
+/// handle).
 #[test]
 fn a_drag_on_the_subharmonics_handle_steps_division() {
     let mut ui = Ui::open("subtractive.ron");

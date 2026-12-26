@@ -189,6 +189,67 @@ fn example(name: &str) -> EngineParts {
     parts
 }
 
+/// What drives a benched Chord Sequencer's `select`.
+#[derive(Clone, Copy)]
+enum ChordSelect {
+    /// Nothing: step 0 plays all through, the cost of the module alone.
+    Still,
+    /// Noise squared: a new step on nearly every frame, low steps more often.
+    Noise,
+    /// Noise kept near the end: steps 62 and 63 by turns, so each entry
+    /// voices nearly the whole lane, the worst case.
+    End,
+}
+
+/// A Chord Sequencer on a full lane of 64 four-note chords, read by Select
+/// (p2-modules.md, Chord Sequencer, Voice leading, the cost), with `voices`
+/// voices and Voice leading on or off.
+fn chord_lane(select: ChordSelect, voices: u8, leading: bool) -> EngineParts {
+    const ROOTS: [&str; 12] = ["C", "G", "D", "A", "E", "B", "F#", "C#", "Ab", "Eb", "Bb", "F"];
+    let chords: String = (0..64)
+        .map(|step| {
+            format!(
+                "{step}: Chord(root: Name(\"{}\"), shape: \"7\"),",
+                ROOTS[(step * 7) % 12]
+            )
+        })
+        .collect();
+    let lead = if leading { "On" } else { "Off" };
+    let (modules, cables) = match select {
+        ChordSelect::Still => ("", ""),
+        ChordSelect::Noise => (
+            r#"PatchModule(id: 1, kind: "core.osc.noise@1"), PatchModule(id: 2, kind: "core.math.multiply@1"),"#,
+            r#"PatchCable(from: (1, "out"), to: (2, "a")), PatchCable(from: (1, "out"), to: (2, "b")),
+               PatchCable(from: (2, "out"), to: (3, "select")),"#,
+        ),
+        // 0.9844 ± 0.0078 is steps 62.5 to 63.5 of 64.
+        ChordSelect::End => (
+            r#"PatchModule(id: 1, kind: "core.osc.noise@1"), PatchModule(id: 2, kind: "core.math.multiply@1"),
+               PatchModule(id: 6, kind: "core.math.constant@1", params: {"value": 0.0078}),
+               PatchModule(id: 7, kind: "core.math.constant@1", params: {"value": 0.9844}),
+               PatchModule(id: 8, kind: "core.math.add@1"),"#,
+            r#"PatchCable(from: (1, "out"), to: (2, "a")), PatchCable(from: (6, "out"), to: (2, "b")),
+               PatchCable(from: (2, "out"), to: (8, "a")), PatchCable(from: (7, "out"), to: (8, "b")),
+               PatchCable(from: (8, "out"), to: (3, "select")),"#,
+        ),
+    };
+    let ron = format!(
+        r#"Patch(version: 1, metadata: Metadata(name: "A chord lane"), modules: [{modules}
+    PatchModule(id: 3, kind: "core.seq.chords@1", params: {{"read": "Select", "steps": 64.0, "voices": {voices}.0, "voice_leading": "{lead}"}},
+        data: {{"chords": Pattern(lanes: [Chords(chords: {{{chords}}})])}}),
+    PatchModule(id: 4, kind: "core.level.amplifier@1", params: {{"gain": 0.0}}),
+    PatchModule(id: 5, kind: "core.io.audio-out@1"),
+], cables: [{cables}
+    PatchCable(from: (3, "pitch"), to: (4, "in")),
+    PatchCable(from: (4, "out"), to: (5, "in")),
+])"#
+    );
+    let patch = Patch::from_ron(&ron).unwrap();
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
+    patch.load_into(&mut parts.controller).unwrap();
+    parts
+}
+
 /// Sends a note-on on frame 0 for each of `notes`.
 fn hold(parts: &mut EngineParts, notes: &[u8]) {
     for &note in notes {
@@ -695,6 +756,19 @@ fn fixed_blocks() -> bool {
         hold(&mut parts, &POLYSYNTH_NOTES);
         parts
     }));
+    for (place, select) in [
+        ("still", ChordSelect::Still),
+        ("noise", ChordSelect::Noise),
+        ("end", ChordSelect::End),
+    ] {
+        for voices in [1u8, 16] {
+            for (label, leading) in [("leading", true), ("plain", false)] {
+                cases.push(Case::new(&format!("chords/{place}/{voices}/{label}"), move || {
+                    chord_lane(select, voices, leading)
+                }));
+            }
+        }
+    }
     let asked = std::env::args().skip(1).find(|arg| !arg.starts_with('-'));
     let Some(case) = cases.iter().find(|case| Some(&case.name) == asked.as_ref()) else {
         for case in &cases {

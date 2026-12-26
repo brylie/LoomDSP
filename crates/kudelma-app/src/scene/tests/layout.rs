@@ -564,6 +564,7 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             id: 0,
             title: d.name.to_string(),
             hover: kudelma_canvas::HoverText::default(),
+            choice_icon: None,
             icon: Some(d.family.icon()),
             position: Point::ORIGIN,
             inputs: d

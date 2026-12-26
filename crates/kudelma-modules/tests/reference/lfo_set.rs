@@ -64,7 +64,7 @@ fn lfo_synced() {
     Harness::new(&lfo::LFO)
         .seconds(0.05)
         .input(input!(lfo::LFO, "phase"), Signal::phase(50.0))
-        .param(param!(lfo::LFO, "sync"), 1.0)
+        .param(param!(lfo::LFO, "rate_mode"), 2.0)
         .param(param!(lfo::LFO, "cycles"), 2.0)
         .param(param!(lfo::LFO, "shape"), 4.0)
         .reference_outputs(&[
@@ -94,7 +94,7 @@ fn lfo_skew() {
     Harness::new(&lfo::LFO)
         .seconds(0.05)
         .input(input!(lfo::LFO, "phase"), Signal::phase(50.0))
-        .param(param!(lfo::LFO, "sync"), 1.0)
+        .param(param!(lfo::LFO, "rate_mode"), 2.0)
         .param(param!(lfo::LFO, "cycles"), 2.0)
         .param(param!(lfo::LFO, "shape"), 4.0)
         .param(param!(lfo::LFO, "skew"), -0.5)

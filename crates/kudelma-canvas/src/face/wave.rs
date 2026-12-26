@@ -42,13 +42,16 @@ pub struct WavePicture {
     /// The place across, from 0 to 1, of a short tick on the plot's floor;
     /// `None` for none.
     pub tick: Option<f32>,
-    /// Whether `notes` are the module's own words, which start at the left
-    /// of the row under the picture. The voices' notes end at its right.
-    pub own_row: bool,
-    /// The words at the picture's right: the voices' notes, "C4, E4, G4",
-    /// in the readout row under it, or the module's own words, as the
-    /// LFO's table, at its top right. Empty for none.
+    /// Whether `notes` are the module's own readout, which starts at the
+    /// left of the row under the picture.
+    pub words_left: bool,
+    /// The words at the right of the row under the picture: the voices'
+    /// notes, "C4, E4, G4", or the module's own words, as the LFO's table.
+    /// Empty for none.
     pub notes: String,
+    /// Where the cycle is now, in words at the left of the row, for one
+    /// too slow to see move: "1 h 12 min into 3 h". Empty for none.
+    pub place: String,
     /// The cycle at the modulated values, dashed over the set one in the
     /// assignment colour, as a contour's; empty while it lies on it.
     pub live: Vec<[f32; 2]>,
@@ -63,8 +66,9 @@ impl Default for WavePicture {
             top: None,
             under: Vec::new(),
             tick: None,
-            own_row: false,
+            words_left: false,
             notes: String::new(),
+            place: String::new(),
             live: Vec::new(),
         }
     }

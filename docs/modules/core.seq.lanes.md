@@ -62,7 +62,7 @@ Four rows of steps, each with its own length and rate, that drift against each o
 
 ## Panel
 
-40 by 17 grid units.
+43 by 17 grid units.
 
 - Select: **Source** (`read`)
 - Number: **Division** (`division`)

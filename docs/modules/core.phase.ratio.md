@@ -34,9 +34,9 @@ Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to th
 
 ## Panel
 
-11 by 8 grid units.
+11 by 9 grid units.
 
-- Phase ring face
+- Phase ring face, with handles on **Multiply** (`multiply`)
 - Number: **Multiply** (`multiply`)
 - Number: **Divide** (`divide`)
 - Light: **Fired** (`fired`): Flashes each time the trigger fires.

@@ -157,3 +157,34 @@ fn same_output_for_any_block_size() {
         assert_eq!(render(block), whole, "block size {block}");
     }
 }
+
+/// The pulse the face shows counts 1 to N and round again, 0 before the
+/// first clock and after a reset, and the output fires on pulse Offset + 1.
+#[test]
+fn the_pulse_counts_round_its_group() {
+    let mut module = Divide::new();
+    module.set_param(Divide::DIVISION, 3.0);
+    module.set_param(Divide::OFFSET, 1.0);
+    let step = |module: &mut Divide, clock: f32, reset: f32| {
+        let mut out = [0.0];
+        run(
+            module,
+            48_000.0,
+            &[&[clock], &[reset]],
+            &[true, true],
+            &mut [&mut out],
+            &[],
+        );
+        let mut shown = [0.0; 2];
+        module.displays(&mut shown);
+        (shown[Divide::PULSE], out[0])
+    };
+    assert_eq!(step(&mut module, 0.0, 0.0), (0.0, 0.0));
+    let mut seen = Vec::new();
+    for _ in 0..5 {
+        seen.push(step(&mut module, 1.0, 0.0));
+        step(&mut module, 0.0, 0.0);
+    }
+    assert_eq!(seen, [(1.0, 0.0), (2.0, 1.0), (3.0, 0.0), (1.0, 0.0), (2.0, 1.0)]);
+    assert_eq!(step(&mut module, 0.0, 1.0), (0.0, 0.0), "a reset waits again");
+}

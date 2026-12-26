@@ -40,11 +40,14 @@ pub(crate) enum Timer {
     MidiGhosts,
     /// While dropped files are being collected.
     DropsDone,
+    /// While modulation moves a choice whose icon shows in icons view, so
+    /// the icon's words follow it.
+    ChoiceWords,
 }
 
 impl Timer {
     /// Every timer, in the order [`Timers`] keeps them.
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Frame,
         Self::LiveFrame,
         Self::Tick,
@@ -53,6 +56,7 @@ impl Timer {
         Self::AudioPoll,
         Self::MidiGhosts,
         Self::DropsDone,
+        Self::ChoiceWords,
     ];
 
     /// How long from one message to the next, on a display whose frame
@@ -66,6 +70,7 @@ impl Timer {
             Self::AudioPoll => Duration::from_millis(250),
             Self::MidiGhosts => learn::GHOST_CHECK,
             Self::DropsDone => Duration::from_millis(100),
+            Self::ChoiceWords => crate::motion::STEP,
         }
     }
 
@@ -81,6 +86,7 @@ impl Timer {
             Self::AudioPoll => Message::AudioPoll,
             Self::MidiGhosts => Message::MidiGhosts,
             Self::DropsDone => Message::DropsDone,
+            Self::ChoiceWords => Message::ChoiceWords,
         }
     }
 
@@ -95,6 +101,7 @@ impl Timer {
             Message::AudioPoll => Self::AudioPoll,
             Message::MidiGhosts => Self::MidiGhosts,
             Message::DropsDone => Self::DropsDone,
+            Message::ChoiceWords => Self::ChoiceWords,
             // No wildcard, on purpose: a new message says it has no timer
             // (#1097).
             Message::A11y(_)
@@ -270,10 +277,23 @@ impl Timers {
     /// frames run at display rate while they draw faster than that, and
     /// one after another while they draw slower, as the display's own
     /// frames did. The next `keep` stops it if it is no longer wanted.
+    ///
+    /// The live choices' words are held for a whole period, so theirs counts
+    /// from `now`: after a late turn, the next would otherwise change a word
+    /// that has just been set (zoom-to-icons.md, rule 20).
     pub(crate) fn taken(&mut self, timer: Timer, now: Instant) {
         let period = timer.period(self.frame);
         let due = &mut self.due[timer.index()];
-        *due = due.map(|at| (at + period).max(now));
+        *due = due.map(|at| match timer {
+            Timer::ChoiceWords => now + period,
+            _ => (at + period).max(now),
+        });
+    }
+
+    /// Starts `timer`'s period over: the turn's own `keep` makes it due a
+    /// whole period after the turn, if it is still wanted.
+    pub(crate) fn start_over(&mut self, timer: Timer) {
+        self.due[timer.index()] = None;
     }
 
     /// When `timer` is next due.
@@ -371,6 +391,7 @@ impl App {
             // idle app stays idle.
             (Timer::MidiGhosts, !self.session.learn.ghosts().shown().is_empty()),
             (Timer::DropsDone, !self.drops.is_empty()),
+            (Timer::ChoiceWords, stream.is_playing() && self.icon_choices_move()),
         ];
         for (timer, wanted) in wanted {
             self.timers.keep(timer, wanted, now);

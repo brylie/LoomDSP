@@ -1,5 +1,5 @@
 //! The words some faces write over their pictures: a waveform's notes,
-//! a bar's place, and a key column's names (module-faces.md, The Waveform
+//! a ring's ratio, a bar's place, and a key column's names (module-faces.md, The Waveform
 //! face, The bar form, The lamp column).
 
 use super::{CanvasModel, one_line};
@@ -7,10 +7,9 @@ use kudelma_ui::paint::{Align, TextPainter};
 use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
-    /// A waveform face's words: its voices' notes at the right of the row
-    /// under the picture, dim, or, for a face with no row, as the LFO's,
-    /// its own words at its top left, clear of the Amount handle at the top
-    /// right (module-faces.md, The Waveform face).
+    /// A waveform face's words, dim, in the row under the picture: where a
+    /// slow cycle is now or the module's own readout at the left, and its
+    /// voices' notes or its table at the right (module-faces.md, The Waveform face, The row of words).
     pub(super) fn paint_wave_words(
         &self,
         picture: &crate::face::wave::WavePicture,
@@ -19,32 +18,92 @@ impl CanvasModel<'_> {
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn TextPainter,
     ) {
-        if picture.notes.is_empty() {
-            return;
+        let Some(row) = layout.readouts else { return };
+        let mut run = |text: &str, align: Align| {
+            let x = if align == Align::Right {
+                row.x + row.width
+            } else {
+                row.x
+            };
+            painter.text(&one_line(
+                text,
+                label_px,
+                row.width * zoom,
+                align,
+                to_screen(Point::new(x, row.center_y())),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        };
+        if !picture.place.is_empty() {
+            run(&picture.place, Align::Left);
         }
-        let (row, align) = match layout.readouts {
-            Some(row) if picture.own_row => (row, Align::Left),
-            Some(row) => (row, Align::Right),
-            None => {
-                let plot = layout.plot;
-                let size = kudelma_ui_core::Size::new(plot.width, kudelma_style::tile::GRID);
-                (Rect::new(Point::new(plot.x, plot.y), size), Align::Left)
-            }
-        };
-        let x = if align == Align::Right {
-            row.x + row.width
-        } else {
-            row.x
-        };
-        painter.text(&one_line(
-            &picture.notes,
-            label_px,
-            row.width * zoom,
-            align,
-            to_screen(Point::new(x, row.center_y())),
-            self.style.surfaces.text_dim,
-            clip,
-        ));
+        if !picture.notes.is_empty() {
+            run(
+                &picture.notes,
+                if picture.words_left { Align::Left } else { Align::Right },
+            );
+        }
+    }
+
+    /// A note picture's words: what it shows at the left of the row under
+    /// it and how long it is at the right, and "in" after the key where the
+    /// key has a row of its own (module-faces.md, The note picture).
+    pub(super) fn paint_note_words(
+        &self,
+        picture: &crate::face::notes::NotesPicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for (text, anchor, side) in crate::face::notes::labels(layout, picture, self.style) {
+            let align = match side {
+                crate::face::taps::Side::Start => Align::Left,
+                crate::face::taps::Side::Centre => Align::Center,
+                crate::face::taps::Side::End => Align::Right,
+            };
+            painter.text(&one_line(
+                text,
+                label_px,
+                layout.area.width * zoom,
+                align,
+                to_screen(anchor),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
+        }
+    }
+
+    /// A phase ring's words: in its middle at the readout's size, and the
+    /// rest dim (module-faces.md, The phase ring as built).
+    pub(super) fn paint_ring_words(
+        &self,
+        picture: &crate::phase_ring::RingPicture,
+        live: &crate::phase_ring::RingLive,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        for words in crate::phase_ring::words(layout, picture, live) {
+            let (size, colour) = if words.main {
+                // Quantised as the label's is.
+                let size = (crate::tile_text::READOUT_SIZE * zoom * 2.0).round() / 2.0;
+                (size, self.style.surfaces.text)
+            } else {
+                (label_px, self.style.surfaces.text_dim)
+            };
+            painter.text(&one_line(
+                &words.text,
+                size,
+                layout.area.width * zoom,
+                Align::Center,
+                to_screen(words.at),
+                colour,
+                clip,
+            ));
+        }
     }
 
     /// A bar face's words: the bar at the left, and the beat at the right
@@ -69,6 +128,9 @@ impl CanvasModel<'_> {
             self.style.surfaces.text,
             clip,
         ));
+        if beat.is_empty() {
+            return;
+        }
         painter.text(&one_line(
             &beat,
             // At the badge's size, as the label's is quantised.

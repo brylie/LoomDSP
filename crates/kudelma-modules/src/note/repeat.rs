@@ -9,6 +9,7 @@
 //! starts. Nothing is allocated while the module runs.
 
 mod pending;
+pub(crate) mod picture;
 #[cfg(test)]
 mod tests;
 
@@ -20,7 +21,7 @@ use kudelma_core::scale::Scale;
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
     Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    ProcessContext, Widget, data_index, input_index, output_index, param_index,
+    ProcessContext, Tempo, Widget, data_index, input_index, output_index, param_index,
 };
 use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId};
 use pending::{Added, Event, Pending};
@@ -140,20 +141,25 @@ pub static REPEAT: ModuleDescriptor = ModuleDescriptor {
         mode_param(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Repeat::new(config))),
-    panel: Panel::new(18, 9, &[
-            Widget::select(0, 0, "pattern"),
-            Widget::select(6, 0, "time_mode"),
-            Widget::select(12, 0, "mode"),
-            Widget::number(0, 3, "repeats").wide(6),
-            Widget::number(6, 3, "scale_steps").wide(6),
-            Widget::number(12, 3, "voices").wide(6),
+    panel: Panel::new(18, 15, &[
+            Widget::face(0, 0, 18, 6, &picture::REPEAT_FACE),
+            Widget::select(0, 6, "pattern"),
+            Widget::select(6, 6, "time_mode"),
+            Widget::select(12, 6, "mode"),
+            Widget::number(0, 9, "repeats").wide(6),
+            Widget::number(6, 9, "scale_steps").wide(6),
+            Widget::number(12, 9, "voices").wide(6),
 
-            // At most one of the two time knobs shows, by the mode (ADR-0030).
-            Widget::knob(0, 6, "time"),
-            Widget::knob(0, 6, "note").captioned("Time"),
-            Widget::knob(5, 6, "repeat_velocity"),
-            Widget::knob(10, 6, "ratio"),
-            Widget::knob(15, 6, "gate_length"),
+            // At most one of the two shows, by the mode (ADR-0030). Note is
+            // a list, since a face's handle on a choice needs one
+            // (module-faces.md, A choice as a handle's twin).
+            Widget::knob(0, 12, "time"),
+            Widget::select(0, 12, "note").wide(7).captioned("Time"),
+            // Repeat velocity stands last, with room for its long name when
+            // Ratio is hidden and the row closes up.
+            Widget::knob(7, 12, "gate_length"),
+            Widget::knob(10, 12, "ratio"),
+            Widget::knob(15, 12, "repeat_velocity"),
         ]),
     displays: &[],
     data: &[own_scale_slot(
@@ -197,6 +203,65 @@ struct Settings {
     /// The scale steps per copy, and the scale they count in.
     steps: i32,
     scale: Scale,
+}
+
+impl Settings {
+    /// The settings from the parameters `value` gives by index, each finite
+    /// and in its range.
+    fn new(value: impl Fn(usize) -> f32, tempo: Tempo, sample_rate: f32, scale: Scale) -> Self {
+        let seconds = if value(Repeat::TIME_MODE) >= 0.5 {
+            rate_seconds(rate_index(value(Repeat::NOTE)), tempo.bpm, tempo.quarters_per_bar)
+        } else {
+            f64::from(value(Repeat::TIME))
+        };
+        let gap = seconds * f64::from(sample_rate);
+        Self {
+            gap,
+            length: ((gap * f64::from(value(Repeat::GATE_LENGTH))).round() as u64).max(1),
+            fade: value(Repeat::VELOCITY),
+            steps: value(Repeat::SCALE_STEPS) as i32,
+            scale,
+        }
+    }
+}
+
+/// When the copies of Echo and Bounce start, in frames after the note's
+/// rise: each gap is the last one times the ratio, which is 1 for Echo.
+struct CopyStarts {
+    offset: f64,
+    step: f64,
+    ratio: f64,
+}
+
+impl CopyStarts {
+    /// The starts for a first gap of `gap` frames.
+    fn new(gap: f64, pattern: Pattern, ratio: f32) -> Self {
+        Self {
+            offset: 0.0,
+            step: gap,
+            ratio: if pattern == Pattern::Bounce {
+                f64::from(ratio)
+            } else {
+                1.0
+            },
+        }
+    }
+}
+
+impl Iterator for CopyStarts {
+    type Item = u64;
+
+    fn next(&mut self) -> Option<u64> {
+        self.offset += self.step;
+        self.step *= self.ratio;
+        Some((self.offset.round() as u64).max(1))
+    }
+}
+
+/// When copy `copy` of a roll starts, in frames after the note's rise: that
+/// many gaps, rounded once, and never two copies on one frame.
+fn roll_start(gap: f64, copy: u64) -> u64 {
+    ((copy as f64 * gap).round() as u64).max(copy)
 }
 
 /// A roll that goes on while its key is down.
@@ -416,7 +481,7 @@ impl Module for Repeat {
             for voice in 0..MAX_VOICES {
                 let Some(mut roll) = self.rolls[voice] else { continue };
                 // Copy k starts k gaps after the rise, rounded once.
-                let next = roll.rise + ((roll.copy as f64 * roll.settings.gap).round() as u64).max(roll.copy);
+                let next = roll.rise + roll_start(roll.settings.gap, roll.copy);
                 if next > now {
                     continue;
                 }
@@ -437,23 +502,12 @@ impl Module for Repeat {
                 };
                 let value = |index: usize| Self::value(io, &self.params, index, frame);
                 let pattern = Pattern::from_value(value(Self::PATTERN));
-                let seconds = if value(Self::TIME_MODE) >= 0.5 {
-                    rate_seconds(
-                        rate_index(value(Self::NOTE)),
-                        transport.tempo(),
-                        transport.quarters_per_bar(),
-                    )
-                } else {
-                    f64::from(value(Self::TIME))
+                let tempo = Tempo {
+                    bpm: transport.tempo(),
+                    quarters_per_bar: transport.quarters_per_bar(),
                 };
-                let gap = seconds * f64::from(self.sample_rate);
-                let settings = Settings {
-                    gap,
-                    length: ((gap * f64::from(value(Self::GATE_LENGTH))).round() as u64).max(1),
-                    fade: value(Self::VELOCITY),
-                    steps: value(Self::SCALE_STEPS) as i32,
-                    scale: own.unwrap_or_else(|| ctx.scale_at(frame).scale.fit(count)),
-                };
+                let scale = own.unwrap_or_else(|| ctx.scale_at(frame).scale.fit(count));
+                let settings = Settings::new(value, tempo, self.sample_rate, scale);
                 self.writer.allocator().note_on(input);
                 match pattern {
                     Pattern::Roll => {
@@ -468,19 +522,12 @@ impl Module for Repeat {
                         });
                     }
                     Pattern::Echo | Pattern::Bounce => {
-                        let ratio = if pattern == Pattern::Bounce {
-                            f64::from(value(Self::RATIO))
-                        } else {
-                            1.0
-                        };
                         let repeats = value(Self::REPEATS) as u64;
-                        let (mut offset, mut step) = (0.0, gap);
-                        for copy in 1..=repeats {
-                            offset += step;
-                            step *= ratio;
+                        let starts = CopyStarts::new(settings.gap, pattern, value(Self::RATIO));
+                        for (copy, start) in (1..=repeats).zip(starts) {
                             let note = Self::copy_of(&tuning, input, serial, copy, &settings, true);
                             self.pending.add(Event {
-                                due: now + (offset.round() as u64).max(1),
+                                due: now + start,
                                 start: true,
                                 note,
                                 length: settings.length,
