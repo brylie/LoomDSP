@@ -374,8 +374,9 @@ impl CanvasModel<'_> {
                     clip,
                 ));
             }
-            // At the face's bottom, under a snapshot's age row.
-            if face.measured && layout.fits {
+            // At the face's bottom, under a snapshot's age row: only on a
+            // frequency axis, never under a picture of time.
+            if face.frequency_axis() && layout.fits {
                 for (text, anchor) in crate::face::frequency_labels(&layout) {
                     painter.text(&one_line(
                         text,
