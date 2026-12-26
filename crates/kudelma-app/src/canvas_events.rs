@@ -186,6 +186,7 @@ impl App {
                 }
                 self.a11y.cell = cell;
             }
+            CanvasEvent::AddStepFocused(on) => self.a11y.on_add_step = on,
             CanvasEvent::KeyFocused(key) => self.a11y.piano = key,
             CanvasEvent::CurveFocused(curve) => {
                 // A grab and its let-go on the same part are spoken, as on
@@ -229,6 +230,7 @@ impl App {
                 // own event.
                 self.a11y.handle = None;
                 self.a11y.piano = None;
+                self.a11y.on_add_step = false;
                 // Keys that leave a curve take back its grab's line too.
                 if self.a11y.curve.take().is_some() {
                     self.alerts.release_result();
@@ -367,6 +369,7 @@ impl App {
                 View::Pane => self.tab_out_of_pane(back),
                 View::Larger => self.tab_out_of_larger(back),
             },
+            CanvasEvent::AddStep { module, widget } => self.add_chord_step(view, module, widget),
             CanvasEvent::OpenLarger { module, widget } => self.open_larger(view, module, widget),
             CanvasEvent::SelectByKey(id) => {
                 self.session.outline.focus_port = None;

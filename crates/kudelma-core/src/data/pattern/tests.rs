@@ -290,3 +290,20 @@ fn a_step_plays_the_entry_at_or_before_it() {
     );
     assert_eq!(lane.chord_entry_at(1, 0, 4), None, "no such lane");
 }
+
+/// A chord step taken out moves every later entry one step up. Past the
+/// entries nothing changes, and a lane of gates has no chord step.
+#[test]
+fn a_chord_step_taken_out_moves_the_later_ones_up() {
+    let c = Some(c_major());
+    let row = |entries: Vec<Option<ChordEntry>>| pattern(vec![Lane::Chords(entries)]);
+    let held = row(vec![c, None, Some(ChordEntry::Rest), c]);
+    let out = held.without_chord_step(0, 1).unwrap();
+    assert_eq!(out, row(vec![c, Some(ChordEntry::Rest), c]));
+    assert_eq!(held.without_chord_step(0, 9), Some(held.clone()));
+    let gates = pattern(vec![Lane::Steps(vec![Step {
+        on: true,
+        ..Step::DEFAULT
+    }])]);
+    assert_eq!(gates.without_chord_step(0, 0), None);
+}

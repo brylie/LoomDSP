@@ -445,9 +445,10 @@ impl App {
 
     /// Asks `view` to give `control` the keys, inside a step grid on `cell`.
     /// What an earlier request named inside a widget is dropped.
-    fn request_widget(&mut self, view: View, control: (u32, usize), cell: Option<(usize, usize)>) {
+    pub(crate) fn request_widget(&mut self, view: View, control: (u32, usize), cell: Option<(usize, usize)>) {
         self.a11y.focus_handle = None;
         self.a11y.focus_cell = cell;
+        self.a11y.focus_add_step = false;
         self.a11y.focus_piano = None;
         self.a11y.focus_curve = None;
         self.a11y.focus_typing = false;
@@ -608,6 +609,8 @@ impl App {
             | CanvasEvent::CurveFocused(_)
             | CanvasEvent::GridScrolled { .. }
             | CanvasEvent::GridLetGo
+            | CanvasEvent::AddStep { .. }
+            | CanvasEvent::AddStepFocused(_)
             | CanvasEvent::GridCurrent { .. }
             | CanvasEvent::GridHint(_)
             | CanvasEvent::GridEdit { .. }

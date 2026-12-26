@@ -145,6 +145,11 @@ pub(crate) struct Access {
     /// The key of a Keys widget the last focus request puts the keyboard
     /// on, from C.
     pub(crate) focus_piano: Option<u8>,
+    /// True when the last focus request puts the keys on a step grid's "+"
+    /// cell.
+    pub(crate) focus_add_step: bool,
+    /// True while the keys are on the focused step grid's "+" cell.
+    pub(crate) on_add_step: bool,
     /// The point or segment of a curve the last focus request selects.
     pub(crate) focus_curve: Option<kudelma_canvas::CurvePart>,
     /// True when the last focus request opens the typed field on its cell:
@@ -207,6 +212,8 @@ impl Access {
         self.focus_handle = None;
         self.focus_cell = None;
         self.focus_piano = None;
+        self.focus_add_step = false;
+        self.on_add_step = false;
         self.focus_curve = None;
         self.curve_level = None;
         self.focus_typing = false;
@@ -517,6 +524,7 @@ impl crate::App {
             ids.focus_handle = self.a11y.handle;
             ids.focus_cell = self.a11y.cell;
             ids.focus_piano = self.a11y.piano;
+            ids.focus_add_step = self.a11y.on_add_step;
             ids.focus_curve = self.a11y.curve;
             ids.focus_curve_level =
                 self.a11y.curve_level.is_some() && self.a11y.curve_level == self.a11y.curve.map(|curve| curve.part);
@@ -1013,6 +1021,7 @@ impl crate::App {
                 };
                 self.focus_canvas_control(control, inside);
                 self.a11y.focus_piano = actions::focus_piano(&ids, target);
+                self.a11y.focus_add_step = matches!(ids.find_piece(target), Some((.., tree::Piece::AddStep)));
             }
             return Vec::new();
         }
@@ -1037,6 +1046,7 @@ impl crate::App {
         self.a11y.focus_handle = handle;
         self.a11y.focus_cell = cell;
         self.a11y.focus_piano = None;
+        self.a11y.focus_add_step = false;
         self.a11y.focus_curve = curve.map(|(part, _)| part);
         // A Focus on a point's height reports that slider, not its place
         // across, until the keys move the selection.

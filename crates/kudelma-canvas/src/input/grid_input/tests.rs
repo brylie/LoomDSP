@@ -56,6 +56,7 @@ fn scene() -> Scene {
         scrolls: false,
         picker: false,
         under_face: false,
+        adds: false,
     };
     let tile = ModuleView {
         size: None,
@@ -1114,6 +1115,7 @@ fn ring_scene() -> Scene {
         scrolls: false,
         picker: false,
         under_face: false,
+        adds: false,
     };
     let mut tile = scene.module(TILE).unwrap().clone();
     tile.panel.widgets[GRID_WIDGET].kind = WidgetViewKind::Grid(Box::new(grid));

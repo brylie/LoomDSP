@@ -186,6 +186,10 @@ pub struct GridSpec {
     /// The level each bar sounds at now, where the module's other parameters
     /// change it. Bars layout only.
     pub sounding: Option<SoundingLevel>,
+    /// True when a "+" cell after the last step makes the lane one step
+    /// longer. It has a place of its own right of the steps drawn across.
+    /// Rows of one chord lane whose length is a parameter only.
+    pub adds: bool,
 }
 
 /// Two grids are the same when every field is; the level functions by their
@@ -203,6 +207,7 @@ impl PartialEq for GridSpec {
                 other.unit,
             )
             && level(self) == level(other)
+            && self.adds == other.adds
     }
 }
 
@@ -293,7 +298,14 @@ impl GridSpec {
             empty: "",
             unit: GridUnit::Step,
             sounding: None,
+            adds: false,
         }
+    }
+
+    /// This grid, with a "+" cell that adds a step.
+    pub const fn adding(mut self) -> Self {
+        self.adds = true;
+        self
     }
 
     /// This grid, drawn as rings.
@@ -318,6 +330,7 @@ impl GridSpec {
             empty: "",
             unit: GridUnit::Step,
             sounding: None,
+            adds: false,
         }
     }
 
@@ -432,7 +445,8 @@ impl GridSpec {
             let units = units + self.kind_units() as u32;
             if units > u8::MAX as u32 { u8::MAX } else { units as u8 }
         } else {
-            CELL_UNITS.saturating_mul(self.across)
+            // The "+" cell's place is one step more.
+            CELL_UNITS.saturating_mul(self.across.saturating_add(self.adds as u8))
         };
         (width, height)
     }
@@ -714,6 +728,12 @@ impl ModuleDescriptor {
             // Its light reads which lane is active, not a playing step.
             if spec.lanes.iter().any(|lane| lane.playing.is_some()) {
                 return Err("a grid that draws one lane at a time has no playing step");
+            }
+        }
+        if spec.adds {
+            let one_chord_lane = matches!(pattern.lanes, [LaneKind::Chords]) && spec.layout == GridLayout::Rows;
+            if !one_chord_lane || spec.lanes[0].length.is_none() {
+                return Err("only rows of one chord lane, whose length is a parameter, have a cell that adds a step");
             }
         }
         for lane in spec.lanes {

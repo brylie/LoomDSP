@@ -181,6 +181,9 @@ impl CanvasModel<'_> {
         if modifiers.alt {
             return false;
         }
+        if let Some(taken) = self.add_step_keys(state, (key, command, repeat), out) {
+            return taken;
+        }
         let Some(cell) = state.focus.grid_cell() else {
             return match *key {
                 Key::Enter if !command => {
@@ -255,7 +258,7 @@ impl CanvasModel<'_> {
                     let size = self.arrow_size(module, widget, modifiers.shift);
                     let by = if up { size } else { -size };
                     self.step_value((module, widget), cell, held.map(|c| c.value), by, now, out);
-                } else {
+                } else if !(named == Key::Right && self.go_to_add_step(state, cell)) {
                     go(state, out, self.arrow_cell((module, widget), view, cell, key));
                 }
                 true
@@ -487,6 +490,9 @@ impl CanvasModel<'_> {
     /// What the status line says for the focused cell, inside a step grid:
     /// what its keys do, or how a grab changes it. `None` outside a grid.
     pub(super) fn focused_grid_hint(&self, state: &CanvasInput) -> Option<&'static str> {
+        if state.focus.on_add_step() {
+            return Some(super::add_step::ADD_STEP_KEYS_HINT);
+        }
         let cell = state.focus.grid_cell()?;
         let (module, widget) = state.focus.control()?;
         if self.crossings_of(module, widget).is_some() {

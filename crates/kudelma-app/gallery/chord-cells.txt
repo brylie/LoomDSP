@@ -134,8 +134,10 @@ Canvas.text text "0" style=TextStyle { size: 14.0, line_height: 1.2, weight: Reg
 Canvas.text text "Voice leading" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Mode" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Oldest" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
-Canvas.text text "Am" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#2b2e35ff align=Center vertical=Center wrap=false
+Canvas.text text "A" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#2b2e35ff align=Center vertical=Center wrap=false
+Canvas.text text "m" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#2b2e35ff align=Center vertical=Center wrap=false
 Canvas.text text "Bb" style=TextStyle { size: 14.0, line_height: 1.2, weight: Regular } colour=#2b2e35ff align=Center vertical=Center wrap=false
+Canvas.text text "ø7" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#2b2e35ff align=Center vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 }, fill: #1e2025ff, border: #454954ff, border_width: 0.0, radius: 4.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Canvas.text Quad(Quad { rect: Rect { x: 958.0, y: 730.2653, width: 70.53061, height: 62.69388 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })
@@ -389,18 +391,21 @@ canvas.controls.shapes 949.1818 585.59375 3.6363637 3.5 #9aa0adff #00000000 0 0 
 canvas.controls.shapes 949.63635 585.59375 2.7272725 3.9375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 950.0909 585.59375 1.8181819 4.375 #9aa0adff #00000000 0 0 1 0 0 0 0 0
 canvas.controls.shapes 950.5455 585.59375 0.90909064 4.8125 #9aa0adff #00000000 0 0 1 0 0 0 0 0
-canvas.data.shapes 632 270 36 36 #f5a623ff #f5a623ff 6 1.5 1 0 0 0 0 0
-canvas.data.shapes 672 270 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
-canvas.data.shapes 672 287.5 36 1 #888e9aff #888e9aff 0 0 1 0 0 0 0 0
-canvas.data.shapes 712 270 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
-canvas.data.shapes 721 285.375 18 5.25 #888e9aff #888e9aff 0 0 1 0 0 0 0 0
-canvas.data.shapes 752 270 36 36 #f5a623ff #f5a623ff 6 1.5 1 0 0 0 0 0
-canvas.data.lines 943.6 356.4 950 350 #9aa0adff 932.5 348.5 19 19 1.5 1 0 0
-canvas.data.lines 943.6 350 950 350 #9aa0adff 932.5 348.5 19 19 1.5 1 0 0
-canvas.data.lines 950 356.4 950 350 #9aa0adff 932.5 348.5 19 19 1.5 1 0 0
-canvas.data.lines 940.4 359.6 934 366 #9aa0adff 932.5 348.5 19 19 1.5 1 0 0
-canvas.data.lines 940.4 366 934 366 #9aa0adff 932.5 348.5 19 19 1.5 1 0 0
-canvas.data.lines 934 359.6 934 366 #9aa0adff 932.5 348.5 19 19 1.5 1 0 0
-canvas.overlay.shapes 632 270 36 36 #00000000 #f4f6f8ff 6 2 1 0 0 0 0 0
-canvas.overlay.shapes 634 272 32 32 #00000000 #2b2e35ff 4 1 1 0 0 0 0 0
+canvas.data.shapes 612 270 36 36 #f5a623ff #f5a623ff 6 1.5 1 0 0 0 0 0
+canvas.data.shapes 652 270 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
+canvas.data.shapes 652 287.5 36 1 #888e9aff #888e9aff 0 0 1 0 0 0 0 0
+canvas.data.shapes 692 270 36 36 #15171bff #00000000 6 0 1 0 0 0 0 3
+canvas.data.shapes 701 285.375 18 5.25 #888e9aff #888e9aff 0 0 1 0 0 0 0 0
+canvas.data.shapes 732 270 36 36 #f5a623ff #f5a623ff 6 1.5 1 0 0 0 0 0
+canvas.data.shapes 772 270 36 36 #00000000 #888e9aff 6 1 1 0 0 0 0 0
+canvas.data.shapes 784 287.25 12 1.5 #eceef2ff #eceef2ff 0 0 1 0 0 0 0 0
+canvas.data.shapes 789.25 282 1.5 12 #eceef2ff #eceef2ff 0 0 1 0 0 0 0 0
+canvas.data.lines 963.6 356.4 970 350 #9aa0adff 952.5 348.5 19 19 1.5 1 0 0
+canvas.data.lines 963.6 350 970 350 #9aa0adff 952.5 348.5 19 19 1.5 1 0 0
+canvas.data.lines 970 356.4 970 350 #9aa0adff 952.5 348.5 19 19 1.5 1 0 0
+canvas.data.lines 960.4 359.6 954 366 #9aa0adff 952.5 348.5 19 19 1.5 1 0 0
+canvas.data.lines 960.4 366 954 366 #9aa0adff 952.5 348.5 19 19 1.5 1 0 0
+canvas.data.lines 954 359.6 954 366 #9aa0adff 952.5 348.5 19 19 1.5 1 0 0
+canvas.overlay.shapes 612 270 36 36 #00000000 #f4f6f8ff 6 2 1 0 0 0 0 0
+canvas.overlay.shapes 614 272 32 32 #00000000 #2b2e35ff 4 1 1 0 0 0 0 0
 canvas.grid #262b32ff 40 1.2 8 0

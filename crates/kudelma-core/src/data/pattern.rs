@@ -280,6 +280,23 @@ impl Pattern {
         })
     }
 
+    /// This pattern with step `step` of a chord lane taken out, and every
+    /// later entry one step earlier. A lane that ends before `step` stays as
+    /// it is. `None` when there is no such step, or the lane holds gates or
+    /// values. Control thread only, as it allocates.
+    pub fn without_chord_step(&self, lane: usize, step: usize) -> Option<Self> {
+        self.with(lane, step, |lane| {
+            match lane {
+                Lane::Chords(chords) if step < chords.len() => {
+                    chords.remove(step);
+                }
+                Lane::Chords(_) => {}
+                other => return other.is_empty(),
+            }
+            true
+        })
+    }
+
     /// This pattern with lane `lane` as `edit` leaves it.
     fn with(&self, lane: usize, step: usize, edit: impl FnOnce(&mut Lane) -> bool) -> Option<Self> {
         if lane >= Self::MAX_LANES || step >= Self::MAX_STEPS {

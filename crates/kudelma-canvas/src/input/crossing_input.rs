@@ -227,8 +227,9 @@ impl CanvasModel<'_> {
 
     /// The cell the keyboard is on inside a step grid or a crossing grid,
     /// as lane and step (or row and column), and its place in the world,
-    /// where a menu the keys ask for opens. A chord cell has no menu
-    /// items of its own (panel-widgets.md, Step grid, Context menu).
+    /// where a menu the keys ask for opens. A chord cell has menu items of
+    /// its own only in a lane that can change its number of steps
+    /// (panel-widgets.md, Step grid, Context menu).
     pub(super) fn menu_cell(
         &self,
         state: &CanvasInput,
@@ -241,7 +242,7 @@ impl CanvasModel<'_> {
         }
         let form = self.lane_form(module, widget, cell.lane)?;
         let (view, origin, _) = self.grid_parts(module, widget)?;
-        (form != crate::LaneForm::Chords)
+        (form != crate::LaneForm::Chords || view.adds)
             .then(|| ((cell.lane, cell.step), view.cell_rect(origin, cell.lane, cell.step)))
     }
 

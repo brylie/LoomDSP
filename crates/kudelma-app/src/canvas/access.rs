@@ -1192,7 +1192,7 @@ impl GridNodes<'_> {
                     .focused
                     .is_some_and(|cell| (cell.lane, cell.step) == (lane, step) && cell.grab);
                 let mut access = self.cell_access(lane, step, grab).position_in_set(step);
-                if self.menu && lane_view.form != LaneForm::Chords {
+                if self.menu && (self.view.adds || lane_view.form != LaneForm::Chords) {
                     access = access.action(Action::ShowContextMenu);
                 }
                 let built = add(nodes, &id, access, place);
@@ -1201,6 +1201,7 @@ impl GridNodes<'_> {
                 }
             }
         }
+        self.add_add_step(nodes, window);
         self.add_bar(nodes, window, bounds);
         self.add_expand(nodes, window);
     }
@@ -1419,6 +1420,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
         | Piece::Bar
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
+        | Piece::AddStep
         | Piece::Expand => Access::label(detail.name.clone()),
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => cases::square(widget, place),
         // A key is a toggle button with a pressed state. A click latches
@@ -1459,6 +1461,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
         | Piece::CurvePoint { .. }
         | Piece::CurveSegment(_)
         | Piece::Crossing { .. }
+        | Piece::AddStep
         | Piece::Expand => None,
         Piece::Key(place) if matches!(detail.kind, WidgetViewKind::Cases) => {
             Some(kudelma_canvas::case_square(core, place, crate::canvas::canvas_style()))
@@ -1490,6 +1493,7 @@ fn piece_bounds(widget: &Widget, detail: &Detail, piece: Piece, rect: WorldRect)
     })
 }
 
+mod add_step;
 mod axis;
 mod cases;
 mod crossings;

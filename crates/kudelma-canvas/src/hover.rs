@@ -51,11 +51,18 @@ pub enum HoverTarget {
     /// A step grid's scrollbar thumb: module ID and the grid's widget
     /// index (panel-widgets.md, Step grid, Scrolling).
     Thumb(u32, usize),
+    /// A step grid's "+" cell: module ID and the grid's widget index
+    /// (panel-widgets.md, Step grid, The + cell).
+    AddStep(u32, usize),
 }
 
 /// The resize grip's hover text (visual-system.md, Module anatomy, the
 /// resize grip).
 pub const GRIP_TEXT: &str = "Drag to resize.";
+
+/// The "+" cell's hover text, and its name for a screen reader
+/// (panel-widgets.md, Step grid, The + cell).
+pub const ADD_STEP: &str = "Add chord";
 
 /// The resize grip's hover text has no more lines than its one.
 pub(crate) static GRIP_HOVER: crate::scene::HoverText = crate::scene::HoverText {

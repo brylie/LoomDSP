@@ -202,6 +202,7 @@ pub(crate) fn grid_view(
             .widgets
             .iter()
             .any(|w| d.bars_below(w).is_some_and(|(bars, _)| bars == widget)),
+        adds: spec.adds,
     }
 }
 
@@ -307,7 +308,7 @@ impl Shown {
     }
 
     /// Each chord lane's cells as they draw, one for each drawn step: a
-    /// chord with its symbol, a Rest, a tie where an empty cell goes on with
+    /// chord with its root and shape, a Rest, a tie where an empty cell goes on with
     /// a chord, or an empty cell that plays nothing, over the lane's drawn
     /// length; empty for a lane of another kind.
     fn chord_marks(&self) -> Vec<Vec<kudelma_canvas::ChordMark>> {
@@ -321,8 +322,8 @@ impl Shown {
                     .map(|step| match self.pattern.chord(lane, step) {
                         Some(kudelma_core::ChordEntry::Rest) => ChordMark::Rest,
                         Some(kudelma_core::ChordEntry::Chord(chord)) if !chord.is_unknown() => {
-                            match crate::chord_words::cell_symbol(&chord) {
-                                Some((symbol, root)) => ChordMark::Chord { symbol, root },
+                            match crate::chord_words::cell_lines(&chord) {
+                                Some((root, shape)) => ChordMark::Chord { root, shape },
                                 None => ChordMark::Empty,
                             }
                         }
@@ -356,6 +357,15 @@ impl Shown {
             })
             .collect()
     }
+}
+
+/// True while the length parameter of `spec`'s first lane is below its
+/// highest value, so a "+" cell can add a step.
+fn can_be_longer(node: &Node, spec: &GridSpec) -> bool {
+    let length = spec.lanes.first().and_then(|lane| lane.length);
+    length
+        .and_then(|name| node.descriptor.param_index(name))
+        .is_some_and(|index| node.params[index].round() < node.descriptor.params[index].max)
 }
 
 /// How many cells every lane of a grid draws: the larger of its steps
@@ -422,6 +432,7 @@ pub(crate) fn grid_data(
         _ => Vec::new(),
     };
     GridData {
+        adds: spec.adds && can_be_longer(node, spec),
         lanes,
         gains,
         chords: shown.chords(crate::chord_words::Form::Written),

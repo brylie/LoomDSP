@@ -277,53 +277,6 @@ impl CanvasModel<'_> {
         }
     }
 
-    /// Paints each chord cell's text in view, centred on the cell in tile
-    /// colour, dark on the filled cell: the chord's symbol where it fits
-    /// the room every cell shares, else its root alone where it fits,
-    /// else nothing, never cut (panel-widgets.md, Step grid, Cells). At Full only: at the Reduced
-    /// step the hover text and a screen reader still give it.
-    fn paint_chord_text(
-        &self,
-        module: &crate::scene::ModuleView,
-        zoom: f32,
-        label_px: f32,
-        clip: Rect,
-        to_screen: &dyn Fn(Point) -> Point,
-        painter: &mut dyn TextPainter,
-    ) {
-        // The mark keeps its width on screen, so the room follows the zoom.
-        let room = crate::data_view::chord_text_room(self.style, 1.0 / zoom);
-        for (index, widget) in module.panel.widgets.iter().enumerate() {
-            if !matches!(widget.kind, WidgetViewKind::Grid(_)) {
-                continue;
-            }
-            let Some((view, place, data)) = self.grid_parts(module.id, index) else {
-                continue;
-            };
-            for (lane, marks) in data.chord_marks.iter().enumerate() {
-                if view.lanes.get(lane).map(|lane| lane.form) != Some(crate::LaneForm::Chords) {
-                    continue;
-                }
-                for step in view.in_view(place, data, lane) {
-                    let Some(text) = marks.get(step).and_then(|mark| mark.text(room)) else {
-                        continue;
-                    };
-                    let cell = view.cell_rect(place, lane, step);
-                    let (centre, colour) = (cell.center(), self.style.surfaces.tile);
-                    painter.text(&one_line(
-                        text,
-                        label_px,
-                        room * zoom,
-                        Align::Center,
-                        to_screen(centre),
-                        colour,
-                        clip,
-                    ));
-                }
-            }
-        }
-    }
-
     /// Paints a tile's faces' words (module-faces.md): the legend's
     /// names under the curve (H3); the readouts under that (G8); and, for a face
     /// under its minimum size, its spoken line as text, cut from the end.
@@ -1488,7 +1441,8 @@ impl CanvasModel<'_> {
             | HoverTarget::Grip(_)
             | HoverTarget::Lane(..)
             | HoverTarget::Cell(..)
-            | HoverTarget::Thumb(..) => None,
+            | HoverTarget::Thumb(..)
+            | HoverTarget::AddStep(..) => None,
         };
         let inner = crate::hover::text_width(bounds.width, self.style);
         // Each line is measured wrapped at word boundaries, then painted
@@ -1644,6 +1598,7 @@ impl CanvasModel<'_> {
 }
 
 mod badges;
+mod chord_words;
 mod crossing_words;
 mod empty_hint;
 mod face_words;

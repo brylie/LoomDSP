@@ -360,6 +360,15 @@ pub enum CanvasEvent {
         /// The widget's index in the module's panel widgets.
         widget: usize,
     },
+    /// A click on a step grid's "+" cell, or Enter or Space on it: the app
+    /// adds a step after the last one (panel-widgets.md, Step grid, The +
+    /// cell). Sent once per press, never on repeat.
+    AddStep {
+        /// Module ID: the tile the grid is drawn on.
+        module: u32,
+        /// The grid's index in the module's panel widgets.
+        widget: usize,
+    },
     /// S on a focused face: the app posts the face's whole line, with every
     /// live value as it is now, as a status message (module-faces.md,
     /// Reading a face's whole state). Sent once per press, never on repeat.
@@ -492,6 +501,10 @@ pub enum CanvasEvent {
     /// the cell as the focused part, with the grab in its description
     /// (panel-widgets.md, Step grid, Screen reader).
     CellFocused(Option<FocusedCell>),
+    /// The keyboard moved onto the focused step grid's "+" cell (true), or
+    /// left it; sent after `FocusChanged` when both change. The tree reports
+    /// the "+" as the focused part.
+    AddStepFocused(bool),
     /// The key the keyboard is on inside the focused Keys widget changed,
     /// from C, or the keyboard left the keys; sent after `FocusChanged`
     /// when both change. The tree reports the key's button as the focused

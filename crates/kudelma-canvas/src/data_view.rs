@@ -19,6 +19,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+mod add_step;
 pub(crate) mod bars;
 mod chord;
 pub(crate) mod keys;
@@ -29,6 +30,7 @@ pub use bars::{
     BAR_NOT_A_NUMBER, BAR_STEP, BARS_DB, bar_decibels, bar_field_text, bar_field_value, bar_gain, bar_height,
     bar_height_at, bar_says, bar_words,
 };
+pub(crate) use chord::chord_line_offsets;
 pub use chord::{CHORD_LISTS_HINT, ChordMark, chord_prompt, chord_text_room};
 pub use keys::{GridNotes, NOTES_ACROSS, NoteSet, ROOT_WORD, step_number};
 pub use unit::GridUnit;
@@ -222,6 +224,10 @@ pub struct GridView {
     /// True for bars that stand right under a face and share its well, so
     /// they draw none of their own.
     pub under_face: bool,
+    /// True when a "+" cell after the last step adds one, in a place of its
+    /// own right of the steps drawn across. On a tile alone: the larger view
+    /// has no lists to set the new step's chord.
+    pub adds: bool,
 }
 
 impl GridView {
@@ -239,6 +245,7 @@ impl GridView {
             scrolls: false,
             larger: true,
             under_face: false,
+            adds: false,
             layout,
             ..self.clone()
         }
@@ -490,7 +497,7 @@ impl GridView {
         let caption = u8::from(self.lanes.len() == 1);
         let bar = if self.scrolls { BAR_UNITS } else { 0 };
         let height = CELL_UNITS * lanes + 1 + bar + caption;
-        let cells = (self.cells_width() / GRID).ceil() as u8;
+        let cells = (self.cells_width() / GRID).ceil() as u8 + if self.adds { CELL_UNITS } else { 0 };
         (
             cells.saturating_add(if self.larger { 0 } else { self.label_units() }),
             height,
@@ -903,6 +910,9 @@ pub struct GridData {
     /// The plain gain of each drawn bar, which its words say; empty in any
     /// other layout, whose cells hold their value itself.
     pub gains: Vec<f32>,
+    /// True while the grid's "+" cell can add a step: its lane is shorter
+    /// than its length can be.
+    pub adds: bool,
 }
 
 impl GridData {
@@ -1294,6 +1304,7 @@ fn grid_picture(view: &GridView, data: &GridData, place: GridPlace, style: &Styl
         }
     }
     shapes.extend(bar_shapes(view, data, place, style));
+    shapes.extend(add_step::shapes(view, data, place.origin, style));
     shapes.extend(root.map(|root| keys::root_bar(view, place, root, style)));
     GridPicture {
         shapes,

@@ -191,6 +191,9 @@ pub(crate) fn is_menu_key(event: &KeyEvent) -> bool {
 /// The submenu's last item, which empties the list of recent patches.
 pub(crate) const CLEAR_RECENT: &str = "Clear recent";
 
+/// The item on a chord cell's menu that takes its step out of the row.
+pub(crate) const REMOVE_STEP: &str = "Remove step";
+
 /// The item on a step grid cell's menu that resets the cell.
 pub(crate) const RESET_CELL: &str = "Reset to default";
 /// The item on a bar's menu that resets every bar of its slot.
@@ -225,11 +228,15 @@ impl App {
     /// A cell's own items, first on its menu. On a crossing grid's cell:
     /// Set level…, Mute or Unmute, and Reset to default. On a step grid's
     /// cell, its Set value… and Reset to default; a gate cell has no Set
-    /// value…, and a bar has Reset all to default after them
+    /// value…, a chord cell has Remove step alone, and a bar has Reset all
+    /// to default after them
     /// (panel-widgets.md, Step grid, Context menu, The bars layout).
     fn cell_menu_items(&self, module: u32, widget: usize, (lane, step): (usize, usize)) -> Vec<MenuItem> {
         if let Some(items) = self.crossing_menu_items(module, widget, (lane, step)) {
             return items;
+        }
+        if let Some(item) = self.remove_step_item(module, widget, step) {
+            return vec![item];
         }
         let id = tile_id(module);
         let mut items = Vec::new();

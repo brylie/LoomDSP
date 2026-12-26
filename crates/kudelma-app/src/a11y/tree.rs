@@ -148,6 +148,9 @@ pub(crate) struct WidgetIds {
     /// The key the keyboard is on inside the focused Keys widget, from C:
     /// that key's button is the focused part.
     pub(crate) focus_piano: Option<u8>,
+    /// True while the keys are on the focused step grid's "+" cell: that
+    /// button is the focused part.
+    pub(crate) focus_add_step: bool,
     /// The part selected inside the focused curve: its slider is the
     /// focused part.
     pub(crate) focus_curve: Option<kudelma_canvas::FocusedCurve>,
@@ -311,6 +314,9 @@ pub(crate) enum Piece {
     /// larger view
     /// (panel-widgets.md, Larger view).
     Expand,
+    /// A step grid's "+" cell: a button that adds a step, there only while
+    /// the grid can have one more (panel-widgets.md, Step grid, The + cell).
+    AddStep,
     /// A step grid's scrollbar: a slider of the first step in view, there
     /// only while the grid has steps out of view (panel-widgets.md, Step
     /// grid, Screen reader).
@@ -349,6 +355,7 @@ fn piece_keys(kind: &WidgetViewKind, piece: Piece) -> Option<(&'static str, Opti
         Piece::Bar => Some(("bar", None)),
         Piece::Key(key) => Some(("key", Some(key as u64))),
         Piece::Expand => Some(("expand", None)),
+        Piece::AddStep => Some(("add", None)),
     }
 }
 
@@ -616,6 +623,10 @@ impl WidgetIds {
             if keys.len() == base + 1 && keys.get(base) == Some(&IdKey::from("expand")) {
                 return (!view.larger).then_some((module, widget, Piece::Expand));
             }
+            // And the "+" cell, while a step can be added.
+            if keys.len() == base + 1 && keys.get(base) == Some(&IdKey::from("add")) {
+                return (view.adds && cells.data.adds).then_some((module, widget, Piece::AddStep));
+            }
             if keys.get(base) != Some(&IdKey::from("lane")) {
                 return None;
             }
@@ -738,6 +749,18 @@ pub(crate) fn canvas_focus(
         && widget_of(module, widget).is_some()
     {
         return Some(piece_id(id, &detail.kind, piece));
+    }
+    // On a step grid's "+" cell, while the grid has one.
+    if let Some((module, widget)) = ids.focus
+        && ids.focus_add_step
+        && let Some(id) = ids.get(module, widget)
+        && let Some(detail) = ids.detail(module, widget)
+        && let (WidgetViewKind::Grid(view), Some(cells)) = (&detail.kind, &detail.grid)
+        && view.adds
+        && cells.data.adds
+        && widget_of(module, widget).is_some()
+    {
+        return Some(piece_id(id, &detail.kind, Piece::AddStep));
     }
     // Inside a step grid: the cell the keys are on, if the grid draws it.
     if let Some((module, widget)) = ids.focus

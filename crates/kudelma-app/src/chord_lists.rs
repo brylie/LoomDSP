@@ -44,6 +44,11 @@ fn data_on(node: &Node, key: DataKey) -> Option<&SlotData> {
 use std::collections::HashMap;
 use std::sync::Arc;
 
+mod add_step;
+mod first_chord;
+mod remove_step;
+mod row_length;
+pub(crate) use first_chord::first_chord;
 #[cfg(test)]
 mod picker_tests;
 #[cfg(test)]

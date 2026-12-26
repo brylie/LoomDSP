@@ -492,6 +492,13 @@ enum Message {
         lane: usize,
         step: Option<usize>,
     },
+    /// Take step `step` out of a chord grid's lane, from its cell's menu's
+    /// "Remove step": the tile, the grid's widget index, and the step.
+    GridRemoveStep {
+        tile: u32,
+        widget: usize,
+        step: usize,
+    },
     /// Open the typed field on a step grid's value or both cell, from the
     /// cell's menu's "Set value…": the tile, the grid's widget index, the
     /// lane, and the step.
@@ -1091,6 +1098,7 @@ impl Message {
             | Self::ShowModuleHelp(_)
             | Self::ResetClip(_)
             | Self::GridReset { .. }
+            | Self::GridRemoveStep { .. }
             | Self::GridSetValue { .. }
             | Self::CrossingMenu { .. }
             | Self::ResetCounts(_)
@@ -2805,6 +2813,7 @@ impl App {
             Ok(id) => {
                 // A second copy of a seeded module starts on a seed of its own.
                 seeds::fresh_seeds(&mut app.session.controller, &[id]);
+                chord_lists::first_chord(&mut app.session.controller, id);
                 app.commit_added_tile(id, placement);
             }
             Err(e) => app.alerts.warn(format!("Could not add {}: {e}", descriptor.name)),
@@ -2947,6 +2956,7 @@ impl App {
                 });
                 self.grid_edit(tile, widget, &edit, false, shows);
             }
+            Message::GridRemoveStep { tile, widget, step } => self.remove_chord_step(tile, widget, step),
             Message::GridSetValue {
                 tile,
                 widget,

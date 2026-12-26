@@ -175,6 +175,7 @@ impl Message {
             | Self::ShowModuleHelp(_)
             | Self::ResetClip(_)
             | Self::GridReset { .. }
+            | Self::GridRemoveStep { .. }
             | Self::GridSetValue { .. }
             | Self::CrossingMenu { .. }
             | Self::ResetCounts(_)

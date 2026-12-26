@@ -22,6 +22,7 @@ fn grid(gains: &[f32]) -> (GridView, GridData) {
         scrolls: false,
         picker: false,
         under_face: false,
+        adds: false,
     };
     let cells = gains.iter().map(|&gain| GridCell::new(false, bar_height(gain)));
     let data = GridData {
