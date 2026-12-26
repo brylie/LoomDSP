@@ -832,6 +832,9 @@ impl CanvasModel<'_> {
             if let Some(cell) = state.focus.grid_cell() {
                 overlay.add(self.cell_focus(module, widget, cell, px).unwrap_or_default());
             }
+            if state.focus.on_add_step() {
+                overlay.shapes.extend(self.add_step_focus(module, widget, px));
+            }
         }
         // The selected part of a curve shows after a click too: it is what
         // Delete and the plus key act on (panel-widgets.md, Curve).

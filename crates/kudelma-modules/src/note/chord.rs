@@ -261,7 +261,7 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
 
             // A unit of room above it keeps the grid's focus ring off the
             // knob row (panel-widgets.md, Step grid, Size).
-            Widget::grid(1, 0, "chords", &CHORDS_GRID),
+            Widget::grid(0, 0, "chords", &CHORDS_GRID),
 
             // The chord lists edit the grid's current cell, after it in Tab
             // order (p2-modules.md, The chord picker).
@@ -332,7 +332,7 @@ pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
 /// says, 8 steps across, so the default 4 steps and the library item's 8
 /// show whole on a tile as wide as the others, and the 64 steps the slot
 /// holds scroll.
-static CHORDS_GRID: GridSpec = GridSpec::new(&[GridLane::new("Chords").length("steps").playing("step")], 8);
+static CHORDS_GRID: GridSpec = GridSpec::new(&[GridLane::new("Chords").length("steps").playing("step")], 8).adding();
 
 /// The `gate` display's value when the lane has no entry.
 const GATE_EMPTY: f32 = -2.0;

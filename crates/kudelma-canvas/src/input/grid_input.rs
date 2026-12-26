@@ -41,6 +41,10 @@ pub const CHORD_SCROLL_HINT: &str = "Chords are set by the module. Shift and the
 /// (p2-modules.md, The chord picker): a click selects it, and the lists set
 /// its chord.
 pub const CHORD_PICK_HINT: &str = "Click to select. The lists below set its chord.";
+/// The same in a lane whose steps can be added and taken out.
+pub const CHORD_ROW_HINT: &str = "Click to select. Right-click to remove.";
+/// [`CHORD_ROW_HINT`] on a grid that has somewhere to scroll.
+pub const CHORD_ROW_SCROLL_HINT: &str = "Click to select. Right-click to remove. Shift and the wheel scrolls.";
 /// [`CHORD_PICK_HINT`] in the larger view, which holds no lists.
 pub const CHORD_LARGER_HINT: &str = "Click to select. The lists on its panel set its chord.";
 /// [`CHORD_PICK_HINT`] on a grid that has somewhere to scroll.
@@ -210,9 +214,12 @@ impl CanvasModel<'_> {
                 let scrolls = self.grid_can_scroll(module, widget);
                 let picks = self.grid_picks(module, widget);
                 let bars = self.grid_bars(module, widget);
+                let adds = (self.grid_parts(module, widget)).is_some_and(|(view, ..)| view.adds);
                 self.lane_form(module, widget, lane).map(|form| match (form, scrolls) {
                     _ if bars => BARS_HINT,
                     (LaneForm::Chords, _) if picks && self.larger => CHORD_LARGER_HINT,
+                    (LaneForm::Chords, false) if adds => CHORD_ROW_HINT,
+                    (LaneForm::Chords, true) if adds => CHORD_ROW_SCROLL_HINT,
                     (LaneForm::Chords, false) if picks => CHORD_PICK_HINT,
                     (LaneForm::Chords, true) if picks => CHORD_PICK_SCROLL_HINT,
                     (LaneForm::Gates, false) => GATE_HINT,
@@ -240,9 +247,12 @@ impl CanvasModel<'_> {
                 module,
                 widget,
                 cell: None,
-            }) if idle => state
-                .cursor
-                .and_then(|world| self.scroll_hint_at(module, widget, world)),
+            }) if idle => state.cursor.and_then(|world| {
+                if self.adds_at(module, widget, world) {
+                    return Some(super::add_step::ADD_STEP_HINT);
+                }
+                self.scroll_hint_at(module, widget, world)
+            }),
             _ => None,
         });
         if state.grid_hint != hint {
@@ -282,15 +292,20 @@ impl CanvasModel<'_> {
         let click = state.last_grid_click.take();
         let Some((lane, step)) = cell else {
             let world = state.camera.to_world(screen);
-            if self.expands_at(module, widget, world) {
-                // The mark opens the larger view on release, as a button
-                // does; a drag from it moves the tile, as from a curve's.
+            let click = if self.expands_at(module, widget, world) {
+                Some(ChoiceClick::OpenLarger(module, widget))
+            } else {
+                (self.adds_at(module, widget, world)).then_some(ChoiceClick::AddStep(module, widget))
+            };
+            if click.is_some() {
+                // The expand mark and the "+" act on release, as a button
+                // does; a drag from one moves the tile, as from a curve's.
                 state.focus.set(module, widget, false);
                 let moving = Interaction::Moving {
                     ids: vec![module],
                     start: world,
                     applied: Vector::ZERO,
-                    click: Some(ChoiceClick::OpenLarger(module, widget)),
+                    click,
                 };
                 self.begin(state, moving, out);
                 return;

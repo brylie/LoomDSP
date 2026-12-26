@@ -129,6 +129,9 @@ impl CanvasModel<'_> {
             if let Some(cell) = state.focus.grid_cell() {
                 return Some(HoverTarget::Cell(module, widget, cell.lane, cell.step));
             }
+            if state.focus.on_add_step() {
+                return Some(HoverTarget::AddStep(module, widget));
+            }
             // On rule squares, the focused square's text shows.
             if self.is_cases(module, widget) {
                 let place = usize::from(self.roving_key(state, module, widget));
@@ -245,6 +248,7 @@ impl CanvasModel<'_> {
                 };
                 let part = match cell {
                     Some((lane, step)) => Some(HoverTarget::Cell(module, widget, lane, step)),
+                    None if self.adds_at(module, widget, world) => Some(HoverTarget::AddStep(module, widget)),
                     None => name
                         .map(|(lane, block)| HoverTarget::Lane(module, widget, lane, block))
                         .or_else(thumb),
@@ -342,12 +346,16 @@ impl CanvasModel<'_> {
                 Some(kind) if kind.is_one_number() => drag_cursor(&self.value_drag(module, widget, state.camera.zoom)),
                 _ => Cursor::Pointer,
             },
-            // A grid's expand mark is a button.
+            // A grid's expand mark is a button, and so is its "+" cell.
             Some(Hit::Grid {
                 module,
                 widget,
                 cell: None,
-            }) if state.cursor.is_some_and(|world| self.expands_at(module, widget, world)) => Cursor::Pointer,
+            }) if (state.cursor)
+                .is_some_and(|world| self.expands_at(module, widget, world) || self.adds_at(module, widget, world)) =>
+            {
+                Cursor::Pointer
+            }
             Some(Hit::Module(_)) if !self.is_panel() => Cursor::Grab,
             _ => Cursor::default(),
         }
@@ -628,6 +636,10 @@ impl CanvasModel<'_> {
                     None,
                     parts.thumb,
                 ))
+            }
+            HoverTarget::AddStep(id, widget) => {
+                let place = self.add_step_at(id, widget)?;
+                Some((crate::hover::ADD_STEP.into(), &crate::hover::GRIP_HOVER, None, place))
             }
         }
     }

@@ -66,6 +66,7 @@ fn scene_laid(hidden: bool, layout: crate::GridLayout) -> Scene {
         scrolls: false,
         picker: false,
         under_face: false,
+        adds: false,
     };
     let mut tile = ModuleView {
         size: None,

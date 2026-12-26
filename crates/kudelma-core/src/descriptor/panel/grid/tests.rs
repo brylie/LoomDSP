@@ -770,3 +770,21 @@ fn a_grid_is_told_apart_by_its_level_function() {
     assert_eq!(BARS, BARS);
     assert_ne!(BARS, GridSpec { sounding: None, ..BARS });
 }
+
+/// A grid with a "+" cell is one step wider, and the registry takes it only
+/// on one chord lane whose length is a parameter.
+#[test]
+fn a_cell_that_adds_a_step_has_its_place_and_its_rules() {
+    static PLAIN: GridSpec = GridSpec::new(&[GridLane::new("Chords").length("long")], 8);
+    static GATES: GridSpec = GridSpec::new(&[GridLane::new("Steps").length("long")], 8);
+    let adding = kept(PLAIN.adding());
+    assert_eq!(adding.size().0, PLAIN.size().0 + CELL_UNITS);
+    assert_ne!(*adding, PLAIN);
+    let refused = [kept(CHORDS.adding()), kept(GATES.adding())];
+    for (slot, spec) in ["chords", "steps"].into_iter().zip(refused) {
+        let error = chord_module(panel(vec![Widget::grid(0, 0, slot, spec)]))
+            .check_panel()
+            .unwrap_err();
+        assert!(error.contains("a cell that adds a step"), "{error}");
+    }
+}

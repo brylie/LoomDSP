@@ -345,6 +345,9 @@ impl CanvasModel<'_> {
                                         self.open_cell_field(state, (module, widget), (lane, step));
                                     }
                                 }
+                                if self.focus_add_step {
+                                    state.focus.set_add_step();
+                                }
                                 // A Focus on a key of a Keys widget puts
                                 // the keyboard on that key.
                                 if let Some(key) = self.focus_piano {
@@ -990,6 +993,9 @@ impl CanvasModel<'_> {
                         }
                         ChoiceClick::OpenLarger(module, widget) => {
                             self.emit(out, CanvasEvent::OpenLarger { module, widget });
+                        }
+                        ChoiceClick::AddStep(module, widget) => {
+                            self.emit(out, CanvasEvent::AddStep { module, widget });
                         }
                     },
                     // A number is its own field: a click that did not move
@@ -1696,13 +1702,13 @@ impl CanvasModel<'_> {
                 return;
             }
             // On a step grid, the menu is for the grid, and for the cell
-            // under the pointer unless it is a chord, which a press never
-            // changes.
+            // under the pointer, but for a chord only where its step can be
+            // taken out.
             Hit::Grid { module, widget, cell } => {
                 let cell = cell.filter(|&(lane, _)| {
                     self.grid_parts(module, widget)
-                        .and_then(|(view, ..)| view.lanes.get(lane))
-                        .is_some_and(|lane| lane.form != crate::LaneForm::Chords)
+                        .and_then(|(view, ..)| Some((view.adds, view.lanes.get(lane)?)))
+                        .is_some_and(|(adds, lane)| adds || lane.form != crate::LaneForm::Chords)
                 });
                 self.emit(
                     out,

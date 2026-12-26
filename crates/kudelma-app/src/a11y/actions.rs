@@ -63,6 +63,13 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
         Piece::CurvePoint { .. } | Piece::CurveSegment(_) => {
             return curve_events(module, index, detail, piece, request);
         }
+        // The "+" cell adds a step, as a click on it does.
+        Piece::AddStep => {
+            return match request.action {
+                Action::Click => vec![CanvasEvent::AddStep { module, widget: index }],
+                _ => Vec::new(),
+            };
+        }
         // The expand mark opens the widget's larger view.
         Piece::Expand => {
             return match request.action {
@@ -528,7 +535,8 @@ fn bar_events(
 /// the app applies as its own step: they join no undo group.
 pub(crate) fn joins_no_group(ids: &WidgetIds, id: &UiId) -> bool {
     match ids.find_piece(id) {
-        Some((_, _, Piece::Bar)) => true,
+        // The "+" cell's step is one of its own.
+        Some((_, _, Piece::Bar | Piece::AddStep)) => true,
         Some((module, widget, _)) => ids
             .detail(module, widget)
             .is_some_and(|detail| matches!(detail.kind, WidgetViewKind::Select { app: Some(_), .. })),
@@ -545,7 +553,7 @@ pub(crate) type MenuTarget = (u32, Option<usize>, Option<(usize, usize)>, Option
 /// tile's menu. On a step grid's cell, the menu has the cell's items first,
 /// as a right-click on it gives (panel-widgets.md, Step grid, Context
 /// menu), and so on a crossing's level or mute, as its row and column; a
-/// chord cell offers no menu. On a curve point's slider, it has the
+/// chord cell offers one only where its step can be taken out. On a curve point's slider, it has the
 /// point's items first. `None` for a node with no menu.
 pub(crate) fn menu_target(ids: &WidgetIds, id: &UiId) -> Option<MenuTarget> {
     if let Some(module) = super::tree::tile_of(id) {

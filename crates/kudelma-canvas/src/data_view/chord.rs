@@ -21,13 +21,14 @@ pub const CHORD_LISTS_HINT: &str = "Tab to the lists below, choose a root.";
 /// What a cell of a chord lane draws (panel-widgets.md, Step grid, Cells).
 #[derive(Debug, Clone, PartialEq)]
 pub enum ChordMark {
-    /// A chord: filled, with its short symbol ("Am", "G7") where it fits
-    /// the cell, else its root alone ("F", "Bb", "4").
+    /// A chord: filled, with its root ("Bb", "4") and under it the short
+    /// sign of its shape ("m", "maj7").
     Chord {
-        /// The chord's short symbol.
-        symbol: String,
-        /// Its root alone, which shows where the symbol does not fit.
+        /// The chord's root.
         root: String,
+        /// The sign of its shape, and nothing for a major chord, whose root
+        /// stands alone.
+        shape: String,
     },
     /// A Rest: an outline with a short centred bar, so it never looks like
     /// an empty step.
@@ -41,31 +42,42 @@ pub enum ChordMark {
 }
 
 impl ChordMark {
-    /// The text a chord's cell shows in a cell `room` world units wide at
-    /// the cell text's size: the symbol where it fits, else the root alone
-    /// where it fits, never cut with "…". `None` for a mark with no text,
-    /// and where not even the root fits, as on the focused tile, which
-    /// draws at Full below the Full step's zoom.
-    pub fn text(&self, room: f32) -> Option<&str> {
-        let fits = |text: &str| crate::scene::text_width(text, crate::tile_text::LABEL_SIZE) <= room;
-        match self {
-            Self::Chord { symbol, .. } if fits(symbol) => Some(symbol.as_str()),
-            Self::Chord { root, .. } if fits(root) => Some(root.as_str()),
-            _ => None,
-        }
+    /// The two lines a chord's cell shows where one screen pixel is `px`
+    /// world units: its root, and the sign of its shape, which is empty for
+    /// a major chord. `None` for a mark with no text, and where one of the
+    /// two does not fit, as on the focused tile, which draws at Full below
+    /// the Full step's zoom: a root without its shape would name another
+    /// chord, so the cell then shows neither, and nothing is ever cut.
+    pub fn lines(&self, style: &Style, px: f32) -> Option<(&str, &str)> {
+        let Self::Chord { root, shape } = self else {
+            return None;
+        };
+        let text = &style.canvas.text;
+        let fits = |line: &str, size: f32| crate::scene::text_width(line, size) <= chord_text_room(style, px);
+        (fits(root, text.label) && fits(shape, text.badge)).then_some((root.as_str(), shape.as_str()))
     }
 }
 
-/// The room a chord cell's text has, in world units, where one screen
-/// pixel is `px` world units: the cell's inside, less the selected-cell mark
-/// and its band on each side, which keep their width in screen pixels as
-/// the mark does (the canvas input's `selected_marks`). So every cell shows
-/// the same text whether or not the mark is on it, and the text never
-/// touches the mark at any zoom.
+/// The room each line of a chord cell's text has, in world units, where one
+/// screen pixel is `px` world units: the cell's inside, less the
+/// selected-cell mark on each side, which keeps its width in screen pixels
+/// (the canvas input's `selected_marks`). So every cell shows the same text
+/// whether or not the mark is on it, and the text never goes under the mark
+/// at any zoom. The longest signs reach into the band inside the mark.
 pub fn chord_text_room(style: &Style, px: f32) -> f32 {
-    let controls = &style.canvas.controls;
     let side = f32::from(CELL_UNITS) * GRID;
-    side - 2.0 * (controls.cell_inset + (style.canvas.selection.edge + controls.edge) * px)
+    side - 2.0 * (style.canvas.controls.cell_inset + style.canvas.selection.edge * px)
+}
+
+/// How far the middle of a chord cell's root is above the cell's middle, and
+/// the middle of its shape under it, in world units: the two lines stand on
+/// each other, centred as one block. They are set solid, a line as high as
+/// its text and no more, since no sign goes far below its line: so the
+/// shape stays clear of the selected-cell mark.
+pub(crate) fn chord_line_offsets(style: &Style) -> (f32, f32) {
+    let text = &style.canvas.text;
+    let half = |size: f32| size * 0.5;
+    (half(text.badge), half(text.label))
 }
 
 /// The shapes of one chord cell inside `inner` (panel-widgets.md, Step

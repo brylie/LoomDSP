@@ -28,6 +28,7 @@ use crate::scene::{
 };
 use crate::tile_text::{self, LABEL_SIZE, TITLE_SIZE, TextKind};
 use crate::trace::ScopeTraces;
+use choice_click::ChoiceClick;
 use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{
@@ -38,7 +39,9 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
+mod add_step;
 pub(crate) mod case_input;
+mod choice_click;
 mod crossing_input;
 mod crossing_keys;
 mod curve_bend;
@@ -193,6 +196,8 @@ pub struct CanvasModel<'a> {
     /// The key a focus request puts the keyboard on inside a Keys widget,
     /// from C: a screen reader's Focus on a key (panel-widgets.md, Keys).
     focus_piano: Option<u8>,
+    /// True when a focus request puts the keys on a step grid's "+" cell.
+    focus_add_step: bool,
     /// The part of a curve a focus request selects: a screen reader's
     /// Focus on a point's or a segment's slider (panel-widgets.md, Curve,
     /// Screen reader).
@@ -637,6 +642,7 @@ impl<'a> CanvasModel<'a> {
             focus_handle: None,
             focus_cell: None,
             focus_piano: None,
+            focus_add_step: false,
             focus_curve: None,
             focus_typing: false,
             level_key: 0,
@@ -697,6 +703,7 @@ impl<'a> CanvasModel<'a> {
             focus_handle: _,
             focus_cell: _,
             focus_piano: _,
+            focus_add_step: _,
             focus_curve: _,
             focus_typing: _,
             level_key,
@@ -1778,21 +1785,6 @@ impl Interaction {
     }
 }
 
-/// What a stationary click on a choice control does.
-#[derive(Debug, Clone)]
-enum ChoiceClick {
-    Set(u32, usize, f32),
-    Open(u32, usize),
-    /// A press on a meter's clip light, which clears it on release.
-    ClearClip(u32, usize),
-    /// A press on a curve's empty space, at `x` across the curve, which
-    /// adds a point there on release (panel-widgets.md, Curve, Pointer).
-    CurveAdd(u32, usize, f32),
-    /// A press on a curve's expand mark, which opens its larger view on
-    /// release (panel-widgets.md, Larger view).
-    OpenLarger(u32, usize),
-}
-
 /// The canvas's lasting input state: the camera, what the pointer is on,
 /// the drag in progress, keyboard focus, and the timing of clicks and hover
 /// text. It lives as long as the canvas is on screen. It holds nothing that
@@ -2076,6 +2068,7 @@ impl CanvasInput {
         let cell_before = self.focus.grid_cell();
         let key_before = self.focus.piano_key();
         let curve_before = self.focus.curve_part();
+        let add_before = self.focus.on_add_step();
         self.grid_moved = None;
         let typed = model.report_typed.then(|| self.focus.typed().cloned()).flatten();
         model.grid_tick(self, moment.now, &mut out);
@@ -2166,6 +2159,9 @@ impl CanvasInput {
             out.emit(CanvasEvent::CellFocused(cell));
         } else if model.report_typed && typed.as_ref() != self.focus.typed() {
             out.emit(CanvasEvent::TypedFieldChanged);
+        }
+        if self.focus.on_add_step() != add_before {
+            out.emit(CanvasEvent::AddStepFocused(!add_before));
         }
         if std::mem::take(&mut self.let_go) {
             out.emit(CanvasEvent::GridLetGo);

@@ -473,6 +473,7 @@ fn a_lane_name_hovers_whatever_its_slots_text() {
         scrolls: false,
         picker: false,
         under_face: false,
+        adds: false,
     };
     let mut m = module(1, 0.0);
     m.panel = PanelView {

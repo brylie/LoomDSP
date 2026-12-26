@@ -313,6 +313,42 @@ fn an_arrow_on_a_full_queue_joins_a_waiting_delete() {
     assert_eq!(ui.app().session.edits.history.len(), 2, "one step for both");
 }
 
+/// With the queue full, a press on the "+" changes nothing. With room for the
+/// longer row alone, the chord of the new step waits, and once the engine
+/// drains it has both, as one undo step, and undo takes both back.
+#[test]
+fn a_press_on_the_plus_on_a_full_queue_leaves_no_half() {
+    let (mut app, module, tape) = chord_app(4);
+    let steps = param!(note::CHORD_SEQUENCER, "steps").index();
+    let length = |app: &App| {
+        let node = app.session.controller.graph().node(ModuleId(module)).unwrap();
+        node.params[steps]
+    };
+    let before = length(&app);
+    fill_queue(&mut app);
+    app.add_chord_step(crate::canvas::View::Canvas, module, grid());
+    window_ends(&mut app);
+    assert_eq!((length(&app), entry(&app, module, 4)), (before, None));
+    assert_eq!(app.session.edits.history.len(), 1, "no step for nothing");
+    assert_ne!(app.alerts.status(), "", "the status line says why");
+    tape.step(64);
+    // Three of the queue's four places: the length takes the last.
+    for _ in 0..3 {
+        app.session.controller.set_running(true).unwrap();
+    }
+    app.add_chord_step(crate::canvas::View::Canvas, module, grid());
+    assert!(app.session.controller.set_running(true).is_err(), "the queue is full");
+    assert_eq!(sent(&app, module, 4), None, "the chord waits");
+    tape.step(64);
+    let _ = app.send(Message::RetryCommit(app.generation));
+    window_ends(&mut app);
+    assert_eq!(length(&app), before + 1.0);
+    assert_eq!(sent(&app, module, 4), Some(chord("A", ChordShape::Minor, None)));
+    assert_eq!(app.session.edits.history.len(), 2, "one step for both");
+    let _ = app.send(Message::Undo);
+    assert_eq!((length(&app), sent(&app, module, 4)), (before, None));
+}
+
 /// With room in the queue, a Delete and a pick are two undo steps.
 #[test]
 fn delete_then_a_pick_with_room_are_two_steps() {
@@ -575,7 +611,9 @@ fn an_empty_grid_asks_for_a_chord() {
     write(&mut ui, 0, Some(chord("A", ChordShape::Minor, None)), 0);
     assert!(!texts(&mut ui).iter().any(|text| text.starts_with("Pick a root")));
     assert!(!said(&mut ui).contains(kudelma_canvas::CHORD_LISTS_HINT));
-    assert!(texts(&mut ui).iter().any(|text| text == "Am"), "the cell's symbol");
+    for line in ["A", "m"] {
+        assert!(texts(&mut ui).iter().any(|text| text == line), "the cell's {line}");
+    }
 }
 
 /// A lane edited through every list saves and loads back unchanged.

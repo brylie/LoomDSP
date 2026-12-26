@@ -485,6 +485,7 @@ fn grid_of(names: &[&str]) -> ModuleView {
         scrolls: false,
         picker: false,
         under_face: false,
+        adds: false,
     };
     let mut module = module();
     module.panel = PanelView {

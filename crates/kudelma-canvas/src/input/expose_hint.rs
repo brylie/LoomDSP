@@ -84,7 +84,8 @@ impl CanvasModel<'_> {
             | HoverTarget::Grip(_)
             | HoverTarget::Lane(..)
             | HoverTarget::Cell(..)
-            | HoverTarget::Thumb(..) => {
+            | HoverTarget::Thumb(..)
+            | HoverTarget::AddStep(..) => {
                 return None;
             }
         };

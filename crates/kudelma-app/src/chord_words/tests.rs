@@ -249,95 +249,82 @@ fn a_lowered_inversion_is_said() {
     assert_eq!(setting.inversion, None, "auto stays");
 }
 
-/// A cell shows a short symbol in plain letters: the name and the shape's
-/// symbol, set apart by a space where the shape starts with a figure, as
-/// "C6" would read as a note; a degree's number; and a scale shape's name
-/// alone, with the root alone beside it for where the symbol does not fit
-/// (p2-modules.md, The chord picker, ruling 10).
+/// Every shape has its own sign, so no two chords on one root look the same,
+/// and a major chord alone has none.
 #[test]
-fn a_cell_shows_a_short_symbol() {
-    let symbol = |root, shape| cell_symbol(&chord(root, shape)).unwrap();
-    let cases = [
-        (named("C"), ChordShape::Major, "C"),
-        (named("A"), ChordShape::Minor, "Am"),
-        (named("B"), ChordShape::Dim, "Bdim"),
-        (named("C"), ChordShape::Aug, "Caug"),
-        (named("D"), ChordShape::Sus2, "Dsus2"),
-        (named("E"), ChordShape::Sus4, "Esus4"),
-        (named("G"), ChordShape::Seventh, "G 7"),
-        (named("F"), ChordShape::Maj7, "Fmaj7"),
-        (named("A"), ChordShape::Min7, "Am7"),
-        (named("B"), ChordShape::Dim7, "Bdim7"),
-        (named("B"), ChordShape::Min7b5, "Bm7b5"),
-        (named("C"), ChordShape::Sixth, "C 6"),
+fn a_cell_shows_its_root_and_the_sign_of_its_shape() {
+    let lines = |root, shape| cell_lines(&chord(root, shape)).unwrap();
+    let signs = [
+        (ChordShape::Major, ""),
+        (ChordShape::Minor, "m"),
+        (ChordShape::Dim, "dim"),
+        (ChordShape::Aug, "aug"),
+        (ChordShape::Sus2, "sus2"),
+        (ChordShape::Sus4, "sus4"),
+        (ChordShape::Seventh, "7"),
+        (ChordShape::Maj7, "maj7"),
+        (ChordShape::Min7, "m7"),
+        (ChordShape::Dim7, "dim7"),
+        (ChordShape::Min7b5, "ø7"),
+        (ChordShape::Sixth, "6"),
+        (ChordShape::Scale3, "sc"),
+        (ChordShape::Scale7, "sc7"),
     ];
-    for (root, shape, want) in cases {
-        let (shown, alone) = symbol(root, shape);
-        assert_eq!(shown, want);
-        assert!(shown.starts_with(&alone), "{shown} starts with its root {alone}");
-        assert!(shown.is_ascii(), "{shown} is plain letters");
+    assert_eq!(signs.len(), SHAPES.len(), "every shape is listed");
+    for (at, (shape, sign)) in signs.into_iter().enumerate() {
+        assert!(
+            signs[..at].iter().all(|(_, other)| *other != sign),
+            "{sign} is one shape's"
+        );
+        for name in ROOT_NAMES {
+            assert_eq!(lines(named(name), shape), (name.to_owned(), sign.to_owned()));
+        }
+        assert_eq!(lines(ChordRoot::Degree(4), shape), ("4".to_owned(), sign.to_owned()));
     }
-    assert_eq!(symbol(named("Bb"), ChordShape::Minor), ("Bbm".into(), "Bb".into()));
-    assert_eq!(symbol(named("D"), ChordShape::Scale7), ("D".into(), "D".into()));
-    assert_eq!(
-        symbol(ChordRoot::Degree(4), ChordShape::Seventh),
-        ("4".into(), "4".into())
-    );
-    assert_eq!(cell_symbol(&chord(ChordRoot::Unknown(0), ChordShape::Major)), None);
-    assert_eq!(cell_symbol(&chord(named("C"), ChordShape::Unknown(0))), None);
+    assert_eq!(cell_lines(&chord(ChordRoot::Unknown(0), ChordShape::Major)), None);
+    assert_eq!(cell_lines(&chord(named("C"), ChordShape::Unknown(0))), None);
 }
 
-/// At every zoom that draws cell text the widest roots fit a cell, and
-/// every symbol either fits or falls back to its root alone, never cut
-/// with "…".
+/// A chord's mark, as the grid gives it to the canvas.
+fn mark(root: ChordRoot, shape: ChordShape) -> kudelma_canvas::ChordMark {
+    let (root, shape) = cell_lines(&chord(root, shape)).unwrap();
+    kudelma_canvas::ChordMark::Chord { root, shape }
+}
+
+/// At every zoom that draws cell text, each root and each shape fits the
+/// cell whole, so B flat minor never reads "Bb".
 #[test]
-fn every_symbol_fits_or_falls_back_to_its_root() {
-    let size = kudelma_style::DARK.canvas.text.label;
+fn every_chord_shows_its_root_and_its_shape() {
+    let style = &kudelma_style::DARK;
+    let degrees = (1..=ChordRoot::MAX_DEGREE).map(ChordRoot::Degree);
+    let roots: Vec<_> = ROOT_NAMES.into_iter().map(named).chain(degrees).collect();
     // From 100% down to the Full step's edge, the lowest zoom that draws
     // cell text: the mark keeps its width on screen, so the room shrinks.
-    for zoom in [1.0, kudelma_style::DARK.detail_zooms().full] {
-        let room = kudelma_canvas::chord_text_room(&kudelma_style::DARK, 1.0 / zoom);
-        for root in ["Bb", "F#", "64"] {
-            assert!(kudelma_canvas::text_width(root, size) <= room, "{root} fits at {zoom}");
+    for zoom in [1.0, 0.82, style.detail_zooms().full] {
+        for &root in &roots {
+            for (shape, _) in SHAPES {
+                let mark = mark(root, shape);
+                let (name, sign) = mark.lines(style, 1.0 / zoom).expect("the chord fits");
+                assert_eq!(sign.is_empty(), shape == ChordShape::Major, "{name}{sign} at {zoom}");
+            }
         }
-        every_symbol_fits_in(room, size);
     }
 }
 
 /// On the focused tile, which draws at Full at every zoom, a cell far
-/// below the Full step's edge has no room even for a root: it shows no
-/// text, rather than text past its room.
+/// below the Full step's edge may have no room for the shape: it shows no
+/// text then, rather than a root that names another chord.
 #[test]
-fn a_cell_with_no_room_for_its_root_shows_nothing() {
-    let size = kudelma_style::DARK.canvas.text.label;
-    let mark = kudelma_canvas::ChordMark::Chord {
-        symbol: "Bbm7b5".into(),
-        root: "Bb".into(),
-    };
-    for zoom in [0.5, 0.25, kudelma_canvas::MIN_ZOOM] {
-        let room = kudelma_canvas::chord_text_room(&kudelma_style::DARK, 1.0 / zoom);
-        match mark.text(room) {
-            Some(shown) => assert!(kudelma_canvas::text_width(shown, size) <= room, "{shown} at {zoom}"),
-            None => assert!(kudelma_canvas::text_width("Bb", size) > room, "the root fits at {zoom}"),
-        }
-    }
-    let room = kudelma_canvas::chord_text_room(&kudelma_style::DARK, 1.0 / kudelma_canvas::MIN_ZOOM);
-    assert_eq!(mark.text(room), None);
-}
-
-/// Every named chord's cell text fits `room` at text size `size`: its
-/// symbol, or its root alone.
-fn every_symbol_fits_in(room: f32, size: f32) {
-    for name in ROOT_NAMES {
-        for (shape, _) in SHAPES {
-            let (symbol, root) = cell_symbol(&chord(named(name), shape)).unwrap();
-            let mark = kudelma_canvas::ChordMark::Chord {
-                symbol: symbol.clone(),
-                root: root.clone(),
-            };
-            let shown = mark.text(room).unwrap();
-            assert!(shown == symbol || shown == root, "{shown}");
-            assert!(kudelma_canvas::text_width(shown, size) <= room, "{shown} fits");
-        }
-    }
+fn a_cell_with_no_room_for_its_shape_shows_nothing() {
+    let style = &kudelma_style::DARK;
+    let long = mark(named("C"), ChordShape::Sus4);
+    let zoom = (1..100)
+        .map(|percent| percent as f32 / 100.0)
+        .rfind(|zoom| long.lines(style, 1.0 / zoom).is_none());
+    let px = 1.0 / zoom.expect("some zoom has no room");
+    assert!(
+        mark(named("C"), ChordShape::Major).lines(style, px).is_some(),
+        "the root alone would fit"
+    );
+    assert_eq!(long.lines(style, px), None);
 }

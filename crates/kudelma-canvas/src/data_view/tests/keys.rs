@@ -17,6 +17,7 @@ fn keys() -> GridView {
         scrolls: false,
         picker: false,
         under_face: false,
+        adds: false,
     }
 }
 

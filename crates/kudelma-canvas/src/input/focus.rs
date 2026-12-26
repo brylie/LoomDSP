@@ -62,6 +62,9 @@ pub(super) enum FocusMode {
     /// The keyboard is inside a step grid, on one cell (panel-widgets.md,
     /// Step grid, Keyboard).
     Grid(GridFocus),
+    /// The keyboard is on a step grid's "+" cell, which is no step
+    /// (panel-widgets.md, Step grid, The + cell).
+    AddStep,
     /// The roving key of a Keys widget, from C (panel-widgets.md, Keys), or
     /// the roving square of rule squares, from the left (Rule squares).
     /// The widget has no inside mode: this is set on a press or an arrow,
@@ -239,9 +242,24 @@ impl FocusState {
     /// open.
     pub(super) fn set_grid_cell(&mut self, cell: Option<GridFocus>) {
         if let Self::Control(c) = self
-            && matches!(c.mode, FocusMode::Browse | FocusMode::Grid(_))
+            && matches!(c.mode, FocusMode::Browse | FocusMode::Grid(_) | FocusMode::AddStep)
         {
             c.mode = cell.map_or(FocusMode::Browse, FocusMode::Grid);
+        }
+    }
+
+    /// True while the keyboard is on a step grid's "+" cell.
+    pub(super) fn on_add_step(&self) -> bool {
+        matches!(self.mode(), Some(FocusMode::AddStep))
+    }
+
+    /// Goes onto the focused step grid's "+" cell. Nothing changes with no
+    /// focus, or with a list or field open.
+    pub(super) fn set_add_step(&mut self) {
+        if let Self::Control(c) = self
+            && matches!(c.mode, FocusMode::Browse | FocusMode::Grid(_))
+        {
+            c.mode = FocusMode::AddStep;
         }
     }
 
@@ -467,6 +485,7 @@ impl CanvasModel<'_> {
                         _ => false,
                     })
             }
+            FocusMode::AddStep => selected && self.add_step_at(focused.module, focused.widget).is_some(),
             FocusMode::Keys(_) => {
                 widget.is_some_and(|widget| matches!(widget.kind, WidgetViewKind::Keys | WidgetViewKind::Cases))
             }

@@ -17,6 +17,7 @@ fn on_a_tile(lanes: usize, steps: u8) -> GridView {
         scrolls: steps > 16,
         picker: false,
         under_face: false,
+        adds: false,
     }
 }
 

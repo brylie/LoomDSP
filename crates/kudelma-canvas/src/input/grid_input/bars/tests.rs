@@ -35,6 +35,7 @@ fn scene_of(steps: u8, larger: bool) -> Scene {
         scrolls: false,
         picker: false,
         under_face: false,
+        adds: false,
     };
     let widget = WidgetView {
         kind: WidgetViewKind::Grid(Box::new(grid)),

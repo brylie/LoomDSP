@@ -160,6 +160,8 @@ struct FocusKey {
     cell: Option<kudelma_canvas::FocusedCell>,
     /// The key the keys are on inside a focused Keys widget.
     piano: Option<u8>,
+    /// True on a step grid's "+" cell.
+    add_step: bool,
     /// The part selected inside a focused curve.
     curve: Option<kudelma_canvas::FocusedCurve>,
     port: Option<kudelma_canvas::PortRef>,
@@ -217,6 +219,7 @@ impl CanvasElement {
             handle: app.a11y.handle,
             cell: app.a11y.cell,
             piano: app.a11y.piano,
+            add_step: app.a11y.on_add_step,
             curve: app.a11y.curve,
             port: app.session.outline.focus_port,
             edited: self.edited_part(app),
@@ -981,6 +984,7 @@ impl App {
             .focus_handle(self.a11y.focus_handle)
             .focus_cell(self.a11y.focus_cell)
             .focus_piano(self.a11y.focus_piano)
+            .focus_add_step(self.a11y.focus_add_step)
             .focus_curve(self.a11y.focus_curve)
             .focus_typing(self.a11y.focus_typing)
             .edit_group(self.edit_group_in(view))
