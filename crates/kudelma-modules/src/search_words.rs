@@ -26,7 +26,8 @@ type Row = (&'static ModuleDescriptor, &'static [&'static str]);
 #[rustfmt::skip] // One row a line, so the table reads as one.
 pub(crate) static WORDS: &[Row] = &[
     // keep-sorted start
-    (&crate::acoustic::BARS_AND_BELLS, &["xylophone", "glockenspiel", "mallet", "percussion", "physical model", "chime"]),
+    (&crate::acoustic::BARS, &["xylophone", "glockenspiel", "mallet", "percussion", "physical model"]),
+    (&crate::acoustic::BELLS, &["chime", "mallet", "percussion", "physical model"]),
     (&crate::acoustic::BOWED_STRING, &["strings", "fiddle", "physical model"]),
     (&crate::acoustic::CYMBAL, &["hihat", "percussion", "physical model"]),
     (&crate::acoustic::DRUM, &["percussion", "membrane", "physical model"]),

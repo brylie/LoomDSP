@@ -55,7 +55,7 @@ Patch(
         PatchModule(id: 6, kind: "core.acoustic.shaker@1", label: Some("Tambourine"), params: {"instrument": "Tambourine", "seed": 2.0}, position: Some((1520.0, 440.0))),
         PatchModule(id: 7, kind: "core.acoustic.shaker@1", label: Some("Shaker"), params: {"instrument": "Shaker", "seed": 3.0}, position: Some((1520.0, 880.0))),
         PatchModule(id: 8, kind: "core.pitch.constant@1", label: Some("Clave pitch"), params: {"semitones": 34.0}, position: Some((1520.0, 1320.0))),
-        PatchModule(id: 9, kind: "core.acoustic.bars-and-bells@1", label: Some("Clave"), params: {"instrument": "Xylophone", "ring": 0.3}, position: Some((1840.0, 1320.0))),
+        PatchModule(id: 9, kind: "core.acoustic.bars@1", label: Some("Clave"), params: {"instrument": "Xylophone", "ring": 0.3}, position: Some((1840.0, 1320.0))),
         PatchModule(id: 10, kind: "core.acoustic.drum@1", label: Some("Hand drum"), params: {"instrument": "Hand drum", "position": 0.0}, position: Some((1840.0, 1760.0))),
         PatchModule(id: 11, kind: "core.mix.mixer@1", label: Some("Shakers"), params: {"level1": 2.0, "level2": 0.556, "level3": 0.8}, position: Some((1940.0, 0.0))),
         PatchModule(id: 12, kind: "core.mix.mixer@1", label: Some("All"), params: {"level1": 1.35}, position: Some((2280.0, 0.0))),

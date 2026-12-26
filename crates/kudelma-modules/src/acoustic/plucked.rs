@@ -10,7 +10,7 @@ use kudelma_core::{
 };
 use kudelma_dsp::plucks::{Instrument, Plucked, Settings, Technique};
 
-use super::{GLIDE, Knobs, LONGEST, STILL, bounded, note, strength};
+use super::{GLIDE, Knobs, LONGEST, OCTAVE, STILL, bounded, note, octave_at, shifted, strength};
 
 /// The choice of Instrument in `value`.
 #[inline]
@@ -45,7 +45,9 @@ static FACE: FaceSpec = FaceSpec {
         rings: "rings",
         rattle: None,
         moves: None,
+        hardness: Some("hardness"),
         words: |_| BodyWords::Time("Rings"),
+        tones: None,
     },
 };
 
@@ -196,6 +198,7 @@ pub static PLUCKED_STRING: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["Off", "On"]),
+        OCTAVE,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Strings::new(config))),
     panel: Panel::new(
@@ -251,9 +254,11 @@ struct Strings {
     position: f32,
     body: f32,
     let_ring: f32,
+    /// Octave, in whole octaves.
+    octave: f32,
     /// The controls that act at once.
     knobs: Knobs<2>,
-    /// The last pitch read, and its note in hertz.
+    /// The last pitch read, with Octave added, and its note in hertz.
     pitch: f32,
     hz: f32,
     /// How long that note rings, in seconds, for the face: worked out once a
@@ -270,6 +275,7 @@ impl Strings {
     const DAMP: usize = param_index!(PLUCKED_STRING, "damp");
     const BODY: usize = param_index!(PLUCKED_STRING, "body");
     const LET_RING: usize = param_index!(PLUCKED_STRING, "let_ring");
+    const OCTAVE: usize = param_index!(PLUCKED_STRING, "octave");
 
     /// A string at rest, with every parameter at its default.
     fn new(config: &ModuleConfig) -> Self {
@@ -283,6 +289,7 @@ impl Strings {
             position: default(Self::POSITION),
             body: default(Self::BODY),
             let_ring: default(Self::LET_RING),
+            octave: default(Self::OCTAVE),
             knobs: Knobs::new(PLUCKED_STRING.params, [Self::RING, Self::DAMP], config.sample_rate),
             pitch: 0.0,
             hz: pitch::to_hz(0.0),
@@ -309,6 +316,7 @@ impl Module for Strings {
         self.position = other.position;
         self.body = other.body;
         self.let_ring = other.let_ring;
+        self.octave = other.octave;
         self.knobs = other.knobs;
         self.pitch = other.pitch;
         self.hz = other.hz;
@@ -328,6 +336,7 @@ impl Module for Strings {
             Strings::LET_RING,
         ];
         let params = INDICES.map(|index| io.param(index));
+        let octave_in = io.param(Strings::OCTAVE);
         let ([pitch_in, gate, velocity], [out]) = io.split::<3, 1>();
         let mut last = None;
         for i in 0..out.len() {
@@ -345,8 +354,9 @@ impl Module for Strings {
             let [instrument, technique, hardness, position, ring, damp, body, let_ring] =
                 core::array::from_fn(|k| bounded(&PLUCKED_STRING.params[INDICES[k]], params[k].at_or(i, own[k])));
             // A pitch that holds still is worked out once.
-            if pitch_in[i] != self.pitch {
-                self.pitch = pitch_in[i];
+            let played = shifted(pitch_in[i], octave_at(&octave_in, i, self.octave));
+            if played != self.pitch {
+                self.pitch = played;
                 self.hz = note(self.pitch, self.hz);
             }
             let pluck = self.gate.rising(gate[i]).then(|| strength(velocity[i]));
@@ -385,6 +395,7 @@ impl Module for Strings {
             Self::POSITION => self.position = value,
             Self::BODY => self.body = value,
             Self::LET_RING => self.let_ring = value,
+            Self::OCTAVE => self.octave = value.round(),
             _ => {
                 self.knobs.set(index, value);
             }

@@ -64,6 +64,8 @@ impl PartialEq for FaceDraw {
                     rings: ar,
                     rattle: at,
                     moves: am,
+                    hardness: ah,
+                    tones: an,
                     ..
                 },
                 Self::Body {
@@ -72,9 +74,19 @@ impl PartialEq for FaceDraw {
                     rings: br,
                     rattle: bt,
                     moves: bm,
+                    hardness: bh,
+                    tones: bn,
                     ..
                 },
-            ) => ag == bg && a == b && ar == br && at == bt && am == bm,
+            ) => {
+                ag == bg
+                    && a == b
+                    && ar == br
+                    && at == bt
+                    && am == bm
+                    && ah == bh
+                    && an.map(|t| (t.beats, t.hardness)) == bn.map(|t| (t.beats, t.hardness))
+            }
             (Self::Rows(a), Self::Rows(b)) => a == b,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,

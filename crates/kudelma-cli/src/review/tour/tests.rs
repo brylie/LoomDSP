@@ -112,7 +112,7 @@ fn a_voice_that_rings_on_is_louder_in_sequence() {
     let temp = TempDir::new("cli-review-carried");
     let mut report = report(temp.path());
     let mut tour = Tour::new(&mut report, None).unwrap();
-    let (_, _, steps) = tour.ladder(BARS, "Singing bowl", 55).unwrap();
+    let (_, _, steps) = tour.ladder(BELLS, "Singing bowl", 55).unwrap();
     assert!(steps[0].carried == 0.0 && steps[5].carried > 1.0);
     assert!(furthest_from_rest(&steps) > 1.0);
     let with = |carried: [f64; 3]| carried.map(|carried| Step { carried, ..steps[0] });

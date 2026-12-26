@@ -37,6 +37,7 @@ A plucked string and the body it is tied to, calculated as you play: guitars, ha
 | **Damp** (`damp`) | 0 to 1 (shown as 0% to 100%) | 0% | The hand on the strings. More of it takes the high partials first. |
 | **Body** (`body`) | 0 to 1 (shown as 0% to 100%) | 75% | From the string alone to the body alone, for the next pluck. |
 | **Let ring** (`let_ring`) | Off or On | On | On: a note rings out. Off: the string stops when the gate ends. |
+| **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Shifts the pitch in octaves. |
 
 ## Panel
 
@@ -60,7 +61,7 @@ Cable a keyboard's **Pitch**, **Gate**, and **Velocity**, and it plays. **Instru
 
 Nothing is recorded. Two waves run along the string, from the bridge to the nut and back, and lose a little at each turn. The high partials lose the most, so a note starts bright and grows round. A real body answers the string. Here its answer goes into the pluck, before the string, which gives the same sound for much less work.
 
-The face shows the string from the bridge, on the left, to the nut. The dot is the place where it is plucked, and it drags. The band is how wide the string swings. The body behind the string is fuller the more of the sound comes from it, which is **Body**.
+The face shows the string from the bridge, on the left, to the nut. The dot is the place where it is plucked, and it drags. The ring round it is how hard the pluck is: wide and faint for a soft one, small and bright for a hard one. The string bends at the dot as deep as it sounds, and is straight at rest. The body behind the string is fuller the more of the sound comes from it, which is **Body**.
 
 ## Playing techniques
 
@@ -74,7 +75,7 @@ The face shows the string from the bridge, on the left, to the nut. The dot is t
 
 **Instrument**, **Technique**, **Hardness**, **Position**, and **Body** act at the next pluck. **Pitch**, **Ring**, **Damp**, and **Let ring** act on a note that already rings.
 
-The lowest note is the low B of a bass with five strings, 31 Hz, and the highest is 4,699 Hz, a little above the top of a piano. A pitch outside them plays the nearest of the two.
+The lowest note is the low B of a bass with five strings, 31 Hz, and the highest is 4,699 Hz, a little above the top of a piano. A pitch outside them plays the nearest of the two. **Octave**, in the inspector, moves the note by whole octaves, and a note it pushes past either end plays that end.
 
 "Rings", on the face, is the time of the note with **Ring** and **Damp** counted in. Every control shows for every instrument.
 
@@ -111,6 +112,7 @@ Patch(
 ## See also
 
 - [Plucked strings](../learn/plucked-strings.md): how a loop becomes a string, and why its body can come first.
-- [Bars and Bells](core.acoustic.bars-and-bells.md)
+- [Bars](core.acoustic.bars.md)
+- [Bells](core.acoustic.bells.md)
 - [Resonant Body](core.acoustic.resonant-body.md)
 - [LFO](core.mod.lfo.md)

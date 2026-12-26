@@ -591,14 +591,94 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "where a free bar's first mode stands still: physics",
     ),
     behaviour(
-        "crates/kudelma-canvas/src/face/body.rs",
+        "crates/kudelma-canvas/src/face/body/skin.rs",
         "WIRES_REACH",
-        "how far a drum's wires reach, as a share of the plot: the picture's own shape, not a size in px",
+        "how far a drum's wires reach towards its rim, as a share of the chord: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/skin.rs",
+        "RADIUS",
+        "a drum's skin's radius, as a share of the plot's shorter side: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "HALF",
+        "half a hi-hat plate's width, as a share of the plot's: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "RIM",
+        "where a hi-hat plate's right rim stands, as a share of the plot's width: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "LOW",
+        "how far down a hi-hat's bottom plate stands, as a share of the plot's height: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "OPEN",
+        "a hi-hat's widest gap, as a share of the plot's height: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/plates.rs",
+        "REACH",
+        "how far a hi-hat plate's swing reaches, as a share of the plot's height: how the picture moves, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/section.rs",
+        "NAMES",
+        "a string section's names' column, as a share of the plot's width: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/section.rs",
+        "SHORTEST",
+        "a string section's shortest string, as a share of its longest: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/body/section.rs",
+        "REACH",
+        "how far a string section's chosen string swings, as a share of its row's height: how the picture moves, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/scene/face_fill.rs",
+        "HELD_BEND",
+        "how deep a plucked string's bend holds with motion reduced, as a share of its deepest: how the picture moves, not a size in px",
     ),
     behaviour(
         "crates/kudelma-canvas/src/face/body.rs",
         "WAY",
         "where the hand's way lies under a shell, as a share of the plot: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "BODY",
+        "the share of a bell's plot its body takes: the picture's own shape, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "SECONDS",
+        "how many seconds the beat line shows: time, which sets where the Beats dot stands",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "GAP_PER_HZ",
+        "how far apart a pair's stems stand per hertz of its beat, as a share of the plot: the picture's own scale, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "GAP_MOST",
+        "the most of the room to the next tone a pair's gap takes: a share, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "REST",
+        "how tall a stem is at rest, as a share of its height when struck: how the picture moves, not a size in px",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/bells.rs",
+        "SLOWEST",
+        "the slowest beat whose first beat fits on the line, in hertz: time",
     ),
     // #951: the Matrix crossing grid.
     behaviour(

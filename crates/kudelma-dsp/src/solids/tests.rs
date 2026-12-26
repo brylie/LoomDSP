@@ -288,3 +288,35 @@ fn the_bright_strike_gives_way_to_the_note() {
     assert!(soft < loud - 2.0, "{soft} against {loud}");
     assert!(later < loud - 10.0, "{later} against {loud}");
 }
+
+/// A picture of the tones beats as the sound does. The singing bowl's lowest
+/// pair is at the note, so it beats at Beats. The tubular bell's lowest pair is
+/// an octave up, at twice the note, so it beats √2 times as fast. Only the
+/// bells have pairs, and each tone stands where the solid is tuned.
+#[test]
+fn the_tones_beat_as_the_solid_does() {
+    let beat = |instrument: Instrument| instrument.tones(440.0, 1.5).find_map(|tone| tone.beat);
+    assert_eq!(beat(Instrument::SingingBowl), Some(1.5));
+    let tube = beat(Instrument::TubularBells).unwrap();
+    assert!((tube - 1.5 * 2f32.sqrt()).abs() < 1e-5, "{tube}");
+    for instrument in Instrument::ALL {
+        let tones: Vec<_> = instrument.tones(440.0, 1.5).collect();
+        assert_eq!(
+            tones.iter().any(|tone| tone.beat.is_some()),
+            instrument.beats(),
+            "{instrument:?}"
+        );
+        let ratios: Vec<_> = instrument.partials(440.0).map(|(ratio, _)| ratio).collect();
+        assert_eq!(
+            tones.iter().map(|tone| tone.ratio).collect::<Vec<_>>(),
+            ratios,
+            "{instrument:?}"
+        );
+        // A higher pair beats faster, by the square root of its pitch.
+        let pairs: Vec<_> = tones.iter().filter_map(|tone| Some((tone.ratio, tone.beat?))).collect();
+        for pair in pairs.windows(2) {
+            let ((low, slow), (high, fast)) = (pair[0], pair[1]);
+            assert!((fast / slow - (high / low).sqrt()).abs() < 1e-4, "{instrument:?}");
+        }
+    }
+}

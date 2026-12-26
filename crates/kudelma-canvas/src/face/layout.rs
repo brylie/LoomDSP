@@ -152,7 +152,7 @@ impl FaceLayout {
             | Archetype::Taps { .. }
             | Archetype::Chain
             | Archetype::ChordKeys
-            | Archetype::Body
+            | Archetype::Body { .. }
             | Archetype::Rows { .. }
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
@@ -254,6 +254,7 @@ impl FaceLayout {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps { .. } => taps::handle_centre(self, place),
             Archetype::Waveform => wave::handle_centre(self, place),
+            Archetype::Body { round: true } => body::handle_centre(self, place),
             Archetype::Sweep => sweep::handle_centre(self, place),
             Archetype::Notes => notes::handle_point(self, place),
             Archetype::ResponseCurve
@@ -269,13 +270,39 @@ impl FaceLayout {
             | Archetype::NumberLine { .. }
             | Archetype::Chain
             | Archetype::ChordKeys
-            | Archetype::Body
+            | Archetype::Body { round: false }
             | Archetype::Rows { .. }
             | Archetype::Contour { .. }
             | Archetype::Split
             | Archetype::Slopes
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
+    }
+
+    /// Where `x`, a place across the world, stands along the axis that a
+    /// handle's `x` is read on: a share of the plot's width, or on a round
+    /// skin of the skin's width from its left rim. The inverse of
+    /// [`Self::handle_point`] across, so a handle with a track stays under
+    /// the pointer.
+    pub fn handle_share(&self, x: f32) -> f32 {
+        self.handle_share_along(x)
+    }
+
+    /// Where `y`, a height in the world, stands along the axis that an
+    /// upright handle's `y` is read on: a share of the plot's height from
+    /// its bottom. The inverse of [`Self::at`] up, so an upright handle with
+    /// a track stays under the pointer, as a hi-hat's top plate does.
+    pub fn handle_share_up(&self, y: f32) -> f32 {
+        (self.plot.y + self.plot.height - y) / self.plot.height.max(f32::EPSILON)
+    }
+
+    /// [`Self::handle_share`]'s working.
+    fn handle_share_along(&self, x: f32) -> f32 {
+        let (from, width) = match self.archetype {
+            Archetype::Body { round: true } => body::handle_span(self),
+            _ => (self.plot.x, self.plot.width),
+        };
+        (x - from) / width.max(f32::EPSILON)
     }
 
     /// Slot `index` of the legend: two to a row, by rows, in output order.

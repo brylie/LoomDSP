@@ -6,8 +6,8 @@
 use kudelma_core::signal::EdgeDetector;
 use kudelma_core::{
     BodyShape, BodyWords, Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind,
-    FaceSpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    FaceSpec, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault,
+    PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
 };
 use kudelma_dsp::shaken::{Instrument, Play, Settings, Shaken};
 
@@ -17,6 +17,19 @@ use crate::rand::{Streams, seed_from, seed_param};
 
 /// The fewest and the most beads that the face draws.
 const BEADS: [f32; 2] = [8.0, 40.0];
+
+/// How large the face draws the shell at the smallest Size, as a share of the
+/// largest. It grows evenly with Size, not to scale, so the smallest still
+/// holds every bead (shaker.md, Face).
+const SMALLEST: f32 = 0.55;
+
+/// The shell's size for the module's parameters, as a share of the largest:
+/// from [`SMALLEST`] at the lowest Size to 1 at the highest.
+fn scale(params: &[f32]) -> f32 {
+    let spec = &SHAKER.params[Shaker::SIZE];
+    let share = ((params[Shaker::SIZE] - spec.min) / (spec.max - spec.min)).clamp(0.0, 1.0);
+    SMALLEST + (1.0 - SMALLEST) * share
+}
 
 /// The choice of Instrument in `value`.
 #[inline]
@@ -30,24 +43,27 @@ fn shape(params: &[f32]) -> BodyShape {
     let beads = few + (many - few) * params[Shaker::BEADS];
     BodyShape::Shell {
         beads: beads.round() as u8,
+        size: (scale(params) * 100.0).round() as u8,
     }
 }
 
 /// The shell in the hand with its beads (shaker.md, Face).
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Body,
-    handles: &[],
+    handles: &[Handle::along("size")],
     reads: &["energy", "lasts", "hand"],
     mode: Some("instrument"),
     draws: FaceDraw::Body {
         shape,
-        place: |_| 0.5,
+        place: scale,
         glow: None,
         swing: "energy",
         rings: "lasts",
         rattle: None,
         moves: Some("hand"),
+        hardness: None,
         words: |_| BodyWords::Time("Settles"),
+        tones: None,
     },
 };
 

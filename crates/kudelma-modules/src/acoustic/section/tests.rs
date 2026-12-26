@@ -154,7 +154,7 @@ fn the_face_has_a_bow_for_each_player() {
     let FaceDraw::Body { shape, .. } = FACE.draws else {
         panic!("not a body");
     };
-    assert!(matches!(shape(&params), BodyShape::Bowed { bows: 8, .. }));
+    assert!(matches!(shape(&params), BodyShape::Section { bows: 8, .. }));
     assert_eq!(words(&params), BodyWords::Counts(8, "players"));
     // Whether the bows turn or not, it says how many play.
     params[BOW_LENGTH] = 1.0 - params[BOW_LENGTH];
@@ -163,7 +163,7 @@ fn the_face_has_a_bow_for_each_player() {
     assert_eq!(words(&params), BodyWords::Says("Growls"));
     params[TECHNIQUE] = 8.0;
     assert_eq!(words(&params), BodyWords::Time("Rings"));
-    assert!(matches!(shape(&params), BodyShape::Bowed { bows: 0, .. }));
+    assert!(matches!(shape(&params), BodyShape::Section { bows: 0, .. }));
     let mut module = make(&[]);
     bowed(&mut *module, 24_000);
     let mut values = [0.0; 3];
@@ -256,5 +256,33 @@ fn a_run_over_eight_voices() {
             *lean > still + 4.0,
             "note {n} at Lean 1: {lean} dB, at Lean 0: {still} dB"
         );
+    }
+}
+
+/// The face's rows name the choices of Instrument, each once, from the
+/// highest lowest note to the lowest (bowed-string.md, Face).
+#[test]
+fn the_faces_rows_are_the_instruments() {
+    let choices = STRING_SECTION.params[bowing::INSTRUMENT].options.choices;
+    assert_eq!(ROWS.len(), choices.len());
+    for (row, &choice) in ROWS.iter().enumerate() {
+        assert_eq!(ROW_NAMES[row], choices[choice], "row {row}");
+    }
+    let mut seen = ROWS.to_vec();
+    seen.sort_unstable();
+    assert_eq!(seen, (0..choices.len()).collect::<Vec<_>>());
+}
+
+/// The chosen row follows Instrument, and the bows its players.
+#[test]
+fn the_face_draws_the_instrument_in_use() {
+    let mut params: Vec<f32> = STRING_SECTION.params.iter().map(|spec| spec.default).collect();
+    for (row, &choice) in ROWS.iter().enumerate() {
+        params[bowing::INSTRUMENT] = choice as f32;
+        let BodyShape::Section { chosen, bows, .. } = shape(&params) else {
+            panic!("a section");
+        };
+        assert_eq!(usize::from(chosen), row);
+        assert_eq!(bows, count_of(params[StringSection::PLAYERS]));
     }
 }

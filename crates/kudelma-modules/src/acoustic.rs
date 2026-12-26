@@ -14,7 +14,7 @@ mod plucked;
 mod section;
 mod shaker;
 
-pub use bars::BARS_AND_BELLS;
+pub use bars::{BARS, BELLS};
 #[cfg(test)]
 pub(crate) use bowed::BOWED_STREAMS;
 pub use bowed::BOWED_STRING;
@@ -25,7 +25,7 @@ pub use drum::DRUM;
 #[cfg(test)]
 pub(crate) use drum::DRUM_STREAMS;
 use kudelma_core::signal::pitch;
-use kudelma_core::{ModuleDescriptor, ParamSpec};
+use kudelma_core::{ModuleDescriptor, Param, ParamOptions, ParamSpec};
 pub use plucked::PLUCKED_STRING;
 #[cfg(test)]
 pub(crate) use section::SECTION_STREAMS;
@@ -38,7 +38,8 @@ use crate::time::MappedKnob;
 
 /// Every module of this set.
 pub(crate) const MODULES: &[&ModuleDescriptor] = &[
-    &BARS_AND_BELLS,
+    &BARS,
+    &BELLS,
     &BOWED_STRING,
     &CYMBAL,
     &DRUM,
@@ -50,6 +51,47 @@ pub(crate) const MODULES: &[&ModuleDescriptor] = &[
 /// The lowest and highest note, in hertz: a pitch beyond them plays at them.
 const LOWEST_HZ: f32 = 8.0;
 const HIGHEST_HZ: f32 = 20_000.0;
+
+/// The Octave setting of every pitched instrument here, in the inspector: whole
+/// octaves added to the note, worded and shown as on the oscillators. *Why -4
+/// to 4:* an instrument plays about 7 octaves, so 4 either way covers every
+/// useful move, as Pitch Math's does.
+const OCTAVE: ParamSpec = ParamSpec {
+    name: "octave",
+    label: "Octave",
+    description: "Shifts the pitch in octaves.",
+    min: -4.0,
+    max: 4.0,
+    default: 0.0,
+    unit: "oct",
+    options: ParamOptions::DEFAULT,
+}
+.signed()
+.integer();
+
+/// The octave to play in frame `i`: the whole number nearest `param` while it
+/// is modulated, otherwise `own`, held in Octave's range.
+#[inline]
+fn octave_at(param: &Param<'_>, i: usize, own: f32) -> f32 {
+    bounded(&OCTAVE, param.map_or(i, own, f32::round))
+}
+
+/// The pitch signal `value` moved by `octave` whole octaves, on the note, so a
+/// slide or a vibrato in `value` still follows. At 0 it is `value`, bit for bit.
+#[inline]
+fn shifted(value: f32, octave: f32) -> f32 {
+    value + octave * pitch::PER_OCTAVE
+}
+
+/// A note in hertz moved by `octave` whole octaves, from -4 to 4: an exact power
+/// of two, so 0 gives `hz` bit for bit, and the same on every machine. The
+/// result is held to the notes a pitch can play.
+#[inline]
+fn hz_shifted(hz: f32, octave: f32) -> f32 {
+    const POWERS: [f32; 9] = [0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0];
+    let step = (octave.clamp(OCTAVE.min, OCTAVE.max) - OCTAVE.min) as usize;
+    (hz * POWERS[step]).clamp(LOWEST_HZ, HIGHEST_HZ)
+}
 
 /// How long a knob that acts at once takes to arrive, in seconds.
 const GLIDE: f32 = 0.02;

@@ -44,6 +44,7 @@ A bowed string and the body it is tied to, calculated as you play: violin, viola
 | **Hair** (`hair`) | 0 to 1 (shown as 0% to 100%) | 40% | How rough the hair of the bow is, which is its noise. Not used when plucked. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise of the hair and how the hand drifts. The same seed gives the same noise. A new one starts with the next note, or the arm's next stroke. |
 | **Vibrato** (`vibrato`) | 0 to 50 cents | 12 cents | How far the hand rocks the pitch up and down, about six times a second. It starts a moment after each note and drifts as a player's does. At 0 the hand is still. Harmonics have none. A patched pitch moves the note as well. |
+| **Octave** (`octave`) | -4 to 4 oct, whole numbers | 0 oct | Shifts the pitch in octaves. |
 
 ## Panel
 
@@ -113,7 +114,7 @@ Martelé, Staccato, and Spiccato strokes are played to their end, however short 
 
 **Technique** waits for the next note, and **Seed** for the next note or the arm's next stroke. Every other control acts at once, **Instrument** too. Every control shows for every instrument.
 
-The bow plays notes from 30 Hz to 4,410 Hz. A pitch outside them plays the nearest of the two. In the highest notes of the violin, viola, and erhu, the tone changes a little with the sample rate, by up to 3.3 dB in an octave.
+The bow plays notes from 30 Hz to 4,410 Hz. A pitch outside them plays the nearest of the two. **Octave**, in the inspector, moves the note by whole octaves, as a cello line one octave under a violin's, and a note it pushes past either end plays that end. In the highest notes of the violin, viola, and erhu, the tone changes a little with the sample rate, by up to 3.3 dB in an octave.
 
 ## Playing ideas
 

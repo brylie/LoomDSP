@@ -62,6 +62,48 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A body face's live marks: its shell and tones as they move, held at
+    /// the middle while a drag holds the shell, or a bell's tones at rest
+    /// before it has run (module-faces.md, The body form).
+    fn body_marks(
+        &self,
+        state: &CanvasInput,
+        values: &PanelValues,
+        (module, widget): (u32, usize),
+        (layout, value): (&crate::face::FaceLayout, &crate::face::FaceValue),
+        picture: &crate::face::body::BodyPicture,
+        full: bool,
+    ) -> Vec<Shape> {
+        let mut shapes = Vec::new();
+        if let Some(live) = state
+            .faces
+            .body((module, widget))
+            .or_else(|| values.body_live(module, widget))
+        {
+            // A dragged shell holds at the middle, so its edge stays
+            // under the pointer (module-faces.md, The body form).
+            let dragged = matches!(
+                state.interaction,
+                Interaction::Handle { module: m, widget: w, .. } if (m, w) == (module, widget)
+            );
+            let held;
+            let live = if dragged && live.moves.is_some() {
+                held = crate::BodyLive {
+                    moves: None,
+                    ..live.clone()
+                };
+                &held
+            } else {
+                live
+            };
+            shapes.extend(crate::face::body::marks(layout, value, live, full, self.style));
+        } else if let Some(bells) = &picture.bells {
+            // A bell's tones show before it has run, at rest.
+            shapes.extend(crate::face::bells::stems(layout, bells, 0.0, self.style));
+        }
+        shapes
+    }
+
     /// The live fills of voice cells or part cells: what the frame budget
     /// let them draw, or the newest.
     fn cell_marks(
@@ -103,8 +145,6 @@ impl CanvasModel<'_> {
         let mut shapes = Vec::new();
         // A number line's dots and arrows: at the Reduced step,
         // only the output's dot (rule 7).
-        // What the frame budget let it draw, or with nothing held,
-        // as at the Reduced step or with reduced motion, the newest.
         match (&value.picture, self.values) {
             (crate::face::FacePicture::NumberLine(picture), Some(values)) => {
                 let held = state.faces.line((module, widget));
@@ -129,14 +169,8 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
-            (crate::face::FacePicture::Body(_), Some(values)) => {
-                if let Some(live) = state
-                    .faces
-                    .body((module, widget))
-                    .or_else(|| values.body_live(module, widget))
-                {
-                    shapes.extend(crate::face::body::marks(layout, value, live, full, self.style));
-                }
+            (crate::face::FacePicture::Body(picture), Some(values)) => {
+                shapes.extend(self.body_marks(state, values, (module, widget), (layout, value), picture, full));
             }
             (crate::face::FacePicture::Bar(picture), Some(values)) => {
                 if let Some(live) = state
