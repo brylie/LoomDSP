@@ -1377,14 +1377,14 @@ fn remove_part_from_a_chain_slot_at_mix_0_changes_no_sample() {
     assert_ne!(removed, plain, "fully wet, the dynamics leave");
 }
 
-/// A Saw in a Sound source slot, with a Constant of 0.25 into the slot's
+/// An Additive in a Sound source slot, with a Constant of 0.25 into the slot's
 /// `phase_mod`, at the top level.
 const PM_SLOT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Phase mod slot"),
     modules: [
         PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
-        PatchModule(id: 2, kind: "core.osc.additive@1"),
+        PatchModule(id: 2, kind: "core.osc.additive@2"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
         PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.source@1", part: Some(2)))),

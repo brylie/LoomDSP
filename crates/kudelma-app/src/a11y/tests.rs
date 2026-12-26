@@ -13,6 +13,7 @@ use kudelma_canvas::{CanvasEvent, ControlPart};
 use kudelma_core::{data_index, input, output, param};
 use kudelma_modules::{clock, display, distort, eq, filter, fx, gate, io, lfo, mix, osc, test_modules, transport, ui};
 
+mod additive;
 mod announced;
 mod bars_grid;
 mod curve;

@@ -172,6 +172,9 @@ pub enum NameSide {
     /// select list sunk a step deeper with no caption, a switch with its name to
     /// its left (module-faces.md, The contour form, The title band).
     OnFace,
+    /// To its left, on one line in the tile's port row of this index, on the
+    /// outputs' side, which has no jack there (panels.md, Beside an input).
+    InPortRow(usize),
 }
 
 /// What a widget on a panel is. Mirrors `kudelma_core::WidgetKind`, so the
@@ -945,7 +948,7 @@ impl ModuleView {
     /// A meter moved by an edge keeps its declared size in that direction.
     pub fn widget_bounds(&self, index: usize) -> Option<Rect> {
         let widget = self.panel.widgets.get(index).filter(|w| !w.hidden)?;
-        if let Some(bounds) = self.lamp_widget_bounds(&widget.kind) {
+        if let Some(bounds) = self.port_widget_bounds(&widget.kind) {
             return bounds;
         }
         let origin = self.panel_origin();

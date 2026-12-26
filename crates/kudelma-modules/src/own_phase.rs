@@ -371,6 +371,15 @@ impl PhaseIn<'_> {
         own.step(i, self.pitch[i], self.tune, self.octave)
     }
 
+    /// The `phase_mod` input at frame `i`, in cycles, as it moves the read:
+    /// 0 while it is not finite. A wave that changes with its speed takes
+    /// this input's change into it (oscillators.md, rule 14).
+    #[inline]
+    pub(crate) fn moved_by(&self, i: usize) -> f32 {
+        let pm = self.pm[i];
+        if pm.is_finite() { wrap(pm) } else { 0.0 }
+    }
+
     /// True while `sync` restarts the own phase: it has a cable, and no
     /// cable on `phase` replaces the own phase (oscillators.md, rule 20).
     #[inline]

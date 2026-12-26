@@ -27,6 +27,7 @@ fn view(steps: u8, larger: bool) -> GridView {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     }
 }
 

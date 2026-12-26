@@ -12,6 +12,7 @@ fn face() -> FaceView {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Add number line".to_string(),
     }
 }
@@ -680,6 +681,7 @@ fn scales_shared_labels_stay_inside_the_focus_ring() {
 #[test]
 fn a_zones_ends_show_what_happens_past_them() {
     let face = FaceView {
+        bars_below: 0,
         archetype: Archetype::NumberLine,
         width: 11,
         height: 5,

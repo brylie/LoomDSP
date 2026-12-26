@@ -255,3 +255,36 @@ fn a_flow_and_the_wave_make_a_point_every_frame() {
         assert_eq!(x, wave.read(t, 0.0) as f32, "frame {i}");
     }
 }
+
+/// The settled values of a map are the very steps the sound plays: from the
+/// same start, bit for bit, in the cycle of 2, the cycle of 4, and chaos.
+#[test]
+fn the_settled_values_are_the_steps_the_sound_plays() {
+    const WARM_UP: usize = 200;
+    for system in [System::Logistic, System::Henon] {
+        for chaos in [0.0, 0.2, 0.45, 0.9, 1.0] {
+            let mut source = ChaoticSource::new(0, RATE);
+            let dt = 1_000.0 / f64::from(RATE);
+            let mut t = 0.0f64;
+            let mut played = Vec::new();
+            while played.len() < WARM_UP + 24 {
+                t = (t + dt).fract();
+                source.tick(system, t, dt, chaos);
+                played.extend(source.point().map(|[out, _]| out));
+            }
+            let mut settled_on = [0.0; 24];
+            assert!(settled(system, chaos, WARM_UP, &mut settled_on));
+            assert_eq!(settled_on, played[WARM_UP..], "{system:?} at Chaos {chaos}");
+        }
+    }
+}
+
+/// A flow and the stochastic wave are no maps: nothing is filled.
+#[test]
+fn only_a_map_settles() {
+    for system in [System::Lorenz, System::Stochastic] {
+        let mut out = [7.0; 4];
+        assert!(!settled(system, 0.5, 10, &mut out));
+        assert_eq!(out, [7.0; 4]);
+    }
+}

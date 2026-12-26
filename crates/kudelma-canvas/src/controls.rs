@@ -1781,7 +1781,8 @@ fn light(rect: Rect, name: NameSide, beside: bool, position: f32, style: &Style)
 }
 
 /// Where a number shows how far its modulation reaches: a thin line inside
-/// the foot of its box, or under a symbol's value. Its left end is the
+/// the foot of its box, on the foot itself in a port row, or under a
+/// symbol's value. Its left end is the
 /// parameter's lowest setting and its right end the highest.
 fn reach_track(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
@@ -1789,7 +1790,10 @@ fn reach_track(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Rect {
         WidgetViewKind::Number { symbol: None, name, .. } => control_box(rect, *name, style),
         _ => rect,
     };
-    let [side, foot] = controls.reach_inset;
+    let [side, mut foot] = controls.reach_inset;
+    if let NameSide::InPortRow(_) = kind.name_side() {
+        foot = -controls.row_reach_below;
+    }
     let height = controls.reach_bar;
     Rect::new(
         Point::new(boxed.x + side, boxed.y + boxed.height - foot - height),
@@ -1939,6 +1943,7 @@ fn named_centre(rect: Rect, name: NameSide, style: &Style) -> f32 {
         // Level with a step grid's row, or with a strip above it, the box is
         // alone in its cell.
         _ if rect.height < 2.5 * GRID => rect.center_y(),
+        NameSide::InPortRow(_) => rect.center_y(),
         NameSide::Below => knob_centre(rect, style).y,
         NameSide::Above => rect.y + controls.box_inset[1] + controls.button_height / 2.0,
     }
@@ -2637,10 +2642,25 @@ pub fn corner_tick(area: Rect, corner: usize, line: f32, style: &Style) -> [Rect
     ]
 }
 
+/// A number's width on the panel's grid.
+const NUMBER_UNITS: u8 = 5;
+
 /// The box of a list or a number, at the box height of the shared measures,
 /// on the side of its name `name` gives.
 pub(crate) fn control_box(rect: Rect, name: NameSide, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
+    // In a port row, as wide as in a cell of its own, and low enough that
+    // the focus ring clears the row under it.
+    if let NameSide::InPortRow(_) = name {
+        let width = f32::from(NUMBER_UNITS) * GRID - 2.0 * controls.box_inset[0];
+        return Rect::new(
+            Point::new(
+                rect.x + rect.width - width,
+                rect.center_y() - controls.row_box_height / 2.0,
+            ),
+            Size::new(width, controls.row_box_height),
+        );
+    }
     let (side, height) = (controls.box_inset[0], controls.button_height);
     // On a face, inset from the well's side as from its top.
     let left = if name == NameSide::OnFace {

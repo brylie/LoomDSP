@@ -6,10 +6,10 @@ How a wavetable is held, made ready, and read without aliasing, by the Wavetable
 - **Status:** Agreed, 2026-12-04. Built in part: the FFT and the direct DFT of rule 9, the levels (rules 4 to 8), the built-in tables' frames (rules 17 to 21), the reader (rules 1 to 3 and 10 to 12, and the ramp of rule 14), and in kudelma-core and kudelma-patch the `wavetable` option, its registry checks, the frame length on `Buffer`, `misfit`, `SlotData::Builtin`, the patch format, and in `Controller` the levels each place plays, built apart and swapped in (rules 13, 14, and 16, the engine side). `kudelma render` and the module harness build every table's levels before they play (rule 15). The app builds each table's levels off the UI thread while the old table plays (rules 13 and 14), builds them all before it plays in a run with no window (rule 15), and makes Basic when it starts (rule 22). The desktop loader keeps a table's original whole, gives a chosen file the default frame length, and reads the length a patch states, refusing one that cannot be read. The one count holds a loaded table's levels (rule 26) and each built-in table once (rule 27), the same when a patch opens and while it is open. The Wavetable oscillator is built and ships. Its table slot, and the LFO's, hold [built-in tables only](module-data.md#built-in-tables-only) until each audio file can state its rights; loading a file is built and runs on the test module `test.wavetable`. The oscillator's panel shows no wave until the frames view ([#288](https://github.com/brylie/LoomDSP/issues/288), M4) is built. The inspector shows a table's words, its Table list, and its Frame length list, and a load says its frames. The Building and Built messages, and a failed build's words, are built. Edits that grow the levels are refused past the limit (rule 28), and an unknown built-in table has its row and warning. The LFO's Wavetable shape is built on `core.mod.lfo`. A data slot hides by a mode as a parameter does (`DataSlotSpec::shown_when`, ADR-0030), and a hidden slot keeps its table, which still counts. Every criterion left unticked is not built yet.
 - **Decision behind it:** [ADR-0065](../adr/0065-wavetables-are-band-limited-by-levels-built-at-load.md) (band-limited levels built at load). It builds on [ADR-0042](../adr/0042-unpatched-phase-inputs-are-wired-for-the-player.md) (the own phase), [ADR-0032](../adr/0032-module-data-in-typed-slots.md) and [ADR-0060](../adr/0060-loaded-audio-keeps-its-original.md) (audio in typed slots, which keeps its original), [ADR-0064](../adr/0064-audio-in-a-patch-has-hard-limits.md) (hard limits), and [ADR-0035](../adr/0035-pure-dsp-algorithms-in-loom-dsp.md) (pure algorithms).
 - **Use case and requirements:** FR-LIB-02 (the wavetable reader), FR-LIB-04 (the LFO), FR-LIB-19 (module data). Catalogue entries [MT-SRC-01 and MT-MOD-01](../product/module-catalogue.md), the "wavetable" choice of trait TR-01 (shape source).
-- **Builds on:** [Oscillators](oscillators.md) (the phase rules), [Module data](module-data.md) (buffer slots, files, limits, undo), [LFO](p1-modules.md#lfo-mt-mod-01), [Panel widgets: Waveform](panel-widgets.md#waveform) (the frames view), [Live patching](live-patching.md) (rule 9, the ramp), [UI layer](ui-layer.md) (section 7, the accessibility tree).
+- **Builds on:** [Oscillators](oscillators.md) (the phase rules), [Module data](module-data.md) (buffer slots, files, limits, undo), [LFO](p1-modules.md#lfo-mt-mod-01), [Panel widgets: Waveform](panel-widgets.md#waveform), [Live patching](live-patching.md) (rule 9, the ramp), [UI layer](ui-layer.md) (section 7, the accessibility tree).
 - **Background:** [Wavetables](../learn/wavetables.md) explains what a wavetable is, why reading one fast aliases, and how levels stop it. [Phase and cycles](../learn/phase-and-cycles.md) explains the phase. The measurements behind the numbers here are in the research snapshot [Wavetable aliasing](../research/2026-12-wavetable-aliasing.md).
 - **Prior art:** many hardware and software synthesizers read single cycles from a table and move a position through several of them. Tables of 256 frames of 2,048 samples are a common size in today's tools. We take that convention, not any tool's design, names, or tables.
-- **Issues:** [#1027](https://github.com/brylie/LoomDSP/issues/1027) (the wavetable shape of MT-SRC-01 and MT-MOD-01). The frames view is [#288](https://github.com/brylie/LoomDSP/issues/288).
+- **Issues:** [#1027](https://github.com/brylie/LoomDSP/issues/1027) (the wavetable shape of MT-SRC-01 and MT-MOD-01).
 - **Code:** the FFT and the direct DFT are `crates/kudelma-dsp/src/fft.rs`; the levels, the built-in tables' frames, and the reader are `crates/kudelma-dsp/src/wavetable/`, with the cubic in `crates/kudelma-dsp/src/interpolate.rs`. The oscillator is `crates/kudelma-modules/src/osc/wavetable.rs`, beside the other oscillators, and the LFO's shape is in `crates/kudelma-modules/src/lfo.rs`.
 
 ## Goal
@@ -46,8 +46,8 @@ Loading a table of one's own waits until each audio file can state its rights. U
 |---|---|---|---|
 | `table` | Table | buffer, mono, a wavetable | The wavetable. With nothing loaded, it plays the built-in table **Basic**. |
 
-- **The panel** shows Tune, Octave, and Position. The Waveform widget with its frames ([#288](https://github.com/brylie/LoomDSP/issues/288)), bound to `table` with `position` as its marker, joins them above when #288 is built; until then the panel shows no wave. *Why not the shape preview:* the preview samples a function of the parameters, and cannot read a slot's table.
-- **A display value,** `position`, labelled Read position, gives the frame that is read now, from 0 to 1, with modulation. The frames view draws it as the thin line on its strip, once [#288](https://github.com/brylie/LoomDSP/issues/288) is built.
+- **The panel** shows the table's waves on [the module's face](module-faces.md#a-tables-waves), with Position as a handle, above Tune, Octave, and Position. *Why not the shape preview:* the preview samples a function of the parameters, and cannot read a slot's table.
+- **A display value,** `position`, labelled Read position, gives the frame that is read now, from 0 to 1, with modulation.
 - **`position` is smoothed over 5 ms,** the default for a parameter ([P1 modules](p1-modules.md), rule 3). The time is set with `ParamSpec::smooth`, so modulation is added unsmoothed ([modulation](modulation.md), rule 7). The module implements `param_glide` for it, so the first assignment on `position` does not step.
 
 ### The LFO's Wavetable shape
@@ -65,7 +65,7 @@ The LFO's `shape` gains a sixth choice, 5 Wavetable, after Square.
 
 ### What shows when
 
-| Module | Table row in the inspector | Table list | Frame length list | Position knob and frames view |
+| Module | Table row in the inspector | Table list | Frame length list | Position knob and the face |
 |---|---|---|---|---|
 | Wavetable oscillator | Always | Always | While a file is loaded | Always |
 | LFO, shapes 0 to 4 | Hidden | Hidden | Hidden | Hidden; the face draws the shape |
@@ -152,11 +152,10 @@ The Table row's words, which are also the slot node's value for a screen reader:
 It follows [UI layer](ui-layer.md), section 7, and [panel widgets](panel-widgets.md#shared-rules), rules 4 and 5.
 
 - **The Table list and the Frame length list** are combo boxes, as every select is (section 7, rules 15 and 32), named `Table` and `Frame length`. Their values read as their choices, such as `Basic`, `2,048 samples`, or `One cycle`. They work by keyboard alone, as every select list does, and the Frame length list can still be used while a build runs.
-- **The frames view** reads as one line: `Table, 64 frames of 2,048, position 0.37, frame 24 of 64`. The position is the base value, not the live one. The frame number counts from 1: `round(position × (frames - 1)) + 1`. The live read position is never announced.
-- **The view is a composite** with one part, the Position marker (panel widgets, rule 4). The marker and the Position knob are one parameter node, so a screen reader does not meet the same value twice.
-- **Reduced motion:** the live position line moves only at 250 ms steps, as a live shape does ([module faces](module-faces.md#reduced-motion)). The frame outlines never move, and the large outline of the mixed frame follows the same steps.
-- **The position line** is a token of the style definition, at 3:1 or more against the strip (NFR-UX-08). It differs from the marker by its shape: a thin line, where the marker is a handle.
-- **Focus:** after a Table choice, focus stays on the Table list, also when the Frame length list goes away. When an undo or a redo takes the Frame length list away while it has focus, focus moves to the Table list. When the LFO's shape changes and Position goes away while it has focus, focus moves to the Shape list. When Wavetable is chosen, focus stays on the Shape list, and Position and the frames view follow it in reading order.
+- **The oscillator's face** reads as one line: `Wavetable waveform. Position 0.37. Harmonics, wave 24.3 of 64.` The position is the base value, not the live one. The wave's number counts from 1: `position × (frames - 1) + 1`, with one decimal, and none where that is 0. The live read position is never announced.
+- **The face has one handle,** Position. The handle and the Position knob are one parameter, and a step on either steps both ([ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md)).
+- **Reduced motion:** the dashed wave at a modulated Position moves only at 250 ms steps, as a live shape does ([module faces](module-faces.md#reduced-motion)). The other waves never move by themselves.
+- **Focus:** after a Table choice, focus stays on the Table list, also when the Frame length list goes away. When an undo or a redo takes the Frame length list away while it has focus, focus moves to the Table list. When the LFO's shape changes and Position goes away while it has focus, focus moves to the Shape list. When Wavetable is chosen, focus stays on the Shape list, and Position follows it in reading order.
 
 ### In the patch file
 
@@ -341,19 +340,16 @@ A step is the part of a cycle that the phase moves in one sample. Aliasing is th
 - [x] **The Table list** keeps its order, and has `From file` only while a file is loaded. Choosing Harmonics over a file, then undo, brings the file back.
 - [x] **The words:** a load names the chosen length and the samples not played, and a file of 2,048 samples says `One cycle: 1 frame of 2,048`; a build of 250 ms or less says nothing; a longer build says its two messages; a build that a second change of frame length replaces says nothing, and only the second says `Built "Table"`; each failure is a warning.
 - [x] **The LFO:** shape 5 shows Position, the Table row, and a readout of the table in the Wave preview's place, and the other shapes show the preview and hide the rest. The tile keeps its size on every shape (`the_tile_keeps_its_size_on_every_shape`), and the readout names the table and its frames (`the_readout_names_the_table_and_its_frames`). Each wave output reads its quarter cycle ahead. Synced to the bar phase, it follows the transport. On `core.mod.lfo`: `lfo::wavetable_tests`, `audio_data::tests::lfo`, and `the_lfo_is_block_size_invariant_with_its_shape_modulated`.
-- [ ] **The LFO's frames view:** shape 5 shows the frames view where the Wave preview was. Waits for #288.
 
 ### Accessibility
 
 Each is tested through `ui.a11y_tree()` and `ui.a11y_action`, except the contrast, which the floors test checks.
 
 - [x] The Table list is a combo box named `Table`, whose value is `Basic` in an empty slot and `From file` with a file loaded. The Frame length list is a combo box named `Frame length`, whose value is `2,048 samples` for a table of 32 frames of 2,048 and `One cycle` for a file of 600 samples. Each works by keyboard alone.
-- [ ] The frames view reads `Table, 64 frames of 2,048, position 0.37, frame 24 of 64` from the base position, and a moving read position changes nothing that is announced. Waits for [#288](https://github.com/brylie/LoomDSP/issues/288).
-- [ ] The Position knob and the marker are one parameter node. Waits for #288.
-- [ ] With reduced motion on, the position line steps every 250 ms. Waits for #288.
+- [x] The oscillator's face reads `Wavetable waveform. Position 0.37. Harmonics, wave 24.3 of 64.` from the base position (`the_words_name_the_table_and_the_wave`).
+- [x] The Position knob and the face's handle are one parameter, checked for every face by the registry.
 - [x] A build or a failure is announced as the Words table says; a change of the row's words is not.
 - [x] After a Table choice, focus is on the Table list, and after an undo that takes the focused Frame length list away, too. After the LFO's shape changes away from Wavetable while its Table list has focus, focus is on the Shape list (`the_focus_moves_to_the_shape_list`). A Position knob that hides on the panel hands its focus to the nearest control, as any control a mode hides does ([panels](panels.md)).
-- [ ] The position line is a style token, and meets 3:1 against the strip in the floors test. Waits for #288.
 
 ## Out of scope
 

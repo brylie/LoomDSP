@@ -2,7 +2,7 @@
 //! cycle of the chosen wave, with each voice's note as text.
 
 use kudelma_core::{
-    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, SlotData,
+    DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, SlotData, WaveCycle,
     WaveformDraw, Widget, param_index,
 };
 use kudelma_dsp::oscillator::{self, Basic};
@@ -47,7 +47,7 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
     reads: &[],
     mode: Some("shape"),
     draws: FaceDraw::Waveform(WaveformDraw {
-        wave: shape_cycle,
+        wave: WaveCycle::Params(shape_cycle),
         handle: width_handle,
         start: from_zero,
         range: [-1.0, 1.0],
@@ -59,6 +59,7 @@ pub(super) static OSCILLATOR_FACE: FaceSpec = FaceSpec {
         place: None,
         said: &["width"],
         capture: None,
+        stack: None,
     }),
 };
 

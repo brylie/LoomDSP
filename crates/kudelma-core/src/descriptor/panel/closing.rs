@@ -61,7 +61,7 @@ impl ModuleDescriptor {
     pub fn has_port_lamp(&self, values: &[f32]) -> bool {
         let widgets = self.panel.widgets.iter();
         widgets
-            .filter(|w| w.beside.is_some() || named_lamps(w))
+            .filter(|w| (w.beside.is_some() && !w.is_control()) || named_lamps(w))
             .any(|w| self.is_widget_shown(w, values))
     }
 

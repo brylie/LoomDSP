@@ -20,6 +20,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
         names: kudelma_canvas::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     };
     let data = GridData {
         lanes: vec![cells],

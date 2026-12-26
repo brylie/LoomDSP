@@ -4,7 +4,7 @@
 //! widget). `check_face` makes the checks every face shares.
 
 use super::*;
-use crate::BarDraw;
+use crate::{BarDraw, DataKind, WaveCycle};
 
 impl ModuleDescriptor {
     /// Checks what `face`'s kind of drawing needs of this module, and
@@ -16,6 +16,7 @@ impl ModuleDescriptor {
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
             FaceDraw::StateSpace(draw) => draw.check(self, face)?,
+            FaceDraw::Splits(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
             FaceDraw::Contour(_) => self.check_contour_draw(face)?,
             FaceDraw::Notes(_) => self.check_notes_draw(face)?,
@@ -377,6 +378,17 @@ impl ModuleDescriptor {
         {
             return Err("a waveform face captures from ports the module has".to_string());
         }
+        if let WaveCycle::Drawn(drawn) = draw.wave {
+            let is_pattern = self
+                .data_index(drawn.slot)
+                .is_some_and(|slot| matches!(self.data[slot].kind, DataKind::Pattern(_)));
+            if !is_pattern || drawn.steps == 0 || draw.phase.is_some() {
+                return Err(format!(
+                    "a waveform face draws `{}`, which must be a pattern slot, in at least one step and with no dot",
+                    drawn.slot
+                ));
+            }
+        }
         let [low, high] = draw.range;
         if !(low.is_finite() && high.is_finite() && low < high) {
             return Err("a waveform face's axis is finite and runs up".to_string());
@@ -387,7 +399,38 @@ impl ModuleDescriptor {
                 handle.along
             ));
         }
-        Ok(())
+        self.check_wave_stack(face, draw.stack)
+    }
+
+    /// Checks a waveform face's stack of waves: its table is a wavetable
+    /// slot, and its one handle is a level one on its position, which runs
+    /// from 0 to 1.
+    fn check_wave_stack(&self, face: &FaceSpec, stack: Option<crate::WaveStack>) -> Result<(), String> {
+        let Some(stack) = stack else {
+            return Ok(());
+        };
+        if !self.data.iter().any(|slot| {
+            slot.name == stack.table && matches!(slot.kind, crate::DataKind::Buffer(limits) if limits.wavetable)
+        }) {
+            return Err(format!(
+                "a stack of waves reads `{}`: no such wavetable slot",
+                stack.table
+            ));
+        }
+        if !self
+            .params
+            .iter()
+            .any(|p| p.name == stack.position && p.min == 0.0 && p.max == 1.0)
+        {
+            return Err(format!(
+                "a stack of waves is placed by `{}`: no such parameter from 0 to 1",
+                stack.position
+            ));
+        }
+        match face.handles {
+            [handle] if handle.level && handle.along == stack.position => Ok(()),
+            _ => Err("a stack of waves has one level handle, on its position".to_string()),
+        }
     }
 }
 

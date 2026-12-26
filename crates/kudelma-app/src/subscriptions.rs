@@ -167,7 +167,8 @@ fn face_lights(
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
-        | kudelma_core::FaceDraw::StateSpace(_) => false,
+        | kudelma_core::FaceDraw::StateSpace(_)
+        | kudelma_core::FaceDraw::Splits(_) => false,
     };
     // A gate mask is read one gate at a time, never whole: a whole read
     // would take every gate's latch (telemetry.md, Gate values, rule 5).
@@ -533,6 +534,7 @@ impl App {
             &session.hierarchy,
             scope,
             &mut source,
+            session.grid.newest_any(),
         );
         crate::scene::update_sounding(
             &mut session.values,
@@ -590,6 +592,7 @@ impl App {
             &session.hierarchy,
             crate::scene::LiveScope::All,
             &mut source,
+            session.grid.newest_any(),
         );
     }
 

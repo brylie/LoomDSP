@@ -32,14 +32,14 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
-    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, FanDraw, Followed, Handle, LampCells, LampLit, LampWords,
-    LampsDraw, LevelForm, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture,
-    NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw,
-    PitchLineInput, RUNNERS, ResponsePeaks, ResponseTurns, RingForm, Ruler, RulerUnit, STATE_PATH_POINTS,
-    STATE_PATH_STEP, SignalForm, StateDraw, StatePlace, StateShape, StateView, Stem, StepPattern, TRACE_SECONDS, Tail,
-    TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveformDraw,
-    no_marks,
+    ContourPart, ContourStage, DrawnCycle, FaceDraw, FaceKind, FaceSpec, FanDraw, Followed, Handle, LampCells, LampLit,
+    LampWords, LampsDraw, LevelForm, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar,
+    NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine,
+    PitchLineDraw, PitchLineInput, RUNNERS, ResponsePeaks, ResponseTurns, RingForm, Ruler, RulerUnit,
+    STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, SplitDots, SplitsDraw, StateDraw, StatePlace, StateShape,
+    StateView, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom,
+    TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells,
+    VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
 };
 pub use format::{
     decibel_text, minus_signs, near_note_text, note_text, number_text, percent_points, percent_text, shown_number,

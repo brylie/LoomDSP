@@ -5,6 +5,7 @@
 //! parameters, and guards.
 
 mod face;
+mod source_face;
 
 use crate::osc::stream_channel;
 use crate::own_phase::{
@@ -640,7 +641,7 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(ChaoticSource::new(config))),
     panel: Panel::new(
-        10,
+        14,
         12,
         &[
             // The system's own state, before the band limit and the DC
@@ -649,16 +650,18 @@ pub static CHAOTIC_SOURCE: ModuleDescriptor = ModuleDescriptor {
             Widget::xy_state(0, 0)
                 .dots()
                 .captioned("")
-                .shown_when("system", &[0, 1])
-                .wide(10),
+                .shown_when("system", &[0, 1]),
             Widget::xy_state(0, 0)
                 .captioned("")
                 .shown_when("system", &[2, 3])
-                .wide(10),
-            Widget::select(0, 6, "system").wide(10),
-            Widget::knob(0, 9, "tune"),
-            Widget::number(3, 9, "octave").wide(4),
-            Widget::knob(7, 9, "chaos"),
+                .wide(14),
+            // Beside a map's scope, where its tone splits as Chaos rises. A
+            // flow and the wave split nowhere, so their scope stands alone.
+            Widget::face(6, 0, 8, 6, &source_face::FACE).shown_when("system", &[0, 1]),
+            Widget::select(0, 6, "system").wide(14),
+            Widget::knob(1, 9, "tune"),
+            Widget::number(5, 9, "octave").wide(4),
+            Widget::knob(10, 9, "chaos"),
         ],
     ),
     displays: &[],

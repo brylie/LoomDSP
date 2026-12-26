@@ -197,6 +197,11 @@ pub(crate) fn grid_view(
             w.picks_chord()
                 .is_some_and(|(slot, _)| Some(slot) == widget.data_slot())
         }),
+        under_face: d
+            .panel
+            .widgets
+            .iter()
+            .any(|w| d.bars_below(w).is_some_and(|(bars, _)| bars == widget)),
     }
 }
 
@@ -222,6 +227,20 @@ fn newest_of<'a>(newest: Newest<'a>, module: u32, index: usize) -> Option<&'a Ar
         (_, _, SlotData::Pattern(pattern)) => Some(pattern),
         _ => None,
     }
+}
+
+/// The newest pattern of the slot that the wave `draw` of module `id` is
+/// made from, if `newest` is a pattern of that slot.
+pub(crate) fn drawn_of<'a>(
+    newest: Newest<'a>,
+    id: kudelma_core::ModuleId,
+    draw: &kudelma_core::WaveformDraw,
+    node: &Node,
+) -> Option<&'a Arc<Pattern>> {
+    let kudelma_core::WaveCycle::Drawn(drawn) = draw.wave else {
+        return None;
+    };
+    newest_of(newest, id.0, node.descriptor.data_index(drawn.slot)?)
 }
 
 /// The newest curve for slot `index` of module `module`, if `newest` is a

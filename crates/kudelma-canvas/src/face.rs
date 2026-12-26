@@ -23,6 +23,7 @@ pub mod lamps;
 pub mod notes;
 pub mod number_line;
 pub mod phase_ring;
+pub mod splits;
 pub mod state_space;
 pub mod taps;
 pub mod time_trace;
@@ -153,6 +154,9 @@ pub enum Archetype {
         /// The colour of the output it draws across.
         signal: kudelma_style::SignalRole,
     },
+    /// The values a system settles on, at every setting of one control
+    /// (module-faces.md, The split picture).
+    Splits,
 }
 
 impl Archetype {
@@ -178,6 +182,7 @@ impl Archetype {
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
+            Self::Splits => DARK.faces.min.splits,
         }
     }
 
@@ -198,7 +203,8 @@ impl Archetype {
             | Self::Waveform
             | Self::TimeTrace { .. }
             | Self::Notes
-            | Self::StateSpace { .. } => 0,
+            | Self::StateSpace { .. }
+            | Self::Splits => 0,
         }
     }
 }
@@ -239,6 +245,9 @@ pub struct FaceView {
     /// output's spectrum from a probe, in the trace buffer (module-faces.md,
     /// Spectrum's face).
     pub measured: bool,
+    /// How many grid units of bars stand right under it, in the same well:
+    /// 0 on a face alone (module-faces.md, The Waveform face).
+    pub bars_below: u8,
     /// The stable name a screen reader hears: its module, its kind of face,
     /// and its mode (module-faces.md, rule 2).
     pub name: String,
@@ -422,6 +431,8 @@ pub enum FacePicture {
     /// A state space face's still shape; its path and its dot are in its
     /// trace.
     StateSpace(state_space::StatePicture),
+    /// A split picture's dots, and its control's value now.
+    Splits(splits::SplitsPicture),
 }
 
 /// One response curve.
@@ -591,6 +602,18 @@ impl FaceLayout {
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
+        // Over bars, the wave has the bars' own edges, and a row under it
+        // for its words.
+        if face.bars_below > 0 {
+            let side = DARK.faces.levels.pad;
+            layout.plot = Rect::new(
+                Point::new(rect.x + side, rect.y + WELL_PADDING),
+                Size::new(
+                    (rect.width - 2.0 * side).max(0.0),
+                    (rect.height - WELL_PADDING - DARK.faces.levels.words).max(0.0),
+                ),
+            );
+        }
         // A plot starts under its face's title band, so no handle sits
         // under the mode or Loop (module-faces.md, The title band).
         // A handle at full level clears the band's controls, which are as
@@ -659,6 +682,7 @@ impl FaceLayout {
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
+            | Archetype::Splits
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
             | Archetype::Chain
@@ -768,6 +792,7 @@ impl FaceLayout {
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
+            | Archetype::Splits
             | Archetype::NumberLine
             | Archetype::Chain
             | Archetype::Body
@@ -1061,6 +1086,10 @@ pub(crate) fn build(
         FacePicture::StateSpace(picture) => {
             state_space::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
+        FacePicture::Splits(picture) => {
+            let out = &mut Picture { shapes, lines, over };
+            splits::build(layout, value, picture, full, style, out);
+        }
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
             if full {
@@ -1206,6 +1235,18 @@ fn column_shapes(layout: &FaceLayout, curve: &FaceCurve, style: &Style) -> Vec<S
         .collect()
 }
 
+/// Where the well of a face lies. A split picture stands beside a scope, so
+/// its well has the scope's top and bottom (module-faces.md, The split
+/// picture).
+fn well_rect(layout: &FaceLayout, face: &FaceView) -> Rect {
+    let mut rect = layout.well();
+    if face.archetype == Archetype::Splits {
+        let scope = crate::trace::trace_area(layout.area);
+        (rect.y, rect.height) = (scope.y, scope.height);
+    }
+    rect
+}
+
 /// The sunk well behind a face. The face is as wide as the tile, and its
 /// well stands inside the tile's edge, so the edge shows along the face
 /// too. A lamp column's cells stand beside their jacks on the tile itself,
@@ -1214,7 +1255,24 @@ fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
     if matches!(face.archetype, Archetype::Lamps { .. }) {
         return None;
     }
-    Some(sunk_well(layout.well(), style))
+    // Over bars the well is theirs too: as wide as theirs, and down to
+    // their foot.
+    let well = match face.bars_below {
+        0 => well_rect(layout, face),
+        units => {
+            let area = layout.area;
+            let below = f32::from(units) * kudelma_style::tile::GRID;
+            Rect::new(area.position(), Size::new(area.width, area.height + below))
+        }
+    };
+    let shape = Shape::new(
+        well,
+        style.faces.well.radius,
+        style.surfaces.face_well,
+        Color::TRANSPARENT,
+        0.0,
+    );
+    Some(sunk_well(well, style))
 }
 
 /// A sunk well that fills `rect`: a face's, and the one behind a readout's
@@ -1307,11 +1365,15 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     let mut shapes = Vec::new();
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
-    // on its curve, a wave's on its cycle, a note picture's on its bars, and a
-    // lifted one has its own line.
+    // on its curve, a wave's on its cycle, a note picture's on its bars, and a split
+    // picture and a lifted one have their own line.
     let lined = !matches!(
         value.picture,
-        FacePicture::Contour(_) | FacePicture::Transfer(_) | FacePicture::Wave(_) | FacePicture::Notes(_)
+        FacePicture::Contour(_)
+            | FacePicture::Transfer(_)
+            | FacePicture::Wave(_)
+            | FacePicture::Notes(_)
+            | FacePicture::Splits(_)
     );
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
         if lined && place.lifted.is_none() {
@@ -1347,6 +1409,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Notes(_)
         | FacePicture::Fan(_)
         | FacePicture::Transfer(_)
+        | FacePicture::Splits(_)
         | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
         FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
         FacePicture::PhaseRing(picture) if picture.discs() => handle::marks(layout, value, handle, style),
@@ -1414,7 +1477,7 @@ pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve
     // A contour's line keeps its own signal colour when it thickens.
     let audio = match &value.picture {
         FacePicture::Contour(picture) => style.signal(picture.signal),
-        FacePicture::Wave(picture) => style.signal(picture.signal),
+        FacePicture::Wave(picture) => picture.colour(style),
         _ => style.signal(kudelma_style::SignalRole::Audio),
     };
     // A contour's line past the plot's edge is cut there, as its picture

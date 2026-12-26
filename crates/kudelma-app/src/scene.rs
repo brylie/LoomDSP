@@ -30,6 +30,7 @@ mod live_shape;
 mod port_view;
 mod sounding;
 use driven::{driven_run, driven_tiles};
+pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
 use port_view::{output_indexes, port_view};
 
@@ -307,7 +308,11 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     },
                 },
                 WidgetKind::Face { face, width, height } => {
-                    WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
+                    let view = crate::faces::view(d, face, width, height, values);
+                    WidgetViewKind::Face(Box::new(kudelma_canvas::FaceView {
+                        bars_below: d.bars_below(w).map_or(0, |(_, units)| units),
+                        ..view
+                    }))
                 }
                 WidgetKind::Shape { width, decorative, .. } => WidgetViewKind::Shape {
                     width,
@@ -356,7 +361,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 (kind, _) => kind,
             };
-            let kind = kind.named(if d.in_title_band(w) {
+            let row = w.beside.filter(|_| w.is_control()).and_then(|port| d.input_index(port));
+            let kind = kind.named(if let Some(row) = row {
+                NameSide::InPortRow(row)
+            } else if d.in_title_band(w) {
                 NameSide::OnFace
             } else if d.names_below(w, values) {
                 NameSide::Below
@@ -1088,13 +1096,15 @@ pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveS
 /// those modules' shape previews, in `scope`. Values that
 /// did not change leave the panel generation alone, so the canvas rebuilds
 /// nothing, and a dot off screen or at the header-and-jacks step asks for no frame.
-/// Live positions come from `source`.
+/// Live positions come from `source`; `newest` is a stroke's data that the
+/// engine does not have yet.
 pub fn update_live_values(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
+    newest: crate::data_widgets::Newest<'_>,
 ) {
     let graph = controller.graph();
     let mut done = BTreeSet::new();
@@ -1136,7 +1146,7 @@ pub fn update_live_values(
             }
         }
     }
-    update_live_shapes(values, controller, hierarchy, scope, source, &done);
+    update_live_shapes(values, controller, hierarchy, scope, source, (&done, newest));
 }
 
 /// Updates the live shape of each shape preview in `scope` whose module has
@@ -1148,7 +1158,7 @@ fn update_live_shapes(
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
-    moved: &BTreeSet<(ModuleId, usize)>,
+    (moved, newest): (&BTreeSet<(ModuleId, usize)>, crate::data_widgets::Newest<'_>),
 ) {
     // The set is in module order, so a module's parameters are together.
     let moved: Vec<(ModuleId, usize)> = moved.iter().copied().collect();
@@ -1172,7 +1182,7 @@ fn update_live_shapes(
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
                 let side = face_fill::fan_side(values, id, index);
-                if let Some(points) = face_fill::modulated(face, node, controller, live, side) {
+                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, side) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 continue;
@@ -1225,6 +1235,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1365,7 +1376,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
                     | kudelma_core::FaceDraw::Notes(_)
-                    | kudelma_core::FaceDraw::StateSpace(_),
+                    | kudelma_core::FaceDraw::StateSpace(_)
+                    | kudelma_core::FaceDraw::Splits(_),
                 )
                 | None => {
                     continue;

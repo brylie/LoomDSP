@@ -232,7 +232,9 @@ pub struct Widget {
     /// (panel-widgets.md, Joined boxes). The box to its right shows no
     /// caption of its own. Set with [`Widget::joined`].
     pub joined: Option<&'static str>,
-    /// The output whose jack this light stands beside, drawn as a lamp
+    /// For a number, the input whose port row it stands in, on the outputs'
+    /// side (panels.md, Beside an input). For a light, the
+    /// output whose jack it stands beside, drawn as a lamp
     /// cell in place of its own grid place (module-faces.md, The lamp
     /// column, A lamp beside one jack). Set with [`Widget::beside`].
     pub beside: Option<&'static str>,
@@ -309,6 +311,10 @@ impl Widget {
     /// keeps a light's rules and can still be exposed. The registry
     /// refuses it on another kind, beside a port that is not an output, or
     /// beside one a lamp column covers (module-faces.md, The lamp column).
+    ///
+    /// Or this number, in the port row of input `port`, on the outputs'
+    /// side, with its name to its left. The registry refuses it in a row
+    /// that has an output (panels.md, Beside an input).
     pub const fn beside(mut self, port: &'static str) -> Self {
         self.beside = Some(port);
         self
@@ -1782,7 +1788,8 @@ impl ModuleDescriptor {
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
-        // A lamp beside a jack takes no grid place (panel-widgets.md, Light).
+        // A lamp beside a jack takes no grid place (panel-widgets.md, Light),
+        // and neither does a number in a port row (panels.md).
         if widget.beside.is_some() {
             return (0, 0);
         }
@@ -2173,7 +2180,7 @@ impl ModuleDescriptor {
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
             if let Some(port) = widget.beside {
-                self.check_port_lamp(widget, port).map_err(|problem| name(&problem))?;
+                self.check_beside(widget, port).map_err(|problem| name(&problem))?;
             }
             if let Some(driven) = widget.driven {
                 self.check_driven(widget, driven).map_err(|problem| name(&problem))?;
@@ -2475,7 +2482,7 @@ impl ModuleDescriptor {
             if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            // A light beside a jack takes no room on the panel, so it
+            // A widget beside a port takes no room on the panel, so it
             // overlaps nothing (module-faces.md, A lamp beside one jack).
             for other in panel.widgets[..i]
                 .iter()
@@ -2656,7 +2663,7 @@ impl ModuleDescriptor {
         let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
         if let Some(above) = widgets
             .iter()
-            .find(|w| w.is_control() && u16::from(w.y) < bottom && !in_band(w))
+            .find(|w| w.is_control() && w.beside.is_none() && u16::from(w.y) < bottom && !in_band(w))
         {
             return Err(format!(
                 "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",

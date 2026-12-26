@@ -9,6 +9,7 @@ mod fan;
 mod lamps;
 mod notes;
 mod pitch_line;
+mod splits;
 mod state;
 mod trace;
 mod voices;
@@ -17,6 +18,7 @@ pub use fan::{FanDraw, VoiceFan};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
+pub use splits::{SplitDots, SplitsDraw};
 pub use state::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
@@ -83,6 +85,10 @@ pub enum FaceKind {
     /// system moves on, the last stretch of its path, and where it is now
     /// (module-faces.md, The shape form).
     StateSpace,
+    /// The State space archetype as a split picture: the values a system
+    /// settles on, at every setting of one control (module-faces.md, The
+    /// split picture).
+    Splits,
 }
 
 impl FaceKind {
@@ -106,6 +112,7 @@ impl FaceKind {
             Self::TimeTrace => "time trace",
             Self::Notes => "note picture",
             Self::StateSpace => "state space",
+            Self::Splits => "split picture",
         }
     }
 }
@@ -742,6 +749,9 @@ pub enum FaceDraw {
     /// where it is now (module-faces.md, The shape form). The path comes
     /// from a paired probe on two of its outputs.
     StateSpace(StateDraw),
+    /// The values a system settles on, at every setting of one control
+    /// (module-faces.md, The split picture).
+    Splits(SplitsDraw),
 }
 
 /// What a transfer face needs from its module: a level's curve in dB, or a
@@ -848,14 +858,36 @@ pub struct LevelForm {
     pub gain: fn(&[f32]) -> bool,
 }
 
+/// Where a waveform face's cycle comes from.
+#[derive(Debug, Clone, Copy)]
+pub enum WaveCycle {
+    /// The parameters and the module's data, as the LFO's table: the output's
+    /// value at a place from 0 to 1 across the cycle, in time.
+    Params(fn(&[f32], &[crate::SlotData], f32) -> f32),
+    /// The parameters and what the player drew, as the Additive's levels.
+    Drawn(DrawnCycle),
+}
+
+/// A cycle made from a pattern the player draws (module-faces.md, The
+/// Waveform face, The Additive's picture).
+#[derive(Debug, Clone, Copy)]
+pub struct DrawnCycle {
+    /// The pattern slot it reads. A slot at its default gives that default.
+    pub slot: &'static str,
+    /// How many even steps the cycle is drawn in: enough for its highest
+    /// partial.
+    pub steps: usize,
+    /// The cycle, by the module's parameters, the pattern, and the steps:
+    /// its value at each step and at the end, so one more than the steps.
+    pub cycle: fn(&[f32], &crate::Pattern, usize) -> Vec<f32>,
+}
+
 /// What a waveform face needs from its module (module-faces.md, The
 /// Waveform face).
 #[derive(Debug, Clone, Copy)]
 pub struct WaveformDraw {
-    /// One cycle of the output, by the module's parameters and its data, as
-    /// the LFO's table: its value at a place from 0 to 1 across the cycle,
-    /// in time.
-    pub wave: fn(&[f32], &[crate::SlotData], f32) -> f32,
+    /// One cycle of the output.
+    pub wave: WaveCycle,
     /// Where handle `n` stands, by the module's parameters: its place
     /// across the cycle, from 0 to 1, and its height in the output's units.
     pub handle: fn(&[f32], usize) -> [f32; 2],
@@ -898,6 +930,21 @@ pub struct WaveformDraw {
     /// phase, which the parameters cannot say; `None` draws from the
     /// parameters always.
     pub capture: Option<WaveCapture>,
+    /// A table's waves, standing one behind another, in place of the one
+    /// cycle `wave` gives: the parameters cannot say what a table holds, so
+    /// the face reads it as the module does. `None` for every other face.
+    pub stack: Option<WaveStack>,
+}
+
+/// What a waveform face draws as a stack of waves (module-faces.md, A
+/// table's waves).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaveStack {
+    /// The data slot of the wavetable.
+    pub table: &'static str,
+    /// The parameter, from 0 to 1, that picks the wave: 0 the first, 1 the
+    /// last. The face's one handle moves it.
+    pub position: &'static str,
 }
 
 /// Where a waveform face captures its cycle from: a pair probe on the
@@ -1171,10 +1218,12 @@ impl PartialEq for FaceDraw {
                 a.range == b.range
                     && a.phase == b.phase
                     && a.notes == b.notes
+                    && a.stack == b.stack
                     && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
             }
             (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
             (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
+            (Self::Splits(a), Self::Splits(b)) => a == b,
             (Self::Notes(a), Self::Notes(b)) => {
                 a.choice_place.is_some() == b.choice_place.is_some() && a.own_scale == b.own_scale && a.rows == b.rows
             }
@@ -1197,7 +1246,8 @@ impl PartialEq for FaceDraw {
                 | Self::Waveform(_)
                 | Self::TimeTrace(_)
                 | Self::Notes(_)
-                | Self::StateSpace(_),
+                | Self::StateSpace(_)
+                | Self::Splits(_),
                 _,
             ) => false,
         }
@@ -1228,7 +1278,8 @@ impl FaceDraw {
             | Self::Waveform(_)
             | Self::TimeTrace(_)
             | Self::Notes(_)
-            | Self::StateSpace(_) => 0,
+            | Self::StateSpace(_)
+            | Self::Splits(_) => 0,
         }
     }
 }
@@ -1253,7 +1304,8 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
             | FaceDraw::Notes(_)
-            | FaceDraw::StateSpace(_) => None,
+            | FaceDraw::StateSpace(_)
+            | FaceDraw::Splits(_) => None,
         }
     }
 
@@ -1299,7 +1351,8 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
-            | FaceDraw::StateSpace(_) => &[],
+            | FaceDraw::StateSpace(_)
+            | FaceDraw::Splits(_) => &[],
             FaceDraw::Notes(_) => &[],
         }
     }

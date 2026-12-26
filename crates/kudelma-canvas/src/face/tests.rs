@@ -139,6 +139,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
@@ -189,6 +190,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Phase ring".into(),
     };
     let ring_layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(90.0, 90.0)), &ring_face);
@@ -214,6 +216,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Number line".into(),
     };
     let line_layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(165.0, 45.0)), &line_face);
@@ -292,6 +295,7 @@ fn svf() -> (Rect, FaceView) {
         readout_widths: Vec::new(),
         legend: legend(&["Lowpass", "Bandpass", "Highpass", "Notch"]),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     (Rect::new(Point::ORIGIN, Size::new(220.0, 180.0)), face)
@@ -698,6 +702,7 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
@@ -796,6 +801,7 @@ fn no_part_of_a_face_is_white() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     let value = FaceValue {
@@ -846,6 +852,7 @@ fn no_part_of_a_taps_face_is_white() {
             readout_widths: Vec::new(),
             legend: Vec::new(),
             measured: false,
+            bars_below: 0,
             name: "Delay taps".into(),
         };
         let mut stems: Vec<EchoStem> = (0..200)
@@ -981,6 +988,7 @@ fn a_crowded_column_is_filled_between_its_levels() {
 #[test]
 fn a_measured_face_names_its_frequencies_under_the_plot() {
     let face = FaceView {
+        bars_below: 0,
         archetype: Archetype::ResponseCurve,
         width: 11,
         height: 6,

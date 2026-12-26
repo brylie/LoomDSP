@@ -10,6 +10,7 @@ fn layout() -> FaceLayout {
         archetype: Archetype::Voices,
         width: 12,
         height: 5,
+        bars_below: 0,
         handles: Vec::new(),
         readout_rows: 1,
         readout_widths: Vec::new(),

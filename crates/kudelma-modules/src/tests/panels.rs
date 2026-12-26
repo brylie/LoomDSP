@@ -151,6 +151,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(osc::SWEEP, "end"),
             param!(osc::SWEEP, "time"),
             param!(osc::MODAL, "octave"),
+            // Beside an input, where a knob has no room.
+            param!(osc::ADDITIVE, "tune"),
             param!(osc::ADDITIVE, "octave"),
             param!(phase::PHASE, "octave"),
             param!(transport::TRANSPORT, "beats"),

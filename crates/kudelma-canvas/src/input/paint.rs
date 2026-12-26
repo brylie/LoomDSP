@@ -580,7 +580,13 @@ impl CanvasModel<'_> {
                 // stand at its ends (module-faces.md, The contour form,
                 // The dots).
                 crate::face::FacePicture::Wave(picture) => {
-                    self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_wave_words(
+                        (picture, face.bars_below > 0),
+                        &layout,
+                        (label_px, zoom, clip),
+                        to_screen,
+                        painter,
+                    );
                 }
                 crate::face::FacePicture::Notes(picture) => {
                     self.paint_note_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
@@ -635,7 +641,8 @@ impl CanvasModel<'_> {
                 }
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
-                | crate::face::FacePicture::StateSpace(_) => {}
+                | crate::face::FacePicture::StateSpace(_)
+                | crate::face::FacePicture::Splits(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).
@@ -1529,6 +1536,7 @@ impl CanvasModel<'_> {
         let at = match self.crossing_hover_place(state, target, bounds) {
             Some((anchor, true)) => crate::hover::place_below(size, anchor, bounds, self.style),
             Some((grid, false)) => crate::hover::place(size, grid, bounds, self.style),
+            None if self.shows_wave_above(target) => crate::hover::place_below(size, anchor, bounds, self.style),
             None => crate::hover::place(size, anchor, bounds, self.style),
         };
         // The pointer keeps the text by where it is drawn.

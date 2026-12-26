@@ -199,7 +199,8 @@ impl PanelValues {
             | FacePicture::Chain(_)
             | FacePicture::Notes(_)
             | FacePicture::Fan(_)
-            | FacePicture::StateSpace(_) => {
+            | FacePicture::StateSpace(_)
+            | FacePicture::Splits(_) => {
                 return None;
             }
         })
