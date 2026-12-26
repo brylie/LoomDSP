@@ -59,6 +59,7 @@ pub fn repeat_picture(input: &NotesInput<'_>) -> NotePicture {
             notes_in: vec![bar(note, 0, end)],
             notes_out: std::iter::once(bar(note, 0, settings.length)).chain(copies).collect(),
             run: None,
+            steps: None,
             span,
             goes_on: true,
         };
@@ -75,6 +76,7 @@ pub fn repeat_picture(input: &NotesInput<'_>) -> NotePicture {
         notes_in: vec![bar(note, 0, key)],
         notes_out,
         run: None,
+        steps: None,
         span: input.span(last),
         goes_on: false,
     }
@@ -146,6 +148,7 @@ pub(super) static REPEAT_FACE: FaceSpec = FaceSpec {
         choice_place: Some(note_place),
         own_scale: Some("scale"),
         rows: false,
+        readout: 0,
         lifted: true,
     }),
 };

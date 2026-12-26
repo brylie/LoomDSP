@@ -15,7 +15,7 @@ mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use fan::{FanDraw, VoiceFan};
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
-pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteWords, NotesDraw, NotesInput};
+pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use state::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
 pub use trace::{

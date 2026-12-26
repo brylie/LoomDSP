@@ -173,6 +173,10 @@ pub(crate) struct PatchSession {
     pub(crate) line_lasts: BTreeMap<kudelma_core::OutputRef, f32>,
     /// The 250 ms boundaries those steps fall on.
     pub(crate) line_step: crate::motion::Gate,
+    /// While motion is reduced, what each note picture shows of its module,
+    /// with the reading of its light that it was read at, by (module,
+    /// widget).
+    pub(crate) note_steps: BTreeMap<(u32, usize), (Option<f32>, crate::faces::notes::Playing)>,
     /// The 250 ms boundaries the time traces' live words are said on.
     pub(crate) trace_words: crate::motion::Gate,
     /// The 250 ms boundaries the state space faces' live words are said on.
@@ -379,6 +383,7 @@ impl PatchSession {
             count_resets: BTreeMap::new(),
             line_lasts: BTreeMap::new(),
             line_step: crate::motion::Gate::default(),
+            note_steps: BTreeMap::new(),
             trace_words: crate::motion::Gate::default(),
             path_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),

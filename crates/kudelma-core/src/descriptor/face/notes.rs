@@ -29,6 +29,10 @@ pub struct NotesDraw {
     /// True to give the key a row of its own above the note, with no pitch
     /// axis, on a module that changes only how long a note lasts.
     pub rows: bool,
+    /// How many words the module's read-out has, for a picture that draws
+    /// what the module holds now (telemetry.md, Module read-outs). 0 for one
+    /// worked out from the settings alone.
+    pub readout: usize,
     /// True to lift the handle off its point, on a module whose notes can be
     /// too short to show beside it.
     pub lifted: bool,
@@ -53,6 +57,9 @@ pub struct NotesInput<'a> {
     /// How long the time axis is while a drag holds it, in frames. A picture
     /// that spaces its notes along its span keeps them in place with it.
     pub held: Option<u64>,
+    /// The module's read-out, on a module whose picture draws one. Empty
+    /// before it has reported.
+    pub readout: &'a [u32],
 }
 
 impl NotesInput<'_> {
@@ -128,6 +135,16 @@ pub struct NoteRun {
     pub levels: Vec<Option<f32>>,
 }
 
+/// The steps of a picture whose axis counts steps and not time.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct NoteSteps {
+    /// Where the line between the keys and the steps stands, on the picture's
+    /// own axis.
+    pub divide: u64,
+    /// The step that plays now, by its place in the notes that come out.
+    pub now: Option<usize>,
+}
+
 /// Where a note picture's handle stands.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NotePlace {
@@ -146,6 +163,9 @@ pub struct NotePicture {
     pub notes_out: Vec<NoteBar>,
     /// What became of each note that goes in, where they are a run.
     pub run: Option<NoteRun>,
+    /// Its steps, where the axis counts steps. Its places are then parts of a
+    /// step and not frames.
+    pub steps: Option<NoteSteps>,
     /// Where the handle shown now stands. A module with a handle for each
     /// mode shows one at a time. `None` where the settings leave nothing to
     /// drag.

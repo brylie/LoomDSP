@@ -12,7 +12,7 @@ What a module tile shows between its ports and its controls, so a player can see
   - The Event lanes archetype's **lamp column** is **Agreed** and built for Step Select, the Selector, the Distributor, State Machine, Number to Bits, and Bits to Number ([The lamp column](#the-lamp-column)).
   - The taps face is **Implemented** with [#951](https://github.com/brylie/LoomDSP/issues/951) on the Delay, the Simple Delay, the Diffuser, and the Reverb ([The taps face](#the-taps-face)). The Transfer curve's level form is **Implemented** for the Dynamics ([The level form](#the-level-form)), and its signal form for the Drive and the Wave Shaper ([The signal form](#the-signal-form)). Its Tape form for the Delay is **Agreed** (Brylie, 2026-12-12; [The Tape form](#the-tape-form)).
   - The time trace is **Implemented** with #951 on Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply, with no handles yet ([The time trace](#the-time-trace)).
-  - The Voice lanes archetype's **note picture** is **Agreed** (Brylie, 2026-12-24), and built for Note Hold, Note Variation, Strum, and Note Repeat. The Arpeggiator takes it too ([The note picture](#the-note-picture)).
+  - The Voice lanes archetype's **note picture** is **Agreed** (Brylie, 2026-12-24), and built for the Arpeggiator, Note Hold, Note Variation, Strum, and Note Repeat ([The note picture](#the-note-picture)).
   - Not built yet: the other six archetypes ([#951](https://github.com/brylie/LoomDSP/issues/951)).
   - **Implemented with #946 and #947**, as Agreed at the M2.5 plan sign-off (2026-11-30): [A face on a tile](#a-face-on-a-tile), [A face as a panel widget](#a-face-as-a-panel-widget), the new wording of rule 1, [Modes](#modes), [The response curve's handle](#the-response-curves-handle), [Spectrum's face](#spectrums-face), [The band](#the-band), [Reading a face's whole state](#reading-a-faces-whole-state), [Reduced motion](#reduced-motion), [Divide near zero](#divide-near-zero), [Which phase ring is which](#which-phase-ring-is-which), [Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring), [One voice](#one-voice), steps 5 and 6 of [Choosing a face for a new module](#choosing-a-face-for-a-new-module), rule 8, the new wording of rules 2, 3, and 7 and of the Continuous redraw policy, and the acceptance criteria marked M2.5. The technical design beside them is Agreed at the same sign-off: the face's data, where its live values come from, its lookups, its frequency axis, and its nodes in [A face as a panel widget](#a-face-as-a-panel-widget), the face as a stop, the handle as a target, their rings, the hidden handle, and the WAI-ARIA departures in [A face as a focus stop](#a-face-as-a-focus-stop), how S is built and checked by ear, how a phase ring steps under reduced motion, how Divide's counts are kept, and open point 13. The Curve module's docked editor is not in M2.5. Questions still open are under [Open points](#open-points).
 - **Decision behind it:** [ADR-0053](../adr/0053-module-anatomy-and-face-archetypes.md) (module anatomy and face archetypes), with [ADR-0055](../adr/0055-a-face-handle-steps-as-its-knob-twin.md) (a face handle steps as its knob twin), building on [ADR-0013](../adr/0013-modules-carry-their-own-panel.md) and [ADR-0025](../adr/0025-one-design-language-and-derived-panels.md). Colours: [ADR-0052](../adr/0052-signal-colour-and-shape.md).
@@ -1070,7 +1070,7 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 
 - Time runs from left to right, and pitch from bottom to top.
 - A note that comes in is a hollow bar with a `surfaces.text_dim` edge. A note that goes out is a filled bar in `roles.pitch`. Hollow against filled is the difference, so colour is never the only cue.
-- A note that sounds now is `faces.now`. Only the Arpeggiator draws one, and the two steps before it fade back to the pitch colour. With reduced motion there is no fade.
+- The step that plays now is `faces.now`. Only the Arpeggiator draws one, and the two steps before it fade back to the pitch colour. With reduced motion there is no fade. The mark stays until the next step, also after a short note has ended, and goes when the last key comes up or the transport stops. *Why not only while the note sounds:* at a short Gate length the mark would flicker.
 - A bar's height is its velocity, never less than 3 px, except on Note Variation, whose columns say it. A hollow bar is never less than 4.5 px, three times its edge. *Why:* any lower, its two edges meet and it looks filled. *Why height and not fading:* a faint bar falls under 3:1 on the well.
 
 **What it draws from**
@@ -1084,13 +1084,14 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
   | Note Variation | C4, eight times, evenly spaced | Half of each note's slot |
   | Note Repeat in Roll | C4 | The whole span, since Roll plays while the key is down |
   | Strum | C4, E4, G4, C5, struck together | The whole span |
-  | Arpeggiator | C4, E4, G4 | The whole picture |
+  | Arpeggiator | C4, G4, E4, pressed in that order, so As played does not look like Up | The whole picture |
 
   The notes are those of 12 equal, in any tuning. Scale steps are counted in the scale the module follows, the patch's active one or its own.
 - **A random choice** is the first one after a reset, from Seed: the first shuffle on Strum, the first eight steps on the Arpeggiator, and the first eight notes of voice 1 on Note Variation. The module moves on from there as it plays, and the picture does not follow.
 - The Arpeggiator draws the held notes in place of the example while keys are down. They come from its module read-out ([telemetry](telemetry.md)), with the step that plays.
+- With keys down, the Arpeggiator's eight steps are a page. The first note after every key was up is step 1, and so is the first one after a `reset`. After step 8 the page turns to the next eight, and the last page of a pattern longer than eight steps ends with the pattern. A step that has played shows the note that sounded, and a later one shows what the pattern plays next with the keys and the settings as they are now, in Random too. *Why a page:* a pattern may be longer than eight steps, up to 126, and the step that plays is always in view.
 
-**What redraws it.** A change of any setting it draws, of the sample rate, of the tempo or the quarter notes in a bar while Note sets a time, of the scale in force or the tuning while Scale steps is not 0, and of its own scale's cells. The Arpeggiator also redraws when the held notes change. It never redraws because the module plays.
+**What redraws it.** A change of any setting it draws, of the sample rate, of the tempo or the quarter notes in a bar while Note sets a time, of the scale in force or the tuning while Scale steps is not 0, and of its own scale's cells. It never redraws because the module plays, except on the Arpeggiator while keys are down: that one redraws on each step and each change of the held notes, at most every 100 ms. Its `changes` display counts both, which tells the app to read the module again. *Why not its gate lamp:* in Legato at a full gate length the gate stays high from step to step.
 
 **A note that goes out as it came in** covers its hollow bar: the first note of Note Repeat and of Strum, and each of Note Variation's that the draws leave alone. This is intended. *Why:* it is the same note. An outline over it would add an edge that says nothing, and the dim outline has too little contrast on the pitch colour to be seen. Note Hold is the exception: its one pitch leaves room, so its key has a row of its own above the note, marked "in", and the two lengths are compared.
 
@@ -1115,7 +1116,7 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 - A handle past the end of the axis stands at the end, and the chevron's tip shows at least 2 px past it. There is no other arrow beside it.
 - Note Variation's span is the shortest from 250 ms up whose slots, an eighth of it each, are at least twice Delay. So a late note ends before the next one is played. In a drag the slots keep their places, so a note may run past its own until the drag ends.
 - Note Hold's span is always longer than its key, so "in" has room after the key.
-- The Arpeggiator's axis counts steps, eight of them. The readout says "8 steps shown".
+- The Arpeggiator's axis counts steps, eight of them. The readout says "8 steps shown", or "Page 2 of 2" for a pattern longer than eight steps, which Random never is. After "Example:" the page has no capital: "Example: page 1 of 2". The axis is in steps, so no length is written at its right.
 
 **Each module**
 
@@ -1144,13 +1145,13 @@ The Voice lanes archetype, for a module that takes notes in and sends other note
 
 **Screen reader**
 
-- Arpeggiator: "Arpeggiator, Up. 2 octaves, 6 steps. Gate length 50%." While keys are down: "Held: C4, E4, G4. Plays E4."
+- Arpeggiator: "Arpeggiator, Up. 2 octaves, 6 steps. Gate length 50%." The steps are how many the pattern takes before it starts again, and in Random how many notes it picks from. While keys are down: "Held: C4, E4, G4. Plays E4." The pattern and the octaves are then the ones that play, also where an assignment moves them, so the words match the steps.
 - Note Hold: "Note Hold, Scaled. Each note lasts 3 times its key." With Latch on: "Latched: each note lasts until the next key."
 - Note Repeat: "Note Repeat, Echo. 4 repeats, 250 ms apart, each at 70% of the one before." Where Scale steps is not 0: "Each moves 2 scale steps up."
 - Strum: "Strum, Up. 30.0 ms between notes." In Random, Strum and the Arpeggiator add "Random, seeded."
 - Note Variation: "Note Variation. Plays 80% of notes, up to 100 ms late, up to 30% softer, up to 2 scale steps away. 7 of 8 example notes play." It names only the settings that change something, and counts the notes where Chance is under 100%.
 
-**Reduced motion.** The picture is still except for the Arpeggiator's note now, which moves at most every 250 ms.
+**Reduced motion.** The picture is still except for the Arpeggiator while keys are down. Its picture then steps at most every 250 ms.
 
 **Reduced zoom.** The bars, the strokes and the columns stay. The span, the readouts, the handle and its line drop.
 
@@ -1462,8 +1463,8 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 
 The note picture (Agreed):
 
-- [ ] The bars of each of the five modules equal the note-ons and note-offs the engine makes for the same settings and the same example, at block sizes 1 and 512.
-- [ ] The example notes are the ones in the table, and a random picture equals the engine's first notes after a reset.
+- [x] The bars of each of the five modules equal the note-ons and note-offs the engine makes for the same settings and the same example, at block sizes 1, 77, and 512 (`strums_picture_is_what_it_plays`, and one such test for each of the others).
+- [x] The example notes are the ones in the table, and a random picture equals the engine's first notes after a reset (the same tests).
 - [x] The picture changes with the tempo in Note mode, and with the scale in force while Scale steps is not 0; it stays the same object while the module plays.
 - [x] Every control of Note Variation changes its picture, and at the largest Scale steps its bars stay above its columns (`every_control_shows_in_variations_picture`, `variations_run_has_room_for_every_change`).
 - [x] No bar is under 3 px high.
@@ -1471,7 +1472,8 @@ The note picture (Agreed):
 - [x] Echo's gaps are drawn equal, and Bounce's change by Ratio.
 - [x] Each handle moves its twin as the twin's own arrow keys do, and is reached by keys alone.
 - [x] The span does not change during a drag.
-- [ ] The Arpeggiator's read-out allocates nothing on the audio thread.
+- [x] The Arpeggiator's read-out allocates nothing on the audio thread (`note_sources_never_allocate_with_full_lists`).
+- [x] While keys are down the Arpeggiator draws them, the notes that its steps played, and the ones to come; the page turns after eight steps, and a new chord starts a page; As played keeps the player's order, and the spoken line names the pattern that plays (`as_played_draws_the_order_of_the_keys`, `the_words_name_the_pattern_that_plays`, `the_arpeggiator_reports_what_it_plays`, `the_arpeggiator_follows_the_keys`, `a_long_pattern_is_shown_in_pages`).
 - [ ] Each of the five sheets is looked at by the module designer, at rest, driven, at Reduced zoom and with reduced motion.
 
 The state space's shape form, with [#1351](https://github.com/brylie/Kudelma/issues/1351) (Agreed):

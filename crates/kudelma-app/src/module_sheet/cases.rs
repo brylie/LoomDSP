@@ -296,6 +296,22 @@ const NOTE_VARIATION: &[Case] = &[
     .assigned("delay"),
 ];
 
+/// The Arpeggiator's cases: each way its page can be crowded, a page that
+/// plays, and an LFO on Gate length.
+const ARPEGGIATOR: &[Case] = &[
+    Case::of(
+        "Up and down, 4 octaves",
+        &[("pattern", Choice("Up and down")), ("octaves", Number(4.0))],
+    ),
+    Case::of(
+        "Random, 2 octaves, playing",
+        &[("pattern", Choice("Random")), ("octaves", Number(2.0))],
+    )
+    .driven(),
+    Case::of("Gate length 100%", &[("gate_length", Number(1.0))]),
+    Case::of("Down, an LFO on Gate length", &[("pattern", Choice("Down"))]).assigned("gate_length"),
+];
+
 /// The Simple Delay's cases: the ends of its time and the middle.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
@@ -581,7 +597,7 @@ const LOGIC: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 46] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 47] = [
     (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&logic::COMPARE, COMPARE),
@@ -590,6 +606,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 46] = [
     (&note::HOLD, HOLD),
     (&note::REPEAT, NOTE_REPEAT),
     (&note::VARIATION, NOTE_VARIATION),
+    (&note::ARPEGGIATOR, ARPEGGIATOR),
     (&distort::drive::DRIVE, DRIVE),
     (&distort::shaper::SHAPER, SHAPER),
     (&dynamics::DYNAMICS, DYNAMICS),

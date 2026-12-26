@@ -370,3 +370,63 @@ fn in_names_the_key_only_where_it_has_a_row() {
     picture.rows = true;
     assert_eq!(words(&picture), ["in", "As played", "500 ms"]);
 }
+
+/// On an axis of steps a line parts the keys from the steps. The step that
+/// plays is white, and the two before it fade back to the notes' colour. With
+/// reduced motion nothing fades, and at rest nothing is white.
+#[test]
+fn the_step_that_plays_is_white_and_the_ones_before_fade() {
+    let layout = layout(84.0);
+    let white = |steps: StepMarks| -> Vec<(f32, f32)> {
+        let picture = NotesPicture {
+            notes_out: (0_u8..5)
+                .map(|step| {
+                    let from = 0.2 + 0.1 * f32::from(step);
+                    note(from, from + 0.05, 0.5)
+                })
+                .collect(),
+            steps: Some(steps),
+            ..NotesPicture::default()
+        };
+        let drawn = drawn(&layout, &picture, None, true);
+        assert_eq!(drawn.lines.len(), 1, "the dividing line");
+        let whites = [1.0, DARK.faces.notes.faded[0], DARK.faces.notes.faded[1]];
+        drawn
+            .shapes
+            .iter()
+            .filter_map(|shape| {
+                let share = whites
+                    .into_iter()
+                    .find(|&share| shape.fill() == packed(DARK.faces.now.faded(share)))?;
+                Some((shape.rect()[0], share))
+            })
+            .collect()
+    };
+    let marks = |now, fades| StepMarks {
+        divide: 0.15,
+        now,
+        fades,
+    };
+    let playing = white(marks(Some(3), true));
+    let shares: Vec<f32> = playing.iter().map(|mark| mark.1).collect();
+    assert_eq!(shares, [DARK.faces.notes.faded[1], DARK.faces.notes.faded[0], 1.0]);
+    assert!(playing.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    assert_eq!(white(marks(Some(3), false)).len(), 1, "reduced motion");
+    assert_eq!(white(marks(Some(0), true)).len(), 1, "the first step of a page");
+    assert!(white(marks(None, true)).is_empty(), "at rest");
+}
+
+/// An axis of steps writes no length in time.
+#[test]
+fn an_axis_of_steps_has_no_length() {
+    let picture = NotesPicture {
+        steps: Some(StepMarks::default()),
+        readout: "8 steps shown".to_string(),
+        ..NotesPicture::default()
+    };
+    let words: Vec<&str> = labels(&layout(84.0), &picture, &DARK)
+        .into_iter()
+        .map(|word| word.0)
+        .collect();
+    assert_eq!(words, ["8 steps shown"]);
+}

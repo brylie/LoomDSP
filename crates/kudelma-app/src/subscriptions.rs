@@ -149,7 +149,11 @@ fn face_lights(
 ) -> Vec<Wanted> {
     let module = ModuleId(id);
     let band = match face.draws {
-        kudelma_core::FaceDraw::ResponseCurve { .. } | kudelma_core::FaceDraw::Taps { .. } => true,
+        // A note picture's read steps every 250 ms while motion is reduced,
+        // as a band does.
+        kudelma_core::FaceDraw::ResponseCurve { .. }
+        | kudelma_core::FaceDraw::Taps { .. }
+        | kudelma_core::FaceDraw::Notes(_) => true,
         kudelma_core::FaceDraw::Measured { .. }
         | kudelma_core::FaceDraw::NumberLine { .. }
         | kudelma_core::FaceDraw::PhaseRing { .. }
@@ -163,7 +167,6 @@ fn face_lights(
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
-        | kudelma_core::FaceDraw::Notes(_)
         | kudelma_core::FaceDraw::StateSpace(_) => false,
     };
     // A gate mask is read one gate at a time, never whole: a whole read

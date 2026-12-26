@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::faces::tests::one;
-use kudelma_modules::note::{HOLD, REPEAT, STRUM, VARIATION};
+use kudelma_modules::note::{ARPEGGIATOR, HOLD, REPEAT, STRUM, VARIATION};
 
 /// A node of `module` with its defaults, and then `params` set.
 fn node(module: &'static ModuleDescriptor, params: &[(&str, f32)]) -> Node {
@@ -510,4 +510,36 @@ fn a_drag_keeps_the_axis_until_it_ends() {
     let _ = ui.redraw();
     assert!(strum_picture(&ui).seconds > span, "a longer axis after the drag");
     assert_eq!(ui.app().session.positions[&STRUM_TILE], place, "the tile stays");
+}
+
+/// The Arpeggiator says its pattern, how many steps it takes before it
+/// starts again, and its gate length. Its handle ends the first step.
+#[test]
+fn the_arpeggiator_says_its_pattern() {
+    let line = |params: &[(&str, f32)]| shown(&ARPEGGIATOR, params).0.line;
+    assert_eq!(
+        line(&[("octaves", 2.0)]),
+        "Arpeggiator, Up. 2 octaves, 6 steps. Gate length 50%."
+    );
+    assert_eq!(
+        line(&[("pattern", 2.0)]),
+        "Arpeggiator, Up and down. 1 octave, 4 steps. Gate length 50%."
+    );
+    assert_eq!(
+        line(&[("pattern", 4.0), ("gate_length", 1.0)]),
+        "Arpeggiator, Random. 1 octave, 3 steps. Gate length 100%. Random, seeded."
+    );
+    let (value, picture) = shown(&ARPEGGIATOR, &[("gate_length", 0.25)]);
+    assert_eq!(picture.readout, "Example: 8 steps shown");
+    assert_eq!(picture.span, "", "its axis is not time");
+    let steps = picture.steps.expect("it counts steps");
+    assert_eq!(steps.now, None);
+    let keys_end = picture.notes_in[0].to.unwrap();
+    assert!(keys_end < steps.divide && steps.divide < picture.notes_out[0].from);
+    let handle = value.handles[0];
+    assert!(handle.shown);
+    assert_eq!(
+        (Some(handle.x), handle.y),
+        (picture.notes_out[0].to, picture.notes_out[0].y)
+    );
 }

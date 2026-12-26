@@ -291,6 +291,7 @@ fn the_built_faces_match_their_archetype() {
         (note::REPEAT.id, Notes),
         (note::STRUM.id, Notes),
         (note::VARIATION.id, Notes),
+        (note::ARPEGGIATOR.id, Notes),
         (acoustic::BARS_AND_BELLS.id, Body),
         (acoustic::DRUM.id, Body),
         (acoustic::SHAKER.id, Body),

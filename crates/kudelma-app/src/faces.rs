@@ -892,6 +892,10 @@ pub(crate) struct FaceReadings {
     /// While motion is reduced, what each phase ring shows, held between
     /// its steps, by (module, widget).
     pub(crate) held_rings: std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs>,
+    /// While motion is reduced, what each note picture's module holds and
+    /// plays, held between its steps, by (module, widget). In full motion the
+    /// picture reads the module itself.
+    pub(crate) held_notes: std::collections::BTreeMap<(u32, usize), notes::Playing>,
     /// The starts of each ring of runners' phases, by (module, widget), as
     /// [`phase_ring::RunnerFires`] keeps them.
     pub(crate) fired_runners: std::collections::BTreeMap<(u32, usize), phase_ring::Fired>,
@@ -1024,6 +1028,7 @@ impl crate::App {
             bar,
             reads,
             held_rings: Default::default(),
+            held_notes: Default::default(),
             fired_runners: Default::default(),
             tempo: None,
             ramped_from: None,
@@ -1107,6 +1112,34 @@ impl crate::App {
                 self.session.gestures.hold_axis((module.0, widget), side);
             }
         }
+    }
+
+    /// What each note picture shows of its module while motion is reduced. The
+    /// light thread moves a picture's one read at most every 250 ms, so the
+    /// module is read again only when that read moved (module-faces.md, The
+    /// note picture, Reduced motion).
+    pub(crate) fn step_notes(&mut self) -> std::collections::BTreeMap<(u32, usize), notes::Playing> {
+        let session = &mut self.session;
+        let controller = &session.controller;
+        let mut held = std::collections::BTreeMap::new();
+        for (id, node) in controller.graph().nodes() {
+            for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
+                let Some(face) = w.face_spec().filter(|face| notes::readout_len(face) > 0) else {
+                    continue;
+                };
+                let read = session.lights.get(&(id.0, widget, 0)).copied();
+                let kept = session.note_steps.remove(&(id.0, widget)).filter(|kept| kept.0 == read);
+                let kept = kept.unwrap_or_else(|| (read, notes::Playing::now(controller, id, face, false)));
+                held.insert((id.0, widget), kept);
+            }
+        }
+        // Only the pictures of modules still in the patch are kept.
+        session.note_steps = held;
+        session
+            .note_steps
+            .iter()
+            .map(|(&face, (_, playing))| (face, playing.clone()))
+            .collect()
     }
 
     /// Holds each upright handle on the faces of `tile` on the side it stands
@@ -1390,7 +1423,9 @@ impl crate::App {
         let mut line = value.parts;
         match face.draws {
             FaceDraw::Notes(_) => {
-                let around = notes::Around::now(controller, tempo);
+                // Spoken when asked for, so it says what plays at that moment.
+                let playing = notes::Playing::now(controller, id, face, false);
+                let around = notes::Around::now(controller, tempo).with(playing);
                 let mut line = notes::value(d, face, node, &around, None).parts;
                 let live = notes::live_params(controller, id, node);
                 line.extend(live.and_then(|live| notes::live_words(face, node, &live)));

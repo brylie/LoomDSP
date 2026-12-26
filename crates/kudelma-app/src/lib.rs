@@ -1604,6 +1604,7 @@ impl App {
         if !reduced {
             self.session.face_ranges.clear();
             self.session.band_rings.clear();
+            self.session.note_steps.clear();
             self.session.ring_steps = crate::faces::phase_ring::RingSteps::default();
         }
         self.drop_stale_count_resets();
@@ -1630,6 +1631,7 @@ impl App {
             let boundary = self.session.line_step.open(now, crate::motion::STEP);
             // The rings step from the readings as they are now.
             readings.held_rings = self.step_rings(&readings, boundary, now);
+            readings.held_notes = self.step_notes();
             if boundary {
                 self.session.line_lasts = readings.lasts.clone();
             }
