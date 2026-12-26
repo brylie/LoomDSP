@@ -140,20 +140,28 @@ impl ModuleView {
             .iter()
             .map(|&way| self.output_position(way).x - label(true, way) - gap)
             .fold(f32::INFINITY, f32::min);
+        // The rows' heights from their middles, not from `port_row`, which
+        // ends each row at the fork.
         let rows = [
-            self.port_row(false, from),
-            self.port_row(true, ways[0]),
-            self.port_row(true, ways[1]),
+            self.port_y(false, from),
+            self.port_y(true, ways[0]),
+            self.port_y(true, ways[1]),
         ];
-        let top = rows.iter().map(|row| row.y).fold(f32::INFINITY, f32::min);
-        let bottom = rows
-            .iter()
-            .map(|row| row.y + row.height)
-            .fold(f32::NEG_INFINITY, f32::max);
+        let top = rows.iter().fold(f32::INFINITY, |y, row| y.min(*row)) - ROW * 0.5;
+        let bottom = rows.iter().fold(f32::NEG_INFINITY, |y, row| y.max(*row)) + ROW * 0.5;
         Some(Rect::new(
             Point::new(left, top),
             Size::new((right - left).max(0.0), (bottom - top).max(ROW)),
         ))
+    }
+
+    /// Where side `output`'s port rows stop on a tile with a fork: the
+    /// fork's near edge, so no row, focus box, hover outline or pointer
+    /// target reaches the path (module-faces.md, The fork form, Where it
+    /// stands). `None` when the tile has no fork.
+    pub fn fork_edge(&self, output: bool) -> Option<f32> {
+        self.fork_bounds()
+            .map(|fork| if output { fork.x + fork.width } else { fork.x })
     }
 
     /// The tile's fork, if its face is one: the input it leaves and the two

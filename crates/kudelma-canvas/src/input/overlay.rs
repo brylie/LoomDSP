@@ -971,7 +971,11 @@ impl CanvasModel<'_> {
             let module = self.scene.module(port.module)?;
             let view = self.scene.port(port)?;
             let jack = self.scene.port_position(port)?;
-            let far = module.bounds().center_x();
+            // The box ends at the tile's middle, or at the fork's edge, so
+            // it never runs over the path (module-faces.md, The fork form).
+            let far = module
+                .fork_edge(port.output)
+                .unwrap_or_else(|| module.bounds().center_x());
             // The box is layout, from the one definition, as the label it
             // rings is: the two cannot drift apart under another style.
             let row_box = kudelma_style::DARK.row_box(view.shape, jack, far, crate::scene::ROW, px);

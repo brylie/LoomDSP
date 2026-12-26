@@ -141,10 +141,11 @@ pub(crate) const FACES: Faces = Faces {
         ring_clear: 2.0,
     },
     lamp: FaceLamp { cell: 20.0 },
-    // The idle path is a knob's track grey, `chrome.slider_track`.
+    // The idle path is a knob's track grey, `surfaces.tile_edge`: 3.3:1 on
+    // the tile, so the two ways read before any event (WCAG 2.2, SC 1.4.11).
     fork: FaceFork {
         line: 3.0,
-        idle: kudelma_ui_core::Color::rgb(0.272_034_94, 0.290_621_07, 0.347_204_1),
+        idle: hex(0x777D88),
     },
     // The natural is the tile mixed 30% toward text: lit against it is
     // 3.4:1, it against the sharp 3.2:1, and light text on it 4.8:1.

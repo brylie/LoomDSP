@@ -103,3 +103,51 @@ fn the_fork_keeps_clear_of_the_jacks_and_lamps() {
     }
     assert_eq!(count, 2, "a lamp beside A and one beside B");
 }
+
+/// Every port row, which is its pointer target, and every focus box end at
+/// the fork's near edge, so neither runs over the path; each row still holds
+/// its jack and its label (module-faces.md, The fork form, Where it stands).
+#[test]
+fn the_rows_and_focus_boxes_stop_at_the_fork() {
+    let (scene, id, face) = chance();
+    let m = scene.module(id).unwrap();
+    let area = m.widget_bounds(face).unwrap();
+    let style = &kudelma_style::DARK;
+    for (output, count) in [(false, m.inputs.len()), (true, m.outputs.len())] {
+        for index in 0..count {
+            let row = m.port_row(output, index);
+            let jack = if output {
+                m.output_position(index)
+            } else {
+                m.input_position(index)
+            };
+            // The jack sits on the tile's edge, the row's own edge.
+            assert!(
+                (row.x..=row.x + row.width).contains(&jack.x) && (row.y..=row.y + row.height).contains(&jack.y),
+                "port {output} {index}'s jack in its row: {row:?}, {jack:?}"
+            );
+            let edge = m.fork_edge(output).expect("a fork");
+            let far = if output { area.x + area.width } else { area.x };
+            assert_eq!(edge, far, "the edge is the fork's side");
+            let shape = if output {
+                m.outputs[index].shape
+            } else {
+                m.inputs[index].shape
+            };
+            let ring = style.row_box(shape, jack, edge, kudelma_canvas::ROW, 1.0);
+            if output {
+                assert!(row.x >= far, "output {index}'s target over the fork: {row:?}, {area:?}");
+                assert!(ring.x >= far, "output {index}'s focus box over the fork: {ring:?}");
+            } else {
+                assert!(
+                    row.x + row.width <= far,
+                    "input {index}'s target over the fork: {row:?}, {area:?}"
+                );
+                assert!(
+                    ring.x + ring.width <= far,
+                    "input {index}'s focus box over the fork: {ring:?}"
+                );
+            }
+        }
+    }
+}
