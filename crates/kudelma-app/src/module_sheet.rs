@@ -419,6 +419,26 @@ impl Sheet {
                     ..focused
                 }));
         }
+        // On a fork every port row ends at the path, so each input's focus
+        // box is drawn, not just the first (module-faces.md, The fork form).
+        if self
+            .module
+            .face()
+            .is_some_and(|(_, face)| face.kind == kudelma_core::FaceKind::Fork)
+        {
+            for (index, spec) in self.module.inputs.iter().enumerate().skip(1) {
+                let port = PortRef {
+                    module: MODULE,
+                    output: false,
+                    index,
+                };
+                self.cells
+                    .push(Cell::new(format!("{} port focused", spec.label), plain).posed(Pose {
+                        port: Some(port),
+                        ..focused
+                    }));
+            }
+        }
         self.cells
             .push(Cell::new("Selected and focused", plain).posed(Pose { tile: true, ..focused }));
         Ok(())
