@@ -310,10 +310,10 @@ pub enum LineForm {
         /// arrow starts.
         scaled: LineValue,
     },
-    /// Two rulers, input above and output below, each on its own range:
-    /// the input's from the `in_low` parameter to `in_high`, the output's from
-    /// `out_low` to `out_high`, so a value and its image sit at the same place
-    /// along them (Remap; module-faces.md, G26). It has no handles.
+    /// Two rulers on one scale, input above and output below, with a band on
+    /// each: the input's from the `in_low` parameter to `in_high`, the
+    /// output's from `out_low` to `out_high`, and a handle on each of the
+    /// four ends (Remap; module-faces.md, G26).
     Remap {
         /// The input.
         input: &'static str,

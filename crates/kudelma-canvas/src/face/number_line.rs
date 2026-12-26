@@ -67,6 +67,25 @@ pub struct LinePicture {
     /// The octave of the C in the middle of a pitch line's axis, counted
     /// from middle C's, which the next refresh starts from.
     pub octave: Option<i32>,
+    /// The band along each ruler, as its first end's place and its second's,
+    /// with a dashed line from each end to the same end of the band below
+    /// (Remap). A flipped band's lines cross.
+    pub bands: Vec<[f32; 2]>,
+    /// Each ruler's name, in the column at its left, or empty.
+    pub names: Vec<&'static str>,
+}
+
+/// The width of the column for the rulers' names, "Out" the widest.
+pub(crate) fn name_column() -> f32 {
+    crate::scene::text_width("Out", crate::tile_text::LABEL_SIZE) + DARK.canvas.tile.grid
+}
+
+/// Each ruler's name and where it starts: at the face's left, level with its
+/// ruler.
+pub fn names<'a>(layout: &'a FaceLayout, picture: &'a LinePicture) -> impl Iterator<Item = (&'a str, Point)> + 'a {
+    let left = layout.plot.x - name_column();
+    let rulers = picture.names.iter().enumerate();
+    rulers.map(move |(index, name)| (*name, Point::new(left, point(layout, picture, index, 0.0).y)))
 }
 
 /// What a zone does with a value past one of its ends.
@@ -299,6 +318,21 @@ pub(crate) fn build(
     if let (Some(zone), Some(ends)) = (picture.zone, picture.ends.filter(|_| full)) {
         zone_ends(layout, picture, zone, ends, style, shapes);
     }
+    // Each band over its ruler, and the lines that join their ends.
+    let ends = |index: usize, band: [f32; 2]| band.map(|at| point(layout, picture, index, at));
+    for (index, band) in picture.bands.iter().enumerate() {
+        let [from, to] = ends(index, *band);
+        shapes.push(segment(from, to, line.dot, style.trace_faint(SignalRole::Modulation)));
+    }
+    if let [above, below] = picture.bands[..]
+        && full
+    {
+        // Shorter by the round ends, so the gaps stay open.
+        let dash = [line.dash[0] - line.tick_width, line.dash[1] + line.tick_width];
+        for (from, to) in ends(0, above).into_iter().zip(ends(1, below)) {
+            dashed(from, to, dash, line.tick_width, style.surfaces.text_dim, shapes);
+        }
+    }
     // Divide's guard line is part of its main mark, so it draws at the
     // Reduced step too (#947 fixes, item 8). It stops over its tick's label.
     if let Some(zero) = picture.zero {
@@ -452,7 +486,7 @@ pub(crate) fn marks(
                 let (tail, tip) = (Point::new(tail.x, tail.y - lift), Point::new(at.x, at.y - lift));
                 if (tip.x - tail.x).abs() > line.arrow_head {
                     if mark.second {
-                        dashed(tail, tip, colour, &mut shapes);
+                        dashed(tail, tip, line.dash, line.arrow_width, colour, &mut shapes);
                     } else {
                         shapes.push(segment(tail, tip, line.arrow_width, colour));
                     }
@@ -510,8 +544,8 @@ pub(crate) fn marks(
             let room = HANDLE_SIZE * 0.5 + style.faces.handle.gap + inset;
             let raised = mark.kind == MarkKind::Raised;
             if !raised
-                && let Some(handle) = hanging(layout, picture, ruler)
-                && (handle - x).abs() < room + line.arrow_head
+                && let Some(handle) =
+                    hanging(layout, picture, ruler).find(|handle| (handle - x).abs() < room + line.arrow_head)
             {
                 x = handle - direction * room;
             }
@@ -545,7 +579,7 @@ fn round(at: Point, side: f32, fill: Color, edge: Color, edge_width: f32) -> Sha
 
 /// Where the "voice 1" label sits: its centre, in the tick labels' row
 /// under the axis, beside the output's dot, a label gap from it. It takes
-/// the side away from the offset's handle first, or with no handle the side
+/// the side away from the nearest handle first, or with no handle the side
 /// with more room, if the label fits there inside the ruler and clear of
 /// both end labels. With neither side free it sits at the place nearest the
 /// dot that is, and with no such place it is not drawn. Below the axis it
@@ -580,8 +614,8 @@ pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark
     if low > high {
         return None;
     }
-    let handle = hanging(layout, picture, ruler);
-    let right_first = match handle {
+    let nearest_handle = hanging(layout, picture, ruler).min_by(|a, b| (a - at.x).abs().total_cmp(&(b - at.x).abs()));
+    let right_first = match nearest_handle {
         Some(handle) => handle <= at.x,
         None => out.at <= 0.5,
     };
@@ -590,36 +624,39 @@ pub fn voice_label(layout: &FaceLayout, picture: &LinePicture, marks: &[LineMark
     } else {
         [at.x - reach, at.x + reach]
     };
-    // The handle hangs in the same row, so the label keeps clear of it too:
-    // with no room beside the dot, on the other side of the handle.
+    // The handles hang in the same row, so the label keeps clear of them
+    // too: with no room beside the dot, on the other side of a handle.
     let apart = half + label_gap() + HANDLE_SIZE * 0.5;
-    let clear = |x: &f32| (low..=high).contains(x) && handle.is_none_or(|handle| (handle - x).abs() >= apart - 1e-3);
+    let clear = |x: &f32| {
+        (low..=high).contains(x) && hanging(layout, picture, ruler).all(|handle| (handle - x).abs() >= apart - 1e-3)
+    };
     let nearest = at.x.clamp(low, high);
-    let past = handle.map(|handle| [handle - apart, handle + apart]);
-    let x = sides
-        .into_iter()
-        .chain([nearest])
-        .chain(past.into_iter().flatten())
-        .find(clear)?;
+    let past = hanging(layout, picture, ruler).flat_map(|handle| [handle - apart, handle + apart]);
+    let x = sides.into_iter().chain([nearest]).chain(past).find(clear)?;
     Some(Point::new(x, label_row(picture, at)))
 }
 
-/// Where across the offset's handle hangs in the label row of ruler `ruler`,
-/// for a ruler that has one.
-fn hanging(layout: &FaceLayout, picture: &LinePicture, ruler: usize) -> Option<f32> {
-    let (on, [_, to]) = picture.offset?;
-    (usize::from(on) == ruler).then(|| point(layout, picture, ruler, to).x)
+/// Where across the handles hang in the label row of ruler `ruler`: the
+/// offset's, or the two ends of its band.
+fn hanging(layout: &FaceLayout, picture: &LinePicture, ruler: usize) -> impl Iterator<Item = f32> {
+    let offset = picture.offset.filter(|(on, _)| usize::from(*on) == ruler);
+    let band = picture.bands.get(ruler).copied();
+    offset
+        .map(|(_, [_, to])| to)
+        .into_iter()
+        .chain(band.into_iter().flatten())
+        .map(move |at| point(layout, picture, ruler, at).x)
 }
 
-/// Whether the offset's handle hangs over the tick label `width` wide
-/// centred at `anchor`, or closer to it than a label gap.
+/// Whether a handle hangs over the tick label `width` wide centred at
+/// `anchor`, or closer to it than a label gap.
 fn under_handle(layout: &FaceLayout, picture: &LinePicture, anchor: Point, width: f32) -> bool {
-    let Some((on, [_, to])) = picture.offset else {
-        return false;
-    };
-    let at = point(layout, picture, usize::from(on), to);
     let reach = (width + HANDLE_SIZE) * 0.5 + label_gap();
-    (anchor.y - label_row(picture, at)).abs() < crate::tile_text::LABEL_SIZE && (anchor.x - at.x).abs() < reach
+    (0..picture.rulers.len()).any(|ruler| {
+        let row = label_row(picture, point(layout, picture, ruler, 0.0));
+        (anchor.y - row).abs() < crate::tile_text::LABEL_SIZE
+            && hanging(layout, picture, ruler).any(|x| (anchor.x - x).abs() < reach)
+    })
 }
 
 /// The least room between two labels in a row: half the label size, about
@@ -640,7 +677,8 @@ fn label_gap() -> f32 {
 ///   (D3a look review, navigator, 2026-12-06). With marks
 ///   at a zone's ends the row is below them, clear of every dot, so there
 ///   each label stands still;
-/// - any one the offset's handle hangs over, in the same way.
+/// - any one a handle hangs over, in the same way: the offset's, or a
+///   band's end. The handle's place stands for it.
 pub fn shown_tick_labels<'a>(
     layout: &'a FaceLayout,
     picture: &'a LinePicture,
@@ -719,9 +757,10 @@ fn label_row(picture: &LinePicture, at: Point) -> f32 {
     at.y + marks + crate::tile_text::LABEL_SIZE * 0.6
 }
 
-/// A dashed line from `from` to `to`, for a second input (G24).
-fn dashed(from: Point, to: Point, colour: Color, shapes: &mut Vec<Shape>) {
-    let [dash, gap] = LINE.dash;
+/// A dashed line from `from` to `to`, `width` wide: a second input's arrow
+/// (G24), and the lines between two bands. Each dash's round ends reach half
+/// the width past it.
+fn dashed(from: Point, to: Point, [dash, gap]: [f32; 2], width: f32, colour: Color, shapes: &mut Vec<Shape>) {
     let delta = to - from;
     let length = delta.x.hypot(delta.y);
     if length <= 0.0 || dash <= 0.0 {
@@ -733,7 +772,7 @@ fn dashed(from: Point, to: Point, colour: Color, shapes: &mut Vec<Shape>) {
         let end = (along + dash).min(length);
         let a = Point::new(from.x + step.0 * along, from.y + step.1 * along);
         let b = Point::new(from.x + step.0 * end, from.y + step.1 * end);
-        shapes.push(segment(a, b, LINE.arrow_width, colour));
+        shapes.push(segment(a, b, width, colour));
         along += dash + gap;
     }
 }

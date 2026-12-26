@@ -526,6 +526,17 @@ impl CanvasModel<'_> {
                             clip,
                         ));
                     }
+                    for (text, anchor) in crate::face::number_line::names(&layout, picture) {
+                        painter.text(&one_line(
+                            text,
+                            label_px,
+                            inner.width * zoom,
+                            Align::Left,
+                            to_screen(anchor),
+                            self.style.surfaces.text_dim,
+                            clip,
+                        ));
+                    }
                     for (text, anchor) in crate::face::number_line::shown_tick_labels(&layout, picture, voice, marks) {
                         painter.text(&one_line(
                             text,

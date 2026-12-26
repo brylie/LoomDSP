@@ -457,7 +457,15 @@ fn the_number_lines_have_exactly_their_handles() {
         (&math::SUB, &[]),
         (&math::DIV, &[]),
         (&level::SCALE, &[param!(level::SCALE, "offset")]),
-        (&level::REMAP, &[]),
+        (
+            &level::REMAP,
+            &[
+                param!(level::REMAP, "in_low"),
+                param!(level::REMAP, "in_high"),
+                param!(level::REMAP, "out_low"),
+                param!(level::REMAP, "out_high"),
+            ],
+        ),
         (&math::CONVERT, &[]),
         (&ui::MACRO, &[param!(ui::MACRO, "value")]),
         (&phase::WRAP, &[]),

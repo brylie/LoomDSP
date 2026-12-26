@@ -4,7 +4,7 @@ use crate::face::{Archetype, FaceView};
 /// A number line face, 11 by 3 grid units.
 fn face() -> FaceView {
     FaceView {
-        archetype: Archetype::NumberLine,
+        archetype: Archetype::NumberLine { named: false },
         width: 11,
         height: 3,
         handles: Vec::new(),
@@ -682,7 +682,7 @@ fn scales_shared_labels_stay_inside_the_focus_ring() {
 fn a_zones_ends_show_what_happens_past_them() {
     let face = FaceView {
         bars_below: 0,
-        archetype: Archetype::NumberLine,
+        archetype: Archetype::NumberLine { named: false },
         width: 11,
         height: 5,
         handles: Vec::new(),
@@ -827,4 +827,111 @@ fn a_threshold_keeps_clear_of_the_ticks() {
     assert_eq!(shown(0.25), 1);
     let near = DARK.faces.line.threshold_gap * 0.5 / layout.plot.width;
     assert_eq!(shown(0.5 + near), 0);
+}
+
+/// Two named rulers with a band on each, on Remap's 17 by 5 face: the names
+/// stand left of the plot, level with their rulers, clear of the output's ring
+/// at a low end, and the labels stay inside the face's focus ring.
+#[test]
+fn band_names_and_labels_stay_clear() {
+    let grid = DARK.canvas.tile.grid;
+    let view = crate::face::FaceView {
+        bars_below: 0,
+        archetype: Archetype::NumberLine { named: true },
+        width: 17,
+        height: 5,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: false,
+        name: "Remap number line".to_string(),
+    };
+    let area = Rect::new(Point::new(0.0, 0.0), Size::new(17.0 * grid, 5.0 * grid));
+    let layout = FaceLayout::new(area, &view);
+    let tick = |at: f32, label: &str| Tick {
+        at,
+        label: label.to_string(),
+    };
+    let picture = LinePicture {
+        rulers: vec![
+            RulerView { ticks: Vec::new() },
+            RulerView {
+                ticks: vec![tick(0.0, "-1"), tick(0.5, "0"), tick(1.0, "1")],
+            },
+        ],
+        bands: vec![[0.0, 1.0], [1.0, 0.0]],
+        names: vec!["In", "Out"],
+        ..LinePicture::default()
+    };
+    for (index, (name, at)) in names(&layout, &picture).enumerate() {
+        assert!(at.x >= area.x, "{name} inside the face");
+        let end = at.x + crate::scene::text_width(name, crate::tile_text::LABEL_SIZE);
+        assert!(end < layout.plot.x - LINE.output_dot * 0.5, "{name} clear of the ring");
+        assert_eq!(at.y, point(&layout, &picture, index, 0.0).y);
+    }
+    let floor = area.height - crate::face::FOCUS_INSET;
+    for (text, at) in tick_labels(&layout, &picture) {
+        assert!(at.y + crate::tile_text::LABEL_SIZE * 0.5 <= floor, "{text}");
+    }
+}
+
+/// The dashed lines join each end of the first band to the same end of the
+/// second, and the Reduced step keeps the bands without them.
+#[test]
+fn bands_keep_their_place_at_the_reduced_step_without_their_lines() {
+    let layout = layout();
+    let picture = LinePicture {
+        rulers: vec![RulerView { ticks: Vec::new() }, RulerView { ticks: Vec::new() }],
+        bands: vec![[0.25, 0.75], [1.0, 0.0]],
+        ..LinePicture::default()
+    };
+    let drawn = |full: bool| {
+        let mut shapes = Vec::new();
+        build(&layout, &picture, &[], full, &DARK, &mut shapes);
+        shapes
+    };
+    assert_eq!(drawn(false).len(), 4, "two rulers and two bands");
+    assert!(drawn(true).len() > 4 + 4, "and dashes at the Full step");
+}
+
+/// A number that a band's handle hangs over gives way to it, an end label
+/// too, and "voice 1" keeps clear of both handles. A handle on the ruler
+/// above hides nothing.
+#[test]
+fn a_bands_handles_hide_the_numbers_they_cover() {
+    let layout = layout();
+    let picture = |band: [f32; 2]| LinePicture {
+        rulers: vec![
+            RulerView { ticks: Vec::new() },
+            labelled(["-1", "0", "1"]).rulers.remove(0),
+        ],
+        bands: vec![[0.0, 1.0], band],
+        ..LinePicture::default()
+    };
+    let shown = |band: [f32; 2]| {
+        shown_tick_labels(&layout, &picture(band), None, &[])
+            .map(|(text, _)| text.to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shown([0.5, 1.0]), ["-1"]);
+    assert_eq!(shown([0.0, 1.0]), ["0"]);
+    assert_eq!(shown([0.25, 0.75]), ["-1", "0", "1"]);
+    let half = crate::scene::text_width(VOICE_ONE, crate::tile_text::LABEL_SIZE) * 0.5;
+    for out in 0..=20 {
+        let mark = LineMark {
+            ruler: 1,
+            ..dot(out as f32 / 20.0, true)
+        };
+        let picture = picture([0.25, 0.75]);
+        let Some(label) = voice_label(&layout, &picture, &[mark]) else {
+            continue;
+        };
+        for handle in hanging(&layout, &picture, 1) {
+            assert!(
+                (label.x - handle).abs() >= half + DARK.faces.handle.size * 0.5,
+                "output {out}"
+            );
+        }
+    }
 }

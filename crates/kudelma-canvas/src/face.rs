@@ -77,7 +77,11 @@ pub enum Archetype {
     #[default]
     ResponseCurve,
     /// An axis in the ports' units, or two rulers.
-    NumberLine,
+    NumberLine {
+        /// True when each ruler has its name at its left, in a column of
+        /// its own (Remap's In and Out).
+        named: bool,
+    },
     /// A track ring, an arc, and a hand, and what it keeps room for.
     PhaseRing(phase_ring::RingRoom),
     /// Stems on a logarithmic time axis (module-faces.md, The taps face).
@@ -171,7 +175,7 @@ impl Archetype {
     pub const fn min_size(self) -> [f32; 2] {
         match self {
             Self::ResponseCurve => MIN_SIZE,
-            Self::NumberLine => DARK.faces.min.number_line,
+            Self::NumberLine { .. } => DARK.faces.min.number_line,
             Self::PhaseRing(phase_ring::RingRoom::Two) => [DARK.faces.min.phase_ring_two; 2],
             Self::PhaseRing(_) => [DARK.faces.min.phase_ring_one; 2],
             Self::Taps { .. } => DARK.faces.min.taps,
@@ -198,7 +202,7 @@ impl Archetype {
         match self {
             Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } => band,
             Self::ResponseCurve
-            | Self::NumberLine
+            | Self::NumberLine { .. }
             | Self::PhaseRing(_)
             | Self::Chain
             | Self::Body { .. }
@@ -629,6 +633,13 @@ impl FaceLayout {
                 ),
             );
         }
+        // Named rulers keep a column left of the plot for their names, so a
+        // handle at a low end covers no word.
+        if let Archetype::NumberLine { named: true } = face.archetype {
+            let column = number_line::name_column().min(layout.plot.width);
+            layout.plot.x += column;
+            layout.plot.width -= column;
+        }
         // A plot starts under its face's title band, so no handle sits
         // under the mode or Loop (module-faces.md, The title band).
         // A handle at full level clears the band's controls, which are as
@@ -690,7 +701,7 @@ impl FaceLayout {
         match face.archetype {
             Archetype::ResponseCurve if face.measured => Self::new(rect, face),
             Archetype::ResponseCurve => Self::curve(rect, 0),
-            Archetype::NumberLine
+            Archetype::NumberLine { .. }
             | Archetype::Bar
             | Archetype::Lamps { .. }
             | Archetype::Voices
@@ -809,7 +820,7 @@ impl FaceLayout {
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits
-            | Archetype::NumberLine
+            | Archetype::NumberLine { .. }
             | Archetype::Chain
             | Archetype::Body { round: false }
             | Archetype::Contour { .. }

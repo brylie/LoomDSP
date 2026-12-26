@@ -1103,7 +1103,7 @@ fn a_number_line_with_more_than_one_voice_says_voice_1() {
         let mut module = face_module(Vec::new());
         module.voices = voices;
         if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-            face.archetype = crate::face::Archetype::NumberLine;
+            face.archetype = crate::face::Archetype::NumberLine { named: false };
             face.readout_rows = 0;
         }
         let scene = Scene::new(vec![module], Vec::new());
@@ -1166,7 +1166,7 @@ fn a_small_number_line_shows_its_live_words_as_text() {
     use kudelma_ui::paint::testing::{Painted, Recorder};
     let mut module = face_module(Vec::new());
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::NumberLine;
+        face.archetype = crate::face::Archetype::NumberLine { named: false };
         face.readout_rows = 0;
         // Narrower than a number line's 120 px.
         face.width = 4;

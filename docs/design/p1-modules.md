@@ -243,14 +243,14 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Input | `in` |
 | Output | `out` |
 | Parameters | `in_low`, `in_high`, `out_low`, `out_high`: each −10 to 10, offering the control ranges, smoothed over 5 ms. Defaults −1, 1, 0, 1 |
-| Panel | Its number line face, with the four knobs under it |
+| Panel | Its number line face, with the four numbers under it |
 
 - **The map** takes `in_low` to `out_low` and `in_high` to `out_high`, in a straight line: `out = out_low + ((in − in_low) × (out_high − out_low)) / (in_high − in_low)`. With the defaults (minus 1 to 1 onto 0 to 1) it turns a bipolar signal into a unipolar one. *Why a module of its own:* a range is set by its ends, and Scale by a factor and an offset. Mapping minus 1 to 1 onto 0 to 10 with Depth and Offset means working out a depth of 5 and an offset of 5. Four range ends are a different tile from a factor and an offset.
 - **Crossed ends flip the signal.** `out_low` above `out_high`, or `in_low` above `in_high`, inverts the map.
 - **No clipping.** An input outside the input range maps past the output range. Clamp limits a signal, and cables are never clipped (ADR-0007).
 - **An input range of zero width** (`in_low` equals `in_high`) gives `out_low` for every finite input. Close to zero width, the map is very steep, and a result that overflows holds at the largest finite value of its sign (rule 7). So when a smoothed `in_low` slides across `in_high`, a finite input gives a finite output on every frame.
 - **The product is taken before the division**, so finite inputs never give NaN, even at a width too small for a normal `f32`. A non-finite input follows IEEE rules: NaN gives NaN, and an infinite input gives an infinity of the map's sign, or NaN where the map is flat (`out_low` equals `out_high`, or zero width).
-- **Its face** is a number line with two rulers: the input's from `in_low` to `in_high` above, and the output's from `out_low` to `out_high` below, with a dot on each and a line between them ([module faces](module-faces.md#the-number-line)). The face has no handles: each ruler is drawn from the knobs, so a handle on a ruler end would move its own ruler under the pointer.
+- **Its face** is a number line with two rulers on one scale and a band on each: the input's from `in_low` to `in_high` above, and the output's from `out_low` to `out_high` below ([module faces](module-faces.md#the-number-line)). Each of the four ends is a handle to drag. The input's dot and the output's sit on their rulers, with a line between them. *Why one scale:* a wider band below then means a stronger signal, and a dragged end does not move its own ruler.
 
 ## Sample and Hold, and Slew (MT-RAND-02, MT-LEVEL-04)
 
