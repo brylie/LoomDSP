@@ -369,6 +369,9 @@ fn a_greyed_source_cannot_be_picked_and_a_full_list_says_so() {
 #[test]
 fn escape_and_cancel_close_the_chooser_with_no_change() {
     let mut ui = svf();
+    // Tall enough to show the middle of both lists, where `focus` presses.
+    ui.resize(crate::ui_test::WINDOW.width, 1300.0);
+    ui.lay_out_panels();
     let count = ui.app().session.controller.graph().assignments().count();
     for from in [param_list_id(4), source_list_id(4)] {
         click(&mut ui, &button_id(4));

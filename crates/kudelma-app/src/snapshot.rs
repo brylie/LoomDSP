@@ -523,6 +523,10 @@ pub struct Widget {
     /// drives). Left out otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub driven: Option<String>,
+    /// What a Key track switch follows while it is on, as "follows MIDI
+    /// Note: Pitch" (filters.md, Key track). Left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follows: Option<String>,
     /// True for a control of a mixer strip with no cable in, drawn under
     /// the veil (module-faces.md, The Levels face). Left out otherwise.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -1055,6 +1059,7 @@ impl App {
             clip: value.clip,
             slot: value.slot_meter.map(slot_words),
             driven: value.driven,
+            follows: self.follows_words(m.id, index, &w.kind),
             quiet: value.quiet,
             hold: value.hold,
             status: value.status,

@@ -2,6 +2,7 @@
 
 use crate::cached::Cached;
 use crate::mix::stereo_port;
+use key_track::{KEY_TRACK, KEY_TRACK_AMOUNT, KeyTrack, PITCH_IN};
 use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
@@ -18,6 +19,7 @@ pub mod biquad;
 pub mod comb;
 pub mod formant;
 pub mod hilbert;
+pub mod key_track;
 pub mod low_pass_gate;
 pub mod slope;
 #[cfg(test)]
@@ -98,6 +100,7 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
         },
+        PITCH_IN,
     ],
     outputs: &[
         PortSpec {
@@ -161,6 +164,8 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .smooth(0.01),
+        KEY_TRACK,
+        KEY_TRACK_AMOUNT,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Svf::new(config))),
     panel: Panel::new(
@@ -168,8 +173,9 @@ pub static SVF: ModuleDescriptor = ModuleDescriptor {
         11,
         &[
             Widget::face(0, 0, 11, 8, &SVF_FACE),
-            Widget::knob(2, 8, "cutoff"),
-            Widget::knob(6, 8, "resonance"),
+            Widget::knob(0, 8, "cutoff"),
+            Widget::knob(4, 8, "resonance"),
+            Widget::toggle(8, 8, "key_track"),
         ],
     ),
     displays: &[cutoff_display(24_000.0)],
@@ -244,10 +250,13 @@ struct Svf {
     filter: svf::Svf,
     /// The cutoff the last sample used, in Hz: the `cutoff` display value.
     used_cutoff: f32,
+    key_track: KeyTrack,
 }
 
 impl Svf {
     const CUTOFF: usize = param_index!(SVF, "cutoff");
+    const KEY_TRACK: usize = param_index!(SVF, "key_track");
+    const KEY_TRACK_AMOUNT: usize = param_index!(SVF, "key_track_amount");
     const RESONANCE: usize = param_index!(SVF, "resonance");
     fn new(config: &ModuleConfig) -> Self {
         Self {
@@ -267,6 +276,7 @@ impl Svf {
             ),
             filter: svf::Svf::new(),
             used_cutoff: SVF.params[Self::CUTOFF].default,
+            key_track: KeyTrack::new(config.sample_rate),
         }
     }
 }
@@ -279,15 +289,17 @@ impl Module for Svf {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let cutoff_param = io.param(Self::CUTOFF);
+        let (track_param, amount_param) = (io.param(Self::KEY_TRACK), io.param(Self::KEY_TRACK_AMOUNT));
         let resonance_param = io.param(Self::RESONANCE);
-        let ([input, cutoff_mod], [lp, bp, hp, notch]) = io.split::<2, 4>();
+        let ([input, cutoff_mod, note], [lp, bp, hp, notch]) = io.split::<3, 4>();
         let nyquist_limit = self.sample_rate * 0.49;
         for i in 0..input.len() {
             // Tick even when modulated, so removing the assignment continues
             // the glide from here. The heard value is the engine buffer.
             let cutoff_pitch = self.cutoff.tick();
             let cutoff_pitch = cutoff_param.map_or(i, cutoff_pitch, pitch::from_hz);
-            let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i]);
+            let tracked = self.key_track.tick(i, track_param, amount_param, note[i]);
+            let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i] + tracked);
             // `clamp` passes NaN through, and it would reach the state and
             // stay there (#127). Use a safe cutoff for that frame instead.
             // Infinity is clamped as usual.
@@ -309,6 +321,8 @@ impl Module for Svf {
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::CUTOFF => self.cutoff.set_target(pitch::from_hz(value)),
+            Self::KEY_TRACK => self.key_track.set_on(value),
+            Self::KEY_TRACK_AMOUNT => self.key_track.set_amount(value),
             Self::RESONANCE => self.resonance.set_target(value),
             _ => {}
         }
@@ -324,6 +338,7 @@ impl Module for Svf {
             // The cutoff glides in pitch. The engine glides in the knob's
             // position, which is also logarithmic, so the paths match.
             Self::CUTOFF => self.cutoff.gliding().map(pitch::to_hz),
+            Self::KEY_TRACK_AMOUNT => self.key_track.gliding_amount(),
             Self::RESONANCE => self.resonance.gliding(),
             _ => None,
         }
@@ -333,6 +348,7 @@ impl Module for Svf {
     /// (live patching spec, rule 7).
     fn reset(&mut self) {
         self.filter.reset();
+        self.key_track.reset();
         let (cutoff, resonance) = (self.cutoff.target(), self.resonance.target());
         self.cutoff.reset(cutoff);
         self.resonance.reset(resonance);
@@ -368,6 +384,7 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
         },
+        PITCH_IN,
     ],
     outputs: &[
         PortSpec {
@@ -389,23 +406,31 @@ pub static ONEPOLE: ModuleDescriptor = ModuleDescriptor {
             channels: Channels::PerChannel,
         },
     ],
-    params: &[ParamSpec {
-        name: "cutoff",
-        label: "Cutoff",
-        description: "The frequency where the output is 3 dB down.",
-        min: 1.0,
-        max: 20_000.0,
-        default: 1_000.0,
-        unit: "Hz",
-        options: ParamOptions::DEFAULT,
-    }
-    .logarithmic()
-    .smooth(0.01)],
+    params: &[
+        ParamSpec {
+            name: "cutoff",
+            label: "Cutoff",
+            description: "The frequency where the output is 3 dB down.",
+            min: 1.0,
+            max: 20_000.0,
+            default: 1_000.0,
+            unit: "Hz",
+            options: ParamOptions::DEFAULT,
+        }
+        .logarithmic()
+        .smooth(0.01),
+        KEY_TRACK,
+        KEY_TRACK_AMOUNT,
+    ],
     role: ModuleRole::Dsp(|config| Box::new(OnePole::new(config))),
     panel: Panel::new(
         11,
         9,
-        &[Widget::face(0, 0, 11, 6, &ONEPOLE_FACE), Widget::knob(4, 6, "cutoff")],
+        &[
+            Widget::face(0, 0, 11, 6, &ONEPOLE_FACE),
+            Widget::knob(2, 6, "cutoff"),
+            Widget::toggle(6, 6, "key_track"),
+        ],
     ),
     displays: &[cutoff_display(24_000.0)],
     data: &[],
@@ -452,10 +477,13 @@ struct OnePole {
     filter: one_pole::OnePole,
     /// The cutoff the last sample used, in Hz: the `cutoff` display value.
     used_cutoff: f32,
+    key_track: KeyTrack,
 }
 
 impl OnePole {
     const CUTOFF: usize = param_index!(ONEPOLE, "cutoff");
+    const KEY_TRACK: usize = param_index!(ONEPOLE, "key_track");
+    const KEY_TRACK_AMOUNT: usize = param_index!(ONEPOLE, "key_track_amount");
     /// A one-pole at 1 kHz with a cleared state.
     fn new(config: &ModuleConfig) -> Self {
         Self {
@@ -468,6 +496,7 @@ impl OnePole {
             ),
             filter: one_pole::OnePole::new(),
             used_cutoff: ONEPOLE.params[Self::CUTOFF].default,
+            key_track: KeyTrack::new(config.sample_rate),
         }
     }
 }
@@ -480,12 +509,14 @@ impl Module for OnePole {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let cutoff_param = io.param(Self::CUTOFF);
-        let ([input, cutoff_mod], [lp, hp]) = io.split::<2, 2>();
+        let (track_param, amount_param) = (io.param(Self::KEY_TRACK), io.param(Self::KEY_TRACK_AMOUNT));
+        let ([input, cutoff_mod, note], [lp, hp]) = io.split::<3, 2>();
         let nyquist_limit = self.sample_rate * 0.49;
         for i in 0..input.len() {
             let cutoff_pitch = self.cutoff.tick();
             let cutoff_pitch = cutoff_param.map_or(i, cutoff_pitch, pitch::from_hz);
-            let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i]);
+            let tracked = self.key_track.tick(i, track_param, amount_param, note[i]);
+            let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i] + tracked);
             // Cables are never clipped, so a NaN can arrive on the cutoff
             // (after a divide upstream, say). `clamp` passes NaN through,
             // and it would reach the state and stay there. Use a safe
@@ -502,8 +533,11 @@ impl Module for OnePole {
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        if index == Self::CUTOFF {
-            self.cutoff.set_target(pitch::from_hz(value));
+        match index {
+            Self::CUTOFF => self.cutoff.set_target(pitch::from_hz(value)),
+            Self::KEY_TRACK => self.key_track.set_on(value),
+            Self::KEY_TRACK_AMOUNT => self.key_track.set_amount(value),
+            _ => {}
         }
     }
 
@@ -513,10 +547,10 @@ impl Module for OnePole {
     }
 
     fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::CUTOFF {
-            self.cutoff.gliding().map(pitch::to_hz)
-        } else {
-            None
+        match index {
+            Self::CUTOFF => self.cutoff.gliding().map(pitch::to_hz),
+            Self::KEY_TRACK_AMOUNT => self.key_track.gliding_amount(),
+            _ => None,
         }
     }
 
@@ -524,6 +558,7 @@ impl Module for OnePole {
     /// patching spec, rule 7).
     fn reset(&mut self) {
         self.filter.reset();
+        self.key_track.reset();
         let cutoff = self.cutoff.target();
         self.cutoff.reset(cutoff);
         self.used_cutoff = pitch::to_hz(cutoff);
@@ -563,6 +598,7 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
         },
+        PITCH_IN,
     ],
     outputs: &[PortSpec {
         name: "out",
@@ -620,16 +656,19 @@ pub static LADDER: ModuleDescriptor = ModuleDescriptor {
         }
         .integer()
         .choices(&["12 dB", "18 dB", "24 dB"]),
+        KEY_TRACK,
+        KEY_TRACK_AMOUNT,
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ladder::new(config))),
     panel: Panel::new(11, 12, &[
             Widget::face(0, 0, 11, 6, &LADDER_FACE),
-            Widget::select(2, 6, "slope").wide(7),
+            Widget::select(0, 6, "slope").wide(5),
+            Widget::knob(7, 6, "drive"),
 
             // One unit apart, so "Resonance" fits between its neighbours.
             Widget::knob(0, 9, "cutoff"),
             Widget::knob(4, 9, "resonance"),
-            Widget::knob(8, 9, "drive"),
+            Widget::toggle(8, 9, "key_track"),
         ]),
     displays: &[cutoff_display(24_000.0)],
     data: &[],
@@ -700,10 +739,13 @@ struct Ladder {
     filter: ladder::Ladder,
     /// The cutoff the last sample used, in Hz: the `cutoff` display value.
     used_cutoff: f32,
+    key_track: KeyTrack,
 }
 
 impl Ladder {
     const CUTOFF: usize = param_index!(LADDER, "cutoff");
+    const KEY_TRACK: usize = param_index!(LADDER, "key_track");
+    const KEY_TRACK_AMOUNT: usize = param_index!(LADDER, "key_track_amount");
     const RESONANCE: usize = param_index!(LADDER, "resonance");
     const DRIVE: usize = param_index!(LADDER, "drive");
     const SLOPE: usize = param_index!(LADDER, "slope");
@@ -723,6 +765,7 @@ impl Ladder {
             slope: ladder::Slope::Db24,
             filter: ladder::Ladder::new(config.sample_rate),
             used_cutoff: params[Self::CUTOFF].default,
+            key_track: KeyTrack::new(config.sample_rate),
         }
     }
 }
@@ -735,17 +778,19 @@ impl Module for Ladder {
 
     fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
         let cutoff_param = io.param(Self::CUTOFF);
+        let (track_param, amount_param) = (io.param(Self::KEY_TRACK), io.param(Self::KEY_TRACK_AMOUNT));
         let resonance_param = io.param(Self::RESONANCE);
         let drive_param = io.param(Self::DRIVE);
         let slope_param = io.param(Self::SLOPE);
-        let ([input, cutoff_mod], [out]) = io.split::<2, 1>();
+        let ([input, cutoff_mod, note], [out]) = io.split::<3, 1>();
         let nyquist_limit = self.sample_rate * 0.45;
         for i in 0..input.len() {
             // Tick even when modulated, so removing the assignment continues
             // the glide from here.
             let cutoff_pitch = self.cutoff.tick();
             let cutoff_pitch = cutoff_param.map_or(i, cutoff_pitch, pitch::from_hz);
-            let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i]);
+            let tracked = self.key_track.tick(i, track_param, amount_param, note[i]);
+            let cutoff_hz = pitch::to_hz(cutoff_pitch + cutoff_mod[i] + tracked);
             // `clamp` passes NaN through. Use a safe cutoff for that frame.
             let cutoff_hz = if cutoff_hz.is_nan() { 1_000.0 } else { cutoff_hz }.clamp(5.0, nyquist_limit);
             self.used_cutoff = cutoff_hz;
@@ -779,6 +824,8 @@ impl Module for Ladder {
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::CUTOFF => self.cutoff.set_target(pitch::from_hz(value)),
+            Self::KEY_TRACK => self.key_track.set_on(value),
+            Self::KEY_TRACK_AMOUNT => self.key_track.set_amount(value),
             Self::RESONANCE => self.resonance.set_target(value),
             Self::DRIVE => self.drive.set_target(value),
             Self::SLOPE => self.slope = slope_from(value),
@@ -794,6 +841,7 @@ impl Module for Ladder {
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
             Self::CUTOFF => self.cutoff.gliding().map(pitch::to_hz),
+            Self::KEY_TRACK_AMOUNT => self.key_track.gliding_amount(),
             Self::RESONANCE => self.resonance.gliding(),
             Self::DRIVE => self.drive.gliding(),
             _ => None,
@@ -807,6 +855,7 @@ impl Module for Ladder {
         self.resonance.reset(self.resonance.target());
         self.drive.reset(self.drive.target());
         self.filter.reset(self.slope);
+        self.key_track.reset();
         self.used_cutoff = pitch::to_hz(self.cutoff.target());
     }
 }

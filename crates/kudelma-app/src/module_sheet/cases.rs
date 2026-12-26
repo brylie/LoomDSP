@@ -74,6 +74,9 @@ pub(super) struct Case {
     /// How many seconds it plays, for a picture that takes longer to build
     /// than the sheet's own run; `None` keeps that run.
     pub(super) seconds: Option<f32>,
+    /// True to play the case with only what it holds cabled in, so a live
+    /// picture of one held value shows.
+    pub(super) played: bool,
     /// True to put a Scale and Tuning module playing C major in the
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
@@ -105,6 +108,7 @@ impl Case {
             driven: false,
             voices: None,
             seconds: None,
+            played: false,
             in_major: false,
             level_db: None,
         }
@@ -126,6 +130,12 @@ impl Case {
     const fn driven_for(mut self, seconds: f32) -> Self {
         self.seconds = Some(seconds);
         self.driven()
+    }
+
+    /// The case played with only what it holds cabled in.
+    const fn played(mut self) -> Self {
+        self.played = true;
+        self
     }
 
     /// The case driven by its sound at `db` of full scale, so a face shows
@@ -735,7 +745,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 62] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 66] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -793,6 +803,10 @@ const OWN: [(&ModuleDescriptor, &[Case]); 62] = [
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
     (&rand::CHANCE, CHANCE),
+    (&filter::SVF, KEY_TRACK),
+    (&filter::LADDER, KEY_TRACK),
+    (&filter::ONEPOLE, KEY_TRACK),
+    (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),
     (&voice::MERGE, VOICE_MERGE),
@@ -1221,6 +1235,28 @@ const RING_MODULATOR: &[Case] = &[
     Case::of("Highest, 20 kHz", &[("frequency", Number(20_000.0))]),
     Case::of("A cable in Modulator", &[("mix", Number(0.7))]).holding("modulator", 0.5),
     Case::of("Handle focused", &[("mix", Number(0.7))]).focused("frequency"),
+];
+
+/// The pitch of E5, 16 semitones over middle C.
+const E5: f32 = 16.0 / 120.0;
+
+/// The filters' cases: a note held in Pitch, with Key track off, where
+/// nothing moves, and on, where the live curve shows the cutoff that sounds.
+/// The two zooms are a tile at 100% and the app's usual size, 82%.
+const KEY_TRACK: &[Case] = &[
+    Case::of("Key track off, E5 in Pitch, 100%", &[])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(1.0),
+    Case::of("Key track on, E5 in Pitch, 100%", &[("key_track", Number(1.0))])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(1.0),
+    Case::of("Key track off, 82%", &[]).zoomed(0.82),
+    Case::of("Key track on, E5 in Pitch, 82%", &[("key_track", Number(1.0))])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(0.82),
 ];
 
 /// Mute's cases: a cable in the gate decides, against the button's own value

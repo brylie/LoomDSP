@@ -18,6 +18,7 @@ A one-pole filter, with a gentle slope of 6 dB per octave and low-pass and high-
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The signal to filter. |
 | **Cutoff** (`cutoff`) | pitch | 0 | Moves the cutoff as pitch: each +0.1 raises it one octave. |
+| **Pitch** (`pitch`) | pitch | 0 | The note the cutoff follows while Key track is on. 0 is middle C. |
 
 ## Outputs
 
@@ -31,6 +32,8 @@ A one-pole filter, with a gentle slope of 6 dB per octave and low-pass and high-
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Cutoff** (`cutoff`) | 1 to 20000 Hz, logarithmic | 1000 Hz | The frequency where the output is 3 dB down. |
+| **Key track** (`key_track`) | Off or On | Off | Moves the cutoff with the note on Pitch, so high and low notes keep the same tone. |
+| **Key track amount** (`key_track_amount`) | 0 to 2 (shown as 0% to 200%) | 100% | How far the cutoff follows the note while Key track is on. At 100% it moves one octave for each octave of the note. |
 
 ## Panel
 
@@ -38,6 +41,7 @@ A one-pole filter, with a gentle slope of 6 dB per octave and low-pass and high-
 
 - Response curve face, with handles on **Cutoff** (`cutoff`)
 - Knob: **Cutoff** (`cutoff`)
+- Toggle: **Key track** (`key_track`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -46,6 +50,10 @@ A one-pole filter, with a gentle slope of 6 dB per octave and low-pass and high-
 Use Gentle Filter for a gentle slope: soften a bright sound, take away some low end, or smooth a stepped control signal. It cuts 6 dB per octave and has no resonance, so it never rings.
 
 Low-pass and High-pass come from the same cutoff, so together they split a signal into a low part and a high part. The cutoff input tracks pitch at 0.1 per octave.
+
+## Following the note
+
+Higher notes have brighter harmonics. Turn Key track on, and the filter opens as the note rises, so every note keeps the same tone. It finds the note that plays this sound and patches it into Pitch. Turn it off to hear the difference. For half the effect, set Key track amount in the inspector to 50%.
 
 ## Example patch
 
