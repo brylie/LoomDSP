@@ -41,8 +41,9 @@ Four phases at their own rates that pull one another forward each time one wraps
 
 ## Panel
 
-9 by 3 grid units.
+11 by 12 grid units.
 
+- Phase ring face
 - Knob: **Rate** (`rate`)
 - Knob: **Spread** (`spread`)
 - Knob: **Pull** (`pull`)
@@ -55,7 +56,7 @@ Four phases at their own rates that pull one another forward each time one wraps
 
 ## When to use it
 
-Four phases that each run at their own rate and nudge the others forward each time one wraps. **Rate** is their middle rate, **Spread** how far apart the four rates are, and **Pull** how hard each wrap nudges the rest. With no pull they drift past one another; with enough pull they fall into step and fire together.
+Four phases that each run at their own rate and nudge the others forward each time one wraps. **Rate** is their middle rate, **Spread** how far apart the four rates are, and **Pull** how hard each wrap nudges the rest. With no pull they drift past one another; with enough pull they fall into step and fire together. The face then says "Fire together". At high rates the phases can still run apart between their firings, because each keeps its own speed.
 
 Patch the **Fire** outputs to four sounds to hear a rhythm that tightens and loosens on its own, or use the **Phase** outputs to drive oscillators and other phase modules. The most interesting place is near the edge, where they almost lock. A reset puts every phase back at its start, and the seed picks the starts and the rates.
 

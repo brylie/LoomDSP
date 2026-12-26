@@ -101,7 +101,8 @@ fn the_all_pass_keeps_the_level() {
     assert!((ratio - 1.0).abs() < 1e-3, "{ratio}");
 }
 
-/// The spoken line is the spec's sentence (rule 14).
+/// The spoken line is the spec's sentence, and the all-pass names the phase it
+/// turns and no slope (rule 14).
 #[test]
 fn the_spoken_line_matches_the_spec() {
     assert_eq!(
@@ -113,6 +114,6 @@ fn the_spoken_line_matches_the_spec() {
             spoken_line,
             &params_with(SLOPE.params, &[(Slope::RESPONSE, 2.0), (Slope::SLOPE, 0.0)])
         ),
-        "Slope Filter, all-pass, 6 dB per octave. Cutoff 1000 Hz."
+        "Slope Filter, all-pass. Level unchanged, phase turned 90 degrees at the cutoff. Cutoff 1000 Hz."
     );
 }

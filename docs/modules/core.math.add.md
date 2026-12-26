@@ -72,5 +72,5 @@ Patch(
 
 - [Pitch at 0.1 per octave](../learn/pitch.md)
 - [Subtract](core.math.subtract.md)
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

@@ -26,6 +26,8 @@
 //!   writes the root it reads: the pitch quantiser's stand-in.
 //! - [`MODULATOR`] (`test.modulator`) fills the Modulator role, so slot
 //!   tests have a second part beside the LFO.
+//! - [`TWO_WAY`] (`test.two-way`) shows three two-way boxes, one narrow,
+//!   and a select list beside one.
 
 use kudelma_core::{
     BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec,
@@ -41,6 +43,7 @@ mod keys;
 mod modulator;
 mod rings;
 mod sequence;
+mod two_way;
 mod wavetable;
 use crate::{math, sample};
 pub use bars::BARS;
@@ -49,6 +52,7 @@ pub use keys::KEYS;
 pub use modulator::MODULATOR;
 pub use rings::RINGS;
 pub use sequence::SEQUENCE;
+pub use two_way::TWO_WAY;
 pub use wavetable::WAVETABLE;
 
 /// Every test module.
@@ -69,6 +73,7 @@ pub static ALL: &[&ModuleDescriptor] = &[
     &BARS,
     &FOLLOW,
     &MODULATOR,
+    &TWO_WAY,
     &sample::READER,
     &sample::SLICES,
 ];

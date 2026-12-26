@@ -7,7 +7,7 @@
 // and Wobble bends its pitch slowly, as a worn tape machine does. Time is
 // in Notes, so it follows the tempo: change the Transport's tempo and the
 // echoes stay on the beat. Turn Feedback up for a longer tail, Tone left for
-// darker repeats, and Spread up to bounce them from side to side. Try Clean
+// darker repeats, and Ping-pong to Full to bounce them from side to side. Try Clean
 // for exact copies, or Diffuse to soften each repeat into a wash.
 Patch(
     version: 1,

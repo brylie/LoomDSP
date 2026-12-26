@@ -1,7 +1,8 @@
 //! The sweep face in the app (module-faces.md, The sweep face): the path of
 //! a module's frequency, and where it is now, read from its pitch output.
 
-use super::FaceReadings;
+use super::words::hz_words;
+use super::{FaceReadings, VOICE_ONE, voices};
 use kudelma_canvas::{ContourLive, FaceCurve, FacePicture, FaceValue, HandlePlace, SweepPicture};
 use kudelma_core::signal::pitch;
 use kudelma_core::{
@@ -101,6 +102,26 @@ pub(crate) fn follows(graph: &Graph, id: ModuleId, d: &ModuleDescriptor, draw: S
         .is_some_and(|port| graph.source_of(InputRef { module: id, port }).is_some())
 }
 
+/// The face's whole line: its words, "Now 440 Hz.", and whose voice that is
+/// in a polyphonic patch.
+pub(super) fn whole_line(
+    controller: &Controller,
+    (id, node): (ModuleId, &Node),
+    face: &FaceSpec,
+    draw: SweepDraw,
+    readings: &FaceReadings,
+) -> String {
+    let d = node.descriptor;
+    let mut words = vec![value(d, face, node, follows(controller.graph(), id, d, draw)).line];
+    if let Some(hz) = now(id, d, draw, readings) {
+        words.push(format!("Now {}.", hz_words(hz)));
+    }
+    if voices(controller, id) > 1 {
+        words.push(VOICE_ONE.to_string());
+    }
+    words.join(" ")
+}
+
 /// The still picture and its words: both ends, the time or the cable that
 /// takes its place, and the curve.
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, follows: bool) -> FaceValue {
@@ -133,7 +154,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, follows:
         x,
         y: height(draw, (draw.path)(params, x)),
         shown: true,
-        lifted: false,
+        lifted: None,
     });
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     parts.hash(&mut hasher);
@@ -150,6 +171,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, follows:
             name: String::new(),
             output: 0,
             points: points(draw, draw.path, params),
+            columns: Vec::new(),
         }],
         picture: FacePicture::Sweep(SweepPicture {
             other: points(draw, draw.other, params),

@@ -697,6 +697,7 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             | TextKind::Option(..)
             | TextKind::Value(..)
             | TextKind::Status(..)
+            | TextKind::LaneNumber(..)
             | TextKind::Joiner(..) => None,
         };
         // A widget whose picture or box says what it is draws no caption at
@@ -718,6 +719,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Number { .. } => "number",
         WidgetViewKind::Toggle { .. } => "toggle",
         WidgetViewKind::Select { .. } => "select",
+        WidgetViewKind::TwoWay { .. } => "two_way",
         WidgetViewKind::Light { .. } => "light",
         WidgetViewKind::Ring { .. } => "ring",
         WidgetViewKind::Readout { .. } => "readout",

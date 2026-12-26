@@ -77,7 +77,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
             x,
             y,
             shown,
-            lifted: false,
+            lifted: None,
         });
         if part != ContourPart::Sustain && params[index] <= 0.0 {
             yields.push(place);
@@ -131,6 +131,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
             name: String::new(),
             output: 0,
             points,
+            columns: Vec::new(),
         }],
         picture: FacePicture::Contour(picture),
         ..FaceValue::default()

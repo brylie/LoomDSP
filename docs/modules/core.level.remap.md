@@ -80,6 +80,6 @@ Patch(
 
 ## See also
 
-- [Scale](core.level.depth-offset.md)
+- [Depth and Offset](core.level.depth-offset.md)
 - [Clamp](core.level.clamp.md)
 - [Reading a module face](../learn/reading-a-module-face.md)

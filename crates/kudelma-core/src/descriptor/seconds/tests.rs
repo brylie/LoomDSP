@@ -81,3 +81,54 @@ fn every_step_of_a_linear_span_changes_the_text() {
         }
     }
 }
+
+/// From a minute up a time reads in its two largest units, a second one of
+/// 0 is left out, and rounding comes first.
+#[test]
+fn a_long_time_takes_two_units() {
+    for (seconds, said) in [
+        (59.94, "59.9 s"),
+        (59.96, "1 min"),
+        (60.0, "1 min"),
+        (90.0, "1 min 30 s"),
+        (720.0, "12 min"),
+        (3_599.4, "59 min 59 s"),
+        (3_599.7, "1 h"),
+        (12_000.0, "3 h 20 min"),
+        (86_340.0, "23 h 59 min"),
+        (86_399.0, "1 d"),
+        (108_000.0, "1 d 6 h"),
+        (604_800.0, "7 d"),
+    ] {
+        assert_eq!(seconds_text(seconds, None), said);
+        assert_eq!(seconds_text(-seconds, None), format!("\u{2212}{said}"));
+    }
+}
+
+/// A typed long time reads back, also in words, with no spaces, or as one
+/// unit past its size. Text with no longer unit is left to the caller.
+#[test]
+fn a_typed_long_time_reads() {
+    for (typed, seconds) in [
+        ("3 h 20 min", 12_000.0),
+        ("90 min", 5_400.0),
+        ("1.5 days", 129_600.0),
+        ("1d6h", 108_000.0),
+        ("1 minute 30 seconds", 90.0),
+    ] {
+        assert_eq!(read_long_time(typed), Some(seconds), "{typed}");
+    }
+    for typed in [
+        "1.5 s",
+        "90",
+        "400 ms",
+        "",
+        "min",
+        "3 h 20",
+        "3 weeks",
+        "1.2.3 h",
+        "-3 h",
+    ] {
+        assert_eq!(read_long_time(typed), None, "{typed}");
+    }
+}

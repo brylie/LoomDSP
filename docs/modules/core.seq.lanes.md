@@ -62,7 +62,7 @@ Four rows of steps, each with its own length and rate, that drift against each o
 
 ## Panel
 
-40 by 17 grid units.
+43 by 17 grid units.
 
 - Select: **Source** (`read`)
 - Number: **Division** (`division`)
@@ -88,6 +88,8 @@ Use it to play patterns that keep changing while each part stays short and easy 
 Every row has a **Gate**, a **Value**, and an **Accent** output, whatever its type. A cell whose gate is on sets the gate high for **Gate length** of its step; a rest leaves it low and holds the value. The row's type, in the inspector, sets what the value output gives: the cell's value on a Gate or Value row, or a note of the scale on a Pitch row, where 0 to 1 spans two octaves above the scale's root. Each cell also has a chance, a repeat count, and an accent: pick which to edit with the list above the grid.
 
 In **Phase** mode the rows follow a phase, so with no cable they count steps of the bar at **Division** steps a bar. In **Clock** mode each clock moves the shared count one step; a row at ×2 moves again halfway to the next clock, by the last interval between clocks. A cable in Phase drives the rows in every mode. A new module has every gate on in rows 2 and 3, its Pitch and Value rows, so they play until you add rests.
+
+For swing, set **Source** to Clock and patch the Trigger of a [Clock](core.clock.clock.md) into **Clock**, with Note length at one step and Swing turned up. In Phase mode the steps follow the bar and stay even.
 
 ## Example patch
 

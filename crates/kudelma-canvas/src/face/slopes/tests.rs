@@ -41,6 +41,7 @@ fn the_chosen_line_is_solid_over_dashes() {
             name: String::new(),
             output: 0,
             points: vec![[0.0, 1.0], [1.0, 0.5]],
+            columns: Vec::new(),
         }],
         ..FaceValue::default()
     };
@@ -73,6 +74,7 @@ fn the_playing_line_is_solid_over_the_rest() {
             name: String::new(),
             output: 0,
             points: vec![[0.0, 1.0], [1.0, 0.5]],
+            columns: Vec::new(),
         }],
         ..FaceValue::default()
     };

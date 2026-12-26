@@ -16,14 +16,14 @@ A module author wants to know three things before opening a pull request: the mo
 
 ```rust
 use kudelma_core::input;
-use kudelma_modules::osc::SINE;
+use kudelma_modules::osc::OSCILLATOR;
 use kudelma_test::{Harness, Signal, reference};
 
 #[test]
 fn sine() {
-    Harness::new(&SINE)
+    Harness::new(&OSCILLATOR)
         .seconds(0.05)
-        .input(input!(SINE, "phase"), Signal::phase(440.0))
+        .input(input!(OSCILLATOR, "phase"), Signal::phase(440.0))
         .check(reference!("sine"));
 }
 ```
@@ -86,6 +86,7 @@ A source's `voices` parameter determines its output capacity. A scheduled change
 in that count ends the current block at the change's frame. The next call gets
 the new capacity, as a new schedule does in the engine. Render storage uses the
 largest count in the script; removed voices are silent after the change.
+A `Channels::FixedVoices(n)` output always renders `n` voices.
 `Render::voice_output(output!(D, "name"), voice, side)` reads one zero-based voice and side.
 `Render::output` still reads voice 1's left side. The reset, state-copy, and
 block-size checks include the extra channels too.
@@ -256,7 +257,7 @@ Modules that smooth parameters, or follow tempo and play state, must sound the s
 - **Blocks split at a change.** A change applies at the start of the frame it names, and the harness ends a block there. So it lands on the same frame at block sizes 1, 77, and 512. *Why:* otherwise the check would compare different renders and test the harness instead of the module.
 - **What a transport change does.** A scheduled transport change takes effect on its frame, and the position stays where it is. A tempo or running change is not a jump. A time signature change is a jump for one call ([clock](clock.md), rule 10). Setting the same value again changes nothing. A scheduled reset (`.transport_reset_at`) returns the position to 0 and is a jump that is a reset. An unconnected input that follows the transport follows the same timeline.
 - **Not with `check_reset` or `check_copy_state`.** They fail with a clear message on a harness with scheduled changes. A reset or a new copy cannot correctly replay a schedule that has already run. Add it when a module needs it.
-- `crates/kudelma-modules/tests/live_changes.rs` moves each parameter of every built-in DSP module, in turn, to a value away from its default at a frame no block size lands on, and checks all block sizes. It also has focused tests for Clock, an LFO in sync mode, and Transport on tempo, running, and time signature changes.
+- `crates/kudelma-modules/tests/live_changes.rs` moves each parameter of every built-in DSP module, in turn, to a value away from its default at a frame no block size lands on, and checks all block sizes. It also has focused tests for Clock, an LFO in Notes, and Transport on tempo, running, and time signature changes.
 
 ## Reset returns a module to its start
 

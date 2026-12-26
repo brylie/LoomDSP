@@ -402,6 +402,21 @@ fn every_face_mark_reads_on_the_well() {
     assert!(labels >= TEXT_CONTRAST, "tick labels: {labels:.2}:1 on the well");
 }
 
+/// The fill under a crowded curve's line shows the depth of its teeth alone,
+/// so it reads on the well, and the line reads on it (module-faces.md, A curve
+/// with many teeth; WCAG 2.2, SC 1.4.11).
+#[test]
+fn a_crowded_curves_fill_reads_on_the_well_and_under_its_line() {
+    for style in [&DARK, crate::more_contrast()] {
+        let (well, line) = (style.surfaces.face_well, style.roles.audio);
+        let fill = crate::colours::mix(well, line, style.faces.curve.fill_alpha);
+        for (name, ground) in [("the well", well), ("its line", line)] {
+            let ratio = contrast_ratio(fill, ground);
+            assert!(ratio >= MARK_CONTRAST, "the fill is {ratio:.2}:1 with {name}");
+        }
+    }
+}
+
 /// The body of a level bar reads on the well on its own, so a bar's height
 /// does not hang on its top edge, and with more contrast the whole bar takes
 /// the value colour (panel-widgets.md, Step grid, The bars layout, Look;

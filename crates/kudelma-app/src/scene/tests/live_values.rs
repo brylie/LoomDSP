@@ -428,3 +428,22 @@ fn a_knob_that_crosses_zero_arcs_from_zero() {
     let lowest = param!(kudelma_modules::gate::MARKOV, "lowest").index();
     assert_eq!(arc_origin(&markov.spec_at(lowest, &[]).expect("lowest")), 0.0);
 }
+
+/// Button's caption is its mode's name, and a new mode changes what the
+/// panel is built from, so the app draws the new name (panel-widgets.md,
+/// Button).
+#[test]
+fn a_button_is_captioned_with_its_mode() {
+    let parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
+    let mut controller = parts.controller;
+    let id = controller.add_module(&ui::BUTTON).unwrap();
+    let caption = |controller: &Controller| {
+        let scene = build_flat(controller, &BTreeMap::new(), &BTreeMap::new());
+        scene.module(id.0).unwrap().panel.widgets[0].label.clone()
+    };
+    assert_eq!(caption(&controller), "Toggle");
+    let before = mode_key(&controller);
+    controller.set(id, param!(ui::BUTTON, "mode"), 1.0).unwrap();
+    assert_eq!(caption(&controller), "Momentary");
+    assert_ne!(mode_key(&controller), before);
+}

@@ -7,6 +7,7 @@
 //! input voice it came on. The sounding notes and their ends wait in a fixed
 //! list, so nothing is allocated while the module runs.
 
+pub(crate) mod picture;
 #[cfg(test)]
 mod tests;
 
@@ -16,9 +17,9 @@ use crate::voice::{NOTE_INPUTS, OLDEST, VOICE_OUTPUTS, allocator_mode, mode_para
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
     Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index, param_index,
+    PortRange, PortSpec, ProcessContext, SignalType, Tempo, Widget, input_index, output_index, param_index,
 };
-use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId};
+use kudelma_dsp::voice::{MAX_VOICES, Note, NoteId, Waiting};
 
 /// The most notes the list keeps (note effects, Note hold).
 pub(crate) const HELD: usize = 32;
@@ -115,16 +116,19 @@ pub static HOLD: ModuleDescriptor = ModuleDescriptor {
         mode_param(OLDEST),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Hold::new(config))),
-    panel: Panel::new(22, 3, &[
-            Widget::select(0, 0, "length_mode").wide(7),
+    panel: Panel::new(16, 10, &[
+            Widget::face(0, 0, 16, 4, &picture::HOLD_FACE),
+            Widget::select(0, 4, "length_mode").wide(8),
+            Widget::select(8, 4, "mode").wide(8),
 
-            // At most one of the three knobs shows, by the mode (ADR-0030).
-            Widget::knob(7, 0, "length"),
-            Widget::knob(7, 0, "note").captioned("Length"),
-            Widget::knob(7, 0, "factor"),
-            Widget::toggle(10, 0, "latch"),
-            Widget::number(13, 0, "voices").wide(3),
-            Widget::select(16, 0, "mode"),
+            // At most one of the three shows, by the mode (ADR-0030). Note
+            // is a list, since a face's handle on a choice needs one
+            // (module-faces.md, A choice as a handle's twin).
+            Widget::knob(0, 7, "length"),
+            Widget::select(0, 7, "note").wide(8).captioned("Length"),
+            Widget::knob(0, 7, "factor"),
+            Widget::number(8, 7, "voices").wide(4),
+            Widget::toggle(13, 7, "latch"),
         ]),
     displays: &[],
     data: &[],
@@ -152,6 +156,32 @@ impl LengthMode {
     }
 }
 
+/// The length `mode` sets for a note on its rise, in frames and at least
+/// one: `length` seconds, or the note length `note`. `None` where the key
+/// decides, on its release.
+fn set_length(mode: LengthMode, length: f32, note: f32, tempo: Tempo, sample_rate: f32) -> Option<u64> {
+    let seconds = match mode {
+        LengthMode::Seconds => {
+            let seconds = if length.is_finite() {
+                length
+            } else {
+                HOLD.params[Hold::LENGTH].default
+            };
+            f64::from(seconds.clamp(0.001, 10.0))
+        }
+        LengthMode::Notes => rate_seconds(rate_index(note), tempo.bpm, tempo.quarters_per_bar),
+        LengthMode::FromInput | LengthMode::Scaled => return None,
+    };
+    // A cast from a float to an integer holds at the ends, and NaN gives 0.
+    Some(((seconds * f64::from(sample_rate)).round() as u64).max(1))
+}
+
+/// The length of a note whose key was down for `pressed` frames, `factor`
+/// times as long and at least one frame.
+fn scaled_length(pressed: u64, factor: f64) -> u64 {
+    ((pressed as f64 * factor).round() as u64).max(1)
+}
+
 /// One note the module plays.
 #[derive(Clone, Copy, Debug)]
 struct Held {
@@ -165,12 +195,11 @@ struct Held {
     end: Option<u64>,
     /// Its `factor`, read on its rise, for Scaled.
     factor: f64,
-    /// Its end has come, and `hold` or `latch` keeps it.
+    /// Its end has come, and `hold` or `latch` keeps it: a copy of whether
+    /// `waiting` holds it, so the check each frame reads one bool.
     waiting: bool,
     /// It is kept by `latch`, not only by `hold`.
     latched: bool,
-    /// When it started waiting, so held notes end in that order.
-    serial: u64,
 }
 
 /// Note hold's state, all fixed-size (hard rule 1).
@@ -191,8 +220,10 @@ struct Hold {
     notes: [Option<Held>; HELD],
     /// The frames since the module started.
     now: u64,
-    /// Counts the notes that start waiting.
-    serial: u64,
+    /// The notes whose end has come while `hold` or `latch` keeps them, in
+    /// the order they started waiting: the rule MIDI Note's sustain pedal
+    /// shares (polyphony.md, The sustain pedal).
+    waiting: Waiting<HELD>,
 }
 
 impl Hold {
@@ -270,7 +301,7 @@ impl Hold {
             mode: Self::default_of(Self::MODE) as usize,
             notes: [None; HELD],
             now: 0,
-            serial: 0,
+            waiting: Waiting::default(),
         }
     }
 
@@ -281,12 +312,6 @@ impl Hold {
         } else {
             value.round().clamp(0.0, 3.0) as usize
         }
-    }
-
-    /// A time in seconds as whole samples, at least one.
-    fn samples(&self, seconds: f64) -> u64 {
-        // A cast from a float to an integer holds at the ends, and NaN gives 0.
-        ((seconds * f64::from(self.sample_rate)).round() as u64).max(1)
     }
 
     /// The note a held entry plays, with input voice `voice`'s values.
@@ -300,6 +325,7 @@ impl Hold {
     /// Ends note `slot` on the allocator and forgets it.
     fn end(&mut self, slot: usize) {
         if let Some(held) = self.notes[slot].take() {
+            self.waiting.stop(held.id);
             self.writer.allocator().note_off(held.id);
         }
     }
@@ -310,17 +336,17 @@ impl Hold {
         if hold {
             return;
         }
-        let mut order = [0usize; HELD];
-        let mut count = 0;
-        for (slot, held) in self.notes.iter().enumerate() {
-            if held.is_some_and(|h| h.waiting && !h.latched) {
-                order[count] = slot;
-                count += 1;
+        loop {
+            let notes = &self.notes;
+            let Some(id) = self
+                .waiting
+                .next_free(|id| notes.iter().flatten().any(|h| h.id == id && h.latched))
+            else {
+                break;
+            };
+            if let Some(slot) = self.notes.iter().position(|h| h.is_some_and(|h| h.id == id)) {
+                self.end(slot);
             }
-        }
-        order[..count].sort_unstable_by_key(|&slot| self.notes[slot].map_or(0, |h| h.serial));
-        for &slot in &order[..count] {
-            self.end(slot);
         }
     }
 
@@ -381,8 +407,7 @@ impl Module for Hold {
                 for held in self.notes.iter_mut().flatten().filter(|h| h.input == Some(voice)) {
                     held.input = None;
                     if held.end.is_none() {
-                        let pressed = (now - held.rise) as f64;
-                        held.end = Some(held.rise + ((pressed * held.factor).round() as u64).max(1));
+                        held.end = Some(held.rise + scaled_length(now - held.rise, held.factor));
                     }
                 }
             }
@@ -393,13 +418,15 @@ impl Module for Hold {
                     continue;
                 }
                 if hold || latch_on {
-                    self.serial += 1;
                     self.notes[slot] = Some(Held {
                         waiting: true,
                         latched: latch_on,
-                        serial: self.serial,
                         ..held
                     });
+                    // The list is as long as `notes`, and each note waits
+                    // once, so no note gives its place.
+                    let given_up = self.waiting.start(held.id);
+                    debug_assert!(given_up.is_none());
                 } else {
                     self.end(slot);
                 }
@@ -417,22 +444,17 @@ impl Module for Hold {
                     self.release_latched(hold);
                 }
                 let mode = length_mode.map_or(frame, self.length_mode, LengthMode::from_value);
-                let length = match mode {
-                    LengthMode::Seconds => {
-                        let seconds = length.at_or(frame, self.length);
-                        let seconds = if seconds.is_finite() {
-                            seconds
-                        } else {
-                            Self::default_of(Self::LENGTH)
-                        };
-                        Some(self.samples(f64::from(seconds.clamp(0.001, 10.0))))
-                    }
-                    LengthMode::Notes => {
-                        let rate = rate_index(note.map_or(frame, self.note, |value| value));
-                        Some(self.samples(rate_seconds(rate, transport.tempo(), transport.quarters_per_bar())))
-                    }
-                    LengthMode::FromInput | LengthMode::Scaled => None,
+                let tempo = Tempo {
+                    bpm: transport.tempo(),
+                    quarters_per_bar: transport.quarters_per_bar(),
                 };
+                let length = set_length(
+                    mode,
+                    length.at_or(frame, self.length),
+                    note.map_or(frame, self.note, |value| value),
+                    tempo,
+                    self.sample_rate,
+                );
                 let factor = match mode {
                     LengthMode::Scaled => {
                         let value = factor.at_or(frame, self.factor);
@@ -448,6 +470,8 @@ impl Module for Hold {
                 for voice in (0..inputs).filter(|&v| edges.rises[v]) {
                     let id = NoteId(u64::from(self.reader.note(voice).pitch.to_bits()));
                     let slot = self.slot_for(id);
+                    // A note played again no longer waits.
+                    self.waiting.stop(id);
                     self.notes[slot] = Some(Held {
                         id,
                         input: Some(voice),
@@ -456,7 +480,6 @@ impl Module for Hold {
                         factor,
                         waiting: false,
                         latched: false,
-                        serial: 0,
                     });
                     let note = self.note_of(id, voice);
                     self.writer.allocator().note_on(note);
@@ -492,7 +515,7 @@ impl Module for Hold {
         self.hold = GateReader::new();
         self.notes = [None; HELD];
         self.now = 0;
-        self.serial = 0;
+        self.waiting.clear();
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {

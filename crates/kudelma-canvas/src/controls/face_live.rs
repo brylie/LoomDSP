@@ -182,7 +182,9 @@ impl PanelValues {
             | FacePicture::TimeTrace
             | FacePicture::Chain(_)
             | FacePicture::Split(_)
-            | FacePicture::Slopes(_) => {
+            | FacePicture::Slopes(_)
+            | FacePicture::Notes(_)
+            | FacePicture::StateSpace(_) => {
                 return None;
             }
         })

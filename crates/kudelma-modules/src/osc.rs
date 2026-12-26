@@ -49,7 +49,7 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "Noise with the same loudness in every colour. White stays within -1 to 1; pink and brown often pass 1 and can reach about 3.",
+        description: "Noise with about the same RMS level in every colour. Pink and brown put more of it in the bass, so they sound quieter than white. White stays within -1 to 1; pink and brown often pass 1 and can reach about 3.",
         default: PortDefault::Value(0.0),
         range: kudelma_core::PortRange::Signal,
         channels: Channels::PerChannel,
@@ -68,7 +68,7 @@ pub static NOISE: ModuleDescriptor = ModuleDescriptor {
     ParamSpec {
         name: "colour",
         label: "Colour",
-        description: "White falls flat across the spectrum, pink falls 3 dB per octave, and brown falls 6 dB per octave.",
+        description: "White is even across the spectrum. Pink falls 3 dB per octave, and brown falls 6 dB per octave.",
         min: 0.0,
         max: 2.0,
         default: 0.0,

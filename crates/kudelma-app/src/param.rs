@@ -298,6 +298,20 @@ fn exact_text(spec: &ParamSpec, value: f32) -> String {
     format_digits(spec, value, digits(spec, value))
 }
 
+/// The icon of each choice of parameter `spec` of the module with ID
+/// `module`, in the order of its names, or none unless every one has an
+/// icon: the choices that pick the module's icon (ADR-0110).
+pub(crate) fn choice_icons(module: &str, spec: &ParamSpec) -> Vec<kudelma_style::Icon> {
+    if kudelma_style::icon_param(module) != Some(spec.name) {
+        return Vec::new();
+    }
+    spec.value_names()
+        .iter()
+        .map(|name| kudelma_style::choice_icon(module, name))
+        .collect::<Option<_>>()
+        .unwrap_or_default()
+}
+
 /// A choice's name as the screen shows it, with [`with_minus_signs`]: "-1
 /// to 1" reads "−1 to 1". The patch file keeps the name as written
 /// (ADR-0092).
@@ -346,7 +360,9 @@ fn format_digits(spec: &ParamSpec, value: f32, digits: usize) -> String {
 
 /// A time with every digit it has: in milliseconds below 1 s, as the one
 /// format for seconds writes it, with the fewest decimals that type back to
-/// the very value, and in seconds from 1 s. Zero is "0 ms".
+/// the very value, and in seconds from 1 s. From a minute it is the knob's
+/// text, "3 h 20 min", where that types back to the very value. Zero is
+/// "0 ms".
 fn seconds_exact(value: f32) -> String {
     let value = value + 0.0;
     if value.abs() < 1.0 {
@@ -358,6 +374,12 @@ fn seconds_exact(value: f32) -> String {
             if text.parse::<f64>().is_ok_and(|typed| (typed * 0.001) as f32 == value) {
                 return format!("{text} ms");
             }
+        }
+    }
+    if value >= 60.0 {
+        let text = kudelma_core::seconds_text(f64::from(value), None);
+        if kudelma_core::read_long_time(&text).is_some_and(|typed| typed as f32 == value) {
+            return text;
         }
     }
     format!("{} s", decimal(value))

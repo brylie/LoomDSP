@@ -1,8 +1,9 @@
 //! The slopes face in the app (module-faces.md, The slopes face): a line for
 //! each choice of a list, from low frequencies to high.
 
+use super::{VOICE_ONE, voices};
 use kudelma_canvas::{FaceCurve, FacePicture, FaceValue, SlopesPicture};
-use kudelma_core::{FaceDraw, FaceSpec, ModuleDescriptor, Node, Slope, SlopesDraw};
+use kudelma_core::{Controller, FaceDraw, FaceSpec, ModuleDescriptor, ModuleId, Node, Slope, SlopesDraw};
 
 /// The words at the axis's two ends. It has no numbers, since the picture
 /// compares slopes and no level.
@@ -57,6 +58,26 @@ pub(crate) fn live_words(d: &ModuleDescriptor, draw: SlopesDraw, node: &Node, po
     (Some(playing) != choice(d, draw, &node.params)).then(|| format!("Now {}.", playing.1))
 }
 
+/// The face's whole line: its words, then "Now Brown." and whose voice that
+/// is, while a modulation plays another choice.
+pub(super) fn whole_line(
+    controller: &Controller,
+    (id, node): (ModuleId, &Node),
+    face: &FaceSpec,
+    draw: SlopesDraw,
+) -> String {
+    let d = node.descriptor;
+    let mut words = vec![value(d, face, node).line];
+    let position = d.param_index(draw.choice).and_then(|i| controller.modulated(id, i));
+    if let Some(now) = live_words(d, draw, node, position) {
+        words.push(now);
+        if voices(controller, id) > 1 {
+            words.push(VOICE_ONE.to_string());
+        }
+    }
+    words.join(" ")
+}
+
 /// The still picture and its words: the choice, then what it sounds like,
 /// "Colour Pink, softer highs."
 pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceValue {
@@ -84,6 +105,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node) -> FaceV
             name: String::new(),
             output: 0,
             points: line(draw, draw.slopes[chosen]),
+            columns: Vec::new(),
         }],
         picture: FacePicture::Slopes(SlopesPicture {
             others: others.map(|(_, &slope)| line(draw, slope)).collect(),

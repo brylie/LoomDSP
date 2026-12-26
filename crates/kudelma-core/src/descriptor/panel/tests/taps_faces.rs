@@ -138,6 +138,7 @@ fn the_registry_refuses_each_bad_taps_face() {
         handles: &[Handle {
             along: "feedback",
             across: Some("time"),
+            instead: None,
             level: true,
         }],
         ..TAPS

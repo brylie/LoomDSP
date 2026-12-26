@@ -66,13 +66,13 @@ fn a_handle_at_the_end_of_its_axis_keeps_its_ring_inside() {
             x: 0.0,
             y: 0.0,
             shown: true,
-            lifted: false,
+            lifted: None,
         },
         HandlePlace {
             x: 1.0,
             y: 1.0,
             shown: true,
-            lifted: false,
+            lifted: None,
         },
     ] {
         let ring = layout.handle_rect(place).expand(ring_reach);
@@ -104,7 +104,7 @@ fn a_handles_target_is_24_px() {
         x: 0.5,
         y: 0.5,
         shown: true,
-        lifted: false,
+        lifted: None,
     };
     let target = layout.handle_target(place);
     assert!(target.width >= 24.0 && target.height >= 24.0);
@@ -146,7 +146,7 @@ fn a_faces_layout_does_not_follow_a_restyle() {
             x: 0.25,
             y: 0.75,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -181,7 +181,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
     let rects =
         |shapes: &[kudelma_ui::paint::Shape]| shapes.iter().map(kudelma_ui::paint::Shape::rect).collect::<Vec<_>>();
     let ring_face = FaceView {
-        archetype: crate::face::Archetype::PhaseRing(false),
+        archetype: crate::face::Archetype::PhaseRing(crate::RingRoom::One),
         width: 6,
         height: 6,
         handles: Vec::new(),
@@ -303,6 +303,7 @@ fn flat(output: usize, height: f32) -> FaceCurve {
         name: format!("Output {output}"),
         output,
         points: FaceCurve::even(&[height; 97]),
+        columns: Vec::new(),
     }
 }
 
@@ -643,7 +644,7 @@ fn the_grid_is_under_the_bands_and_the_handle_over_the_curves() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -704,12 +705,13 @@ fn a_face_at_reduced_draws_its_main_mark_only() {
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
+            columns: Vec::new(),
         }],
         handles: vec![HandlePlace {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -801,12 +803,13 @@ fn no_part_of_a_face_is_white() {
             name: "Lowpass".into(),
             output: 0,
             points: FaceCurve::even(&[0.8, 0.8, 0.5, 0.2]),
+            columns: Vec::new(),
         }],
         handles: vec![HandlePlace {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ..FaceValue::default()
     };
@@ -878,7 +881,7 @@ fn no_part_of_a_taps_face_is_white() {
             x,
             y,
             shown: true,
-            lifted: false,
+            lifted: None,
         };
         let value = FaceValue {
             handles: vec![place(0.3, 0.6), place(0.6, 0.5), place(1.0, 0.3)],
@@ -916,7 +919,7 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
             x: 0.5,
             y: 0.5,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         ticks: vec![0.25, 0.5, 0.75],
         ..FaceValue::default()
@@ -947,4 +950,76 @@ fn a_whole_tick_hangs_under_the_plot_for_each_peak() {
         assert!(y + height <= foot + 1e-3, "{y} + {height} past {foot}");
     }
     assert!(ticks(false).is_empty());
+}
+
+/// A column is filled from its lowest to its highest level, cut to the plot,
+/// in the dim audio colour, and one the line covers by itself has no fill
+/// (module-faces.md, A curve with many teeth).
+#[test]
+fn a_crowded_column_is_filled_between_its_levels() {
+    let layout = FaceLayout::curve(Rect::new(Point::ORIGIN, Size::new(260.0, 120.0)), 1);
+    let curve = FaceCurve {
+        columns: vec![[0.0, 0.1, 0.25, 0.75], [0.1, 0.2, 0.5, 0.5], [0.2, 0.3, -0.5, 1.5]],
+        ..flat(0, 0.75)
+    };
+    let shapes = column_shapes(&layout, &curve, &DARK);
+    assert_eq!(shapes.len(), 2, "the flat column has none");
+    let plot = layout.plot;
+    for (shape, [x, top, tall]) in shapes.iter().zip([[0.0, 0.25, 0.5], [0.2, 0.0, 1.0]]) {
+        let [left, up, _, height] = shape.rect();
+        assert!((left - (plot.x + x * plot.width)).abs() < 1e-3, "{shape:?}");
+        assert!((up - (plot.y + top * plot.height)).abs() < 1e-3, "{shape:?}");
+        assert!((height - tall * plot.height).abs() < 1e-3, "{shape:?}");
+        assert_eq!(shape.fill(), kudelma_ui::paint::packed(DARK.face_teeth()));
+    }
+}
+
+/// A measured face writes 100, 1k, and 10k under its plot, each at its own
+/// frequency and inside the face, and its plot is the same at every zoom
+/// step, since its trace is laid out once (module-faces.md, Spectrum's
+/// face).
+#[test]
+fn a_measured_face_names_its_frequencies_under_the_plot() {
+    let face = FaceView {
+        archetype: Archetype::ResponseCurve,
+        width: 11,
+        height: 6,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: true,
+        name: "Spectrum response curve".into(),
+    };
+    let rect = Rect::new(Point::new(10.0, 20.0), Size::new(220.0, 120.0));
+    let layout = FaceLayout::new(rect, &face);
+    assert!(layout.fits);
+    assert_eq!(FaceLayout::reduced(rect, &face).plot, layout.plot);
+    let bottom = layout.plot.y + layout.plot.height;
+    let labels = frequency_labels(&layout);
+    assert_eq!(labels.map(|(text, _)| text), ["100", "1k", "10k"]);
+    for ((text, at), hz) in labels.into_iter().zip([100.0, 1_000.0, 10_000.0]) {
+        let half = crate::scene::text_width(text, crate::tile_text::LABEL_SIZE) * 0.5;
+        assert!(at.x - half >= rect.x && at.x + half <= rect.x + rect.width, "{text}");
+        assert!(at.y > bottom && at.y < rect.y + rect.height, "{text}");
+        let share = (at.x - layout.plot.x) / layout.plot.width;
+        assert!((axis_hz(share) / hz - 1.0).abs() < 1e-3, "{text}");
+    }
+    // Each number stands under its own line, and there is no other line.
+    let grid = |face: &FaceView| {
+        let (shapes, _, _) = picture(rect, face, &FaceValue::default(), &[], true, &DARK);
+        let of_grid = |shape: &&Shape| shape.fill() == kudelma_ui::paint::packed(DARK.faces.grid);
+        let lines = shapes.iter().filter(of_grid).map(|shape| shape.rect());
+        lines.map(|[x, _, width, _]| x + width * 0.5).collect::<Vec<f32>>()
+    };
+    let drawn = grid(&face);
+    assert_eq!(drawn.len(), labels.len());
+    for (line, (text, at)) in drawn.into_iter().zip(labels) {
+        assert!((line - at.x).abs() < 1e-3, "{text}");
+    }
+    let curve = FaceView {
+        measured: false,
+        ..face
+    };
+    assert_eq!(grid(&curve).len(), 9, "a curve keeps its octaves");
 }

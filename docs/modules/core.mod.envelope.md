@@ -23,6 +23,7 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
 | **Out** (`out`) | modulation | unipolar | The envelope level, from 0 to 1. |
+| **End** (`end`) | gate | unipolar | One short pulse when the envelope reaches 0 at the end of its release, or its decay in AD. |
 
 ## Parameters
 
@@ -33,7 +34,7 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 | **Sustain** (`sustain`) | 0 to 1 | 0.7 | The level the decay falls to and holds while the gate stays high, in ADSR. |
 | **Release** (`release`) | 0.0005 to 10 s, logarithmic | 0.3 s | Time to fall to 0 after the gate goes low, in ADSR and AR. |
 | **Mode** (`mode`) | ADSR, AD, or AR | ADSR | ADSR follows the gate; AD rises and falls once; AR rises while the gate is held and falls when it is released. |
-| **Curve** (`curve`) | -1 to 1 | 0 | Bends every stage. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |
+| **Curve** (`curve`) | -1 to 1 | 0.5 | Bends every stage. 0 is straight, above 0 starts fast with a slow tail, below 0 starts slow. |
 | **Delay** (`delay`) | 0 to 5 s. Control ranges 0 to 0.1, 0 to 1, 0 to 5 (default 0 to 1) | 0 s | Time to wait after the gate goes high before the attack starts. |
 | **Hold** (`hold`) | 0 to 5 s. Control ranges 0 to 0.1, 0 to 1, 0 to 5 (default 0 to 1) | 0 s | Time to stay at the top after the attack, before the decay. |
 | **Loop** (`loop`) | Off or On | Off | In ADSR and AD, while the gate is held, the envelope repeats its attack, hold, and decay; turned on during the sustain, it starts with the next note. |
@@ -57,15 +58,17 @@ A level from 0 to 1 that a gate starts: ADSR and AR follow the gate and AD runs 
 
 ## When to use it
 
-Use Envelope to shape volume, filter cutoff, or modulation depth over time. In ADSR mode it starts when a gate goes high, holds the sustain level, and releases when the gate goes low. In AD mode it rises and falls once, so a one-sample trigger from a clock or sequencer plays a whole pluck. In AR mode it rises while the gate is held, stays at 1, and falls when the gate goes low, like an organ key.
+Use Envelope to shape a sound over time: its volume, its brightness, or anything else that takes a cable. A gate starts it. Pick a **Mode** first:
 
-Delay waits after the gate goes high before the attack starts, so a second layer can swell in after the first. Hold stays at 1 for a time after the attack, so a hit punches before it falls. Both are 0 by default, and at 0 they take no time at all. Turn Loop on and the envelope repeats its attack, hold, and decay while the gate is held: a shaped LFO that starts with each note. Loop shows only in ADSR and AD, since AR has no decay to loop from, and turned on during the sustain it waits for the next note. Delay's and Hold's knobs each have three ranges, 0 to 0.1, 0 to 1, and 0 to 5 seconds, which you choose in the inspector. See [Envelopes](../learn/envelopes.md) for why.
+- **ADSR:** rises, falls to a level, holds it while the gate is held, and then fades. For keys.
+- **AD:** rises and falls once, whatever the gate does next. For plucks and drums, from any trigger.
+- **AR:** rises, stays at the top while the gate is held, and falls. Like an organ key.
 
-Curve bends every stage. At 0 the stages are straight lines. Turn it up for a fast start and a slow tail, like a plucked string or a classic analogue envelope. Turn it down for slow swells. A new gate in the middle of a stage starts the attack again from the current level, so it never clicks.
+**Try this:** play the example patch and turn Sustain down to 0. The held note becomes a pluck. Then turn Attack up to 1 s, and the pluck becomes a swell.
 
 ## Example patch
 
-Applies an amplitude envelope to a sine oscillator driven by MIDI notes.
+An envelope shapes the volume of a sine, played from a keyboard.
 
 ```ron example
 Patch(
@@ -88,7 +91,18 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **Curve changes how a fade feels.** Above 0 a stage moves fast at first and has a slow tail, as a plucked string does. At 0 it is a straight line. Below 0 it starts slowly, for a swell.
+- **A new note does not jump back to silence.** The attack starts from the level where the last note is, so it never clicks.
+- **Delay and Hold are 0, and then take no time.** Use Delay to bring in a second layer after the first. Use Hold to keep a hit at full level before it falls. The inspector gives each knob a shorter or a longer range.
+- **Loop makes a wobble that starts with each note.** The envelope repeats while the gate is held. If you turn it on during a held note, it waits for the next one.
+- **End says when the envelope is finished.** Patch it into the Gate of another Envelope to play one after the other, or into a sequencer to step it. A new note before the end cancels it.
+
+[Envelopes](../learn/envelopes.md) explains the ideas, and the [design](../design/envelope.md) has every rule.
+
 ## See also
 
+- [Amplifier](core.level.amplifier.md), which an envelope opens and closes
 - [Triggers and gates](../learn/triggers-and-gates.md)
-- [Sine patch](../../patch-library/patches/sine.ron)
+- [Add](core.math.add.md), to make an AD envelope repeat by itself: add End to a trigger, and patch the sum into Gate

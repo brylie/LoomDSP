@@ -78,7 +78,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: 
         true => tone + least,
     };
     let tremolo = spacing < TREMOLO_HZ && level > 0.0;
-    let hz = super::hz_words(spacing);
+    let hz = super::words::hz_words(spacing);
 
     let mut parts = vec![format!("{}.", super::name(d, face, params))];
     let mut settings = super::settings(d, face, node);
@@ -115,7 +115,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: 
             x: sum,
             y: level,
             shown: true,
-            lifted: false,
+            lifted: None,
         }],
         readouts: super::handle_readouts(d, face, node),
         still: if cabled { vec![0] } else { Vec::new() },
@@ -128,7 +128,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, cabled: 
             folded,
             unknown: cabled,
             names: [
-                format!("In {}", super::hz_words(draw.tone)),
+                format!("In {}", super::words::hz_words(draw.tone)),
                 "Difference".to_string(),
                 "Sum".to_string(),
             ],

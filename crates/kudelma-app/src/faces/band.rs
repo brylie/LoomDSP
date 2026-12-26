@@ -152,7 +152,9 @@ pub(crate) fn band_terms(
         | FaceDraw::Split(_)
         | FaceDraw::Slopes(_)
         | FaceDraw::Sweep(_)
-        | FaceDraw::TimeTrace(_) => None,
+        | FaceDraw::TimeTrace(_)
+        | FaceDraw::Notes(_)
+        | FaceDraw::StateSpace(_) => None,
     }
 }
 

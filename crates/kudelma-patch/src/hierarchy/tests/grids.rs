@@ -21,7 +21,7 @@ const GRID: &str = r#"Patch(
                 PatchModule(id: 3, kind: "core.route.matrix@1"),
             ],
             exposed: [
-                Exposed(name: "Routing", module: 3, grid: "crossings"),
+                Exposed(name: "Routing", module: 3, control: "crossings"),
             ],
         ),
     },
@@ -94,7 +94,7 @@ fn racked() -> String {
                 PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
             ],
             exposed: [
-                Exposed(name: "Mixer", module: 2, grid: "Routing"),
+                Exposed(name: "Mixer", module: 2, control: "Routing"),
             ],
         ),"#,
         )
@@ -169,11 +169,11 @@ fn a_placeholders_grid_works_again_when_its_module_comes_back() {
     assert_eq!(node.params[param!(MATRIX, "mute_in3_to_out3").index()], 1.0);
     // A single entry whose name a part of the grid would take loads on
     // the placeholder, and is refused once the module is back.
-    let clash = r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),
+    let clash = r#"                Exposed(name: "Routing", module: 3, control: "crossings"),
                 Exposed(name: "Routing in1_to_out1", module: 3, param: "in2_to_out2"),"#;
     let with_clash = |text: &str| {
         text.replace(
-            r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),"#,
+            r#"                Exposed(name: "Routing", module: 3, control: "crossings"),"#,
             clash,
         )
     };
@@ -229,7 +229,7 @@ fn a_grid_with_a_part_missing_is_not_whole() {
 /// The error a file with `voice`'s exposed list as `exposed` gives.
 fn refusal(exposed: &str) -> String {
     let text = GRID.replace(
-        r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),"#,
+        r#"                Exposed(name: "Routing", module: 3, control: "crossings"),"#,
         exposed,
     );
     let EngineParts { mut controller, .. } = create_engine(kudelma_modules::registry(), EngineConfig::default());
@@ -241,28 +241,35 @@ fn refusal(exposed: &str) -> String {
     error.expect_err("the file is refused").to_string()
 }
 
-/// The reader refuses a bad grid entry and names it: a grid with another
-/// key, a range on a grid, a grid the module does not have, a grid that
+/// The reader refuses a bad grid entry and names it: the old `grid` key, a
+/// grid with another key, a range on a grid, a grid the module does not have, a grid that
 /// overlaps a single entry or itself, and a name that is taken.
 #[test]
 fn the_reader_refuses_a_bad_grid_entry() {
-    let both = refusal(r#"Exposed(name: "Routing", module: 3, param: "in1_to_out1", grid: "crossings"),"#);
+    let both = refusal(r#"Exposed(name: "Routing", module: 3, param: "in1_to_out1", control: "crossings"),"#);
     assert!(
-        both.contains("has more than one of `param`, `display`, `output`, and `grid`"),
+        both.contains("has more than one of `param`, `display`, `output`, and `control`"),
         "{both}"
     );
-    let range = refusal(r#"Exposed(name: "Routing", module: 3, grid: "crossings", range: Some((0.0, 0.5))),"#);
+    let range = refusal(r#"Exposed(name: "Routing", module: 3, control: "crossings", range: Some((0.0, 0.5))),"#);
     assert!(
-        range.contains("exposed item `Routing` is a grid, and only a parameter has a range"),
+        range.contains("exposed item `Routing` is a whole control, and only a parameter has a range"),
         "{range}"
     );
-    let unknown = refusal(r#"Exposed(name: "Routing", module: 3, grid: "levels"),"#);
+    // A file from before `control` says which key to change, and never
+    // opens with the grid's values dropped.
+    let old = refusal(r#"Exposed(name: "Routing", module: 3, grid: "crossings"),"#);
     assert!(
-        unknown.contains("names grid `levels`, which module 3 (Matrix) does not have"),
+        old.contains("exposed item `Routing` uses `grid`, which is now `control`: write `control: \"crossings\"`"),
+        "{old}"
+    );
+    let unknown = refusal(r#"Exposed(name: "Routing", module: 3, control: "levels"),"#);
+    assert!(
+        unknown.contains("names control `levels`, which module 3 (Matrix) does not have"),
         "{unknown}"
     );
     let overlap = refusal(
-        r#"Exposed(name: "Routing", module: 3, grid: "crossings"),
+        r#"Exposed(name: "Routing", module: 3, control: "crossings"),
                 Exposed(name: "In 1 to out 2", module: 3, param: "in1_to_out2"),"#,
     );
     assert_eq!(
@@ -270,15 +277,15 @@ fn the_reader_refuses_a_bad_grid_entry() {
         "in sub-patch \"Voice\": exposed items `Routing` and `In 1 to out 2` both expose `in1_to_out2` of module 3 (Matrix)"
     );
     let twice = refusal(
-        r#"Exposed(name: "Routing", module: 3, grid: "crossings"),
-                Exposed(name: "Again", module: 3, grid: "crossings"),"#,
+        r#"Exposed(name: "Routing", module: 3, control: "crossings"),
+                Exposed(name: "Again", module: 3, control: "crossings"),"#,
     );
     assert!(
         twice.contains("exposed items `Routing` and `Again` both expose"),
         "{twice}"
     );
     let taken = refusal(
-        r#"Exposed(name: "Routing", module: 3, grid: "crossings"),
+        r#"Exposed(name: "Routing", module: 3, control: "crossings"),
                 Exposed(name: "Routing in1_to_out1", module: 3, display: "rotation"),"#,
     );
     assert!(
@@ -292,7 +299,7 @@ fn the_reader_refuses_a_bad_grid_entry() {
 fn two_single_entries_for_one_parameter_still_load() {
     let text = GRID
         .replace(
-            r#"                Exposed(name: "Routing", module: 3, grid: "crossings"),"#,
+            r#"                Exposed(name: "Routing", module: 3, control: "crossings"),"#,
             r#"                Exposed(name: "A", module: 3, param: "in1_to_out2"),
                 Exposed(name: "B", module: 3, param: "in1_to_out2"),"#,
         )
@@ -331,9 +338,10 @@ fn a_part_of_the_grid_is_not_renamed_ranged_or_unexposed_alone() {
         "not from the crossing's own row"
     );
     assert_eq!(hierarchy.surface_items(&level).len(), 32);
-    let grid = crate::ItemRef::grid("crossings");
+    let grid = crate::ItemRef::control("crossings");
     let exposed = hierarchy.expose(controller.graph(), &level, 3, &grid);
-    assert_eq!(exposed, Err(crate::hierarchy::EXPOSE_GRID_NOT_YET.to_string()));
+    assert_eq!(exposed, Ok("Routing".to_string()), "exposed already, it keeps its name");
+    assert_eq!(hierarchy.surface_items(&level).len(), 32);
 }
 
 /// A MIDI mapping on the outside, written by a part's name, moves the
@@ -355,10 +363,12 @@ fn a_mapping_by_a_parts_name_reaches_the_matrix_and_saves_as_for_one_crossing() 
     assert_eq!(mapping.target, matrix(&hierarchy));
     assert_eq!(mapping.param, param!(MATRIX, "in1_to_out2").index());
     let saved = written(&hierarchy, &controller, &file.metadata);
-    let single = GRID.replace(r#"grid: "crossings""#, r#"param: "in1_to_out2""#).replace(
-        r#""Routing in1_to_out2": 0.5, "Routing mute_in3_to_out3": "On""#,
-        r#""Routing": 0.5"#,
-    );
+    let single = GRID
+        .replace(r#"control: "crossings""#, r#"param: "in1_to_out2""#)
+        .replace(
+            r#""Routing in1_to_out2": 0.5, "Routing mute_in3_to_out3": "On""#,
+            r#""Routing": 0.5"#,
+        );
     let single = Patch::from_ron(&mapped(&single, "Routing")).unwrap();
     let (one, one_hierarchy) = load(&single);
     let one_saved = written(&one_hierarchy, &one, &single.metadata);
@@ -407,7 +417,7 @@ fn inserting_a_file_whose_grid_an_assignment_reaches_keeps_one_entry() {
     ],
     modulation: [PatchModulation(source: (9, "bar_phase"), target: (3, "in1_to_out2"), depth: 0.5)],
     exposed: [
-        Exposed(name: "Routing", module: 3, grid: "crossings"),
+        Exposed(name: "Routing", module: 3, control: "crossings"),
     ],
 )"#,
         matrix = MATRIX.kind(),
@@ -427,5 +437,6 @@ fn inserting_a_file_whose_grid_an_assignment_reaches_keeps_one_entry() {
     assert_eq!(hierarchy.exposed_items(inserted.instance).count(), 32);
 }
 
+mod controls;
 mod names;
 mod panel;

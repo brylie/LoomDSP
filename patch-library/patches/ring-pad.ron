@@ -25,7 +25,7 @@ Patch(
         PatchModule(id: 4, kind: "core.fx.ring@1", label: Some("Tremolo"), params: {"mix": 0.5, "frequency": 5.0}, position: Some((960.0, 0.0))),
         PatchModule(id: 5, kind: "core.fx.ring@1", label: Some("Metal"), params: {"mix": 0.4, "frequency": 740.0}, position: Some((1260.0, 0.0))),
         // A slow amplitude envelope and VCA, for a pad.
-        PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.15, "decay": 0.4, "sustain": 0.8, "release": 0.8}, position: Some((1260.0, 400.0))),
+        PatchModule(id: 6, kind: "core.mod.envelope@1", params: {"attack": 0.15, "decay": 0.4, "sustain": 0.8, "release": 0.8, "curve": 0.0}, position: Some((1260.0, 400.0))),
         PatchModule(id: 7, kind: "core.level.amplifier@1", params: {"gain": 0.6}, position: Some((1660.0, 0.0))),
         PatchModule(id: 8, kind: "core.io.audio-out@1", position: Some((1960.0, 0.0))),
         // The patch transport: 120 BPM, 4/4, running.

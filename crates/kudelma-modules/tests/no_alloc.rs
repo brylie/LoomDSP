@@ -38,6 +38,8 @@ use kudelma_core::{
 use kudelma_modules::{filter, io, lfo, math, midi, transport, voice};
 use std::io::Write;
 
+#[path = "no_alloc/chord_leading.rs"]
+mod chord_leading;
 #[path = "no_alloc/edits.rs"]
 mod edits;
 #[path = "no_alloc/modules.rs"]
@@ -422,6 +424,16 @@ fn polyphonic_midi_and_merge_never_allocate() {
         }
         on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     }
+    // The sustain pedal down on every channel, so the release below also
+    // sends a full list of pedal ups (polyphony.md, The sustain pedal).
+    for channel in 0..16u8 {
+        assert!(
+            parts
+                .midi
+                .send(MidiEvent::control_change(0, channel, 64, 127).from_input(kudelma_core::MidiInputId(1)))
+        );
+    }
+    on_audio_thread(|| parts.engine.process(&mut left, &mut right));
     parts
         .controller
         .release_midi_input(kudelma_core::MidiInputId(1))

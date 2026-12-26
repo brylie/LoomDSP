@@ -125,6 +125,11 @@ pub struct ParamOptions {
     /// play something other than the input's default. Set with
     /// [`ParamSpec::unplugged`] (ADR-0066).
     pub unplugged: Option<Unplugged>,
+    /// The display value of the same module that reads where the thing this
+    /// parameter sets is now, in the parameter's own unit. The inspector's
+    /// row then has a "Set to now" button, which copies it. Set with
+    /// [`ParamSpec::set_to_now`]. Spec: `docs/design/p1-modules.md`, LFO.
+    pub now: Option<&'static str>,
     /// What one arrow key press adds on a number widget, in the parameter's
     /// unit, for a value whose useful step is a whole unit, not 1% of its
     /// range. Shift is 10 times finer. Set with [`ParamSpec::key_step`]
@@ -173,6 +178,10 @@ pub struct ParamOptions {
     /// number, such as a MIDI channel's "All", or `None`. Typing the word
     /// sets 0. Set with [`ParamSpec::reads_zero_as`].
     pub zero_word: Option<&'static str>,
+    /// The word a saved value of exactly 1 reads as, on a percent whose top
+    /// means something of its own, such as the Delay's Ping-pong "Full", or
+    /// `None`. Typing the word sets 1. Set with [`ParamSpec::reads_one_as`].
+    pub one_word: Option<&'static str>,
     /// The decimals a value typed from a book or a design tool keeps, on
     /// the tile and in the field alike, such as a filter coefficient's 4,
     /// so the tile shows what was typed. Set with [`ParamSpec::typed`].
@@ -267,21 +276,12 @@ pub struct BoundsPerChoice {
     pub spans: &'static [(f32, f32)],
 }
 
-/// A condition on one choice parameter of the same module (ADR-0030).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct ShownWhen {
-    /// The choice parameter's name.
-    pub param: &'static str,
-    /// The choices, by index from 0, under which the widget shows.
-    pub choices: &'static [u32],
-}
-
 /// What a cable in an input does when a mode picks the input's unplugged
 /// source (ADR-0066).
 const MODE_CABLED: &str = "drives the module in every mode";
 
 /// What an input plays with no cable: by the choice of a mode parameter
-/// (ADR-0066), such as an LFO that runs at its rate in Free mode, or set
+/// (ADR-0066), such as an LFO that runs at its rate in Hertz, or set
 /// by a parameter with no choices (ADR-0078), such as the Ring
 /// Modulator's own sine at its Frequency. Build it with
 /// [`ParamSpec::unplugged`] or [`ParamSpec::sets_unplugged`].
@@ -353,6 +353,7 @@ impl ParamOptions {
         default_range: None,
         shown_when: None,
         unplugged: None,
+        now: None,
         key_step: None,
         percent: false,
         share_of_range: false,
@@ -364,6 +365,7 @@ impl ParamOptions {
         whole_one: None,
         note_name: false,
         zero_word: None,
+        one_word: None,
         typed_digits: None,
         transient: false,
         unmodulated: false,
@@ -574,7 +576,8 @@ impl ParamSpec {
     /// by that unit, in any case and with or without a space. A `k` after the
     /// number multiplies by 1000, and on a time in seconds `ms` after it
     /// multiplies by 0.001, so a player can type the milliseconds a knob
-    /// shows; a bare number stays in seconds. A comma is read as a decimal
+    /// shows, and so do minutes, hours, and days, "3 h 20 min"; a bare
+    /// number stays in seconds. A comma is read as a decimal
     /// point. The
     /// result is rounded for a whole-number parameter and clamped to this
     /// spec's range, so parse with the descriptor's spec to reach the whole
@@ -595,6 +598,11 @@ impl ParamSpec {
             && lower == word.to_lowercase()
         {
             return Ok(0.0);
+        }
+        if let Some(word) = self.options.one_word
+            && lower == word.to_lowercase()
+        {
+            return Ok(1.0);
         }
         if self.options.note_name
             && let Some(semitones) = read_note_name(&lower)
@@ -628,6 +636,11 @@ impl ParamSpec {
         }
         let text = lower;
         let unit = self.unit.to_lowercase();
+        if unit == "s"
+            && let Some(seconds) = super::read_long_time(&text)
+        {
+            return Ok(seconds as f32);
+        }
         // "ms" ends in "s", so it is looked for first.
         let (number, unit_scale) = match text.strip_suffix("ms") {
             Some(rest) if unit == "s" => (rest.trim_end(), 0.001_f64),
@@ -778,6 +791,12 @@ impl ParamSpec {
         if let Some(word) = self.options.zero_word
             && value == 0.0
         {
+            word.to_string()
+        } else if let Some(word) = self.options.one_word
+            && value == 1.0
+        {
+            // The saved 1 itself, not the top of a narrowed range, so a
+            // surface control from 0 to 50% never reads the word at 50%.
             word.to_string()
         } else if self.options.note_name {
             note_text(value / 120.0)
@@ -997,6 +1016,15 @@ impl ParamSpec {
         self
     }
 
+    /// Reads a saved value of exactly 1 as `word`, on a percent from 0 to 1
+    /// whose top is a setting of its own, such as "Full" for the Delay's
+    /// Ping-pong. Typing the word sets 1, and every other value reads as its
+    /// percent: 0.996 reads "100%" (port-and-parameter-text.md, rule 8).
+    pub const fn reads_one_as(mut self, word: &'static str) -> Self {
+        self.options.one_word = Some(word);
+        self
+    }
+
     /// Shows the value with `digits` decimals on the tile and in the field,
     /// for a value typed from a book or a design tool rather than swept
     /// (control-ranges.md, Showing the value).
@@ -1008,6 +1036,15 @@ impl ParamSpec {
     /// Marks the parameter as a whole number.
     pub const fn integer(mut self) -> Self {
         self.options.integer = true;
+        self
+    }
+
+    /// Gives the parameter's row in the inspector a "Set to now" button that
+    /// copies the module's display value `display` into it, such as the place
+    /// of an LFO's wave into its Start. The registry refuses a name the
+    /// module does not display, and a whole-number parameter.
+    pub const fn set_to_now(mut self, display: &'static str) -> Self {
+        self.options.now = Some(display);
         self
     }
 
@@ -1152,7 +1189,24 @@ impl ParamSpec {
     /// still lists it. The registry refuses a `param` that is missing or
     /// has no choice names, and a choice it does not have.
     pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
-        self.options.shown_when = Some(ShownWhen { param, choices });
+        self.options.shown_when = Some(ShownWhen::new(param, choices));
+        self
+    }
+
+    /// Shows the parameter's widget under a second condition too: while the
+    /// choice parameter `param` holds one of `choices`, whatever the
+    /// condition of [`ParamSpec::shown_when`] says. It comes after that
+    /// call, and the registry checks it the same way.
+    ///
+    /// # Panics
+    ///
+    /// At compile time, with no [`ParamSpec::shown_when`] before it: a
+    /// widget with no condition always shows.
+    pub const fn or_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
+        let Some(when) = &mut self.options.shown_when else {
+            panic!("`or_when` comes after `shown_when`");
+        };
+        when.or = Some((param, choices));
         self
     }
 
@@ -1559,5 +1613,9 @@ impl ParamMapper {
 }
 
 mod check;
+mod shown_when;
+
+pub use shown_when::ShownWhen;
+
 #[cfg(test)]
 mod tests;

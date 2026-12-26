@@ -20,14 +20,14 @@ None.
 
 | Port | Signal | Polarity | Description |
 |---|---|---|---|
-| **Out** (`out`) | audio | bipolar | Noise with the same loudness in every colour. White stays within -1 to 1; pink and brown often pass 1 and can reach about 3. |
+| **Out** (`out`) | audio | bipolar | Noise with about the same RMS level in every colour. Pink and brown put more of it in the bass, so they sound quieter than white. White stays within -1 to 1; pink and brown often pass 1 and can reach about 3. |
 
 ## Parameters
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks the noise pattern. The same seed gives the same noise. |
-| **Colour** (`colour`) | White, Pink, or Brown | White | White falls flat across the spectrum, pink falls 3 dB per octave, and brown falls 6 dB per octave. |
+| **Colour** (`colour`) | White, Pink, or Brown | White | White is even across the spectrum. Pink falls 3 dB per octave, and brown falls 6 dB per octave. |
 
 ## Panel
 

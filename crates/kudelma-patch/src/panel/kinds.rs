@@ -64,6 +64,9 @@ pub struct ItemFacts {
     pub values: usize,
     /// True for a whole number from 0 to 1.
     pub switch: bool,
+    /// True for a whole number with exactly two names, neither held back,
+    /// which a two-way box can show (panel-widgets.md, Two-way box).
+    pub two_way: bool,
     /// True for a display value that holds one-sample triggers.
     pub trigger: bool,
 }
@@ -79,12 +82,13 @@ impl ItemFacts {
                 ItemKind::Output => WidgetKind::Meter,
                 // Never drawn: a grid with nothing readable behind it is
                 // held (`ItemFacts::is_held`).
-                ItemKind::Grid => WidgetKind::Knob,
+                ItemKind::Control => WidgetKind::Knob,
             },
             item,
             choices: 0,
             values: 0,
             switch: false,
+            two_way: false,
             trigger: false,
         }
     }
@@ -107,6 +111,7 @@ impl ItemFacts {
                 if spec.options.integer {
                     facts.values = spec.value_count();
                     facts.switch = spec.min == 0.0 && spec.max == 1.0;
+                    facts.two_way = facts.values == 2 && facts.choices > 0 && spec.left_out_choices().is_empty();
                 }
             }
             ItemKind::Display | ItemKind::Output => {
@@ -151,7 +156,7 @@ impl ItemFacts {
                         .any(|d| d.name == item.name && d.kind.latches());
             }
             // A whole grid is one widget, the module's own crossing grid.
-            ItemKind::Grid => {
+            ItemKind::Control => {
                 if let Some(spec) = descriptor.crossing_grid(&item.name) {
                     facts.own = WidgetKind::Crossings { spec };
                 }
@@ -164,7 +169,7 @@ impl ItemFacts {
     /// readable is behind it, as on a module this build does not have. Its
     /// widget on a designed panel is kept as it is, and none is added.
     pub fn is_held(&self) -> bool {
-        self.item == ItemKind::Grid && !matches!(self.own, WidgetKind::Crossings { .. })
+        self.item == ItemKind::Control && !matches!(self.own, WidgetKind::Crossings { .. })
     }
 
     /// The widget a saved `kind` stands for on this item, or `None` when it
@@ -196,6 +201,7 @@ impl ItemFacts {
             },
             PanelKind::Toggle => WidgetKind::Toggle,
             PanelKind::Select => WidgetKind::Select,
+            PanelKind::TwoWay => WidgetKind::TwoWay,
             PanelKind::Button => match self.own {
                 WidgetKind::Button { .. } => self.own,
                 _ => return None,
@@ -232,9 +238,10 @@ impl ItemFacts {
                 kind,
                 PanelKind::Knob | PanelKind::Fader | PanelKind::HorizontalFader | PanelKind::Number
             ),
-            (ItemKind::Param, WidgetKind::Toggle | WidgetKind::Select) => match kind {
+            (ItemKind::Param, WidgetKind::Toggle | WidgetKind::Select | WidgetKind::TwoWay) => match kind {
                 PanelKind::Toggle => self.switch,
                 PanelKind::Select => (1..=MAX_SELECT_VALUES).contains(&self.values),
+                PanelKind::TwoWay => self.two_way,
                 _ => false,
             },
             (ItemKind::Display, _) if self.trigger => kind == PanelKind::Light,
@@ -259,6 +266,7 @@ pub fn kind_of(kind: &WidgetKind) -> PanelKind {
         WidgetKind::Number { .. } => PanelKind::Number,
         WidgetKind::Toggle => PanelKind::Toggle,
         WidgetKind::Select => PanelKind::Select,
+        WidgetKind::TwoWay => PanelKind::TwoWay,
         WidgetKind::Button { .. } => PanelKind::Button,
         WidgetKind::Light => PanelKind::Light,
         WidgetKind::Readout { .. } => PanelKind::Readout,

@@ -29,7 +29,7 @@ Blends two signals. Equal power keeps the loudness of audio steady; linear is ex
 | Parameter | Range | Default | Description |
 |---|---|---|---|
 | **Mix** (`mix`) | 0 to 1 | 0.5 | 0 is all A and 1 is all B. |
-| **Curve** (`curve`) | Equal power or Linear | Equal power | How the two signals share the mix: equal power, or linear. |
+| **Curve** (`curve`) | Equal power or Linear | Linear | How the two signals share the mix. Linear keeps the level of a sound blended with its own copy, such as a dry sound and an effect. Equal power keeps the level of two unrelated sounds, or of a dry sound and a long echo. |
 
 ## Panel
 

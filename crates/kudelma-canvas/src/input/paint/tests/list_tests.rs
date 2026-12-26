@@ -9,6 +9,7 @@ use super::*;
 fn an_open_choice_list_paints_in_its_own_layer_over_the_tile_text() {
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            icons: Vec::new(),
             held: &[],
             name: crate::NameSide::Above,
             app: None,
@@ -76,6 +77,7 @@ fn a_list_that_leaves_choices_out_ticks_the_chosen_one() {
     let options: Vec<String> = ["A", "B", "C", "D"].map(String::from).into();
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            icons: Vec::new(),
             held: &[0, 1],
             name: crate::NameSide::Above,
             app: None,
@@ -117,4 +119,72 @@ fn a_list_that_leaves_choices_out_ticks_the_chosen_one() {
         let drawn = kinds(&recorder, tile_text);
         assert_eq!(drawn.matches('Q').count(), 2, "the box and the highlight: {drawn}");
     }
+}
+
+/// Where each choice has an icon, the closed box and each row draw it before
+/// the word, 12 px across, in the dim text colour; the lit row's is as bright
+/// as its word. The icon sits on the middle of the word's line and touches
+/// neither the word nor the box's edge (panel-widgets.md, Select list).
+#[test]
+fn a_list_shows_its_choices_icons() {
+    let icons: Vec<kudelma_style::Icon> = vec![("M1 1L15 15", ""), ("M1 15L15 1", "")];
+    let scene = scene(vec![widget(
+        WidgetViewKind::Select {
+            held: &[],
+            icons: icons.clone(),
+            name: crate::NameSide::Above,
+            app: None,
+            options: vec!["Sine".into(), "Saw".into()],
+        },
+        "shape",
+    )]);
+    let selected = BTreeSet::from([1]);
+    let model = CanvasModel::new(&scene, &selected);
+    let mut input = still(&model, Still::default());
+    let style = &kudelma_style::DARK;
+    // Each icon painted, with the run of the word after it.
+    let drawn = |pieces: &[Painted]| -> Vec<(&'static str, Rect, Color, f32)> {
+        pieces
+            .iter()
+            .filter_map(|piece| match piece {
+                Painted::Icon(run) if icons.iter().any(|icon| icon.0 == run.icon.stroke) => Some(run),
+                _ => None,
+            })
+            .map(|run| {
+                let word = if run.icon.stroke == icons[0].0 { "Sine" } else { "Saw" };
+                let at = pieces.iter().find_map(|piece| match piece {
+                    Painted::Text { text, run } if text == word => Some(run.anchor),
+                    _ => None,
+                });
+                let at = at.expect("its word");
+                assert!((run.rect.center().y - at.y).abs() < 2.0, "{word}: on the word's line");
+                (word, run.rect, run.colour, at.x)
+            })
+            .collect()
+    };
+    let closed = painted(&model, &input).painted;
+    let shown = drawn(&closed);
+    assert_eq!(shown.len(), 1, "the chosen one alone");
+    let (word, rect, colour, x) = shown[0];
+    assert_eq!((word, colour), ("Sine", style.surfaces.text_dim));
+    assert!((rect.width - style.icons.row).abs() < 0.01, "at 100%: {rect:?}");
+    assert!((x - (rect.x + rect.width) - style.canvas.header_icon_gap).abs() < 0.01);
+
+    let centre = scene.module(1).unwrap().widget_bounds(0).unwrap().center();
+    for event in [
+        PointerEvent::Pressed(PointerButton::Left),
+        PointerEvent::Released(PointerButton::Left),
+    ] {
+        send(&model, &mut input, Event::Pointer(event), centre);
+    }
+    let open = painted(&model, &input).painted;
+    let rows = drawn(&open[closed.len()..]);
+    let looks: Vec<_> = rows.iter().map(|(word, _, colour, _)| (*word, *colour)).collect();
+    assert_eq!(
+        looks,
+        [("Sine", style.surfaces.text), ("Saw", style.surfaces.text_dim)],
+        "the lit row's is as bright as its word"
+    );
+    assert_eq!(rows[0].1.x, rows[1].1.x, "the icons have a column");
+    assert_eq!(rows[0].3, rows[1].3, "and so have the words");
 }

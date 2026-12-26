@@ -144,7 +144,7 @@ fn tail_at(layout: &FaceLayout, x: f32, level: f32) -> Point {
             x,
             y: 1.0,
             shown: true,
-            lifted: false,
+            lifted: None,
         },
     )
     .y;

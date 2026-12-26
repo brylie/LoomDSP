@@ -35,8 +35,9 @@ A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per o
 
 ## Panel
 
-13 by 6 grid units.
+13 by 12 grid units.
 
+- Response curve face, with handles on **Cutoff** (`cutoff`)
 - Select: **Response** (`response`)
 - Select: **Slope** (`slope`)
 - Knob: **Cutoff** (`cutoff`)
@@ -49,7 +50,7 @@ Use the Slope Filter when you want a plain, steep cut with no character of its o
 
 All-pass leaves every frequency at the same level and only delays them by different amounts. Mixed with the dry signal it gives a phaser's notches; on its own it softens the edges of a click. Each 6 dB of Slope turns the phase a further 90 degrees at the cutoff, so 24 dB turns it a whole cycle there.
 
-The cutoff input adds pitch at 0.1 per octave.
+The cutoff input adds pitch at 0.1 per octave. To open the filter with an envelope, drag the envelope's output onto the Cutoff knob, then set how far it goes in the inspector.
 
 ## Example patch
 
