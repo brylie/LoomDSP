@@ -106,7 +106,7 @@ pub static RING: ModuleDescriptor = ModuleDescriptor {
         &[
             Widget::face(0, 0, 13, 7, &RING_FACE),
             Widget::knob(3, 7, "frequency"),
-            Widget::knob(7, 7, "mix"),
+            Widget::knob(6, 7, "mix").wide(5),
         ],
     )
     .spoken(spoken_line),
