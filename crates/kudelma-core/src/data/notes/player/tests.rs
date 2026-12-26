@@ -369,6 +369,18 @@ fn a_jump_starts_a_note_in_its_middle() {
     assert_eq!(jump(&mut player, &clip, 4.0, 0.5), "+0");
     assert_eq!(jump(&mut player, &clip, 4.0, 4.5), "+1", "the first note sounds on");
     assert_eq!(go(&mut player, &clip, 4.0, 5.0), "-1 +2");
+    // Play that began at beat 4 has no note from before it.
+    let mut player = NotePlayer::new();
+    let mut from_four = |position: f64| {
+        let mut events = Vec::new();
+        player.with(&clip, 4.0).jump_to(position, 4.0, |event| {
+            events.push(short(event));
+            true
+        });
+        events.join(" ")
+    };
+    assert_eq!(from_four(4.5), "+0");
+    assert_eq!(from_four(8.5), "+1", "the next loop has one before it");
     // Backward from the middle, it ends at its start.
     let mut player = NotePlayer::new();
     assert_eq!(jump(&mut player, &clip, 4.0, 3.5), "+1");
