@@ -92,10 +92,11 @@ pub(crate) const CANVAS: Canvas = Canvas {
         caption: 52.0,
     },
     clock_mark: ClockMark {
+        disc: 10.0,
         long: 3.5,
         short: 2.5,
         hand: 1.5,
-        space: 10.0,
+        space: 14.0,
     },
     detail: Detail {
         opening: 11.5,

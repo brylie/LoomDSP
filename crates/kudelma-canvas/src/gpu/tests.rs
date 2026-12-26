@@ -243,7 +243,7 @@ fn only_a_small_title_leaves_a_bar() {
     assert_eq!(colours(geometry.bars(HeaderAndJacks, true, Some(2))), vec![title]);
 }
 
-/// A transport input gets a clock mark, two hands, with its port row: at
+/// A transport input gets a clock mark, a solid clock, with its port row: at
 /// Full and Reduced, and at the header-and-jacks step only on the focused
 /// tile. Ports keep their markers.
 #[test]
@@ -269,21 +269,24 @@ fn a_clock_mark_shows_with_the_port_rows() {
     let plain = build(module(vec![port(), port()]));
     let marked = build(module(vec![port(), followed]));
     assert_eq!(plain.clock_marks[0].range.len(), 0);
-    assert_eq!(marked.clock_marks[0].range.len(), 2);
-    assert_eq!(marked.shapes.len(), plain.shapes.len() + 2);
+    assert_eq!(marked.clock_marks[0].range.len(), 3);
+    assert_eq!(marked.shapes.len(), plain.shapes.len() + 3);
     use crate::Detail::{Full, HeaderAndJacks, Reduced};
-    // Only the mark's two hands, filled in the dim text, with no ring,
-    // since the ring with a hand is the Phase jack (criterion 942), and at
-    // least a mark wide.
+    // Only the mark: a disc in the dim text, then its two hands over it in
+    // the tile's colour, each at least a mark wide.
     let close = marked.bars(Full, false, None);
     assert_eq!(close, vec![marked.clock_marks[0].range.clone()]);
     assert_eq!(marked.bars(Reduced, false, None), close);
     assert!(marked.bars(HeaderAndJacks, false, None).is_empty());
     assert_eq!(marked.bars(HeaderAndJacks, false, Some(1)), close);
     let close = close[0].clone();
-    for hand in &marked.shapes[close.start as usize..close.end as usize] {
-        assert_eq!(hand.fill(), packed(style.surfaces.text_dim));
-        assert_eq!(hand.border_width(), 0.0, "no ring");
+    let mark = &marked.shapes[close.start as usize..close.end as usize];
+    assert_eq!(mark[0].fill(), packed(style.surfaces.text_dim));
+    let [_, _, w, h] = mark[0].rect();
+    assert_eq!([w, h], [style.canvas.clock_mark.disc; 2]);
+    assert!(mark.iter().all(|part| part.border_width() == 0.0), "no ring");
+    for hand in &mark[1..] {
+        assert_eq!(hand.fill(), packed(style.surfaces.tile));
         let [_, _, w, h] = hand.rect();
         assert!(
             w.min(h) >= kudelma_style::floors::MARK_WIDTH - 0.01,

@@ -1139,14 +1139,14 @@ impl ModuleView {
         self.position.y + HEADER + ROW * (index as f32 + 0.5)
     }
 
-    /// Centre of the clock mark of input `index`, if it shows one: at the
-    /// label's start, which moves on to make room for it (panels.md, Clock
-    /// mark).
+    /// Centre of the clock mark of input `index`, if it shows one: its
+    /// disc begins where the label would, which moves on to make room for
+    /// it (panels.md, Clock mark).
     pub fn clock_mark_centre(&self, index: usize) -> Option<Point> {
         let port = self.inputs.get(index)?;
         port.follows_transport?;
         let at = self.input_position(index);
-        let start = DARK.label_start(port.shape) + DARK.canvas.clock_mark.space * 0.5;
+        let start = DARK.label_start(port.shape) + DARK.canvas.clock_mark.disc * 0.5;
         Some(Point::new(at.x + start, at.y))
     }
 
