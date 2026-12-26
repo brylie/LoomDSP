@@ -14,6 +14,7 @@
 //! style (visual-system.md, How the definition is built).
 
 pub mod bar;
+pub mod bells;
 pub mod body;
 pub mod chain;
 pub mod chord_keys;
@@ -24,6 +25,7 @@ pub(crate) mod handle;
 pub mod image;
 pub mod lamps;
 mod layout;
+pub(crate) mod mallet;
 pub mod notes;
 pub mod number_line;
 pub mod parts;
@@ -111,7 +113,11 @@ pub enum Archetype {
     ChordKeys,
     /// What rings, how far it swings, and where it is struck
     /// (module-faces.md, The body form).
-    Body,
+    Body {
+        /// True for a drum's round skin, whose handle the layout places on
+        /// the circle, which the plot's shape sizes.
+        round: bool,
+    },
     /// Rows of steps stacked as they grow (module-faces.md, The rows form).
     Rows {
         /// The title band over the rows, in grid units, where the controls
@@ -224,7 +230,7 @@ impl Archetype {
             Self::Taps { .. } | Self::Split | Self::Slopes => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::ChordKeys => DARK.faces.min.chord_keys,
-            Self::Body => DARK.faces.min.body,
+            Self::Body { .. } => DARK.faces.min.body,
             Self::Rows { .. } => DARK.faces.min.rows,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
@@ -255,7 +261,7 @@ impl Archetype {
             | Self::PhaseRing(_)
             | Self::Chain
             | Self::ChordKeys
-            | Self::Body
+            | Self::Body { .. }
             | Self::Bar
             | Self::Lamps { .. }
             | Self::Fork { .. }
@@ -470,6 +476,15 @@ pub struct FaceValue {
     /// into one hump. Empty for every other face (module-faces.md, The
     /// curve's points).
     pub ticks: Vec<f32>,
+    /// Each handle's track, in handle order: its knob twin's position at
+    /// even places across the plot, from the plot's left edge at the first
+    /// to its right edge at the last, and infinity where a drag leaves the
+    /// value as it is: not NaN, so two equal tracks compare equal. A drag
+    /// on a handle with a track sets the value of the place the handle is
+    /// dragged to, so the handle stays under the pointer on an
+    /// axis that is not its knob's, as the bells form's Beats does
+    /// (module-faces.md, The bells form). Empty for most faces.
+    pub tracks: Vec<Vec<f32>>,
 }
 
 /// An archetype's own still picture. One variant per archetype that has
@@ -912,11 +927,11 @@ pub(crate) fn build(
         FacePicture::Chain(picture) => {
             chain::build(layout, picture, full, style, shapes);
         }
-        FacePicture::ChordKeys(picture) => {
-            chord_keys::build(layout, picture, style, shapes);
-        }
         FacePicture::Rows(picture) => {
             rows::build(layout, picture, full, style, shapes);
+        }
+        FacePicture::ChordKeys(picture) => {
+            chord_keys::build(layout, picture, style, shapes);
         }
         FacePicture::Bar(picture) => {
             bar::build(layout, picture, style, shapes);
@@ -1191,7 +1206,12 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     // (module-faces.md, The contour form). A transfer face's handles stand
     // on its curve, a wave's on its cycle, a split face's on its stem, a
     // sweep's on its path, a note picture's on its bars, a state space's on
-    // its shape, and a split picture and a lifted one have their own line.
+    // its shape, a bell's Beats on its beat line (module-faces.md, The bells
+    // form), a shell's Size on its edge, a hi-hat's Pedal on its top plate,
+    // and a split picture and a lifted one have their own line.
+    let bell = matches!(&value.picture, FacePicture::Body(picture)
+        if picture.bells.is_some()
+            || matches!(picture.shape, body::BodyShape::Shell { .. } | body::BodyShape::Plates { .. }));
     let lined = !matches!(
         value.picture,
         FacePicture::Contour(_)
@@ -1202,7 +1222,7 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
             | FacePicture::Sweep(_)
             | FacePicture::Notes(_)
             | FacePicture::Splits(_)
-    );
+    ) && !bell;
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
         if lined && place.lifted.is_none() && !value.unlined.contains(&index) {
             cutoff_line(layout, *place, style, &mut shapes);
@@ -1248,8 +1268,8 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         FacePicture::NumberLine(_)
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)
-        | FacePicture::ChordKeys(_)
         | FacePicture::Rows(_)
+        | FacePicture::ChordKeys(_)
         | FacePicture::Lamps(_)
         | FacePicture::Fork(_)
         | FacePicture::Voices(_)

@@ -31,11 +31,11 @@ pub use data::{
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
-    BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour, ContourAxis,
-    ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw, Followed,
-    ForkDraw, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue,
-    MAX_PARTS, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps,
-    NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PitchJoin, PitchLine, PitchLineDraw,
+    BarDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour,
+    ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw,
+    Followed, ForkDraw, Handle, HandleStand, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm,
+    LineValue, MAX_PARTS, MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun,
+    NoteSteps, NoteWords, NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PitchJoin, PitchLine, PitchLineDraw,
     PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns,
     RingForm, RowsDraw, RowsState, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, Slope, SlopesDraw,
     SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,

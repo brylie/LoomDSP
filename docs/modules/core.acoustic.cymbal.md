@@ -39,8 +39,9 @@ Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal
 
 ## Panel
 
-15 by 6 grid units.
+15 by 12 grid units.
 
+- Body face, with handles on **Pedal** (`pedal`)
 - Select: **Instrument** (`instrument`)
 - Number: **Seed** (`seed`)
 - Knob: **Position** (`position`)
@@ -54,6 +55,8 @@ Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal
 ## How it plays
 
 Cable a rhythm into **Gate**, and the stick strikes. **Pedal** is the foot: 100% holds the plates closed, 0% lets them ring open, and in between they touch and sizzle. With no cable in **Pedal**, the Pedal knob is the foot. A cable in Pedal replaces the knob, and a gate there is a foot that is down while the gate is high.
+
+The face shows the two plates from the side. The gap between them is the foot in use, from the cable or the knob. Drag the top plate's bar up to open the plates and down to close them. With a cable in **Pedal**, the bar hides and the plate follows the cable.
 
 Nothing is recorded. The plates ring as about two hundred tones with no single pitch, and where the stick lands decides how much of each sounds. A hard stroke on open plates grows brighter after it lands, as the low tones pass their energy up.
 

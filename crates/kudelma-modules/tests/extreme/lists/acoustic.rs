@@ -57,9 +57,12 @@ const BOWED_RINGS: &str = "A huge gate is a real rising edge, so it really start
 
 /// The acoustic set's part of [`super::EXCEPTIONS`].
 pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
-    (input!(acoustic::BARS_AND_BELLS, "gate"), STRIKE_RINGS),
-    (input!(acoustic::BARS_AND_BELLS, "pitch"), STRIKE_KEEPS),
-    (input!(acoustic::BARS_AND_BELLS, "velocity"), STRIKE_KEEPS),
+    (input!(acoustic::BARS, "gate"), STRIKE_RINGS),
+    (input!(acoustic::BARS, "pitch"), STRIKE_KEEPS),
+    (input!(acoustic::BARS, "velocity"), STRIKE_KEEPS),
+    (input!(acoustic::BELLS, "gate"), STRIKE_RINGS),
+    (input!(acoustic::BELLS, "pitch"), STRIKE_KEEPS),
+    (input!(acoustic::BELLS, "velocity"), STRIKE_KEEPS),
     (input!(acoustic::BOWED_STRING, "pitch"), BOW_MOVES_ON),
     (input!(acoustic::BOWED_STRING, "gate"), BOW_MOVES_ON),
     (input!(acoustic::BOWED_STRING, "velocity"), BOW_MOVES_ON),
@@ -82,15 +85,27 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
 /// The acoustic set's part of [`super::ALL_INPUT_EXCEPTIONS`].
 pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
     AllInputException {
-        module: acoustic::BARS_AND_BELLS.id,
+        module: acoustic::BARS.id,
         inputs: Inputs::Any,
-        settings: &[(param!(acoustic::BARS_AND_BELLS, "let_ring"), 1.0)],
+        settings: &[(param!(acoustic::BARS, "let_ring"), 1.0)],
         reason: STRIKE_RINGS,
     },
     AllInputException {
-        module: acoustic::BARS_AND_BELLS.id,
+        module: acoustic::BARS.id,
         inputs: Inputs::Busy,
-        settings: &[(param!(acoustic::BARS_AND_BELLS, "let_ring"), 0.0)],
+        settings: &[(param!(acoustic::BARS, "let_ring"), 0.0)],
+        reason: STRIKE_KEEPS,
+    },
+    AllInputException {
+        module: acoustic::BELLS.id,
+        inputs: Inputs::Any,
+        settings: &[(param!(acoustic::BELLS, "let_ring"), 1.0)],
+        reason: STRIKE_RINGS,
+    },
+    AllInputException {
+        module: acoustic::BELLS.id,
+        inputs: Inputs::Busy,
+        settings: &[(param!(acoustic::BELLS, "let_ring"), 0.0)],
         reason: STRIKE_KEEPS,
     },
     AllInputException {

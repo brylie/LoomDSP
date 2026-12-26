@@ -624,6 +624,35 @@ impl RingForm {
     }
 }
 
+/// One tone of a bell, as its module plays it: a mode, or a pair of modes
+/// that beat (module-faces.md, The bells form).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BodyTone {
+    /// Its pitch as a ratio to the note.
+    pub ratio: f32,
+    /// How loud it is in the module's table, for a blow that wakes every mode
+    /// alike.
+    pub level: f32,
+    /// For a pair, how many times a second it beats; `None` for one mode.
+    pub beat: Option<f32>,
+    /// For a pair, the upper mode's level as a share of the lower's, as the
+    /// module mixes them; 0 for one mode.
+    pub upper: f32,
+}
+
+/// What the bells form reads from its module (module-faces.md, The bells
+/// form).
+#[derive(Debug, Clone, Copy)]
+pub struct BodyTones {
+    /// The chosen instrument's tones, lowest first, by the module's
+    /// parameters: from the same tables and the same beat as its sound.
+    pub tones: fn(&[f32]) -> Vec<BodyTone>,
+    /// The parameter that sets how fast the pairs beat: the handle's twin.
+    pub beats: &'static str,
+    /// The parameter of the mallet, which the ring at the body's edge shows.
+    pub hardness: &'static str,
+}
+
 /// What a face's archetype needs from its module.
 #[derive(Debug, Clone, Copy)]
 pub enum FaceDraw {
@@ -731,6 +760,9 @@ pub enum FaceDraw {
         /// module owns the layout of its words; the face reads only this.
         chain: fn(&[u32]) -> ChainState,
     },
+    /// Rows of steps stacked as they grow, read from the module's read-out
+    /// (module-faces.md, The rows form; telemetry.md, Module read-outs).
+    Rows(RowsDraw),
     /// A chord's notes on a keyboard, read from the module's read-out
     /// (module-faces.md, The chord keyboard; telemetry.md, Module
     /// read-outs).
@@ -756,9 +788,6 @@ pub enum FaceDraw {
         /// The input whose cable takes the place of the named root.
         root: &'static str,
     },
-    /// Rows of steps stacked as they grow, read from the module's read-out
-    /// (module-faces.md, The rows form; telemetry.md, Module read-outs).
-    Rows(RowsDraw),
     /// What rings, the band it swings in, and where it is struck
     /// (module-faces.md, The body form). Its one handle, if it has one, is
     /// that place.
@@ -782,8 +811,15 @@ pub enum FaceDraw {
         /// The display value of where the hand or the stick is, from 0 at the
         /// left to 1 at the right, on a module that a hand moves.
         moves: Option<&'static str>,
+        /// The parameter of the mallet, which the ring round the handle
+        /// shows, on a module that has a handle and a mallet.
+        hardness: Option<&'static str>,
         /// The words at its corner, by the module's parameters.
         words: fn(&[f32]) -> BodyWords,
+        /// A bell's tones and the parameter of their beat, which make it the
+        /// bells form (module-faces.md, The bells form); `None` for every
+        /// other body.
+        tones: Option<BodyTones>,
     },
     /// The contour a gate starts, with handles on its corners and a dot
     /// where voice 1 is (module-faces.md, The contour form).
@@ -1151,6 +1187,8 @@ pub enum BodyWords {
     Says(&'static str),
     /// A number of something: "8 players".
     Counts(u8, &'static str),
+    /// No words: the readout says what matters, as a hi-hat's "Closed".
+    Nothing,
 }
 
 /// What rings on a body face: its outline, and how it swings.
@@ -1166,8 +1204,7 @@ pub enum BodyShape {
     Tine,
     /// A string from its bridge, on the left, to its nut, over a body.
     String,
-    /// A drum's round skin, seen from above at a slant. Its left end is the
-    /// rim.
+    /// A drum's round skin, seen from above. Its left end is the rim.
     Skin {
         /// Whether wires lie under it, as a snare drum's do.
         wires: bool,
@@ -1176,6 +1213,8 @@ pub enum BodyShape {
     Shell {
         /// How many beads are drawn. They stand for many more.
         beads: u8,
+        /// How large it is, in percent of the largest: 55 to 100.
+        size: u8,
     },
     /// The part of a string next to its bridge, with the bows that cross it.
     Bowed {
@@ -1185,6 +1224,25 @@ pub enum BodyShape {
         weight: u8,
         /// Whether a bow has ends, and turns there.
         turns: bool,
+    },
+    /// A string section's six strings, one above another, the chosen one
+    /// drawn whole with the bows that cross it (bowed-string.md, Face).
+    Section {
+        /// The instruments' names, one a row, from the top.
+        rows: &'static [&'static str],
+        /// The row of the instrument in use.
+        chosen: u8,
+        /// How many bows cross it. None is a string that the hand plucks.
+        bows: u8,
+        /// How hard a bow presses, in percent of what the string bears.
+        weight: u8,
+        /// Whether a bow has ends, and turns there.
+        turns: bool,
+    },
+    /// Two plates on a rod, seen from the side, which a foot opens and closes.
+    Plates {
+        /// The gap between them, in percent of the widest: 0 is closed.
+        gap: u8,
     },
 }
 

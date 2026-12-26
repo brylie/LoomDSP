@@ -146,8 +146,8 @@ impl ModuleDescriptor {
     }
 
     /// Checks a body face: it reads what it draws, its glow is a parameter,
-    /// and it has one handle at most, along the body (module-faces.md, The
-    /// body form).
+    /// and it has one handle at most, on one axis (module-faces.md, The body
+    /// form).
     fn check_body_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Body {
             glow,
@@ -170,8 +170,10 @@ impl ModuleDescriptor {
         {
             return Err(format!("the body glows with `{glow}`: no such parameter"));
         }
-        if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some() || h.level) {
-            return Err("a body face has one handle at most, along the body".to_string());
+        // One handle, on one axis: along the body, or a level, as a
+        // hi-hat's top plate (module-faces.md, The body form).
+        if face.handles.len() > 1 || face.handles.iter().any(|h| h.across.is_some()) {
+            return Err("a body face has one handle at most, on one axis".to_string());
         }
         Ok(())
     }

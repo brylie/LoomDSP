@@ -168,10 +168,14 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         FaceDraw::ChordKeys { .. } => (kudelma_canvas::Archetype::ChordKeys, 0),
         // One row: where it is struck, on a body that shows a handle for it now
         // (module-faces.md, The body form).
-        FaceDraw::Body { .. } => {
+        // None on a bell: its one handle is on the beat line, and its words
+        // are in the hover text (module-faces.md, The bells form).
+        FaceDraw::Body { tones: Some(_), .. } => (kudelma_canvas::Archetype::Body { round: false }, 0),
+        FaceDraw::Body { shape, .. } => {
             let shows = |param| d.param_index(param).is_some_and(|index| d.is_shown(index, values));
             let struck = face.handles.iter().flat_map(|handle| handle.params()).any(shows);
-            (kudelma_canvas::Archetype::Body, u8::from(struck))
+            let round = matches!(shape(values), kudelma_core::BodyShape::Skin { .. });
+            (kudelma_canvas::Archetype::Body { round }, u8::from(struck))
         }
         // No readouts: its rows say it all (module-faces.md, The rows form).
         FaceDraw::Rows(draw) => (kudelma_canvas::Archetype::Rows { band: draw.band }, 0),
@@ -687,6 +691,7 @@ pub(crate) fn value<'c>(
         falls: Vec::new(),
         yields: Vec::new(),
         still: Vec::new(),
+        tracks: Vec::new(),
         unlined: Vec::new(),
         ticks: peak_ticks(face, params, context),
     };

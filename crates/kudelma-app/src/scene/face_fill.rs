@@ -248,17 +248,25 @@ pub(super) fn fill_voices(
     }
 }
 
+/// How deep a plucked string's bend holds while it sounds with motion
+/// reduced: half its deepest (module-faces.md, The body form, Reduced motion).
+const HELD_BEND: f32 = 0.5;
+
 /// A body face's picture, and from its module's display values its words and its
-/// swing, which are live (module-faces.md, The body form).
+/// swing, which are live (module-faces.md, The body form). With motion
+/// `reduced`, a plucked string's bend holds one middle depth while it sounds.
 pub(super) fn fill_body(
     values: &mut PanelValues,
-    controller: &Controller,
-    hierarchy: &Hierarchy,
+    (controller, hierarchy, reduced): (&Controller, &Hierarchy, bool),
     (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
     readings: &crate::faces::FaceReadings,
+    (reaches, source): (&Reaches, &mut LiveSource<'_>),
 ) {
     let now = crate::faces::body::now(id, index, node.descriptor, face, readings);
-    let face_value = crate::faces::body::value(node.descriptor, face, node);
+    let fed = |input: &str| crate::faces::is_fed(controller.graph(), id, node.descriptor, input);
+    let face_value = crate::faces::body::value_fed(node.descriptor, face, node, &fed);
+    let plucked = matches!(&face_value.picture, kudelma_canvas::FacePicture::Body(body)
+        if body.shape == kudelma_canvas::BodyShape::String);
     let corner = crate::faces::body::corner(face, node, now);
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
     description.extend(crate::faces::body::live_words(
@@ -271,11 +279,20 @@ pub(super) fn fill_body(
         face: Some(face_value),
         ..WidgetValue::default()
     };
+    // Rest is 0 already, so anything else sounds.
+    let swing = if reduced && plucked && now.swing > 0.0 {
+        HELD_BEND
+    } else {
+        now.swing
+    };
+    let (played, size) = played_body(controller, (id, node, face), reaches, source);
     let live = kudelma_canvas::BodyLive {
-        swing: now.swing,
+        swing,
         rattle: now.rattle,
         moves: now.moves,
         corner,
+        played,
+        size,
     };
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
@@ -283,6 +300,27 @@ pub(super) fn fill_body(
         values.set(tile, index, value.clone());
         values.set_body_live(tile, index, live.clone());
     }
+}
+
+/// At the values a body plays now, while an enabled assignment moves them
+/// away from the knobs': a bell's slowest pair's rate (module-faces.md, The
+/// bells form, The beat), and a shaken shell's size (The body form, A shaken
+/// shell). Both `None` with nothing modulated.
+fn played_body(
+    controller: &Controller,
+    (id, node, face): (ModuleId, &kudelma_core::Node, &kudelma_core::FaceSpec),
+    reaches: &Reaches,
+    source: &mut LiveSource<'_>,
+) -> (Option<f32>, Option<u8>) {
+    let moved =
+        (0..node.params.len()).filter(|&p| reaches.get(&(id, p)).is_some_and(|all| all.iter().any(|r| r.enabled)));
+    let Some(live) = super::live_shape::live_params(controller, (id, node), moved, source) else {
+        return (None, None);
+    };
+    (
+        crate::faces::body::played_rate(face, node, &live),
+        crate::faces::body::played_size(face, node, &live),
+    )
 }
 
 /// Sets one contour face's picture, description, and live dot: the
@@ -1105,7 +1143,13 @@ pub(super) fn fill_any_face(
             return;
         }
         kudelma_core::FaceDraw::Body { .. } => {
-            fill_body(values, controller, hierarchy, (id, node, index, face), readings);
+            fill_body(
+                values,
+                (controller, hierarchy, reduced.is_some()),
+                (id, node, index, face),
+                readings,
+                (reaches, &mut *source),
+            );
             return;
         }
         kudelma_core::FaceDraw::Rows(draw) => {
