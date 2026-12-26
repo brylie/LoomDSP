@@ -33,28 +33,7 @@ impl PartialEq for FaceDraw {
                     && a.inputs() == b.inputs()
                     && a.output() == b.output()
             }
-            (
-                Self::Taps {
-                    axis: a,
-                    follows_tempo: af,
-                    beats: ab,
-                    signed: sa,
-                    choice_place: ac,
-                    band: an,
-                    edge: ae,
-                    ..
-                },
-                Self::Taps {
-                    axis: b,
-                    follows_tempo: bf,
-                    beats: bb,
-                    signed: sb,
-                    choice_place: bc,
-                    band: bn,
-                    edge: be,
-                    ..
-                },
-            ) => a == b && af == bf && ab == bb && sa == sb && ac.is_some() == bc.is_some() && an == bn && ae == be,
+            (Self::Taps { .. }, Self::Taps { .. }) => same_taps(self, other),
             (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
             (Self::ChordKeys { words: a, .. }, Self::ChordKeys { words: b, .. }) => a == b,
             (
@@ -114,6 +93,8 @@ impl PartialEq for FaceDraw {
             (Self::Notes(a), Self::Notes(b)) => {
                 a.choice_place.is_some() == b.choice_place.is_some() && a.own_scale == b.own_scale && a.rows == b.rows
             }
+            (Self::Slice(a), Self::Slice(b)) => a == b,
+            (Self::Stems(a), Self::Stems(b)) => a == b,
             // Every variant named, so a new one fails to build here until
             // it says how it compares.
             (
@@ -135,6 +116,8 @@ impl PartialEq for FaceDraw {
                 | Self::Fan(_)
                 | Self::Transfer(_)
                 | Self::Waveform(_)
+                | Self::Slice(_)
+                | Self::Stems(_)
                 | Self::TimeTrace(_)
                 | Self::Split(_)
                 | Self::Slopes(_)
@@ -149,3 +132,28 @@ impl PartialEq for FaceDraw {
 }
 
 impl Eq for FaceDraw {}
+
+/// True for two taps draws with one visible form: their axis, their
+/// switches, their named parts, and what their sweep reads.
+fn same_taps(one: &FaceDraw, other: &FaceDraw) -> bool {
+    let form = |draw: &FaceDraw| match *draw {
+        FaceDraw::Taps {
+            axis,
+            follows_tempo,
+            beats,
+            signed,
+            choice_place,
+            band,
+            edge,
+            direct,
+            sweep,
+            ..
+        } => Some((
+            (axis, band, edge, direct),
+            [follows_tempo, beats, signed, choice_place.is_some()],
+            sweep.map(|sweep| (sweep.depth, sweep.copies)),
+        )),
+        _ => None,
+    };
+    form(one) == form(other)
+}

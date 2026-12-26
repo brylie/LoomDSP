@@ -16,6 +16,32 @@ fn settled(
     value(d, face, node, context(controller, &tables), tempo, &patched)
 }
 
+/// A note picture's whole line. It is spoken when asked for, so it says what
+/// plays at that moment.
+fn notes_line(
+    controller: &kudelma_core::Controller,
+    (id, node): (ModuleId, &Node),
+    face: &FaceSpec,
+    tempo: kudelma_core::Tempo,
+) -> String {
+    let playing = notes::Playing::now(controller, id, face, false);
+    let around = notes::Around::now(controller, tempo).with(playing);
+    let mut line = notes::value(node.descriptor, face, node, &around, None).parts;
+    let live = notes::live_params(controller, id, node);
+    line.extend(live.and_then(|live| notes::live_words(face, node, &live)));
+    line.join(" ")
+}
+
+/// What a slice or a stems face adds of its module's state now, from the
+/// read-out the module publishes (telemetry.md, Module read-outs).
+fn read_out_words(controller: &kudelma_core::Controller, (id, node): (ModuleId, &Node), face: &FaceSpec) -> String {
+    if matches!(face.draws, FaceDraw::Slice(_)) {
+        return slice::live_words(&slice::state_now(controller, id));
+    }
+    let rate = controller.config().sample_rate;
+    stems::live_words(face, node, &stems::state_now(controller, id), rate)
+}
+
 impl crate::App {
     /// What the number lines read now: each probed output's last sample,
     /// from the meter levels, and each Divide's counts since its reset.
@@ -58,6 +84,8 @@ impl crate::App {
             held_axes: self.session.gestures.held_axes().clone(),
             captures: self.session.wave_captures.clone(),
             newest: self.newest_pattern(),
+            slices: Default::default(),
+            stems: Default::default(),
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
@@ -100,7 +128,7 @@ impl crate::App {
         }
     }
 
-    /// Holds the axis of each contour face, split face, and note picture of tile
+    /// Holds the axis of each contour, slice, and split face and note picture of tile
     /// `module`, and the mark of a response curve's handle on `param`, the one
     /// dragged, where they are now for the rest of the drag, so a handle stays
     /// under the pointer (module-faces.md, The contour form, The note picture,
@@ -114,6 +142,11 @@ impl crate::App {
             let seconds = match w.face_spec().map(|face| face.draws) {
                 Some(FaceDraw::Contour(draw)) => (draw.contour)(&node.params).seconds(),
                 Some(FaceDraw::Split(draw)) => split::axis_end(node, draw),
+                Some(FaceDraw::Slice(draw)) => {
+                    let state = slice::state_now(&self.session.controller, module);
+                    let tempo = crate::scene::tempo_now(&self.session.controller);
+                    slice::axis(&draw, &state, &node.params, tempo)
+                }
                 Some(FaceDraw::Notes(draw)) => {
                     let controller = &self.session.controller;
                     let around = notes::Around::now(controller, crate::scene::tempo_now(controller));
@@ -293,8 +326,8 @@ impl crate::App {
     }
 
     /// True for a phase ring, a body, a contour, a bar, a transfer face, a
-    /// waveform, or a taps face with a running edge at `widget` of module `id`: the
-    /// faces whose moving parts come from display values.
+    /// waveform, or a taps face with a running edge or a sweep at `widget` of
+    /// module `id`: the faces whose moving parts come from display values.
     fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session
             .controller
@@ -311,8 +344,10 @@ impl crate::App {
                 | FaceDraw::Lamps(_)
                 | FaceDraw::Fork(_)
                 | FaceDraw::Transfer(_)
+                | FaceDraw::Slice(_)
+                | FaceDraw::Stems(_)
                 | FaceDraw::Waveform(_) => true,
-                FaceDraw::Taps { edge, .. } => edge.is_some(),
+                FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
                 FaceDraw::NumberLine { .. }
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
@@ -467,15 +502,7 @@ impl crate::App {
         let value = settled(controller, (id, node, face), tempo);
         let mut line = value.parts;
         match face.draws {
-            FaceDraw::Notes(_) => {
-                // Spoken when asked for, so it says what plays at that moment.
-                let playing = notes::Playing::now(controller, id, face, false);
-                let around = notes::Around::now(controller, tempo).with(playing);
-                let mut line = notes::value(d, face, node, &around, None).parts;
-                let live = notes::live_params(controller, id, node);
-                line.extend(live.and_then(|live| notes::live_words(face, node, &live)));
-                return Some(line.join(" "));
-            }
+            FaceDraw::Notes(_) => return Some(notes_line(controller, (id, node), face, tempo)),
             FaceDraw::NumberLine { form } => {
                 let readings = self.face_readings();
                 let now = number_line::inputs_now(controller, id, &form, &readings);
@@ -528,6 +555,10 @@ impl crate::App {
             FaceDraw::Voices(_) | FaceDraw::Parts(_) => {
                 let words = parts::cell_words(controller, id, d, face);
                 return Some(format!("{}. {words}", value.line));
+            }
+            FaceDraw::Slice(_) | FaceDraw::Stems(_) => {
+                line.push(read_out_words(controller, (id, node), face));
+                return Some(line.join(" "));
             }
             FaceDraw::Body { .. } => {
                 let now = body::now(id, widget, d, face, &self.face_readings());

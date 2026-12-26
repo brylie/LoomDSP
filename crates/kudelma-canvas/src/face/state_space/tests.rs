@@ -30,7 +30,7 @@ fn layout() -> FaceLayout {
 
 /// What the overlay draws over the path: the handles, then the point.
 fn over(layout: &FaceLayout, value: &FaceValue, trace: Option<&Trace>, style: &Style) -> Vec<Shape> {
-    let mut shapes = crate::face::handle_marks(layout, value, style);
+    let mut shapes = crate::face::handle::tests::lit_marks(layout, value, style);
     shapes.extend(point_over(layout, value, trace, style));
     shapes
 }

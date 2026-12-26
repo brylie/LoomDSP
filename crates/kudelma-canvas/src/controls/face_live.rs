@@ -102,6 +102,38 @@ impl PanelValues {
         self.lamps_live.get(&(module, widget))
     }
 
+    /// Sets what a slice face shows. Gives whether it changed. No
+    /// generation moves: the overlay draws it on every frame.
+    pub fn set_slice_live(&mut self, module: u32, widget: usize, live: crate::SliceLive) -> bool {
+        if self.slice_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.slice_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// What a slice face shows, if it has read anything.
+    pub fn slice_live(&self, module: u32, widget: usize) -> Option<&crate::SliceLive> {
+        self.slice_live.get(&(module, widget))
+    }
+
+    /// Sets the tones of a stems face. Gives whether they changed. No
+    /// generation moves: the overlay draws them on every frame.
+    pub fn set_stems_live(&mut self, module: u32, widget: usize, live: crate::StemsLive) -> bool {
+        if self.stems_live.get(&(module, widget)) == Some(&live) {
+            return false;
+        }
+        self.stems_live.insert((module, widget), live);
+        self.marks += 1;
+        true
+    }
+
+    /// The tones of a stems face, if it has read any.
+    pub fn stems_live(&self, module: u32, widget: usize) -> Option<&crate::StemsLive> {
+        self.stems_live.get(&(module, widget))
+    }
+
     /// Sets where a taps face's running edge is. Gives whether it changed.
     /// No generation moves: the overlay draws the edge on every frame.
     pub fn set_taps_live(&mut self, module: u32, widget: usize, live: crate::TapsLive) -> bool {
@@ -216,6 +248,8 @@ impl PanelValues {
             FacePicture::Parts(_) => self.parts_live.get(&key).map(Newest::Parts),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
+            FacePicture::Slice => self.slice_live.get(&key).map(Newest::Slice),
+            FacePicture::Stems(_) => self.stems_live.get(&key).map(Newest::Stems),
             FacePicture::Response
             | FacePicture::Phase
             | FacePicture::TimeTrace

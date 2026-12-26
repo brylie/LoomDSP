@@ -53,7 +53,7 @@ A Voronoi field: a plane divided into cells around seed points that wander. A pr
 
 Picture a map of a few countries whose borders slowly shift. **Cell** says which country the probe stands in, as a step from 0 to 1, so it makes a short set of values to turn into notes. **Edge** says how far the probe is from the nearest border: it falls to 0 just as the probe crosses, so it makes a smooth swell between the steps. **Cross** fires at each border.
 
-The picture is that map. The white dot is the probe, its country is lit, and the white line shows how far the nearest border is. Drag the orange handle, or set **X** and **Y**, to stand the probe elsewhere; a dashed line shows how far the jacks carry it from there.
+The picture is that map. The white dot is the probe, its country is lit, and the white line shows how far the nearest border is. Point at the picture and drag the handle, or set **X** and **Y**, to stand the probe elsewhere; a dashed line shows how far the jacks carry it from there.
 
 With X and Y unpatched the probe stands still in the middle, and the borders drift past it at **Drift**: a slow, uneven rhythm with no clock. Patch an LFO or a Wandering Particle into X and Y to walk the probe across the map as well. The map wraps at its edges, so a value past 1 comes back in at -1, and a rising ramp sweeps on for ever.
 

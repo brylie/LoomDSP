@@ -9,18 +9,25 @@
 //! ever later as the speed falls. Every buffer is allocated in `new`, never
 //! in `process`, and every rule counts frames.
 
-use crate::clock::{NOTE_LENGTHS, rate_beats, rate_index};
+use crate::clock::NOTE_LENGTHS;
 use crate::mix::stereo_port;
 use kudelma_core::signal::GateReader;
 use kudelma_core::{
-    Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index,
-    param_index, roles,
+    Channels, DisplayKind, DisplayRange, DisplaySpec, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Tempo,
+    Widget, input_index, output_index, param_index, roles,
 };
 use kudelma_dsp::delay::DelayLine;
 use kudelma_rt::Smoothed;
 
 use super::{OUTPUT_TOP, output_level};
+use caught::Caught;
+use face::{STUTTER_FACE, asked_seconds};
+
+/// What the face shows of the sound.
+mod caught;
+/// Its face.
+mod face;
 
 /// Time mode Seconds.
 const SECONDS: &[u32] = &[0];
@@ -154,41 +161,32 @@ pub static BUFFER_REPEAT: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(BufferRepeat::new(config))),
     panel: Panel::new(
         17,
-        6,
+        11,
         &[
+            Widget::face(0, 0, 17, 5, &STUTTER_FACE),
             // The button says its whole word: a cut word reads as a fault.
-            Widget::two_way(0, 0, "time_mode").wide(6),
-            Widget::select(6, 0, "note").wide(7),
-            Widget::toggle(13, 0, "reverse").lettered("Reverse").wide(4).high(3),
-            Widget::knob(1, 3, "length"),
-            Widget::knob(5, 3, "stop_time"),
-            Widget::knob(9, 3, "mix"),
-            Widget::knob(13, 3, "output"),
+            Widget::two_way(0, 5, "time_mode").wide(6),
+            Widget::select(6, 5, "note").wide(7),
+            Widget::toggle(13, 5, "reverse").lettered("Reverse").wide(4).high(3),
+            Widget::knob(1, 8, "length"),
+            Widget::knob(5, 8, "stop_time"),
+            Widget::knob(9, 8, "mix"),
+            Widget::knob(13, 8, "output"),
         ],
-    )
-    .spoken(spoken_line),
-    displays: &[],
+    ),
+    // The face asks for frames only while this is 1, so a silent Stutter
+    // costs no redraw.
+    displays: &[DisplaySpec {
+        name: face::MOVING,
+        label: "Picture moves",
+        description: "1 while sound or a caught slice moves in the picture, else 0.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
-
-/// The tile's spoken line until its face is built (rule 8): "Buffer
-/// Repeat. 125 ms, forwards." In Notes the length is the note.
-fn spoken_line(read: &PanelRead<'_>) -> String {
-    let params = read.params;
-    let text = |index: usize| BUFFER_REPEAT.params[index].value_text(params[index]);
-    let length = if params[BufferRepeat::TIME_MODE] >= 0.5 {
-        NOTE_LENGTHS[rate_index(params[BufferRepeat::NOTE])].to_owned()
-    } else {
-        text(BufferRepeat::LENGTH)
-    };
-    let direction = if params[BufferRepeat::REVERSE] >= 0.5 {
-        "backwards"
-    } else {
-        "forwards"
-    };
-    format!("Stutter. {length}, {direction}.")
-}
 
 /// `sin²` of a quarter turn times `t`, 0 to 1: the splice's rising gain.
 /// The falling gain is `1 - rise(t)`, so the two add to 1.
@@ -250,6 +248,8 @@ struct BufferRepeat {
     returning: Option<usize>,
     repeat_gate: GateReader,
     stop_gate: GateReader,
+    /// What the face shows. It never reaches the sound.
+    caught: Caught,
     time_mode: f32,
     length: f32,
     note: f32,
@@ -298,6 +298,7 @@ impl BufferRepeat {
             returning: None,
             repeat_gate: GateReader::new(),
             stop_gate: GateReader::new(),
+            caught: Caught::new(rate),
             time_mode: params[Self::TIME_MODE].default,
             length: params[Self::LENGTH].default,
             note: params[Self::NOTE].default,
@@ -350,6 +351,27 @@ impl BufferRepeat {
         let gain = rise(frame as f32 / self.splice as f32);
         gain * head + (1.0 - gain) * tail
     }
+
+    /// One frame of the stop stage's read. The read falls behind as the speed
+    /// falls. Less than a frame behind, it blends the sound now with the frame
+    /// before, so the stop starts with no step. Over the last 5% of the speed
+    /// the level fades with it, so the halt is silent with no step.
+    #[inline]
+    fn slowed(&mut self, repeated: [f32; 2]) -> [f32; 2] {
+        let fade = (self.speed / HALT_SHARE).min(1.0);
+        let mut stopped = [0.0; 2];
+        for side in 0..2 {
+            let read = self.tape[side].tick(repeated[side], self.behind.max(1.0));
+            let slowed = if self.behind < 1.0 {
+                let t = self.behind as f32;
+                (1.0 - t) * repeated[side] + t * read
+            } else {
+                read
+            };
+            stopped[side] = fade * slowed;
+        }
+        stopped
+    }
 }
 
 impl Module for BufferRepeat {
@@ -379,6 +401,7 @@ impl Module for BufferRepeat {
         self.returning = other.returning;
         self.repeat_gate = other.repeat_gate;
         self.stop_gate = other.stop_gate;
+        self.caught.copy_from(&other.caught);
         self.mix = other.mix;
         self.output = other.output;
         true
@@ -393,8 +416,10 @@ impl Module for BufferRepeat {
         );
         let (stop_time_p, mix_p, output_p) = (io.param(Self::STOP_TIME), io.param(Self::MIX), io.param(Self::OUTPUT));
         let transport = ctx.transport();
-        let quarters = transport.quarters_per_bar();
-        let seconds_per_quarter = 60.0 / transport.tempo();
+        let tempo = Tempo {
+            bpm: transport.tempo(),
+            quarters_per_bar: transport.quarters_per_bar(),
+        };
         let [repeat_in, _] = io.stereo_input(Self::REPEAT_IN);
         let [stop_in, _] = io.stereo_input(Self::STOP_IN);
         let [left_in, right_in] = io.stereo_input(Self::IN);
@@ -406,12 +431,8 @@ impl Module for BufferRepeat {
             let reverse = reverse_p.at_or(i, self.reverse) >= 0.5;
 
             // The slice's length now, as Length or the note at the tempo.
-            let seconds = if time_mode_p.at_or(i, self.time_mode) >= 0.5 {
-                let beats = rate_beats(rate_index(note_p.at_or(i, self.note)), quarters);
-                (beats * seconds_per_quarter) as f32
-            } else {
-                length_p.at_or(i, self.length)
-            };
+            let notes = time_mode_p.at_or(i, self.time_mode) >= 0.5;
+            let seconds = asked_seconds(notes, length_p.at_or(i, self.length), note_p.at_or(i, self.note), tempo);
 
             // The repeat gate (rule 2).
             let was_repeat = self.repeat_gate.is_high();
@@ -419,6 +440,7 @@ impl Module for BufferRepeat {
             if repeat && !was_repeat {
                 self.recorded = self.slice_frames(seconds);
                 self.length_frames = self.recorded;
+                self.caught.begin(self.recorded);
                 // What came just before the slice, for a backward seam.
                 for side in 0..2 {
                     for j in 0..splice {
@@ -449,8 +471,9 @@ impl Module for BufferRepeat {
             // The repeat stage: record, loop, or pass (rules 2 to 4).
             let mut repeated = x;
             match self.repeat {
-                Repeat::Idle => {}
+                Repeat::Idle => self.caught.listen(self.slice_frames(seconds) as f32 / self.sample_rate),
                 Repeat::First { frame } => {
+                    self.caught.catch(frame, x);
                     for side in 0..2 {
                         self.slices[side][splice + frame] = x[side];
                     }
@@ -474,6 +497,7 @@ impl Module for BufferRepeat {
                     was_backward,
                     fading,
                 } => {
+                    self.caught.repeat(frame, self.length_frames, backward);
                     // The first loop's opening splice reads the sound just
                     // after the slice, recorded as it plays.
                     if pass == 0 && frame < splice {
@@ -541,22 +565,7 @@ impl Module for BufferRepeat {
                 self.speed = (self.speed - 1.0 / (seconds * self.sample_rate)).max(0.0);
                 self.behind += f64::from(1.0 - self.speed);
             }
-            // The read falls behind as the speed falls. Less than a frame
-            // behind, it blends the sound now with the frame before, so the
-            // stop starts with no step. Over the last 5% of the speed the
-            // level fades with it, so the halt is silent with no step.
-            let fade = (self.speed / HALT_SHARE).min(1.0);
-            let mut stopped = [0.0; 2];
-            for side in 0..2 {
-                let read = self.tape[side].tick(repeated[side], self.behind.max(1.0));
-                let slowed = if self.behind < 1.0 {
-                    let t = self.behind as f32;
-                    (1.0 - t) * repeated[side] + t * read
-                } else {
-                    read
-                };
-                stopped[side] = fade * slowed;
-            }
+            let mut stopped = self.slowed(repeated);
             if let Some(j) = self.returning {
                 let gain = rise(j as f32 / return_frames as f32);
                 for side in 0..2 {
@@ -570,6 +579,8 @@ impl Module for BufferRepeat {
                     self.returning = Some(j + 1);
                 }
             }
+
+            self.caught.hear(stopped, self.speed);
 
             let mix = held(mix_p.at_or(i, self.mix.tick()), 1.0, 0.0, 1.0);
             let output = held(output_p.at_or(i, self.output.tick()), 0.0, 0.0, OUTPUT_TOP);
@@ -589,6 +600,23 @@ impl Module for BufferRepeat {
             Self::OUTPUT => self.output.set_target(value),
             _ => {}
         }
+    }
+
+    fn displays(&self, values: &mut [f32]) {
+        if let Some(moving) = values.first_mut() {
+            *moving = f32::from(u8::from(self.caught.moving()));
+        }
+    }
+
+    /// Changes 60 times a second while the picture moves.
+    fn readout_version(&self) -> u32 {
+        self.caught.version()
+    }
+
+    /// The recent sound, the slice, and where it is read (module-faces.md,
+    /// The slice form).
+    fn readout(&self, words: &mut [u32]) {
+        self.caught.state().write(words);
     }
 
     fn param_glide(&self, index: usize) -> Option<f32> {
@@ -616,6 +644,7 @@ impl Module for BufferRepeat {
         self.returning = None;
         self.repeat_gate.reset();
         self.stop_gate.reset();
+        self.caught.clear();
         self.mix.reset(self.mix.target());
         self.output.reset(self.output.target());
     }

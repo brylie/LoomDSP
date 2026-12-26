@@ -11,7 +11,6 @@
 //!
 //! A phase runs clockwise from 0 at the top, as a clock's hand does.
 
-use super::handle::Outline;
 use super::{FaceLayout, HandlePlace};
 use kudelma_style::{DARK, FaceRing, Style};
 use kudelma_ui::paint::Shape;
@@ -61,14 +60,6 @@ pub struct RingPicture {
     pub runners: bool,
     /// The words in the middle of the ring, as "3/2"; empty for none.
     pub centre: String,
-}
-
-impl RingPicture {
-    /// True when its handles are discs over the live marks: every handle but
-    /// Phase Shift's, which is the end of its live arc.
-    pub(crate) fn discs(&self) -> bool {
-        !self.steps.is_empty() || self.starts > 0 || self.parts > 0
-    }
 }
 
 /// What a phase ring shows live.
@@ -338,7 +329,7 @@ pub(crate) struct RingWords {
 
 /// How far the ratio and the turn under it stand from the ring's middle, up
 /// and down, so the two lines are centred as one. `None` when the turn's
-/// words would meet a dot or the handle on a ring of `radius`.
+/// words would meet the handle on a ring of `radius`.
 fn turn_lines(radius: f32, turn: &str) -> Option<(f32, f32)> {
     let (ratio, label) = (
         digits_height(crate::tile_text::READOUT_SIZE),
@@ -347,7 +338,7 @@ fn turn_lines(radius: f32, turn: &str) -> Option<(f32, f32)> {
     let gap = DARK.chrome.space.small;
     let (up, down) = ((label + gap) * 0.5, (ratio + gap) * 0.5);
     let corner = (crate::text_width(turn, crate::tile_text::LABEL_SIZE) * 0.5).hypot(down + label * 0.5);
-    (corner <= radius - super::HANDLE_SIZE.max(RING.mark) * 0.5).then_some((up, down))
+    (corner <= radius - super::HANDLE_SIZE * 0.5).then_some((up, down))
 }
 
 /// The words of a ring: in its middle, the ratio, with the turn it is in
@@ -532,17 +523,13 @@ fn dot(at: Point, side: f32, colour: Color, style: &Style) -> Shape {
     )
 }
 
-/// The dots where the output starts again, or the lines between the parts:
+/// The ticks where the output starts again, or the lines between the parts:
 /// still, and drawn again over the live arc, which would cover them.
 fn places(centre: Point, radius: f32, picture: &RingPicture, style: &Style, shapes: &mut Vec<Shape>) {
     let ring = &RING;
-    for n in 0..picture.starts {
-        let at = polar(centre, radius, n as f32 / picture.starts as f32);
-        shapes.push(dot(at, ring.mark, style.roles.phase_text, style));
-    }
     let reach = ring.output_width * 0.5 + ring.part_width;
-    for n in 0..picture.parts {
-        let phase = n as f32 / picture.parts as f32;
+    let evenly = |count: usize| (0..count).map(move |n| n as f32 / count as f32);
+    for phase in evenly(picture.starts).chain(evenly(picture.parts)) {
         shapes.push(segment(
             polar(centre, radius - reach, phase),
             polar(centre, radius + reach, phase),
@@ -597,7 +584,7 @@ pub(crate) fn drawn_handle(live: &RingLive) -> Option<HandlePlace> {
 
 /// The live marks, for the overlay: each ring's arc from 0 to its phase in
 /// its colour, a white hand across it, the step it is on, and
-/// Phase Shift's orange arc and its handle. At the Reduced step only the
+/// Phase Shift's arc. At the Reduced step only the
 /// main ring's arc and hand (rule 7).
 pub(crate) fn marks(
     layout: &FaceLayout,
@@ -700,7 +687,7 @@ pub(crate) fn marks(
     if !full {
         return shapes;
     }
-    if let Some(([from, to], place)) = live.shift.zip(drawn_handle(live)) {
+    if let Some([from, to]) = live.shift {
         let middle = outer * (1.0 + ring.inner) * 0.5;
         let (low, high) = if to >= from { (from, to) } else { (to, from) };
         arc(
@@ -708,10 +695,9 @@ pub(crate) fn marks(
             middle,
             [low, high],
             ring.hand_width,
-            style.roles.value,
+            style.surfaces.text_dim,
             &mut shapes,
         );
-        shapes.extend(Outline::dot(layout.handle_rect(place)).mark(style.surfaces.face_well, style));
     }
     shapes
 }

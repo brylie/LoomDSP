@@ -52,6 +52,9 @@ fn drawn(x: f32, live: Option<f32>, full: bool) -> (Vec<Segment>, Vec<Shape>) {
         over: &mut over,
     };
     build(&layout(), &value, &picture, full, &DARK, &mut out);
+    if full {
+        over.extend(crate::face::handle::tests::lit_marks(&layout(), &value, &DARK));
+    }
     (lines, over)
 }
 
@@ -75,6 +78,9 @@ fn the_line_stands_at_the_value_with_the_handle_at_its_foot() {
     let [left, _, wide, high] = over[0].rect();
     assert!((left + wide * 0.5 - x).abs() < 1e-3);
     assert!((high - plot.height).abs() < 1e-3);
+    let fills = [&over[0], &over[1]].map(Shape::fill);
+    let colours = [DARK.surfaces.text_dim, DARK.roles.value].map(packed);
+    assert_eq!(fills, colours, "grey at rest, and orange over it for the handle");
     let [left, top, wide, high] = over.last().expect("a handle").rect();
     assert!((left + wide * 0.5 - x).abs() < 1e-3);
     assert!((top + high * 0.5 - (plot.y + plot.height)).abs() < 1e-3);

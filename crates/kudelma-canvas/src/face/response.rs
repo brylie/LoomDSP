@@ -16,7 +16,7 @@ pub(super) fn build(
     style: &Style,
     picture: &mut Picture<'_>,
 ) {
-    let Picture { shapes, lines, over } = picture;
+    let Picture { shapes, lines, .. } = picture;
     if full && value.picture == FacePicture::Phase {
         shapes.extend(phase_axis::lines(layout, style));
     }
@@ -59,8 +59,5 @@ pub(super) fn build(
         let from = Point::new(at.x + width * 0.5, at.center_y());
         let to = Point::new(at.x + LEGEND_SAMPLE - width * 0.5, from.y);
         draw(cut(&[(from, to, true)], line_style(slot.output, style), width));
-    }
-    if full {
-        over.extend(handle_marks(layout, value, style));
     }
 }

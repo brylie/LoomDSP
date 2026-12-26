@@ -34,6 +34,7 @@ mod sounding;
 use driven::{driven_run, driven_tiles};
 pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
+pub(crate) use face_fill::{fill_slice, fill_stems};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use driven::{driven_ports, driven_toggle};
@@ -1422,6 +1423,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
+                    | kudelma_core::FaceDraw::Slice(_)
+                    | kudelma_core::FaceDraw::Stems(_)
                     | kudelma_core::FaceDraw::Split(_)
                     | kudelma_core::FaceDraw::Slopes(_)
                     | kudelma_core::FaceDraw::Notes(_)

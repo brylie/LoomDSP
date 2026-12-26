@@ -238,6 +238,8 @@ impl Case {
     }
 }
 
+mod read_outs;
+
 use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
@@ -245,6 +247,7 @@ use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
     note, osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
+use read_outs::{RESONANT_BODY, STUTTER};
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
 /// taps face, Acceptance criteria).
@@ -816,7 +819,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 69] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 71] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -872,6 +875,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 69] = [
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
+    (&osc::MODAL, RESONANT_BODY),
+    (&fx::buffer_repeat::BUFFER_REPEAT, STUTTER),
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),

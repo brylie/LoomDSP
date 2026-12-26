@@ -51,7 +51,7 @@ fn drawn(picture: &SplitPicture) -> Vec<([f32; 4], [f32; 4])> {
         lines: &mut lines,
         over: &mut over,
     };
-    build(&layout(), &FaceValue::default(), picture, true, &DARK, &mut out);
+    build(&layout(), picture, true, &DARK, &mut out);
     shapes.iter().map(|shape| (shape.rect(), shape.fill())).collect()
 }
 
@@ -98,7 +98,7 @@ fn a_sum_past_the_end_has_an_arrow() {
             lines: &mut lines,
             over: &mut over,
         };
-        build(&layout, &FaceValue::default(), picture, true, &DARK, &mut out);
+        build(&layout, picture, true, &DARK, &mut out);
         over.len()
     };
     assert_eq!(over(&inside), 0);
@@ -135,7 +135,7 @@ fn the_modulated_sum_is_dashed() {
             lines: &mut lines,
             over: &mut over,
         };
-        build(&layout, &FaceValue::default(), &picture, true, &DARK, &mut out);
+        build(&layout, &picture, true, &DARK, &mut out);
         lines
     };
     assert!(!live(false).is_empty());

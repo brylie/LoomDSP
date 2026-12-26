@@ -41,9 +41,6 @@ pub struct WavePicture {
     /// What goes in, a thin faint line under the cycle on the same axis;
     /// empty for none.
     pub under: Vec<[f32; 2]>,
-    /// The place across, from 0 to 1, of a short tick on the plot's floor;
-    /// `None` for none.
-    pub tick: Option<f32>,
     /// Whether `notes` are the module's own readout, which starts at the
     /// left of the row under the picture.
     pub words_left: bool,
@@ -71,7 +68,6 @@ impl Default for WavePicture {
             marks: Vec::new(),
             top: None,
             under: Vec::new(),
-            tick: None,
             words_left: false,
             notes: String::new(),
             place: String::new(),
@@ -94,7 +90,7 @@ impl WavePicture {
 }
 
 /// The still picture: the 0 line in the grid colour, the guide to the top,
-/// the cycle in its signal colour, and the handles over it at the Full step.
+/// and the cycle in its signal colour; at the Full step a table's bar over them.
 pub(crate) fn build(
     layout: &FaceLayout,
     value: &FaceValue,
@@ -106,7 +102,10 @@ pub(crate) fn build(
     let plot = layout.plot;
     let width = style.faces.grid_width;
     match &picture.stack {
-        Some(waves) => stack::build(layout, waves, picture.signal, full, style, pictures),
+        Some(waves) => {
+            let playing = value.curves.first().map_or(&[][..], |curve| &curve.points);
+            stack::build(layout, waves, playing, full, style, pictures);
+        }
         None => {
             let zero = layout.at(0.0, picture.zero).y;
             pictures.shapes.push(Shape::new(
@@ -144,22 +143,6 @@ pub(crate) fn build(
             )
         }));
     }
-    if let Some(at) = picture.tick {
-        // Half as long as a handle's bar, so it does not read as one.
-        let height = style.faces.handle.bar[0] * 0.5;
-        let foot = layout.at(at, 0.0);
-        let wide = style.faces.trace.input;
-        pictures.shapes.push(Shape::new(
-            Rect::new(
-                Point::new(foot.x - wide * 0.5, foot.y - height),
-                Size::new(wide, height),
-            ),
-            0.0,
-            style.surfaces.text_dim,
-            Color::TRANSPARENT,
-            0.0,
-        ));
-    }
     let colour = picture.colour(style);
     let (line, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
     for curve in &value.curves {
@@ -183,8 +166,13 @@ pub(crate) fn build(
                 .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
         );
     }
-    if full {
-        pictures.over.extend(super::handle_marks(layout, value, style));
+    // A table's bar says which wave plays, so it shows at rest, white as that
+    // wave is (module-faces.md, A table's waves).
+    if full && value.keeps_handle() {
+        let handles = value.handles.iter().copied().enumerate();
+        pictures
+            .over
+            .extend(handles.flat_map(|handle| super::handle::marks(layout, value, handle, false, style)));
     }
 }
 

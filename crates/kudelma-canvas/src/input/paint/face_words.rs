@@ -175,6 +175,30 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// Words at the right end of the readout row, so they keep their place
+    /// while the readout at its left changes: what a slice face does, and
+    /// what sets a stems face's pitch (module-faces.md, The slice form, The
+    /// response curve's stems form).
+    pub(super) fn paint_beside_readout(
+        &self,
+        words: &str,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some(row) = layout.readouts else { return };
+        painter.text(&one_line(
+            words,
+            label_px,
+            row.width * zoom,
+            Align::Right,
+            to_screen(Point::new(row.x + row.width, row.center_y())),
+            self.style.canvas.port_label,
+            clip,
+        ));
+    }
+
     /// A bar face's words: the bar at the left, and the beat at the right
     /// at the badge's size (module-faces.md, The bar form).
     pub(super) fn paint_bar_words(

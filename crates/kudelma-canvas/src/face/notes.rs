@@ -3,7 +3,7 @@
 //! Time runs across and pitch runs up. The app works the bars out from the
 //! module's own functions and gives them as places on the axes.
 
-use super::{FaceLayout, FaceValue, HandlePlace, Picture, WELL_PADDING, taps::Side};
+use super::{FaceLayout, HandlePlace, Picture, WELL_PADDING, taps::Side};
 use crate::controls::Pointing;
 use crate::trace::Segment;
 use kudelma_style::{DARK, Style};
@@ -228,31 +228,18 @@ fn divide(layout: &FaceLayout, x: f32, style: &Style, lines: &mut Vec<Segment>) 
     lines.push(rule(layout, ends, style.faces.grid, style.faces.grid_width, style));
 }
 
-/// The line from the start of a run to its handle, so the handle reads as how
-/// far a note may move and not as the end of the first one.
-fn lead(layout: &FaceLayout, value: &FaceValue, style: &Style, lines: &mut Vec<Segment>) {
-    for place in value.handles.iter().filter(|place| place.shown && place.x > 0.0) {
-        let ends = [layout.at(0.0, place.y), layout.at(place.x, place.y)];
-        lines.push(rule(
-            layout,
-            ends,
-            style.surfaces.text_dim,
-            style.faces.notes.hollow,
-            style,
-        ));
-    }
+/// The line from the start of a run to its handle at `place`, so the handle
+/// reads as how far a note may move and not as the end of the first one.
+pub(super) fn lead(layout: &FaceLayout, picture: &NotesPicture, place: HandlePlace, style: &Style) -> Option<Shape> {
+    (!picture.levels.is_empty() && place.x > 0.0).then(|| {
+        let (from, to) = (layout.at(0.0, place.y), layout.at(place.x, place.y));
+        super::capsule(from, to, style.faces.notes.hollow, style.surfaces.text_dim)
+    })
 }
 
 /// The still picture, bottom to top: the notes that go in, the notes that
-/// come out, the columns, the live line, and the handle at the Full step.
-pub(crate) fn build(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    picture: &NotesPicture,
-    full: bool,
-    style: &Style,
-    pictures: &mut Picture<'_>,
-) {
+/// come out, the columns, the and the live line.
+pub(crate) fn build(layout: &FaceLayout, picture: &NotesPicture, style: &Style, pictures: &mut Picture<'_>) {
     let notes = &style.faces.notes;
     let height = full_height(layout, picture, style);
     for note in picture.notes_in.iter().filter(|note| note.from < 1.0) {
@@ -288,12 +275,6 @@ pub(crate) fn build(
         );
     }
     levels(layout, picture, style, pictures);
-    if full {
-        if !picture.levels.is_empty() {
-            lead(layout, value, style, pictures.lines);
-        }
-        pictures.over.extend(super::handle_marks(layout, value, style));
-    }
 }
 
 /// The heights at which the picture says that notes go on past its end: one

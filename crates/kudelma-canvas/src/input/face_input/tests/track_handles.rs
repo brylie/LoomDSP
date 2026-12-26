@@ -203,3 +203,33 @@ fn an_upright_tracked_handle_stays_under_the_pointer() {
         );
     }
 }
+
+/// A drag is no click: a second press soon after it on the same handle starts
+/// a drag and resets nothing, whether the handle has a track or moves by its
+/// knob's throw. Two presses with only a small shake between them still reset.
+#[test]
+fn a_press_soon_after_a_drag_resets_nothing() {
+    let place = HandlePlace { x: 0.4, ..MIDDLE };
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::from([1]);
+    for values in [tracked(place), values(&[place])] {
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let (_, layout, _) = canvas.face_parts(1, 0).expect("the face");
+        for (across, resets) in [(40.0, false), (2.0, true)] {
+            let mut state = CanvasInput::default();
+            let (at, now) = (state.camera.to_screen(layout.handle_centre(place)), Instant::now());
+            let to = Point::new(at.x + across, at.y);
+            let mut send = |event, at| drive(&canvas, &mut state, &Event::Pointer(event), at, now);
+            send(PointerEvent::Moved, at);
+            send(PointerEvent::Pressed(PointerButton::Left), at);
+            send(PointerEvent::Moved, to);
+            send(PointerEvent::Released(PointerButton::Left), to);
+            send(PointerEvent::Moved, at);
+            let events = send(PointerEvent::Pressed(PointerButton::Left), at);
+            let reset = events
+                .iter()
+                .any(|event| matches!(event, CanvasEvent::ResetControl { .. }));
+            assert_eq!(reset, resets, "{across} px: {events:?}");
+        }
+    }
+}

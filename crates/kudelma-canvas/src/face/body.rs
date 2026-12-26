@@ -548,19 +548,13 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
         return shapes;
     }
     if picture.shape.is_moved() {
-        let mut shapes = match picture.shape {
+        return match picture.shape {
             BodyShape::Plates { gap } => plates::marks(layout.plot, gap, live, full, style),
             _ => moved_marks(layout.plot, picture.shape, live, style),
         };
-        // The shell is filled, so its handle is drawn again over it, and a
-        // player can take hold of Size while it plays.
-        if full {
-            shapes.extend(super::handle_marks(layout, value, style));
-        }
-        return shapes;
     }
     if let BodyShape::Section { .. } = picture.shape {
-        return section::marks(layout, value, picture, live, full, style);
+        return section::marks(layout, picture, live, full, style);
     }
     let reach = widest(layout.plot, picture.shape) * live.swing.clamp(0.0, 1.0);
     // A swing thinner than the body's line is hidden by it.
@@ -574,17 +568,10 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
         };
         let used = live.moves.unwrap_or(0.5);
         shapes.extend(bow_marks(layout.plot, picture, used, !hidden, style));
-        if full {
-            shapes.extend(super::handle_marks(layout, value, style));
-        }
         return shapes;
     }
     if picture.shape == BodyShape::String {
-        let mut shapes = plucked_line(layout.plot, picture.place, if hidden { 0.0 } else { reach }, style);
-        if full {
-            shapes.extend(super::handle_marks(layout, value, style));
-        }
-        return shapes;
+        return plucked_line(layout.plot, picture.place, if hidden { 0.0 } else { reach }, style);
     }
     if hidden {
         return Vec::new();
@@ -604,16 +591,9 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &BodyLive, ful
                 style.surfaces.text,
             ));
         }
-        if full {
-            shapes.extend(super::handle_marks(layout, value, style));
-        }
         return shapes;
     }
-    let mut shapes = swung(layout, picture, reach, full, style);
-    if full {
-        shapes.extend(super::handle_marks(layout, value, style));
-    }
-    shapes
+    swung(layout, picture, reach, full, style)
 }
 
 /// The band that a body swings in, `reach` px at its widest, with the body over it.

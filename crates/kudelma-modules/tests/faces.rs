@@ -304,14 +304,15 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// on Compare, Slew, Random, and Sample and Hold; and the note picture on
 /// Note Hold, Note Repeat, Strum, and Note Variation; and the shape form on
 /// Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time
-/// Fractal. Spectrum's face draws its
+/// Fractal; the slice form on Stutter; and the stems form on the Resonant
+/// Body. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
         Bar, Body, Chain, ChordKeys, Contour, Fan, Fork, Lamps, Notes, NumberLine, Parts, PhaseRing, ResponseCurve,
-        Rows, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
+        Rows, Slice, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -377,6 +378,7 @@ fn the_built_faces_match_their_archetype() {
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),
+        (fx::modulated_delay::MODULATED_DELAY.id, Taps),
         (fx::reverb::REVERB.id, Taps),
         (kudelma_modules::dynamics::DYNAMICS.id, Transfer),
         (kudelma_modules::distort::drive::DRIVE.id, Transfer),
@@ -394,6 +396,8 @@ fn the_built_faces_match_their_archetype() {
         (fx::ring::RING.id, Split),
         (osc::NOISE.id, Slopes),
         (osc::SWEEP.id, Sweep),
+        (fx::buffer_repeat::BUFFER_REPEAT.id, Slice),
+        (osc::MODAL.id, ResponseCurve),
         (math::MUL.id, TimeTrace),
         (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
         (voice::MERGE.id, Voices),

@@ -15,9 +15,9 @@ use crate::fade::Fading;
 use crate::mix::stereo_port;
 use crate::rand::{Streams, seed_from, seed_param};
 use kudelma_core::{
-    Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, output_index,
-    param_index, roles,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FillsRole, Module, ModuleConfig, ModuleDescriptor,
+    ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType,
+    Widget, input_index, output_index, param_index, roles,
 };
 use kudelma_dsp::delay::DelayLine;
 use kudelma_dsp::echo::soft_limit;
@@ -27,6 +27,8 @@ use kudelma_dsp::phase::Phasor;
 use kudelma_rt::Smoothed;
 
 use super::{OUTPUT_TOP, output_level};
+
+mod face;
 
 /// The modes, in choice order (rule 2).
 const MODES: &[&str] = &["Chorus", "Ensemble", "Flanger", "Through-zero", "Vibrato", "Doubler"];
@@ -229,49 +231,55 @@ pub static MODULATED_DELAY: ModuleDescriptor = ModuleDescriptor {
         seed_param("Which drift the Doubler takes: the same seed gives the same drift.").shown_when("mode", DOUBLER),
     ],
     role: ModuleRole::Dsp(|config| Box::new(ModulatedDelay::new(config))),
-    panel: Panel::new(24, 6, &[
-            Widget::select(0, 0, "mode").wide(7),
-            Widget::two_way(7, 0, "rate_mode"),
-            Widget::select(13, 0, "note").wide(7),
-            Widget::number(20, 0, "copies").wide(4),
-            Widget::knob(0, 3, "rate"),
-            Widget::knob(3, 3, "delay"),
-            Widget::knob(6, 3, "depth"),
-            Widget::knob(9, 3, "feedback"),
-            Widget::knob(12, 3, "spread"),
-            Widget::knob(18, 3, "mix"),
-            Widget::knob(21, 3, "output"),
-        ])
-    .spoken(spoken_line),
-    displays: &[],
+    panel: Panel::new(24, 11, &[
+            Widget::face(0, 0, 24, 5, &face::MODULATED_DELAY_FACE),
+            Widget::select(0, 5, "mode").wide(7),
+            Widget::two_way(7, 5, "rate_mode"),
+            Widget::select(13, 5, "note").wide(7),
+            Widget::number(20, 5, "copies").wide(4),
+            Widget::knob(0, 8, "rate"),
+            Widget::knob(3, 8, "delay"),
+            Widget::knob(6, 8, "depth"),
+            Widget::knob(9, 8, "feedback"),
+            Widget::knob(12, 8, "spread"),
+            Widget::knob(18, 8, "mix"),
+            Widget::knob(21, 8, "output"),
+        ]),
+    displays: &[
+        DisplaySpec {
+            name: "time_now",
+            label: "Delay now",
+            description: "The middle of the sweep the module uses now, after its glide and any modulation.",
+            kind: DisplayKind::Level,
+            range: DisplayRange {
+                format: DisplayFormat::Number { decimals: 4 },
+                min: SHORTEST,
+                max: LONGEST,
+                unit: "s",
+            },
+            text: None,
+        },
+        copy_now("copy1", "Copy 1 now"),
+        copy_now("copy2", "Copy 2 now"),
+        copy_now("copy3", "Copy 3 now"),
+        copy_now("copy4", "Copy 4 now"),
+        copy_now("copy5", "Copy 5 now"),
+        copy_now("copy6", "Copy 6 now"),
+    ],
     data: &[],
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// The tile's spoken line until its face is built (rule 12): "Modulated
-/// Delay, Chorus. Delay 12.0 ms, depth 30%, rate 0.80 Hz. Mix 50%." In
-/// Notes the rate is the note length, and with a cable in `phase` it says
-/// "swept by a cable".
-fn spoken_line(read: &PanelRead<'_>) -> String {
-    let params = read.params;
-    let text = |index: usize| MODULATED_DELAY.params[index].value_text(params[index]);
-    let rate = if read.is_cabled(ModulatedDelay::PHASE_IN) {
-        "swept by a cable".to_owned()
-    } else if params[ModulatedDelay::RATE_MODE] >= 0.5 {
-        format!(
-            "one sweep per {}",
-            NOTE_LENGTHS[rate_index(params[ModulatedDelay::NOTE])]
-        )
-    } else {
-        format!("rate {}", text(ModulatedDelay::RATE))
-    };
-    format!(
-        "Modulated Delay, {}. Delay {}, depth {}, {rate}. Mix {}.",
-        text(ModulatedDelay::MODE),
-        text(ModulatedDelay::DELAY),
-        text(ModulatedDelay::DEPTH),
-        text(ModulatedDelay::MIX),
-    )
+/// The display of where one left copy is now, along the face's axis.
+const fn copy_now(name: &'static str, label: &'static str) -> DisplaySpec {
+    DisplaySpec {
+        name,
+        label,
+        description: "Where this copy on the left side is now, as a share of the picture's time axis: 0 for a copy the mode does not make.",
+        kind: DisplayKind::Level,
+        range: DisplayRange::UNIT,
+        text: None,
+    }
 }
 
 /// The wave a mode sweeps the delay with (rule 2).
@@ -414,6 +422,10 @@ struct ModulatedDelay {
     /// The own phase in Hertz. While the sweep follows the transport or a
     /// cable it holds the last phase used, so Hertz goes on from there.
     phasor: Phasor,
+    /// The middle of the sweep on the last frame, in seconds, and where each
+    /// left copy read then, 0 for a copy the mode does not make: what the
+    /// face shows.
+    now: (f32, [f32; MOST_COPIES]),
 }
 
 impl ModulatedDelay {
@@ -460,6 +472,7 @@ impl ModulatedDelay {
             mix: smoothed(Self::MIX),
             output: smoothed(Self::OUTPUT),
             phasor: Phasor::new(),
+            now: (params[Self::DELAY].default, [0.0; MOST_COPIES]),
         }
     }
 }
@@ -490,20 +503,21 @@ struct Sweep {
     spread: f32,
 }
 
-/// The copy one side of `reading` hears this sample (rules 1 to 4), read
-/// before the line is written.
+/// How many copies a side `shape` reads.
 #[inline]
-fn copy(line: &DelayLine, shape: Shape, reading: &Reading, sweep: &Sweep, side: usize) -> f32 {
+fn count(shape: Shape, sweep: &Sweep) -> usize {
+    if shape.ensemble { sweep.copies } else { 1 }
+}
+
+/// Where in its sweep copy `k` of one side of `reading` is, about -1 to 1
+/// (rules 1 to 4).
+#[inline]
+fn wave(shape: Shape, reading: &Reading, sweep: &Sweep, side: usize, k: usize) -> f32 {
     let phase = sweep.phase + side as f64 * sweep.ahead;
-    let at = |w: f32| line.read(sweep.centre * (1.0 + sweep.depth * f64::from(w)));
     match shape.wave {
-        Wave::Sine if shape.ensemble => {
-            let n = sweep.copies;
-            let sum: f32 = (0..n).map(|k| at(sine((phase + k as f64 / n as f64) as f32))).sum();
-            sum / (n as f32).sqrt()
-        }
-        Wave::Sine => at(sine(phase as f32)),
-        Wave::Triangle => at(triangle(phase)),
+        Wave::Sine if shape.ensemble => sine((phase + k as f64 / sweep.copies as f64) as f32),
+        Wave::Sine => sine(phase as f32),
+        Wave::Triangle => triangle(phase),
         Wave::Drift => {
             let point = reading.drift.floor();
             let along = reading.drift - point;
@@ -511,15 +525,43 @@ fn copy(line: &DelayLine, shape: Shape, reading: &Reading, sweep: &Sweep, side: 
             // from the left's drift to its own.
             let word = |lane: u32| MODULATED_DELAY_STREAMS.word(sweep.seed, 0, lane);
             let left = 2.0 * gradient_noise(word(0), 0, point as u32, along) as f32;
-            let w = if side == 0 {
+            if side == 0 {
                 left
             } else {
                 let own = 2.0 * gradient_noise(word(1), 0, point as u32, along) as f32;
                 left + sweep.spread * (own - left)
-            };
-            at(w)
+            }
         }
     }
+}
+
+/// The copy one side of `reading` hears this sample (rules 1 to 4), read
+/// before the line is written.
+#[inline]
+fn copy(line: &DelayLine, shape: Shape, reading: &Reading, sweep: &Sweep, side: usize) -> f32 {
+    let at = |k: usize| {
+        let w = wave(shape, reading, sweep, side, k);
+        line.read(sweep.centre * (1.0 + sweep.depth * f64::from(w)))
+    };
+    if shape.ensemble {
+        let n = count(shape, sweep);
+        let sum: f32 = (0..n).map(at).sum();
+        sum / (n as f32).sqrt()
+    } else {
+        at(0)
+    }
+}
+
+/// Where each left copy of `reading` reads now, in seconds, around `delay`:
+/// the same wave its sound uses; 0 for a copy the mode does not make.
+fn copies_now(reading: &Reading, sweep: &Sweep, delay: f32) -> [f32; MOST_COPIES] {
+    let shape = SHAPES[reading.mode];
+    let mut seconds = [0.0; MOST_COPIES];
+    for (k, at) in seconds.iter_mut().enumerate().take(count(shape, sweep)) {
+        let w = f64::from(wave(shape, reading, sweep, 0, k));
+        *at = (f64::from(delay) * (1.0 + sweep.depth * w)) as f32;
+    }
+    seconds
 }
 
 impl Module for ModulatedDelay {
@@ -540,6 +582,7 @@ impl Module for ModulatedDelay {
         }
         self.reading = other.reading;
         self.phasor = other.phasor;
+        self.now = other.now;
         self.delay = other.delay;
         self.depth = other.depth;
         self.feedback = other.feedback;
@@ -662,6 +705,10 @@ impl Module for ModulatedDelay {
             for side in 0..2 {
                 self.lines[side].write(soft_limit(x[side] + fed[side]));
             }
+            if i + 1 == left_out.len() {
+                let reading = *self.reading.side_mut(blend.to);
+                self.now = (delay, copies_now(&reading, &sweep, delay));
+            }
             left_out[i] = output * out[0];
             right_out[i] = output * out[1];
         }
@@ -697,6 +744,15 @@ impl Module for ModulatedDelay {
         }
     }
 
+    /// The middle of the sweep now, for the face's band, and where along the
+    /// face's axis each left copy reads.
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.now.0;
+        for (value, seconds) in values[1..].iter_mut().zip(self.now.1) {
+            *value = face::place(seconds);
+        }
+    }
+
     /// Clears the lines, restarts the own phase and the drift at 0, and
     /// snaps the knobs to their targets.
     fn reset(&mut self) {
@@ -705,6 +761,7 @@ impl Module for ModulatedDelay {
         }
         self.reading.reset(Reading::new(mode_index(self.mode)));
         self.phasor = Phasor::new();
+        self.now.1 = [0.0; MOST_COPIES];
         for smoothed in [
             &mut self.delay,
             &mut self.depth,

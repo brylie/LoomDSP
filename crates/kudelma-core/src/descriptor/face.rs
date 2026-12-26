@@ -14,11 +14,14 @@ mod parts;
 mod pitch_line;
 mod response;
 mod rows;
+mod slice;
 mod slopes;
 mod split;
 mod splits;
 mod state;
+mod stems;
 mod sweep;
+mod taps;
 mod trace;
 mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
@@ -32,6 +35,9 @@ pub use response::{
     HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, StandAt,
 };
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
+pub use slice::{
+    SLICE_AFTER, SLICE_BEFORE, SLICE_COLUMNS, SLICE_SCALES, SliceDraw, SliceMode, SliceState, slice_scale,
+};
 pub use slopes::{Slope, SlopesDraw};
 pub use split::SplitDraw;
 pub use splits::{SplitDots, SplitsDraw};
@@ -39,7 +45,9 @@ pub use state::{
     ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
     StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
 };
+pub use stems::{MAX_TONES, StemTones, StemsDraw, StemsState, Tone};
 pub use sweep::SweepDraw;
+pub use taps::{ChoicePlace, Stem, StemKind, Tail, TapsPicture, TapsStems, TapsSweep};
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -132,6 +140,10 @@ pub enum FaceKind {
     /// settles on, at every setting of one control (module-faces.md, The
     /// split picture).
     Splits,
+    /// The Time trace archetype in its slice form: the last of the sound, a
+    /// bracket round the part a module caught, and where it plays it
+    /// (module-faces.md, The slice form).
+    Slice,
 }
 
 impl FaceKind {
@@ -163,6 +175,7 @@ impl FaceKind {
             Self::Notes => "note picture",
             Self::StateSpace => "state space",
             Self::Splits => "split picture",
+            Self::Slice => "slice",
         }
     }
 }
@@ -422,71 +435,6 @@ pub struct Tempo {
 /// taps face).
 pub type TapsTime = fn(&[f32], Tempo, f64) -> (f64, bool);
 
-/// A module's own picture of its echoes, from its parameters, the tempo,
-/// and the sample rate: the time from its [`TapsTime`], the stems, and
-/// each handle's place. It runs on the control thread when a parameter
-/// changes, never on the audio thread (module-faces.md, The taps face).
-pub type TapsStems = fn(&[f32], Tempo, f64) -> TapsPicture;
-
-/// Where each choice of a choice handle sits: from the parameters, the
-/// tempo, and the choice's index, its time in seconds, before any hold, as
-/// the Delay's Note gives a note's own length (module-faces.md, A choice as
-/// a handle's twin).
-pub type ChoicePlace = fn(&[f32], Tempo, usize) -> f64;
-
-/// A taps face's picture, from the module's own function.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct TapsPicture {
-    /// T, the time the module moves to, in seconds, from its [`TapsTime`].
-    pub time: f64,
-    /// True when a limit or a floor holds T.
-    pub held: bool,
-    /// The echoes, in time order, before any merge.
-    pub stems: Vec<Stem>,
-    /// A falling envelope after the stems, as the Reverb's tail; `None`
-    /// for a module of echoes alone.
-    pub tail: Option<Tail>,
-    /// Each handle's place, (seconds, level), in the order of
-    /// [`FaceSpec::handles`].
-    pub handles: Vec<[f32; 2]>,
-    /// The stem each handle sits on, by its index in `stems`, in the
-    /// order of [`FaceSpec::handles`]: `None` for a handle on no stem, as
-    /// a held time's handle at its knob or the hollow mark. A stem that
-    /// holds a handle never merges (module-faces.md, Close stems merge).
-    pub handle_stems: Vec<Option<usize>>,
-    /// The handle drawn as the hollow mark, by its place in
-    /// [`FaceSpec::handles`]: the Delay's Feedback in Reverse and Shimmer,
-    /// the level the next pass comes back at. `None` on most faces.
-    pub hollow: Option<usize>,
-}
-
-/// One echo on a taps face.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Stem {
-    /// When it comes back, in seconds.
-    pub time: f32,
-    /// Its level, linear and signed: below 0 it hangs below the axis,
-    /// hollow.
-    pub level: f32,
-    /// True for a later repeat, drawn in the face's dim token; false for
-    /// the first repeat, in the audio role's colour.
-    pub faded: bool,
-}
-
-/// A falling envelope on a taps face, in seconds: from its level 1 point
-/// to -60 dB.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Tail {
-    /// Where it starts at full level.
-    pub from: f32,
-    /// Where it reaches -60 dB.
-    pub to: f32,
-    /// The share of it, from its start, drawn bright, from 0 to 1: after
-    /// it the line fades to the dim colour by its end, as a module's
-    /// damping makes the high frequencies die first. 1 for none.
-    pub bright: f32,
-}
-
 /// The picture a phase ring draws, by what the module reads and makes
 /// (module-faces.md, Which phase ring is which). Every name is a port, a
 /// parameter, or a display value of the module, which the registry checks.
@@ -744,6 +692,11 @@ pub enum FaceDraw {
         /// mode stands, as on the Reverb; 0 for none (module-faces.md, The
         /// title band).
         band: u8,
+        /// The name of the sound at time 0, drawn small beside its stem;
+        /// `None` for a face that draws none.
+        direct: Option<&'static str>,
+        /// The sweep of a delay that keeps moving; `None` for a still one.
+        sweep: Option<TapsSweep>,
         /// The display value of where a bright edge runs down the tail,
         /// from 0 at its start to 1 at its end, and 0 at rest, as the
         /// Reverb's runs while sound comes in (reverb.md, The running
@@ -849,6 +802,13 @@ pub enum FaceDraw {
     /// The last seconds of the module's signals, scrolling to the left
     /// (module-faces.md, The time trace). Its lines come from scope probes.
     TimeTrace(TraceDraw),
+    /// The last of the sound and the slice a module caught, read from its
+    /// read-out (module-faces.md, The slice form).
+    Slice(SliceDraw),
+    /// The tones a body rings with, how loud and how long each does: the
+    /// response curve in its stems form (module-faces.md, The response
+    /// curve's stems form).
+    Stems(StemsDraw),
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
@@ -1046,9 +1006,6 @@ pub struct WaveformDraw {
     /// what goes in, as the input of the Subharmonic. `None` for none. As in
     /// `wave`, NaN past a place ends the line there.
     pub under: Option<fn(&[f32], f32) -> f32>,
-    /// A place across the face, from 0 to 1, marked by a short tick on its
-    /// floor, by the module's parameters; `None` for none.
-    pub tick: Option<fn(&[f32]) -> f32>,
     /// One sentence on how the picture is drawn, for one that differs from
     /// the sound on purpose, as the Bit Reducer's: its hover text and its
     /// spoken description say it. `None` for none.
@@ -1329,6 +1286,8 @@ impl FaceDraw {
             | Self::Fan(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
+            | Self::Slice(_)
+            | Self::Stems(_)
             | Self::Split(_)
             | Self::Slopes(_)
             | Self::Sweep(_)
@@ -1362,6 +1321,8 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
+            | FaceDraw::Slice(_)
+            | FaceDraw::Stems(_)
             | FaceDraw::Split(_)
             | FaceDraw::Slopes(_)
             | FaceDraw::Sweep(_)
@@ -1417,6 +1378,8 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
+            | FaceDraw::Slice(_)
+            | FaceDraw::Stems(_)
             | FaceDraw::StateSpace(_)
             | FaceDraw::Splits(_)
             | FaceDraw::Split(_)

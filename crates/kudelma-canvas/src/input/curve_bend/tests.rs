@@ -319,20 +319,23 @@ fn the_live_position_stays_over_the_handle() {
     assert!(handle.is_some() && ring > handle, "{ring:?} after {handle:?}");
 }
 
-/// The bend handle glows where a press would take it and while a drag holds
-/// it, and not while the pointer is only in its section (module-faces.md,
-/// The look of a handle).
+/// The bend handle is orange where a press would take it and while a drag
+/// holds it, and in the line's colour while the pointer is only in its
+/// section (module-faces.md, The look of a handle).
 #[test]
-fn the_handle_glows_where_a_press_takes_it() {
+fn the_handle_is_orange_where_a_press_takes_it() {
     let (scene, views, selected) = (scene(), views(), BTreeSet::new());
     let canvas = CanvasModel::new(&scene, &selected).data(&views);
     let mut state = state();
     let now = Instant::now();
-    let glows = |state: &CanvasInput| {
+    let orange = |state: &CanvasInput| {
         let mut overlay = Overlay::default();
         canvas.bend_marks(state, &mut overlay);
-        let glow = drawn(DARK.handle_glow());
-        overlay.shapes.iter().filter(|shape| shape.border() == glow).count()
+        let bar = overlay
+            .shapes
+            .iter()
+            .find(|shape| shape.rect()[2..] == DARK.faces.handle.bar);
+        bar.expect("a bend handle").fill() == drawn(DARK.roles.value)
     };
     pointer(
         &canvas,
@@ -342,11 +345,11 @@ fn the_handle_glows_where_a_press_takes_it() {
         now,
     );
     let bar = bars(&canvas, &state)[0];
-    assert_eq!(glows(&state), 0, "in the section, off the handle");
+    assert!(!orange(&state), "in the section, off the handle");
     pointer(&canvas, &mut state, PointerEvent::Moved, bar, now);
-    assert_eq!(glows(&state), 1, "on the handle");
+    assert!(orange(&state), "on the handle");
     press(&canvas, &mut state, bar, now);
     drag(&canvas, &mut state, bar + Vector::new(0.0, -6.0), now);
     assert!(matches!(state.interaction, Interaction::Curve { .. }));
-    assert_eq!(glows(&state), 1, "while it is dragged");
+    assert!(orange(&state), "while it is dragged");
 }

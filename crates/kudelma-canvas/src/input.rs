@@ -1771,7 +1771,8 @@ impl Interaction {
                 curve_input::CurveDrag::Bend { .. } => Cursor::ResizeVertical,
                 _ => Cursor::Crosshair,
             },
-            Self::Pad { .. } | Self::Handle { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
+            Self::Handle { axes, .. } => face_input::axes_cursor(axes.map(|axis| axis.is_some())),
+            Self::Pad { .. } | Self::Wiring { .. } | Self::Selecting { .. } => Cursor::Crosshair,
             Self::Idle => return None,
         })
     }
@@ -1842,8 +1843,8 @@ pub struct CanvasInput {
     last_click: Option<(Instant, u32, usize, ControlPart)>,
     /// The last press on a face's handle, for double-click: when, the
     /// module, the face, and the handle, so two presses on two handles of
-    /// one face are no double-click.
-    last_handle_click: Option<(Instant, u32, usize, usize)>,
+    /// one face are no double-click; and where, so a drag is no click.
+    last_handle_click: Option<(Instant, u32, usize, usize, Point)>,
     /// The last click on a step grid's cell, so a second press on it can be
     /// a double-click.
     last_grid_click: Option<grid_input::GridClick>,

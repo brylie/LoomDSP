@@ -100,6 +100,12 @@ crate::group! {
         /// A split picture's dots and its upright line (module-faces.md, The
         /// split picture).
         splits: (FaceSplits),
+        /// A slice face's bracket and playhead (module-faces.md, The slice
+        /// form).
+        slice: (FaceSlice),
+        /// A stems face's stems and hanging bars (module-faces.md, The
+        /// response curve's stems form).
+        stems: (FaceStems),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -124,8 +130,11 @@ crate::group! {
     /// A handle on a face (G10): solid in the value colour, with no edge, and
     /// a gap round it in the well's colour.
     pub struct FaceHandle {
-        /// Its side.
+        /// Its side while it is pointed at, dragged, or chosen with the keys.
         size: Size,
+        /// The share of its size that a handle has while it only shows that it
+        /// can be moved.
+        quiet: Ratio,
         /// The side of the square round its centre that takes a press: at
         /// least 24 px (WCAG 2.2, SC 2.5.8).
         target: Size,
@@ -316,9 +325,6 @@ crate::group! {
         /// The room left between the step it is on and its neighbours:
         /// layout.
         step_gap: Size,
-        /// A dot at a fixed place on a ring: where Phase Ratio's output
-        /// starts again: layout.
-        mark: Size,
         /// A dot for a phase that moves round a ring, as Coupled Phases'
         /// four: wider than the ring, so it stands clear of it: layout.
         phase: Size,
@@ -340,6 +346,24 @@ crate::group! {
     pub struct FaceTaps {
         /// A stem's width.
         stem_width: Stroke,
+        /// The dot on the top of a white stem, which shows where a copy is
+        /// now, across.
+        stem_head: Size,
+        /// The least height of a drawn stem, so a very quiet one still
+        /// shows.
+        stem_least: Size,
+        /// The most a copy whose time drifts stands from its even place:
+        /// layout, in world units.
+        adrift: Size,
+        /// The widest a smeared copy's bar grows: layout, in world units.
+        smear: Size,
+        /// A thin stem's width, in a reverb's crowd of early reflections.
+        crowd_width: Stroke,
+        /// The band a delay sweeps through, inside its outline: decoration,
+        /// so it needs no contrast.
+        sweep: Colour,
+        /// The band's outline, in the dim token, which carries its ends.
+        sweep_edge: Stroke,
         /// The least room between a decade tick's label and every other
         /// label on the axis: layout.
         label_room: Size,
@@ -362,6 +386,12 @@ crate::group! {
         hollow_edge: Stroke,
         /// The falling line's width, through the tops of merged stems.
         fall_width: Stroke,
+        /// The direct sound's column on a face with its axis in the
+        /// middle, from the well's edge: its centre, then where the time
+        /// axis starts.
+        direct: [Size; 2],
+        /// How far the word "Damping" is lifted off the line it stands on.
+        name_lift: Size,
         /// The falling line's cap: a short upright mark at its end, this
         /// tall.
         cap: Size,
@@ -787,11 +817,12 @@ crate::group! {
     /// A waveform face that draws a table's waves one behind another
     /// (module-faces.md, A table's waves). The shares are of the plot.
     pub struct FaceStack {
-        /// How much of the colour the waves that do not play keep: the least
-        /// that stays a mark on the well.
-        faint: Ratio,
-        /// The line width of the waves that do not play.
-        faint_width: Stroke,
+        /// The colours of the waves that do not play, the first wave's and
+        /// the last's: each between is a mix, and each is a mark on the well.
+        shades: [Colour; 2],
+        /// The line widths of the first wave and the last, which stands at the
+        /// back.
+        widths: [Stroke; 2],
         /// Where the last wave starts, as a share of the plot's width. The
         /// rail stands left of it.
         left: Ratio,
@@ -813,6 +844,55 @@ crate::group! {
         /// How much of the signal's colour a dot keeps.
         shade: Ratio,
         /// The width of the upright line at the control's value.
+        line: Stroke,
+    }
+}
+
+crate::group! {
+    /// A slice face's columns, bracket, and playhead (module-faces.md, The
+    /// slice form). Its sound takes the Audio colour, faint outside the
+    /// slice by `faces.trace.faint_audio`.
+    pub struct FaceSlice {
+        /// The width of the bracket's lines.
+        line: Stroke,
+        /// The length of the short arms at the bracket's ends.
+        arm: Size,
+        /// The width of the playhead.
+        playhead: Stroke,
+        /// How far the playhead's trail reaches behind it.
+        trail: Size,
+        /// The opacity of the trail beside the playhead, at full speed.
+        trail_alpha: Ratio,
+        /// The space between two columns, as a share of a column's step.
+        gap: Ratio,
+        /// The room between the loudest column and the bracket, which
+        /// keeps the sound clear of the handle on the floor.
+        clear: Spacing,
+        /// How far the whole picture is raised, so the handle's glow stays
+        /// clear of the words under it.
+        raise: Spacing,
+        /// The space between the bracket's floor line and the arrow of a
+        /// handle past the axis's end.
+        past_gap: Spacing,
+    }
+}
+
+crate::group! {
+    /// A stems face's stems, ring bars, and lines (module-faces.md, The
+    /// response curve's stems form). A stem that would ring takes the Audio
+    /// colour, faint by `faces.trace.faint_audio`.
+    pub struct FaceStems {
+        /// The width of a stem and its bar, where the face has room.
+        wide: Stroke,
+        /// Their width where the face has many tones.
+        thin: Stroke,
+        /// Stems closer together than this draw the louder one alone.
+        apart: Spacing,
+        /// The shortest ring bar, so a tone that dies at once shows one.
+        bar_min: Size,
+        /// The marks and spaces of the line at the first tone's ring time.
+        dash: [Size; 2],
+        /// The width of that line and of the floor.
         line: Stroke,
     }
 }
@@ -870,5 +950,9 @@ crate::group! {
         /// A split picture: width and height. The strip of an XY scope six
         /// grid units high.
         splits: [Size; 2],
+        /// A slice face with its row of readouts: width and height.
+        slice: [Size; 2],
+        /// A stems face with its row of readouts: width and height.
+        stems: [Size; 2],
     }
 }

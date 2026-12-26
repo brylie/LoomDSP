@@ -53,7 +53,7 @@ How the Modulated delay sweeps a short delay and mixes its copies with the dry s
    | Vibrato | sine | 1 | no | none: the copy alone |
    | Doubler | seeded drift | 1 | no | the input |
 
-   *Why a triangle for the flangers:* its sweep moves the notches at an even speed, where a sine lingers at the ends. *Why Through-zero reads the dry sound late:* the copy then passes the dry sound on each sweep, where the notches go through zero delay and the sound cancels hard. The whole output is Delay late, and the help page says so.
+   *Why a triangle for the flangers:* its sweep moves the notches at an even speed, where a sine lingers at the ends. *Why Through-zero reads the dry sound late:* the copy then passes the dry sound on each sweep, so the notches sweep up out of hearing and come back down. Where the two meet they are the same sound and add, so at Mix 50% the full sound is there for a moment (`through_zero_is_loud_where_the_copy_meets_the_dry_sound`). The whole output is Delay late, and the help page says so.
 3. **Ensemble.** A side's copies sweep on phases spaced `1 / copies` of a cycle apart and are summed times `1 / √copies`. *Why:* the copies are nearly uncorrelated, so their power adds, and the sum keeps about the level of one copy. A steady input, where every copy reads the same value, is `√copies` louder.
 4. **Doubler.** The wave is a smooth seeded drift: gradient noise, its lattice moving at 0.7 points a second, so the copy's delay wanders about once a second, as a second take drifts against the first. The same `seed` gives the same drift: each side's noise takes a word of the module's declared streams, so another module's seed never gives the same drift. The seed is set in the inspector, as on Noise. The left side drifts on one layer of the noise and the right on another, mixed with the left's by Spread.
 5. **Feedback.** In Flanger and Through-zero the copy comes back into the line one sample later, times Feedback. What the line is written passes through the Delay's soft limit (`echo::soft_limit`, [Delay](delay-effect.md) rule 15), so a loop at ±95% cannot run away. As in the [Phaser](phaser.md) (rule 6), feedback adds peaks between the notches and makes the notches shallower. During a change of mode, each reading feeds back its own copy times its fade gain.
@@ -63,11 +63,16 @@ How the Modulated delay sweeps a short delay and mixes its copies with the dry s
 9. **Glides.** Delay, Depth, Feedback, Spread, Mix, and Output glide over 10 ms; Delay glides in octaves of time, as its knob is logarithmic. A change of Delay moves the read, so its glide is heard as a short pitch bend, as on a tape delay.
 10. **Memory.** The two lines, one per side, are each 85 ms long, twice the longest Delay with room for the 4-point read. They are allocated when the module is made, never in `process`, and a copy of its state copies them in place.
 11. **Delay's default is 12 ms in every mode.** One Delay control serves every mode, so changing the mode changes only the mode. 12 ms suits Chorus, Ensemble, Vibrato, and Doubler. A flanger is usually set between about 1 and 5 ms; Delay's description, on the help page, says to turn it down for Flanger and Through-zero.
-12. **The spoken line,** until the face is built: "Modulated Delay, Chorus. Delay 12.0 ms, depth 30%, rate 0.800 Hz. Mix 50%." In Notes the rate is "one sweep per 1 bar", and with a cable in `phase`, "swept by a cable".
+12. **The spoken line:** "Modulated Delay, Chorus. Delay 12.0 ms, depth 30%. Mix 50%." Vibrato says no Mix. The face's description adds what moves the sweep: "Rate 0.80 Hz.", in Notes "One sweep per 1 bar.", and with a cable in `phase` "Swept by a cable."
+13. **Display values.** `time_now` is the middle of the sweep, in seconds, after its glide and any modulation. `copy1` to `copy6` are where each left copy reads on the last frame of the block, as a share of the face's axis, and 0 for a copy the mode does not make. They change nothing in the sound.
 
 ### Panel
 
-Select lists for Mode and Note length (shown in Notes), with a two-way box for Rate mode between them, in the first row; knobs for Rate (shown in Hertz), Delay, Depth, and Feedback (shown in Flanger and Through-zero) in the second; Spread, Mix (hidden in Vibrato), and Output in the third; a number for Copies (in Ensemble) in a fourth row of its own, with room for its caption below the knobs. Seed is in the inspector only. Face: none yet; it takes the Taps archetype ([module faces](module-faces.md#the-archetypes)), a stem at each copy's delay and a band for the sweep.
+24 × 11 grid units. The face, 24 × 5, is at the top. Under it, a row with the select lists for Mode and Note length (shown in Notes), a two-way box for Rate mode between them, and the number for Copies (in Ensemble). Then a row of knobs: Rate (shown in Hertz), Delay, Depth, Feedback (shown in Flanger and Through-zero), Spread, Mix (hidden in Vibrato), and Output. Seed is in the inspector only.
+
+### The face
+
+A taps face with a sweep ([module faces](module-faces.md#a-sweep-on-the-taps-face)): the dry sound, the band the copies sweep through, and each left copy where it is now, with handles for Delay and Depth.
 
 ## Acceptance criteria
 
@@ -83,10 +88,11 @@ Select lists for Mode and Note length (shown in Notes), with a two-way box for R
 - [x] A phase cable sets the sweep and the own phase moves it (`tests/own_phase.rs`).
 - [x] The same output at block sizes 1, 77, and 512, against a reference render for each mode (`tests/reference/modulated_delay_*.wav`).
 - [x] No allocation, no lasting NaN, reset, copy, and glides (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/reset.rs`, `tests/copy_state.rs`, `tests/param_glide.rs`).
+- [x] The band is the copy's reach, the dry sound stands where each mode plays it, and the words say what moves the sweep (`the_band_is_the_reach_of_a_copy`, `each_mode_puts_the_dry_sound_where_it_plays`, `the_words_say_what_moves_the_sweep`).
+- [x] The display values say where the left copies read, at any block size (`the_displays_say_where_each_copy_reads`).
 
 ## Out of scope
 
-- A face: it takes the Taps archetype, with the faces work.
 - Panning Ensemble's copies across the field. Each side's copies stay on their side, and Spread moves their phases.
 - A choice of read quality. The copies use the line's standard Catmull-Rom read, as the Delay's default.
 - Sweep shapes other than the mode's. A cable in `phase` from another module gives any timing.

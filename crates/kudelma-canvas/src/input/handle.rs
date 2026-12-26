@@ -643,6 +643,7 @@ impl CanvasModel<'_> {
                     return;
                 }
                 let world = state.camera.to_world(screen);
+                let before = self.pointed_picture(state);
                 state.cursor = Some(world);
                 let hover = over.then(|| self.hit(state, world));
                 let mut redraw = false;
@@ -837,6 +838,8 @@ impl CanvasModel<'_> {
                     state.hover = hover;
                     redraw = true;
                 }
+                // Its handles come and go with the pointer.
+                redraw |= self.pointed_picture(state) != before;
                 if redraw {
                     out.redraw();
                 }

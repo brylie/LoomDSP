@@ -42,10 +42,10 @@ struct Drawn {
 
 /// `picture` drawn on `layout` with one handle at `handle`.
 fn drawn(layout: &FaceLayout, picture: &NotesPicture, handle: Option<HandlePlace>, full: bool) -> Drawn {
-    let value = FaceValue {
+    let value = crate::face::FaceValue {
         handles: handle.into_iter().collect(),
         picture: super::super::FacePicture::Notes(picture.clone()),
-        ..FaceValue::default()
+        ..Default::default()
     };
     let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
     let mut out = Picture {
@@ -53,7 +53,10 @@ fn drawn(layout: &FaceLayout, picture: &NotesPicture, handle: Option<HandlePlace
         lines: &mut lines,
         over: &mut over,
     };
-    build(layout, &value, picture, full, &DARK, &mut out);
+    build(layout, picture, &DARK, &mut out);
+    if full {
+        over.extend(crate::face::handle::tests::lit_marks(layout, &value, &DARK));
+    }
     Drawn { shapes, lines, over }
 }
 
@@ -299,7 +302,7 @@ fn a_run_draws_its_levels_and_strikes_out_silent_notes() {
     assert_eq!((played.lines.len(), half.lines.len()), (1, 2));
 }
 
-/// On a run a line leads from the start to the handle, at the Full step.
+/// On a run a line leads from the start to the handle, while the handle shows.
 /// With the handle at the start, and on any other picture, there is none.
 #[test]
 fn a_line_leads_to_a_runs_handle() {
@@ -317,12 +320,14 @@ fn a_line_leads_to_a_runs_handle() {
             shown: true,
             lifted: Some(crate::Lift::Upright),
         };
-        drawn(&layout, &picture, Some(place), full).lines.len()
+        let over = drawn(&layout, &picture, Some(place), full).over;
+        let dim = kudelma_ui::paint::packed(DARK.surfaces.text_dim);
+        over.iter().filter(|shape| shape.fill() == dim).count()
     };
     let level = || vec![Some(1.0)];
-    assert_eq!(lines(0.05, level(), true), 2);
-    assert_eq!(lines(0.05, level(), false), 1);
-    assert_eq!(lines(0.0, level(), true), 1);
+    assert_eq!(lines(0.05, level(), true), 1);
+    assert_eq!(lines(0.05, level(), false), 0);
+    assert_eq!(lines(0.0, level(), true), 0);
     assert_eq!(lines(0.05, Vec::new(), true), 0);
 }
 

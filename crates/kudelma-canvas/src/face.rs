@@ -33,10 +33,12 @@ pub(crate) mod phase_axis;
 pub mod phase_ring;
 mod response;
 pub mod rows;
+pub mod slice;
 pub mod slopes;
 pub mod split;
 pub mod splits;
 pub mod state_space;
+pub mod stems;
 pub mod sweep;
 pub mod taps;
 mod ticks;
@@ -216,6 +218,12 @@ pub enum Archetype {
     /// The values a system settles on, at every setting of one control
     /// (module-faces.md, The split picture).
     Splits,
+    /// The last of the sound and the slice a module caught
+    /// (module-faces.md, The slice form).
+    Slice,
+    /// The tones a body rings with (module-faces.md, The response curve's
+    /// stems form).
+    Stems,
 }
 
 impl Archetype {
@@ -246,6 +254,8 @@ impl Archetype {
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
             Self::StateSpace { .. } => [DARK.faces.min.state_space; 2],
             Self::Splits => DARK.faces.min.splits,
+            Self::Slice => DARK.faces.min.slice,
+            Self::Stems => DARK.faces.min.stems,
         }
     }
 
@@ -270,6 +280,8 @@ impl Archetype {
             | Self::Fan
             | Self::Waveform
             | Self::TimeTrace { .. }
+            | Self::Slice
+            | Self::Stems
             | Self::Split
             | Self::Slopes
             | Self::Sweep
@@ -549,6 +561,12 @@ pub enum FacePicture {
     StateSpace(state_space::StatePicture),
     /// A split picture's dots, and its control's value now.
     Splits(splits::SplitsPicture),
+    /// A slice face: all of it moves, so the overlay draws it, and the
+    /// still picture is the well alone.
+    Slice,
+    /// A stems face: its grid, floor, and handle are still, and the overlay
+    /// draws its tones.
+    Stems(stems::StemsPicture),
 }
 
 impl FacePicture {
@@ -889,14 +907,13 @@ pub(crate) struct Picture<'a> {
     pub shapes: &'a mut Vec<Shape>,
     /// The curves, and the legend's samples of them.
     pub lines: &'a mut Vec<Segment>,
-    /// Over the curves: the cutoff lines and the handles.
+    /// Over the curves: the marks no curve may run over.
     pub over: &'a mut Vec<Shape>,
 }
 
 /// The face's picture, for the control buffer, bottom to top (H3): the
 /// well, the frequency grid, each band, each curve with the first output's on
-/// top, each handle's cutoff line, and each shown handle; and the legend's
-/// line samples. The bands are live values, which already rebuild the
+/// top; and the legend's line samples. The overlay draws the handles. The bands are live values, which already rebuild the
 /// control buffer as lights do, and a band must lie behind the curve it
 /// tints. The focus rings and the thicker curve under focus or hover are
 /// the overlay's. A face under its minimum size draws its well only; its
@@ -919,7 +936,7 @@ pub(crate) fn build(
     };
     match &value.picture {
         FacePicture::NumberLine(picture) => {
-            number_line::build(layout, picture, &value.handles, full, style, shapes);
+            number_line::build(layout, picture, full, style, shapes);
         }
         FacePicture::PhaseRing(picture) => {
             phase_ring::build(layout, picture, full, style, shapes);
@@ -945,38 +962,18 @@ pub(crate) fn build(
         FacePicture::Voices(picture) => voices::build(layout, picture, style, shapes),
         FacePicture::Parts(_) => parts::build(layout, style, shapes),
         FacePicture::Fan(picture) => {
-            fan::build(
-                layout,
-                value,
-                picture,
-                full,
-                style,
-                &mut Picture { shapes, lines, over },
-            );
+            fan::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
-        FacePicture::TimeTrace => {}
+        FacePicture::TimeTrace | FacePicture::Slice => {}
+        FacePicture::Stems(_) => stems::build(layout, full, style, shapes),
         FacePicture::Sweep(picture) => {
-            sweep::build(
-                layout,
-                value,
-                picture,
-                full,
-                style,
-                &mut Picture { shapes, lines, over },
-            );
+            sweep::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
         }
         FacePicture::Slopes(picture) => {
             slopes::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
         }
         FacePicture::Split(picture) => {
-            split::build(
-                layout,
-                value,
-                picture,
-                full,
-                style,
-                &mut Picture { shapes, lines, over },
-            );
+            split::build(layout, picture, full, style, &mut Picture { shapes, lines, over });
         }
         FacePicture::StateSpace(picture) => {
             state_space::build(
@@ -994,9 +991,6 @@ pub(crate) fn build(
         }
         FacePicture::Body(picture) => {
             body::build(layout, picture, full, style, shapes);
-            if full {
-                over.extend(handle_marks(layout, value, style));
-            }
         }
         FacePicture::Wave(picture) => {
             wave::build(
@@ -1009,14 +1003,7 @@ pub(crate) fn build(
             );
         }
         FacePicture::Notes(picture) => {
-            notes::build(
-                layout,
-                value,
-                picture,
-                full,
-                style,
-                &mut Picture { shapes, lines, over },
-            );
+            notes::build(layout, picture, style, &mut Picture { shapes, lines, over });
         }
         FacePicture::Contour(picture) => {
             contour::build(
@@ -1042,7 +1029,6 @@ pub(crate) fn build(
             taps::build(
                 layout,
                 picture,
-                &value.handles,
                 bands,
                 full,
                 style,
@@ -1197,90 +1183,8 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<
     }
 }
 
-/// Each shown handle over its cutoff line: the top of a face's picture, so
-/// no curve runs over the part the player takes hold of (H3). The overlay
-/// draws them again over a thicker curve.
-pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
-    let mut shapes = Vec::new();
-    // A contour's corners are its own shape's, so no line runs through them
-    // (module-faces.md, The contour form). A transfer face's handles stand
-    // on its curve, a wave's on its cycle, a split face's on its stem, a
-    // sweep's on its path, a note picture's on its bars, a state space's on
-    // its shape, a bell's Beats on its beat line (module-faces.md, The bells
-    // form), a shell's Size on its edge, a hi-hat's Pedal on its top plate,
-    // and a split picture and a lifted one have their own line.
-    let bell = matches!(&value.picture, FacePicture::Body(picture)
-        if picture.bells.is_some()
-            || matches!(picture.shape, body::BodyShape::Shell { .. } | body::BodyShape::Plates { .. }));
-    let lined = !matches!(
-        value.picture,
-        FacePicture::Contour(_)
-            | FacePicture::StateSpace(_)
-            | FacePicture::Transfer(_)
-            | FacePicture::Wave(_)
-            | FacePicture::Split(_)
-            | FacePicture::Sweep(_)
-            | FacePicture::Notes(_)
-            | FacePicture::Splits(_)
-    ) && !bell;
-    for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
-        if lined && place.lifted.is_none() && !value.unlined.contains(&index) {
-            cutoff_line(layout, *place, style, &mut shapes);
-        }
-        shapes.extend(handle::marks(layout, value, index, style));
-    }
-    shapes
-}
-
-/// Each shown handle alone, for a face whose live marks would cover its
-/// handles: the overlay draws them over the marks.
-pub(crate) fn handle_discs(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
-    let shown = value.handles.iter().enumerate().filter(|(_, place)| place.shown);
-    shown
-        .flat_map(|(index, _)| handle::marks(layout, value, index, style))
-        .collect()
-}
-
-/// Handle `handle`'s mark alone, as the face's picture draws it: the overlay
-/// draws the hovered or focused handle again, so it is on top of the
-/// others where they meet (module-faces.md, Handles that overlap). Nothing
-/// for a handle not shown, or a face whose handles are drawn elsewhere.
-pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, style: &Style) -> Vec<Shape> {
-    let Some(place) = value.handles.get(handle).filter(|place| place.shown) else {
-        return Vec::new();
-    };
-    match &value.picture {
-        FacePicture::Contour(_)
-        | FacePicture::Wave(_)
-        | FacePicture::Response
-        | FacePicture::Phase
-        | FacePicture::Body(_)
-        | FacePicture::Split(_)
-        | FacePicture::Sweep(_)
-        | FacePicture::Notes(_)
-        | FacePicture::Fan(_)
-        | FacePicture::StateSpace(_)
-        | FacePicture::Transfer(_)
-        | FacePicture::Splits(_)
-        | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
-        FacePicture::Taps(picture) => taps::handle_mark(layout, picture, handle, *place, style),
-        FacePicture::PhaseRing(picture) if picture.discs() => handle::marks(layout, value, handle, style),
-        FacePicture::NumberLine(_)
-        | FacePicture::PhaseRing(_)
-        | FacePicture::Chain(_)
-        | FacePicture::Rows(_)
-        | FacePicture::ChordKeys(_)
-        | FacePicture::Lamps(_)
-        | FacePicture::Fork(_)
-        | FacePicture::Voices(_)
-        | FacePicture::Parts(_)
-        | FacePicture::Slopes(_)
-        | FacePicture::TimeTrace => Vec::new(),
-    }
-}
-
 mod strokes;
-use strokes::{capsule, crossings, cutoff_line};
+use strokes::{capsule, crossings};
 pub(crate) use strokes::{cut, emphasis, line_style};
 
 /// A curve's line at `width`, cut to its output's line style.

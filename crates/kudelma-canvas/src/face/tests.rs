@@ -3,8 +3,8 @@
 
 use super::*;
 
-/// A face's picture: the shapes under its curves, its lines, and the shapes
-/// over them.
+/// A face's picture while a player is in it: the shapes under its curves, its
+/// lines, and the shapes over them, the handles last.
 fn picture(
     rect: Rect,
     face: &FaceView,
@@ -21,6 +21,9 @@ fn picture(
     };
     let layout = FaceLayout::drawn(rect, face, full, false);
     build(&layout, face, Some(value), bands, full, style, &mut lists);
+    if full {
+        over.extend(handle::tests::lit_marks(&layout, value, style));
+    }
     (shapes, lines, over)
 }
 
@@ -860,6 +863,7 @@ fn no_part_of_a_taps_face_is_white() {
                 at: 0.3 + i as f32 * 0.002,
                 level: if signed && i % 2 == 1 { -0.4 } else { 0.6 },
                 faded: i > 2,
+                kind: taps::EchoKind::Plain,
                 holds_handle: i == 0,
             })
             .collect();
@@ -867,6 +871,7 @@ fn no_part_of_a_taps_face_is_white() {
             at: 0.9,
             level: 0.2,
             faded: true,
+            kind: taps::EchoKind::Plain,
             holds_handle: false,
         });
         let echoes = EchoPicture {
@@ -883,6 +888,7 @@ fn no_part_of_a_taps_face_is_white() {
             tail: None,
             floor: None,
             live: Vec::new(),
+            ..EchoPicture::default()
         };
         let place = |x: f32, y: f32| HandlePlace {
             x,

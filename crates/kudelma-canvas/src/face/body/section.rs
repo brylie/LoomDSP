@@ -7,7 +7,7 @@
 //! high as the others, and it carries the bows, the swing band and the handle.
 
 use super::{BodyLive, BodyPicture, BodyShape, PIECES, Station, band, bow_marks, drawn_string};
-use crate::face::{FaceLayout, FaceValue};
+use crate::face::FaceLayout;
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Point, Rect, Size, Vector};
@@ -158,7 +158,6 @@ pub(super) fn build(layout: &FaceLayout, picture: &BodyPicture, full: bool, styl
 /// one in the hand.
 pub(super) fn marks(
     layout: &FaceLayout,
-    value: &FaceValue,
     picture: &BodyPicture,
     live: &BodyLive,
     full: bool,
@@ -185,9 +184,6 @@ pub(super) fn marks(
     }
     if bows > 0 {
         shapes.extend(bow_marks(rect, picture, live.moves.unwrap_or(0.5), !hidden, style));
-    }
-    if full {
-        shapes.extend(super::super::handle_marks(layout, value, style));
     }
     shapes
 }

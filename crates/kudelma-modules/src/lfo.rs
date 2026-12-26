@@ -408,7 +408,6 @@ static LFO_FACE: FaceSpec = FaceSpec {
         words: Some(table_text),
         words_left: false,
         under: None,
-        tick: None,
         note: None,
         place: Some(place_text),
         said: &["rate", "time", "note", "cycles", "amount", "offset", "skew"],

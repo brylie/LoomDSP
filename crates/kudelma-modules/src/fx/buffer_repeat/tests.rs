@@ -1,6 +1,8 @@
+use super::face::slice_seconds;
 use super::*;
 use core::f64::consts::TAU;
 use kudelma_core::testing::run;
+use kudelma_core::{SLICE_BEFORE, SliceMode, SliceState};
 
 const RATE: f32 = 48_000.0;
 
@@ -333,4 +335,70 @@ fn a_copy_carries_a_live_repeat() {
     let a = render(&mut running, &input[6_000..], &repeat[6_000..], &stop[6_000..]);
     let b = render(&mut copy, &input[6_000..], &repeat[6_000..], &stop[6_000..]);
     assert_eq!(a, b);
+}
+
+/// The picture the module publishes.
+fn picture(module: &BufferRepeat) -> SliceState {
+    let mut words = [0; SliceState::WORDS];
+    module.readout(&mut words);
+    SliceState::read(&words)
+}
+
+/// The picture follows the gate: it listens, catches the slice for the
+/// first Length, goes round with it, and listens again (module-faces.md,
+/// The slice form).
+#[test]
+fn the_picture_follows_the_gate() {
+    let length = 4_800;
+    let mut m = module(&[(BufferRepeat::LENGTH, 0.1)]);
+    let mut pass = |frames: usize, high: bool| {
+        let input = sine_wave(330.0, frames);
+        let repeat = vec![f32::from(u8::from(high)); frames];
+        render(&mut m, &input, &repeat, &vec![0.0; frames]);
+        picture(&m)
+    };
+    let listening = pass(9_600, false);
+    assert_eq!((listening.mode, listening.scale), (SliceMode::Listening, 0.1));
+    assert!(
+        listening.columns[..SLICE_BEFORE].iter().all(|c| c[1] > c[0]),
+        "the sound"
+    );
+    let catching = pass(length / 2, true);
+    assert_eq!(catching.mode, SliceMode::Catching);
+    assert!((catching.head - 0.05).abs() < 1e-3, "{}", catching.head);
+    let repeating = pass(length, true);
+    assert_eq!(repeating.mode, SliceMode::Repeating);
+    assert!((repeating.head - 0.05).abs() < 1e-3, "{}", repeating.head);
+    assert!((repeating.length - 0.1).abs() < 1e-6);
+    assert!(
+        repeating.columns[SLICE_BEFORE..].iter().all(|c| c[1] > c[0]),
+        "the slice"
+    );
+    assert_eq!(pass(9_600, false).mode, SliceMode::Listening);
+}
+
+/// The slice the face lays out is the one the module catches, in seconds
+/// and in notes, with the same limits.
+#[test]
+fn the_face_and_the_sound_agree_on_the_length() {
+    let tempo = Tempo {
+        bpm: 120.0,
+        quarters_per_bar: 4.0,
+    };
+    let longest = NOTE_LENGTHS.iter().position(|note| *note == "4 bars").unwrap() as f32;
+    for (changes, seconds) in [
+        (vec![(BufferRepeat::LENGTH, 0.3)], 0.3),
+        (vec![(BufferRepeat::TIME_MODE, 1.0)], 0.125),
+        (vec![(BufferRepeat::TIME_MODE, 1.0), (BufferRepeat::NOTE, longest)], 4.0),
+    ] {
+        let mut params: Vec<f32> = BUFFER_REPEAT.params.iter().map(|p| p.default).collect();
+        for &(index, value) in &changes {
+            params[index] = value;
+        }
+        assert!((slice_seconds(&params, tempo) - seconds).abs() < 1e-6, "{seconds} s");
+        let mut m = module(&changes);
+        let silence = vec![0.0; 480];
+        render(&mut m, &silence, &silence, &silence);
+        assert!((picture(&m).length - seconds).abs() < 1e-4, "{}", picture(&m).length);
+    }
 }

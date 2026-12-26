@@ -57,8 +57,7 @@ pub(crate) fn drawing(draw: &WaveformDraw, node: &Node, newest: Option<&Arc<Patt
 /// left to right, of `drawing` when the wave is drawn, and whether that
 /// wave is drawn smaller to fit its axis (module-faces.md, The Additive's
 /// picture). Empty when the module cannot say its cycle, as Wavetable before
-/// its table is built: no line, rather than one that says 0. A wave by the
-/// parameters may also end before the cycle does, as the Subharmonic's.
+/// its table is built: no line, rather than one that says 0.
 pub(crate) fn points(
     draw: &WaveformDraw,
     params: &[f32],
@@ -136,14 +135,24 @@ pub(crate) fn in_view(captured: &[[f32; 2]], start: f32) -> Vec<[f32; 2]> {
 
 /// `node`'s cycle at the `live` parameter values: what the face draws dashed
 /// while a parameter is modulated. Empty when it lies on the set cycle,
-/// within a thousandth of the face (module-faces.md, Waveform).
+/// within a thousandth of the face (module-faces.md, Waveform). Where the cycle
+/// is the same at both, as the Subharmonic's, it is what goes in at the live
+/// values, if that differs.
 pub(crate) fn live_points(draw: WaveformDraw, node: &Node, live: &[f32], drawing: Option<&Pattern>) -> Vec<[f32; 2]> {
     let data = node.all_data();
-    let (a, _) = points(&draw, &node.params, data, drawing);
-    let (b, _) = points(&draw, live, data, drawing);
     // Two lines that stop at different places differ, however far they agree.
-    let same = a.len() == b.len() && a.iter().zip(&b).all(|(p, q)| (p[1] - q[1]).abs() < 1e-3);
-    if same { Vec::new() } else { b }
+    let differs = |a: &[[f32; 2]], b: &[[f32; 2]]| {
+        a.len() != b.len() || a.iter().zip(b).any(|(p, q)| (p[1] - q[1]).abs() >= 1e-3)
+    };
+    let (set, _) = points(&draw, &node.params, data, drawing);
+    let (now, _) = points(&draw, live, data, drawing);
+    if differs(&set, &now) {
+        return now;
+    }
+    let under = |params: &[f32]| draw.under.map(|under| heights(&draw, |at| under(params, at)));
+    let (set, now) = (under(&node.params), under(live));
+    now.filter(|now| set.is_some_and(|set| differs(&set, now)))
+        .unwrap_or_default()
 }
 
 /// The face's value: its picture, its handles, and the still part of its
@@ -238,7 +247,6 @@ pub(crate) fn value(
             .under
             .map(|under| heights(&draw, |at| under(params, at)))
             .unwrap_or_default(),
-        tick: draw.tick.map(|tick| tick(params)),
         words_left: draw.words_left,
         notes: notes.to_string(),
         place: place.to_string(),
@@ -252,7 +260,6 @@ pub(crate) fn value(
         x.to_bits().hash(&mut hasher);
         y.to_bits().hash(&mut hasher);
     }
-    picture.tick.map(f32::to_bits).hash(&mut hasher);
     for place in &handles {
         place.x.to_bits().hash(&mut hasher);
         place.y.to_bits().hash(&mut hasher);

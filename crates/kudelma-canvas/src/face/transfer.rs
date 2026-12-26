@@ -122,15 +122,12 @@ pub(crate) fn build(
                 .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
         );
     }
-    if full {
-        if let Some([x, y]) = picture.cross {
-            out.over.extend(cross(layout.at(x, y), style));
-        }
-        out.over.extend(super::handle_marks(layout, value, style));
+    if full && let Some([x, y]) = picture.cross {
+        out.over.extend(cross(layout.at(x, y), style));
     }
 }
 
-/// A cross as wide as a handle, in the value colour, centred on `at`.
+/// A cross as wide as a handle, in the dim text colour, centred on `at`.
 fn cross(at: Point, style: &Style) -> [Shape; 2] {
     let (long, thin) = (super::HANDLE_SIZE, style.faces.curve.width);
     [[long, thin], [thin, long]].map(|[width, height]| {
@@ -140,7 +137,7 @@ fn cross(at: Point, style: &Style) -> [Shape; 2] {
                 Size::new(width, height),
             ),
             0.0,
-            style.roles.value,
+            style.surfaces.text_dim,
             Color::TRANSPARENT,
             0.0,
         )
@@ -274,11 +271,8 @@ pub(crate) fn reach_marks(
         .collect();
     let [from, to] = ends.map(|x| layout.at(x, 0.0));
     shapes.push(super::capsule(from, to, width, style.faces.now));
-    if full {
-        if let Some([x, y]) = picture.cross {
-            shapes.extend(cross(layout.at(x, y), style));
-        }
-        shapes.extend(super::handle_marks(layout, value, style));
+    if full && let Some([x, y]) = picture.cross {
+        shapes.extend(cross(layout.at(x, y), style));
     }
     shapes
 }

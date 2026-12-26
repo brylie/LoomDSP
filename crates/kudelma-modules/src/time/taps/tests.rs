@@ -81,7 +81,8 @@ fn the_delay_line_draws_one_stem_and_says_its_time() {
         [Stem {
             time: 0.2,
             level: 1.0,
-            faded: false
+            faded: false,
+            kind: kudelma_core::StemKind::Echo
         }]
     );
     assert_eq!(picture.handles, [[0.2, 1.0], [0.375, 1.0]], "Time, and 1/8 dotted");
@@ -220,7 +221,11 @@ fn the_all_pass_stems_are_its_impulse_response() {
             assert_eq!(counted, heard, "gain {gain}, block {block}");
             assert_eq!(counted, pass_echoes(gain).count());
         }
-        assert_eq!(picture.handles, [[0.01, 1.0 - gain * gain]], "the first echo's height");
+        assert_eq!(
+            picture.handles,
+            [[0.01, 1.0 - gain * gain], [0.0, -gain]],
+            "the first echo's height, and the direct sound's"
+        );
     }
 }
 
@@ -282,10 +287,10 @@ fn the_time_handle_names_the_stem_it_sits_on() {
         params[PASS_FEEDBACK] = gain;
         pass_stems(&params, TEMPO, rate).handle_stems
     };
-    assert_eq!(pass(0.0103, 0.5, 48_000.0), [Some(1)], "after the stem at 0");
-    assert_eq!(pass(0.0103, 0.0, 48_000.0), [Some(0)], "no stem at 0 at gain 0");
+    assert_eq!(pass(0.0103, 0.5, 48_000.0), [Some(1), Some(0)], "after the stem at 0");
+    assert_eq!(pass(0.0103, 0.0, 48_000.0), [Some(0), None], "no stem at 0 at gain 0");
     // 0.1 ms at 8 kHz is under a sample, so the floor of 2 holds it.
-    assert_eq!(pass(0.0001, 0.5, 8_000.0), [None], "held at its floor");
+    assert_eq!(pass(0.0001, 0.5, 8_000.0), [None, Some(0)], "held at its floor");
 }
 
 /// A line whose time a floor holds says so, as its readout does: the

@@ -42,19 +42,8 @@ pub(crate) fn build(
     if !full {
         return;
     }
-    let plot = layout.plot;
     for place in value.handles.iter().filter(|place| place.shown) {
-        let x = layout.at(place.x, 0.0).x;
-        out.over.push(Shape::new(
-            Rect::new(
-                Point::new(x - splits.line * 0.5, plot.y),
-                Size::new(splits.line, plot.height),
-            ),
-            0.0,
-            style.roles.value,
-            Color::TRANSPARENT,
-            0.0,
-        ));
+        out.over.push(line(layout, *place, style.surfaces.text_dim, style));
     }
     let (colour, width) = (style.roles.assignment, style.canvas.controls.live_shape_line);
     let points: Vec<Point> = picture.live.iter().map(|&[x, y]| layout.at(x, y)).collect();
@@ -63,7 +52,21 @@ pub(crate) fn build(
             .into_iter()
             .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
     );
-    out.over.extend(super::handle_marks(layout, value, style));
+}
+
+/// The upright line at a split, the plot's height: part of the picture, since
+/// it is where one part ends and the next begins. The overlay draws it again
+/// in its handle's colour while the handle shows.
+pub(super) fn line(layout: &FaceLayout, place: super::HandlePlace, colour: Color, style: &Style) -> Shape {
+    let (plot, width) = (layout.plot, style.faces.splits.line);
+    let x = layout.at(place.x, 0.0).x;
+    Shape::new(
+        Rect::new(Point::new(x - width * 0.5, plot.y), Size::new(width, plot.height)),
+        0.0,
+        colour,
+        Color::TRANSPARENT,
+        0.0,
+    )
 }
 
 #[cfg(test)]
