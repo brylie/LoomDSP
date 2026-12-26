@@ -112,6 +112,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Arpeggiator](core.note.arpeggiator.md) | `core.note.arpeggiator` | Plays the held notes one at a time, in a pattern, at a rate. |
+| [Chord](core.pitch.chord.md) | `core.pitch.chord` | Makes one chord from a pitch: a root from a keyboard, a sequencer, or the Note setting, with a shape and a voicing, as four voices of pitch and gate. |
 | [Note Hold](core.note.hold.md) | `core.note.hold` | Sets or scales how long notes last, or keeps them sounding after the keys are released. |
 | [Note Repeat](core.note.repeat.md) | `core.note.repeat` | Repeats notes as fading echoes, at a steady rate while held, or faster or slower each time like a bouncing ball. |
 | [Note Split](core.note.split.md) | `core.note.split` | A note filter with two ways out: passes notes inside a pitch and velocity range on one gate, and the rest on another. |

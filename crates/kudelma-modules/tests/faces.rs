@@ -11,8 +11,8 @@ use kudelma_core::{
 };
 use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF, comb::COMB, slope::SLOPE};
 use kudelma_modules::{
-    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, rand,
-    time, transport, ui, voice,
+    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, pitch,
+    rand, time, transport, ui, voice,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -307,8 +307,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, Contour, Fan, Lamps, Notes, NumberLine, PhaseRing, ResponseCurve, Rows, Slopes, Split,
-        Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
+        Bar, Body, Chain, ChordKeys, Contour, Fan, Lamps, Notes, NumberLine, PhaseRing, ResponseCurve, Rows, Slopes,
+        Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -359,6 +359,7 @@ fn the_built_faces_match_their_archetype() {
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
         (gate::AUTOMATON.id, Rows),
+        (pitch::CHORD.id, ChordKeys),
         (logic::STEP_SELECT.id, Lamps),
         (kudelma_modules::route::SELECTOR.id, Lamps),
         (kudelma_modules::route::DISTRIBUTOR.id, Lamps),

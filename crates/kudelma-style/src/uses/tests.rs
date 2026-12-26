@@ -183,3 +183,23 @@ fn keys_meet_their_floors() {
     }
     assert!(contrast_ratio(keys.natural, DARK.surfaces.tile) < 3.0);
 }
+
+/// A chord keyboard's floors (module-faces.md, The chord keyboard): a lit
+/// key, in `roles.pitch`, stands apart from a grey white key and a black
+/// key, `surfaces.slot`, by 3:1, so a lit key differs in lightness, not by
+/// hue alone; and the C names, in `text_dim` on the well, pass 4.5:1. Grey
+/// and black differ by less on purpose (2.25:1): a key is told by its
+/// place.
+#[test]
+fn chord_keys_meet_their_floors() {
+    let lit = DARK.roles.pitch;
+    for (what, key) in [
+        ("a white key", DARK.faces.keys.chord_white),
+        ("a black key", DARK.surfaces.slot),
+    ] {
+        let ratio = contrast_ratio(lit, key);
+        assert!(ratio >= 3.0, "a lit note against {what}: {ratio}");
+    }
+    let names = contrast_ratio(DARK.surfaces.text_dim, DARK.surfaces.face_well);
+    assert!(names >= 4.5, "a C name on the well: {names}");
+}

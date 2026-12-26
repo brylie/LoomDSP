@@ -16,7 +16,7 @@ Scales a phase: runs it at a ratio of its speed, multiply / divide, locked to th
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Phase** (`phase`) | phase | bar phase | The phase to scale. With no cable it follows the bar, and Divide counts bars. |
-| **Reset** (`reset`) | gate | 0 | A rising edge starts counting the input's wraps again from zero. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge starts counting the input's wraps again from zero. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

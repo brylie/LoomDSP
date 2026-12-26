@@ -103,6 +103,25 @@ impl ModuleDescriptor {
                     ));
                 }
             }
+            FaceDraw::ChordKeys {
+                words, widens, root, ..
+            } => {
+                if self.input_index(root).is_none() {
+                    return Err(format!("a chord keyboard's root `{root}`: no such input"));
+                }
+                if let Some(name) = widens.iter().find(|name| self.param_index(name).is_none()) {
+                    return Err(format!("a chord keyboard widens with `{name}`: no such parameter"));
+                }
+                if words == 0 || words > crate::MAX_READOUT {
+                    return Err(format!(
+                        "a chord keyboard reads 1 to {} words, not {words}",
+                        crate::MAX_READOUT
+                    ));
+                }
+                if !face.handles.is_empty() {
+                    return Err("a chord keyboard has no handles: its controls set the chord".to_string());
+                }
+            }
             FaceDraw::ResponseCurve { responses, .. } => {
                 if responses.is_empty() {
                     return Err("a response curve names at least one response".to_string());

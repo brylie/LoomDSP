@@ -107,11 +107,12 @@ pub static VARIATION: ModuleDescriptor = ModuleDescriptor {
         input(
             "reset",
             "Reset",
-            "A rising edge starts the random choices again from the seed.",
+            "A rising edge starts the random choices again from the seed. With no cable, the transport's return to bar 1 resets it.",
             SignalType::Gate,
             0.0,
             PortRange::Signal,
-        ),
+        )
+        .with_default(PortDefault::TransportReset),
     ],
     outputs: &[
         output(

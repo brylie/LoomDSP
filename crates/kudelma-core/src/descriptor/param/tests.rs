@@ -1337,3 +1337,13 @@ fn a_hold_that_cannot_work_is_refused() {
         assert!(refused.contains(why), "{refused}");
     }
 }
+
+/// A typed long time reads in seconds, and one too large for a parameter to
+/// hold is refused, as any other number is.
+#[test]
+fn a_typed_long_time_past_any_number_is_refused() {
+    let time = param("time", 60.0, 604_800.0, 600.0, "s");
+    assert_eq!(time.parse_value_text("3 h 20 min"), Ok(12_000.0));
+    let huge = format!("1{} min", "0".repeat(40));
+    assert!(time.parse_value_text(&huge).is_err());
+}

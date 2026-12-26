@@ -18,6 +18,7 @@ pub(crate) mod band;
 pub(crate) mod bar;
 pub(crate) mod body;
 pub(crate) mod chain;
+pub(crate) mod chord_keys;
 pub(crate) mod contour;
 pub(crate) mod fan;
 pub(crate) mod lamps;
@@ -140,6 +141,10 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // One row: how many voices, and the amount (module-faces.md, The voice
         // fan).
         FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
+        // No readout row: the keys draw their own rows for R and the C
+        // names, and the chord's notes are the screen reader's line
+        // (module-faces.md, The chord keyboard).
+        FaceDraw::ChordKeys { .. } => (kudelma_canvas::Archetype::ChordKeys, 0),
         // One row: where it is struck, on a body that shows a handle for it now
         // (module-faces.md, The body form).
         // None on a bell: its one handle is on the beat line, and its words
@@ -583,6 +588,9 @@ pub(crate) fn value(
         // With no controller here, it has no cable; the panel's live fill reads
         // how many voices there are.
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
+        // With no controller here, the set values' chord, which the
+        // panel's live fill replaces (`scene::fill_chord_keys`).
+        FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),
         FaceDraw::Body { .. } => return body::value(d, face, node),
         // Its rows live in the read-out, as a chain's notes do.
         FaceDraw::Rows(_) => return rows::value(d, face, node, &kudelma_core::RowsState::default()),
@@ -1408,6 +1416,7 @@ impl crate::App {
                 | FaceDraw::Split(_)
                 | FaceDraw::Slopes(_)
                 | FaceDraw::Sweep(_)
+                | FaceDraw::ChordKeys { .. }
                 | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
@@ -1599,6 +1608,9 @@ impl crate::App {
                     line.push(VOICE_ONE.to_string());
                 }
                 return Some(line.join(" "));
+            }
+            FaceDraw::ChordKeys { .. } => {
+                return Some(chord_keys::now_value(controller, (id, node, face), None).line);
             }
             FaceDraw::Chain { .. } => {
                 let state = chain::state_now(controller, id, face);

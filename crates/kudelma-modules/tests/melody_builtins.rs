@@ -8,8 +8,8 @@
 use crate::common;
 
 use common::{SAMPLE_RATE, patch_path, render};
-use kudelma_core::{EngineConfig, OutputSafety, SavedValue, create_engine};
-use kudelma_modules::{clock, io, mix};
+use kudelma_core::{EngineConfig, OutputSafety, SavedValue, create_engine, param};
+use kudelma_modules::{clock, io, mix, transport};
 use kudelma_patch::{Patch, PatchCable, PatchModule};
 
 /// Four bars at 120 BPM in 4/4: 32 eighth notes.
@@ -207,6 +207,52 @@ fn reset_repeats_the_line() {
         assert!(distinct(&line[..8]) >= 3, "{name} has a tune: {line:?}");
         for i in 8..line.len() {
             assert_eq!(line[i], line[i - 8], "{name}: note {i} repeats bar one");
+        }
+    }
+}
+
+/// With no cable in the tile's `reset`, the modules inside it read their own
+/// normal, the transport reset (ADR-0105): after a return to bar 1 each
+/// melody plays its line again from the first note. Changing melody would
+/// drift otherwise.
+#[test]
+fn an_unpatched_reset_on_the_tile_follows_the_song() {
+    for (name, params) in [
+        ("scale-melody.ron", &[][..]),
+        ("changing-melody.ron", &[("change", SavedValue::Number(0.5))][..]),
+    ] {
+        let patch = patch(name, params);
+        for block in [77, 512] {
+            let config = EngineConfig {
+                output_safety: OutputSafety::Off,
+                ..EngineConfig::with_sample_rate(SAMPLE_RATE)
+            };
+            let mut parts = create_engine(kudelma_modules::registry(), config);
+            patch.load_into(&mut parts.controller).expect("the patch loads");
+            let (transport, _) = parts
+                .controller
+                .graph()
+                .nodes()
+                .find(|(_, node)| node.descriptor.id == transport::TRANSPORT.id)
+                .expect("the Transport");
+            // The first buffer that starts in the second bar, in its middle.
+            let again = (FRAMES * 3 / 8).div_ceil(block) * block;
+            let (pitch, _) = common::render_with(&mut parts, FRAMES, block, &[], |frame, parts| {
+                if frame == again {
+                    let reset = param!(transport::TRANSPORT, "reset");
+                    parts
+                        .controller
+                        .set(transport, reset, 1.0)
+                        .expect("the Transport's Reset");
+                }
+            });
+            let line = |from: usize| -> Vec<f32> { (0..8).map(|i| pitch[from + i * EIGHTH + EIGHTH / 2]).collect() };
+            assert!(distinct(&line(0)) >= 3, "{name} has a tune");
+            assert_eq!(
+                line(again),
+                line(0),
+                "{name}: the line from the top, in buffers of {block}"
+            );
         }
     }
 }

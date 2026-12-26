@@ -216,6 +216,10 @@ pub(crate) const FACES: Faces = Faces {
         natural: hex(0x65686E),
         text: hex(0x15171B),
         width: 28.0,
+        // Module designer, 2026-12-25: pitch orange on it is 3.04:1.
+        chord_white: hex(0x4E5157),
+        chord_black_width: 0.6,
+        chord_black_height: 0.62,
     },
     trace: FaceTrace {
         faint_audio: 0.50,
@@ -274,6 +278,7 @@ pub(crate) const FACES: Faces = Faces {
         taps: [160.0, 74.75],
         taps_readouts: [160.0, 85.25],
         chain: [160.0, 85.25],
+        chord_keys: [160.0, 64.0],
         body: [160.0, 85.25],
         rows: [160.0, 96.0],
         contour: [160.0, 64.0],

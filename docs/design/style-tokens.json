@@ -9635,6 +9635,39 @@
             "kind": "size"
           }
         }
+      },
+      "chord_white": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.3059, 0.3176, 0.3412], "alpha": 1.0000, "hex": "#4e5157" },
+        "$description": "A chord keyboard's white key (module-faces.md, The chord keyboard): a grey, so `roles.pitch` on it is 3:1 and the black keys, `surfaces.slot`, stay apart.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 18.0, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "chord_black_width": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "A chord keyboard's black key width, as a share of one white key's pitch: the keyboard widens to six octaves, so a black key scales with the white keys and is no fixed size.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "chord_black_height": {
+        "$type": "number",
+        "$value": 0.62,
+        "$description": "A chord keyboard's black key height, as a share of the keys' height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
       }
     },
     "trace": {
@@ -10242,6 +10275,29 @@
             "org.kudelma": {
               "kind": "size",
               "floor": { "name": "face size", "at_least": 64 }
+            }
+          }
+        }
+      },
+      "chord_keys": {
+        "$description": "A chord keyboard: two octaves of keys and the R above them.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "A chord keyboard: two octaves of keys and the R above them.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 64, "unit": "px" },
+          "$description": "A chord keyboard: two octaves of keys and the R above them.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
             }
           }
         }

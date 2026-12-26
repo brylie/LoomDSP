@@ -17,7 +17,7 @@ Spreads a number of hits as evenly as possible over a number of steps, driven by
 |---|---|---|---|
 | **Phase** (`phase`) | phase | bar phase | One cycle plays the whole pattern. A cable here drives it in either mode. With no cable, Phase mode follows the bar and waits while the transport is stopped. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge moves one step, in Clock mode while the phase input has no cable. |
-| **Reset** (`reset`) | gate | 0 | A rising edge makes the next clock play the first step, in Clock mode while the phase input has no cable. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge makes the next clock play the first step, in Clock mode while the phase input has no cable. With no cable in Reset, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

@@ -429,14 +429,15 @@ impl CanvasModel<'_> {
                 // A chain face's words: the note now's name, the chip, the
                 // corner, and an empty face's two lines (module-faces.md,
                 // The chain form).
-                crate::face::FacePicture::Chain(picture) => {
-                    for (text, anchor, side) in crate::face::chain::labels(&layout, self.style, picture) {
+                // A chord keyboard's R over its root (The chord keyboard).
+                crate::face::FacePicture::Chain(_) | crate::face::FacePicture::ChordKeys(_) => {
+                    for (text, anchor, side, dim) in crate::face::labels(&layout, self.style, &value.picture) {
                         let align = match side {
                             crate::face::chain::Side::Start => Align::Left,
                             crate::face::chain::Side::Centre => Align::Center,
                             crate::face::chain::Side::End => Align::Right,
                         };
-                        let colour = if picture.empty.is_some() {
+                        let colour = if dim {
                             self.style.surfaces.text_dim
                         } else {
                             self.style.surfaces.text

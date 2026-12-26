@@ -475,6 +475,10 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("faces.keys.natural", Use::Mark, &[("surfaces.slot", Floor::Mark)]),
     colour("faces.keys.text", Use::Text, &[("roles.light_on", Floor::Text)]),
     colour("faces.state.inside", Use::Decoration, NONE),
+    // A chord keyboard (module-faces.md, The chord keyboard): a lit key is
+    // `roles.pitch`, which meets its floor on the grey in
+    // `chord_keys_meet_their_floors`.
+    colour("faces.keys.chord_white", Use::Decoration, NONE),
     // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",

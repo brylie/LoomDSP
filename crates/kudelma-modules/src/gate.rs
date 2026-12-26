@@ -77,8 +77,9 @@ pub static EUCLID: ModuleDescriptor = ModuleDescriptor {
         gate_input(
             "reset",
             "Reset",
-            "A rising edge makes the next clock play the first step, in Clock mode while the phase input has no cable.",
-        ),
+            "A rising edge makes the next clock play the first step, in Clock mode while the phase input has no cable. With no cable in Reset, the transport's return to bar 1 resets it.",
+        )
+        .with_default(PortDefault::TransportReset),
     ],
     outputs: &[
         gate_output("trigger", "Trigger", "Fires once on entering each hit."),

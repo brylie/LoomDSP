@@ -143,6 +143,7 @@ pub(crate) fn band_terms(
         // strike, so neither has a band; a transfer face's handles stand
         // on its curve, and a split picture has a dashed line of its own.
         FaceDraw::Chain { .. }
+        | FaceDraw::ChordKeys { .. }
         | FaceDraw::Body { .. }
         | FaceDraw::Rows(_)
         | FaceDraw::Contour(_)

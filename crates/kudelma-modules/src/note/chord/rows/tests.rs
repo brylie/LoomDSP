@@ -51,12 +51,14 @@ fn same_both_ways(rows: &mut Rows, pattern: &Pattern, voicing: Voicing, tuning: 
     }
 }
 
-/// The module's voicing with `octave` and `inversion`, and spread 1.
-const fn voicing(octave: i8, inversion: u8) -> Voicing {
+/// The module's voicing with `octave` and `inversion`, spread 1, and no
+/// drop, which the Chord Sequencer does not use.
+fn voicing(octave: i8, inversion: u8) -> Voicing {
     Voicing {
         octave,
         inversion,
         spread: 1,
+        ..Voicing::default()
     }
 }
 

@@ -78,8 +78,9 @@ pub static SHIFT_REGISTER: ModuleDescriptor = ModuleDescriptor {
         gate_input(
             "reset",
             "Reset",
-            "A rising edge fills the stages again, from the seed, or with the input in Input mode, and restarts the random sequence.",
-        ),
+            "A rising edge fills the stages again, from the seed, or with the input in Input mode, and restarts the random sequence. With no cable, the transport's return to bar 1 resets it.",
+        )
+        .with_default(PortDefault::TransportReset),
     ],
     outputs: &[
         stage_output("out1", "Out 1", "Stage 1, the newest."),

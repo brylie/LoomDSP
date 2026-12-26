@@ -98,7 +98,8 @@ const INPUTS: &[PortSpec] = &[
         name: "phase",
         label: "Phase",
         signal: SignalType::Phase,
-        description: "The phase to follow. A cable here drives the LFO in every mode. With nothing patched, the LFO's own phase, by Rate mode. \
+        description: "The phase to follow. A cable here drives the LFO in every mode. To follow another clock, patch it into Clock to Phase, and its Phase here. \
+                      With nothing patched, the LFO's own phase, by Rate mode. \
                       For a different phase per voice, take an LFO's Phase through Phase Shift, with \
                       Voice Spread on its Offset.",
         default: PortDefault::OwnPhase,
@@ -109,7 +110,7 @@ const INPUTS: &[PortSpec] = &[
         name: "reset",
         label: "Reset",
         signal: SignalType::Gate,
-        description: "A rising gate restarts the wave from phase 0. While the LFO follows the tempo or a cable, only its own copy restarts, and it goes on at the same speed.",
+        description: "A rising gate restarts the wave: from Start in Hertz and Time, and from phase 0 while the LFO follows the tempo or a cable. Then only its own copy restarts, and it goes on at the same speed.",
         default: PortDefault::Value(0.0),
         range: kudelma_core::PortRange::Signal,
         channels: Channels::Downmix,
@@ -658,9 +659,10 @@ struct Lfo {
     /// The phase used last, from 0 to 1: the `phase_now` display value, the
     /// face's dot.
     now: f32,
-    /// Whether this LFO has played a frame. Panic leaves a wave in Time
-    /// where it is, and one that has not played begins at `begin`.
-    played: bool,
+    /// The rate mode of the last frame it played, with modulation; `None`
+    /// before the first. Panic leaves a wave that plays in Time where it
+    /// is, and one that has not played begins at `begin`.
+    played: Option<RateMode>,
     /// Where in its cycle a wave of its own begins, from 0 to 1.
     begin: f32,
 }
@@ -714,7 +716,7 @@ impl Lfo {
             reading: false,
             read: position.default,
             now: 0.0,
-            played: false,
+            played: None,
         }
     }
 
@@ -830,14 +832,14 @@ impl Module for Lfo {
             } else {
                 // The wave begins at Start, then the phase moves on. A
                 // reset takes it there again, on its own frame.
-                if reset || !self.played {
+                if reset || self.played.is_none() {
                     self.phasor.set(f64::from(begin_mod.at_or(i, self.begin)));
                 }
                 let p = self.phasor.phase();
                 self.phasor.advance(own_hz / self.sample_rate);
                 p
             };
-            self.played = true;
+            self.played = Some(mode);
             // The position glides on every shape, so it is where it would be
             // when the shape becomes Wavetable.
             let base = self.position.tick();
@@ -922,9 +924,9 @@ impl Module for Lfo {
     /// Panic does not send a wave of a day back to its beginning: an LFO is
     /// not what makes a player press Panic (p1-modules.md, LFO).
     fn reset(&mut self) {
-        if !(self.played && self.mode == RateMode::Time) {
+        if self.played != Some(RateMode::Time) {
             // The next frame begins the wave at Start.
-            self.played = false;
+            self.played = None;
             self.phasor.reset();
             self.now = 0.0;
         }

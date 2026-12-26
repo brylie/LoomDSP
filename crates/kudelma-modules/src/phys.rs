@@ -397,8 +397,8 @@ pub static BROWNIAN: ModuleDescriptor = ModuleDescriptor {
         label: "Reset",
         signal: SignalType::Gate,
         description: "A rising edge puts the particle back in the middle, at rest, and starts its pushes again \
-                      from the seed.",
-        default: PortDefault::Value(0.0),
+                      from the seed. With no cable, the transport's return to bar 1 resets it.",
+        default: PortDefault::TransportReset,
         range: PortRange::Signal,
         channels: Channels::Downmix,
     }],

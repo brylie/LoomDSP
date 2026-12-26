@@ -135,7 +135,8 @@ fn long_text(seconds: f64) -> String {
 /// Seconds from a typed time in days, hours, minutes, and seconds, as
 /// [`seconds_text`] writes one: "3 h 20 min", "90 min", "1.5 days", "1d6h".
 /// `None` when it names none of the three longer units, or is no time, so a
-/// caller reads "1.5 s" and a bare number its own way.
+/// caller reads "1.5 s" and a bare number its own way. A time too long for
+/// an `f32`, which a parameter holds, is no time either.
 pub fn read_long_time(text: &str) -> Option<f64> {
     let (mut rest, mut seconds, mut long) = (text.trim(), 0.0, false);
     while !rest.is_empty() {
@@ -149,7 +150,7 @@ pub fn read_long_time(text: &str) -> Option<f64> {
         long |= *size > 1.0;
         rest = next.trim_start();
     }
-    long.then_some(seconds)
+    (long && (seconds as f32).is_finite()).then_some(seconds)
 }
 
 /// A band's decimals, raised so that one `step` changes the text: the

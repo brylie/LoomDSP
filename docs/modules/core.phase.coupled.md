@@ -15,7 +15,7 @@ Four phases at their own rates that pull one another forward each time one wraps
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Reset** (`reset`) | gate | 0 | A rising edge puts every phase back at its start, which the seed picks. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge puts every phase back at its start, which the seed picks. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

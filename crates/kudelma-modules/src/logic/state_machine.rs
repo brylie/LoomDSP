@@ -103,8 +103,9 @@ pub static STATE_MACHINE: ModuleDescriptor = ModuleDescriptor {
         gate_input(
             "reset",
             "Reset",
-            "A rising edge goes back to State 1. Changed does not fire.",
-        ),
+            "A rising edge goes back to State 1. Changed does not fire. With no cable, the transport's return to bar 1 resets it.",
+        )
+        .with_default(PortDefault::TransportReset),
     ],
     outputs: &[
         gate_output("state1", "State 1", "High while the machine is in state 1."),

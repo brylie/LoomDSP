@@ -21,7 +21,7 @@ Spreads the notes of a chord in time, from low to high or high to low.
 | **Pressure** (`pressure`) | modulation | 0 | The pressure of each input voice's note, from 0 to 1. It follows the note while it sounds. |
 | **Timbre** (`timbre`) | modulation | 0 | The timbre of each input voice's note, from 0 to 1. It follows the note while it sounds. |
 | **Level** (`level`) | modulation | 0 | The loudness of each output voice, patched back from its envelope, for Quietest stealing. |
-| **Reset** (`reset`) | gate | 0 | A rising edge starts the random order again from the seed, and Alternate again from Up. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge starts the random order again from the seed, and Alternate again from Up. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

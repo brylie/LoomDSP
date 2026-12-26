@@ -715,9 +715,10 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 59] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 60] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
+    (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
     (&level::REMAP, REMAP),
     (&route::MUTE, MUTE),
@@ -1271,3 +1272,64 @@ pub(super) fn of(module: &ModuleDescriptor) -> &'static [Case] {
         .find(|(own, _)| own.id == module.id)
         .map_or(&[], |(_, cases)| cases)
 }
+
+/// Chord's cases: the keyboard at its narrowest and widest, a lit black
+/// key, a top note on the closing C, R kept on the keys, the widest set
+/// voicing at reduced zoom, and a modulated spread (module-faces.md, The
+/// chord keyboard).
+const CHORD: &[Case] = &[
+    Case::of(
+        "C major, spread 0",
+        &[("note", Choice("C")), ("shape", Choice("Major"))],
+    ),
+    Case::of(
+        "A major, spread 1: a lit black key",
+        &[
+            ("note", Choice("A")),
+            ("shape", Choice("Major")),
+            ("spread", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "C major, first inversion: C5 on the closing C",
+        &[
+            ("note", Choice("C")),
+            ("shape", Choice("Major")),
+            ("inversion", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "B major, first inversion, root B4: R kept on the keys",
+        &[
+            ("note", Choice("B")),
+            ("shape", Choice("Major")),
+            ("inversion", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "Root held at C12, past the pitch range: the notes fold down, R's arrow points out",
+        &[("shape", Choice("Major 7"))],
+    )
+    .holding("root", 0.8)
+    .driven(),
+    Case::of(
+        "C major 7, drop 2 and 4, spread 3: six octaves",
+        &[
+            ("note", Choice("C")),
+            ("shape", Choice("Major 7")),
+            ("drop", Choice("Drop 2 and 4")),
+            ("spread", Number(3.0)),
+        ],
+    ),
+    Case::of(
+        "C major 7, drop 2 and 4, spread 3, reduced zoom",
+        &[
+            ("note", Choice("C")),
+            ("shape", Choice("Major 7")),
+            ("drop", Choice("Drop 2 and 4")),
+            ("spread", Number(3.0)),
+        ],
+    )
+    .zoomed(READABLE_ZOOM),
+    Case::of("Spread modulated", &[("shape", Choice("Minor 7"))]).assigned("spread"),
+];

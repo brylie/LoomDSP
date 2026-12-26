@@ -17,7 +17,7 @@ Passes gates or values down a chain of stages on each trigger, and adds the firs
 |---|---|---|---|
 | **In** (`in`) | modulation | 0 | When Source is Input, the value stage 1 takes on each trigger: read as a gate in Gates mode. Not used when Source is Loop. |
 | **Trigger** (`trigger`) | gate | 0 | Each rising edge moves every stage one step down the chain. |
-| **Reset** (`reset`) | gate | 0 | A rising edge fills the stages again, from the seed, or with the input in Input mode, and restarts the random sequence. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge fills the stages again, from the seed, or with the input in Input mode, and restarts the random sequence. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

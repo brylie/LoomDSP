@@ -158,6 +158,7 @@ fn face_lights(
         | kudelma_core::FaceDraw::NumberLine { .. }
         | kudelma_core::FaceDraw::PhaseRing { .. }
         | kudelma_core::FaceDraw::Chain { .. }
+        | kudelma_core::FaceDraw::ChordKeys { .. }
         | kudelma_core::FaceDraw::Body { .. }
         | kudelma_core::FaceDraw::Rows(_)
         | kudelma_core::FaceDraw::Contour(_)

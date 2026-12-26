@@ -10,7 +10,7 @@ use kudelma_core::{
     EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, PanicTrigger, ProbeKind, create_engine, data_index,
     input, output, param,
 };
-use kudelma_modules::{env, io, level, math, midi, osc, phase, sample, time};
+use kudelma_modules::{env, io, level, lfo, math, midi, osc, phase, sample, time};
 
 const BLOCKS: [usize; 3] = [1, 77, 512];
 
@@ -425,4 +425,34 @@ fn a_midi_and_a_key_panic_in_one_buffer_fade_once() {
         parts.controller.panic();
     });
     assert_eq!(both, once);
+}
+
+/// An LFO wave goes on through a panic when it plays in Time, and begins
+/// again in Hertz, by the Rate mode it plays in and not the one its list
+/// shows: here a modulation moves the mode by one choice.
+#[test]
+fn an_lfo_goes_through_a_panic_by_the_rate_mode_it_plays_in() {
+    let at = 24_000;
+    // A depth is a share of the list's range, 0 to 2, so 0.5 is one choice.
+    for (set, depth, goes_on) in [(0.0, 0.5, true), (1.0, -0.5, false)] {
+        let mut parts = engine(OutputSafety::Off);
+        let c = &mut parts.controller;
+        let amount = c.add_module(&math::CONSTANT).unwrap();
+        set_wide(c, amount, param!(math::CONSTANT, "value"), 1.0);
+        let wave = c.add_module(&lfo::LFO).unwrap();
+        set_wide(c, wave, param!(lfo::LFO, "rate_mode"), set);
+        set_wide(c, wave, param!(lfo::LFO, "time"), 60.0);
+        c.assign(
+            amount,
+            output!(math::CONSTANT, "out"),
+            wave,
+            param!(lfo::LFO, "rate_mode"),
+            depth,
+        )
+        .unwrap();
+        play(&mut parts, wave, output!(lfo::LFO, "phase"));
+        let out = render_panic(&mut parts, at + 6 * fade(), 128, at);
+        let (before, after) = (out[at - 1], out[out.len() - 1]);
+        assert_eq!(after > before, goes_on, "set to {set}: {before}, then {after}");
+    }
 }

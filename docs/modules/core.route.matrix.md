@@ -20,7 +20,7 @@ Connects four inputs to four outputs, with a level and a mute at each crossing. 
 | **In 3** (`in3`) | audio | 0 | A signal to route. Each side of a stereo cable is routed on its own. |
 | **In 4** (`in4`) | audio | 0 | A signal to route. Each side of a stereo cable is routed on its own. |
 | **Rotate** (`rotate`) | gate | 0 | A rising edge moves every input one output to the right, from Out 4 back to Out 1. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to no rotation. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge goes back to no rotation. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

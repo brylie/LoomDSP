@@ -48,7 +48,7 @@ Three built-ins, one job each. Each is a sub-patch shipped with the app and inse
 All three share these:
 
 - **Ports:** input `in`; output `out`.
-- **The LFO** (`core.mod.lfo`) runs at its rate, over a time, or a note length at the tempo, `cycles` waves to each. Its shape is a choice: sine, triangle, ramp up, ramp down, or square.
+- **The LFO** (`core.mod.lfo`) runs at its rate, over a time, or over a note length at the tempo. `cycles` is how many waves play over each note length, or over each cycle of a Phase cable. Its shape is a choice: sine, triangle, ramp up, ramp down, or square.
 - **Surface, in order:** `rate`, `rate_mode`, `time`, `note`, `cycles`, `shape`, then the amount: `depth` for the two tremolos and `width` for Auto-pan.
 - **Panel** (designed, the same for all three): Rate mode, Note length, and Shape in the first row; under them how fast, as Rate, Time, and Cycles, then Depth (or Width). The controls the Rate mode does not use are dimmed, as on every designed panel: still editable, with hover text that says why ([panels](panels.md)).
 

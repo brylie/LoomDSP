@@ -2087,8 +2087,12 @@ impl ModuleDescriptor {
             }
             if let Some(now) = param.options.now {
                 let problem = |text: &str| Err(format!("parameter `{}`: set to now `{now}`: {text}", param.name));
-                if !self.displays.iter().any(|d| d.name == now) {
+                let Some(display) = self.displays.iter().find(|d| d.name == now) else {
                     return problem("no such display value");
+                };
+                // Reading a trigger or gate takes its latch, so only the watcher may.
+                if display.kind.latches() {
+                    return problem("cannot be a trigger or gate, because reading one takes it");
                 }
                 if param.options.integer {
                     return problem("needs a smooth value, not a whole number");

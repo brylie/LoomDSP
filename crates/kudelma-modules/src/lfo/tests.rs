@@ -569,7 +569,7 @@ fn slow(rate: f32, seconds: f32, phase: f64) -> Lfo {
     m.set_param(Lfo::TIME, seconds);
     m.reset();
     m.phasor.set(phase);
-    m.played = true;
+    m.played = Some(RateMode::Time);
     m
 }
 
@@ -644,6 +644,23 @@ fn panic_leaves_a_wave_in_time_where_it_is() {
     m.reset();
     let [.., hertz] = play_all(m.as_mut(), &quiet, &quiet, false, 64);
     assert_eq!(hertz[0], 0.0, "in Hertz it starts again");
+}
+
+/// Panic goes by the rate mode the wave last played in, not by the set one,
+/// which modulation can differ from: Time keeps its place, and Hertz begins
+/// again.
+#[test]
+fn panic_goes_by_the_rate_mode_that_plays() {
+    let quiet = [0.0; 480];
+    for (plays, set, goes_on) in [(TIME, HERTZ, true), (HERTZ, TIME, false)] {
+        let mut m = made([plays, 48.0, 1.0, 0.0], 64);
+        m.set_param(Lfo::TIME, 60.0);
+        play_all(m.as_mut(), &quiet, &quiet, false, 64);
+        m.set_param(Lfo::RATE_MODE, set);
+        m.reset();
+        let [.., after] = play_all(m.as_mut(), &quiet, &quiet, false, 64);
+        assert_eq!(after[0] > 0.0, goes_on, "played in {plays}, set to {set}: {}", after[0]);
+    }
 }
 
 /// Changing between Hertz and Time, or turning Time, goes on from where the

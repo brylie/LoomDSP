@@ -40,9 +40,9 @@ pub static STRUM: ModuleDescriptor = ModuleDescriptor {
         PortSpec {
             name: "reset",
             label: "Reset",
-            description: "A rising edge starts the random order again from the seed, and Alternate again from Up.",
+            description: "A rising edge starts the random order again from the seed, and Alternate again from Up. With no cable, the transport's return to bar 1 resets it.",
             signal: SignalType::Gate,
-            default: PortDefault::Value(0.0),
+            default: PortDefault::TransportReset,
             range: PortRange::Signal,
             channels: Channels::Downmix,
         },

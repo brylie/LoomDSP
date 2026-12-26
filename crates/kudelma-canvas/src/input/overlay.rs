@@ -223,7 +223,8 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Notes(_)
                 | crate::face::FacePicture::Fan(_)
                 | crate::face::FacePicture::Splits(_)
-                | crate::face::FacePicture::Chain(_),
+                | crate::face::FacePicture::Chain(_)
+                | crate::face::FacePicture::ChordKeys(_),
                 _,
             )
             | (

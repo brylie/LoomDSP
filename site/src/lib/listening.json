@@ -132,6 +132,7 @@
   "core.phys.bounce": "Listen for the taps to get closer together. Raise [Keep] to let each bounce travel higher and keep the taps apart for longer.",
   "core.phys.wandering-particle": "Follow the pitch as it wanders. Shorten [Glide] to reveal the individual steps, then raise [Speed] for a more restless line.",
   "core.phys.pendulum": "Bring [Lift] down to 20% and follow the gentle rocking melody. Raise it toward 90% to hear the pattern become less predictable.",
+  "core.pitch.chord": "Listen to the four notes of A minor 7 on every beat. Raise [Inversion] to lift the lowest note above the others, then turn [Spread] to zero and hear the chord close up.",
   "core.pitch.constant": "Move [Semitones] from seven down to zero. Listen for the repeating tone to drop a fifth while the rhythm stays the same.",
   "core.pitch.math": "Listen for a higher pair of notes above the melody. Reduce [Spread] to zero to hear their shimmer settle into a single pitch.",
   "core.pitch.quantise": "Follow the wandering melody for several bars. Listen for the notes to step between C major and C minor as the scale changes.",

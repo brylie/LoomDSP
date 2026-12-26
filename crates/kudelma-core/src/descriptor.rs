@@ -31,20 +31,21 @@ pub use data::{
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
-    BarDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis,
-    ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw, Followed,
-    Handle, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue, MAX_TRACE_LINES,
-    Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw,
-    NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseLevels,
-    ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP,
-    SignalForm, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StateArms, StateDraw, StateHandle, StateImage,
-    StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView, Stem,
-    StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom,
-    TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells,
-    VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
+    BarDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour,
+    ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw,
+    Followed, Handle, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue,
+    MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords,
+    NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS,
+    ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, STATE_PATH_POINTS,
+    STATE_PATH_STEP, SignalForm, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StateArms, StateDraw,
+    StateHandle, StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape,
+    StateView, Stem, StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw,
+    TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell,
+    VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
 };
 pub use format::{
-    decibel_text, minus_signs, near_note_text, note_text, number_text, percent_points, percent_text, shown_number,
+    CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
+    percent_points, percent_text, shown_number,
 };
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
@@ -321,7 +322,9 @@ impl ModuleDescriptor {
             .widgets
             .iter()
             .find_map(|widget| match widget.face_spec()?.draws {
-                FaceDraw::Chain { words, .. } | FaceDraw::Voices(crate::VoicesDraw { words, .. }) => Some(words),
+                FaceDraw::Chain { words, .. }
+                | FaceDraw::ChordKeys { words, .. }
+                | FaceDraw::Voices(crate::VoicesDraw { words, .. }) => Some(words),
                 FaceDraw::Notes(draw) => Some(draw.readout),
                 FaceDraw::Rows(draw) => Some(draw.words),
                 _ => None,

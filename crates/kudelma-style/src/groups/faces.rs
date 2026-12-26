@@ -598,6 +598,17 @@ crate::group! {
         /// A key's width, so "C#" fits with its padding; its height is the
         /// lamp cell's.
         width: Size,
+        /// A chord keyboard's white key (module-faces.md, The chord
+        /// keyboard): a grey, so `roles.pitch` on it is 3:1 and the black
+        /// keys, `surfaces.slot`, stay apart.
+        chord_white: Colour,
+        /// A chord keyboard's black key width, as a share of one white
+        /// key's pitch: the keyboard widens to six octaves, so a black key
+        /// scales with the white keys and is no fixed size.
+        chord_black_width: Ratio,
+        /// A chord keyboard's black key height, as a share of the keys'
+        /// height.
+        chord_black_height: Ratio,
     }
 }
 
@@ -793,6 +804,8 @@ crate::group! {
         taps_readouts: [Size; 2],
         /// A chain face with its row of readouts: width and height.
         chain: [Size; 2],
+        /// A chord keyboard: two octaves of keys and the R above them.
+        chord_keys: [Size; 2],
         /// A body face with its row of readouts: width and height.
         body: [Size; 2],
         /// A rows face: width and height.

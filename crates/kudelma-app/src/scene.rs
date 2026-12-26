@@ -1399,6 +1399,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Measured { .. }
                     | kudelma_core::FaceDraw::Taps { .. }
                     | kudelma_core::FaceDraw::Chain { .. }
+                    | kudelma_core::FaceDraw::ChordKeys { .. }
                     | kudelma_core::FaceDraw::Body { .. }
                     | kudelma_core::FaceDraw::Rows(_)
                     | kudelma_core::FaceDraw::Contour(_)

@@ -20,7 +20,7 @@ Plays the held notes one at a time, in a pattern, at a rate.
 | **Velocity** (`velocity`) | modulation | 1 | The velocity of each input voice's note, from 0 to 1. |
 | **Phase** (`phase`) | phase | bar phase | One cycle plays Division steps, and with no cable Phase mode follows the bar. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge plays the next note, in Clock mode while the phase input has no cable. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to the first note of the pattern and starts the random choices again. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge goes back to the first note of the pattern and starts the random choices again. With no cable, the transport's return to bar 1 resets it. |
 | **Level** (`level`) | modulation | 0 | The loudness of each output voice, patched back from its envelope, for Quietest stealing. |
 
 ## Outputs

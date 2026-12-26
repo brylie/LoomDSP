@@ -87,7 +87,7 @@ A module can declare a **default** for any input. The default is used while noth
 | Value | A fixed number. Most inputs use 0. |
 | Bar phase, beat phase | The transport's phase. |
 | Playing | The transport's play gate. |
-| Transport reset | A trigger on the first frame after the transport returns to bar 1 by a reset or a MIDI Start, on the same frames as the Transport's `reset` output ([Transport details](#transport-details)). The Start and Reset Hub's `reset` input reads it. *Why:* a transport reset is a reading of the transport, like the other transport defaults, so an unpatched input follows it with no hidden cable (ADR-0043). |
+| Transport reset | A trigger on the first frame after the transport returns to bar 1 by a reset or a MIDI Start, on the same frames as the Transport's `reset` output ([Transport details](#transport-details)). A `reset` input reads it ([below](#an-unpatched-reset-follows-the-song)). *Why:* a transport reset is a reading of the transport, like the other transport defaults, so an unpatched input follows it with no hidden cable (ADR-0043). |
 | Own phase | The module runs its own phase. An oscillator does this from its pitch ([oscillators](oscillators.md), rule 8). |
 
 - Connecting a cable replaces the default for that module. Removing the cable brings it back.
@@ -98,6 +98,30 @@ A module can declare a **default** for any input. The default is used while noth
 
 Examples: Note Cycle and Audio Cycle default their bar phase input to the transport (FR-LIB-20). Phase Ratio defaults its phase input to bar phase (see Phase Ratio details).
 
+### An unpatched Reset follows the song
+
+**Status:** Agreed (Brylie, 2026-12-24, [ADR-0105](../adr/0105-an-unpatched-reset-follows-the-song.md)). Built.
+
+- **The default of a `reset` input is the transport reset** on every module that steps through a pattern, counts, or draws from a seeded sequence. So a return to bar 1 starts them all again, with no cable. *Why:* a song that starts from the top then plays the same each time.
+- **The Start and Reset Hub reads it too,** and passes it on.
+- **A sub-patch's own `reset` jack, with no cable, does what the jacks behind it do** ([flattening rule 8](sub-patches.md), [ADR-0043](../adr/0043-unpatched-means-normalled.md)).
+- **Five modules keep a default of 0:**
+  - **Phase Generator and LFO.** Each is heard as it moves, so a restart in the middle of a cycle clicks. An LFO that follows the bar is in line with bar 1 already.
+  - **Clock Quantise, Repeater, and Gate Shaper.** Each holds events, and a restart drops them. A launch made while the song is stopped must still play on bar 1.
+- The Transport's own `reset` is a switch jack: a cable takes over from its button (ADR-0076).
+- **To keep a module going over a return to bar 1,** patch a Constant at 0 into its `reset`.
+- **Only a return to bar 1 resets.** A new time signature or a new song position does not, though both are jumps.
+- **The reset comes before a trigger on the same frame,** so a clock on bar 1 plays the first step, not the second ([edges](p2-modules.md#rules-for-all-modules-here)).
+- **A new module with a `reset` input follows this rule,** and its spec gives the reason when it does not. A test lists every `reset` input with its default (`every_reset_input_has_a_decided_default`).
+
+Acceptance criteria:
+
+- [x] Every `reset` input in the registry reads the transport reset, or is listed with the reason it does not (`every_reset_input_has_a_decided_default`).
+- [x] With no cable, each of these modules plays over a return to bar 1 exactly what it plays with a trigger on that frame in `reset`, at block sizes 1, 77, and 512 (`a_return_to_bar_1_is_a_trigger_in_reset`).
+- [x] A Counter, a Clock Divide, and a Random on a beat clock play the same from bar 1 after a return as they did from the first start, and a Constant at 0 in `reset` keeps the Counter going (`a_song_from_the_top_plays_the_same`).
+- [x] A new time signature resets none of them (`a_new_time_signature_resets_nothing`).
+- [x] An empty `reset` jack on a sub-patch tile does what the empty jacks behind it do, so Scale Melody and Changing Melody play their line again from bar 1 (`an_unpatched_reset_on_the_tile_follows_the_song`).
+
 ## Modules
 
 **Status:** Clock ([#74](https://github.com/brylie/LoomDSP/issues/74)), Clock Divide ([#48](https://github.com/brylie/LoomDSP/issues/48)), the trigger of a phase module, Button ([#75](https://github.com/brylie/LoomDSP/issues/75)), Phase Ratio ([#31](https://github.com/brylie/LoomDSP/issues/31)), Transport ([#73](https://github.com/brylie/LoomDSP/issues/73)), Phase Split, Phase Span, Clock Quantise, and Start and Reset Hub ([#989](https://github.com/brylie/LoomDSP/issues/989)) are Implemented. See their details below the table.
@@ -107,8 +131,8 @@ Examples: Note Cycle and Audio Cycle default their bar phase input to the transp
 | **Transport** `core.clock.transport` | run (gate), reset (trigger) | bar phase, beat phase, playing (gate), bar (trigger), beat (trigger), jump (trigger), reset (trigger) | tempo, numerator, denominator, run, reset (transient) | Exactly one per patch, and cannot be deleted. Its panel controls the transport (see above). Jump fires when the position moves by anything other than normal playback (a reset, a host loop). Reset fires only when the transport returns to bar 1 by a reset or a MIDI Start. |
 | **Clock** `core.clock.clock` | none | phase, trigger, gate | note length, gate width, swing | A phase at a musical rate: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/16, 1/32, each straight, dotted, or triplet. Trigger fires on each wrap. Gate is high for the first part of each cycle (gate width, 1 to 99 percent). Swing makes the second cycle of each pair late. |
 | **Button** `core.control.button` | none | gate | mode (toggle, momentary), on, hold (transient) | A large button. Toggle flips `on` on each press and the gate is `on`. Momentary holds `hold` high while the button is held and the gate is `hold`. |
-| **Clock Divide** `core.clock.divide` | trigger, reset | trigger | N (1 to 64), offset (0 to N minus 1) | Counts rising edges. With Offset 0 it fires on the first trigger after the start or a reset, then every N: triggers 1, N + 1, 2N + 1. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. Offset N minus 1 fires on the Nth trigger, once per whole group. |
-| **Phase Ratio** `core.phase.ratio` | phase, reset | phase, trigger | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset, so a divide of 2 wraps once every two input cycles. With no cable it follows the bar and counts bars. |
+| **Clock Divide** `core.clock.divide` | trigger, reset (transport reset) | trigger | N (1 to 64), offset (0 to N minus 1) | Counts rising edges. With Offset 0 it fires on the first trigger after the start or a reset, then every N: triggers 1, N + 1, 2N + 1. Offset makes each firing later: with N 4 and Offset 3 it fires on the 4th, 8th, and 12th trigger. Offset N minus 1 fires on the Nth trigger, once per whole group. |
+| **Phase Ratio** `core.phase.ratio` | phase (bar phase), reset (transport reset) | phase, trigger | multiply (1 to 16), divide (1 to 16) | Scales a phase by multiply ÷ divide, and stays locked to it. Divide counts the input's wraps from the first cycle or the last reset, so a divide of 2 wraps once every two input cycles. With no cable it follows the bar and counts bars. |
 | **Clock Quantise** `core.clock.quantise` | trigger, phase (bar phase), clock, reset | trigger, gate | source (Notes, Phase, Clock), note length, steps (1 to 64) | Holds an event until the next grid point: a note length, a step of a phase, or a clock. See Clock Quantise details. |
 | **Phase Split** `core.phase.split` | phase | part phase, part, phase 1 to 8, trigger | parts (2 to 8) | Divides each cycle into equal parts, with a phase for each part that runs 0 to 1 across it and reads 0 outside it. See Phase Split details. |
 | **Phase Span** `core.phase.span` | start | phase, trigger, end, bar | mode (Repeat, Once), bars (1 to 64) | A phase over a number of bars, again and again from bar 1, or once from a trigger, with a trigger at each start and end and the bar inside the span. See Phase Span details. |

@@ -49,7 +49,8 @@ fn tunings_and_scales_never_allocate() {
     assert!(total.is_finite());
 }
 
-/// Resolving a chord of every shape, voiced every way, allocates nothing.
+/// Resolving a chord of every shape, voiced every way, from a name or a
+/// root pitch, allocates nothing.
 #[test]
 fn chords_never_allocate() {
     let major = Scale::from_classes(0, &[0, 2, 4, 5, 7, 9, 11]);
@@ -60,13 +61,19 @@ fn chords_never_allocate() {
         let stacks = [Shape::ScaleStack { notes: 3 }, Shape::ScaleStack { notes: 4 }];
         for shape in shapes.into_iter().chain(stacks) {
             for root in [Root::Name { semitone: 10 }, Root::Degree(5)] {
-                for spread in 0..4 {
+                for (spread, drop) in (0..4).zip(chord::Drop::ALL) {
                     let voicing = Voicing {
                         octave: 1,
                         inversion: 1,
                         spread,
+                        drop,
                     };
                     total += chord::resolve(root, shape, voicing, &tuning, major)
+                        .as_slice()
+                        .iter()
+                        .sum::<f32>();
+                    // Chord's root cable: a pitch between two keys.
+                    total += chord::resolve_from_pitch(0.0123, shape, voicing, &tuning)
                         .as_slice()
                         .iter()
                         .sum::<f32>();

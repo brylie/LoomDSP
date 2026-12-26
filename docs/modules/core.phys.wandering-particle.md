@@ -15,7 +15,7 @@ Brownian motion: a particle that wanders smoothly between two walls: random push
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Reset** (`reset`) | gate | 0 | A rising edge puts the particle back in the middle, at rest, and starts its pushes again from the seed. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge puts the particle back in the middle, at rest, and starts its pushes again from the seed. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

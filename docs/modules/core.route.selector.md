@@ -25,7 +25,7 @@ Picks one of up to eight inputs: the next on a trigger, the one a value points a
 | **In 8** (`in8`) | audio | 0 | A signal to pick. In use while Count is 8. |
 | **Trigger** (`trigger`) | gate | 0 | A rising edge moves to the next input, in Step mode, or picks one, in Random mode. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the input. 0 is the first. With N inputs, 1 / N is the second, and so on. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes to input 1 and restarts the random picks from the seed. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge goes to input 1 and restarts the random picks from the seed. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 
