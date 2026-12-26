@@ -717,7 +717,8 @@ fn a_held_button_is_never_set() {
     }
 }
 
-/// An LFO reaches every parameter that takes one.
+/// An LFO reaches every parameter that takes one, at the depth a dropped
+/// cable gets, so a list of three choices reaches its next one.
 #[test]
 fn every_control_is_modulated() {
     let svf = module_view::find(filter::SVF.id, false).unwrap();
@@ -727,7 +728,15 @@ fn every_control_is_modulated() {
         targets.contains("cutoff") && targets.contains("resonance"),
         "{targets:?}"
     );
-    assert!(patch.modulation.iter().all(|m| m.enabled && m.depth == DEPTH));
+    assert!(patch.modulation.iter().all(|m| m.enabled));
+    let depth = |patch: &Patch, name: &str| {
+        let found = patch.modulation.iter().find(|m| m.target.1 == name);
+        found.expect("an assignment").depth
+    };
+    assert_eq!(depth(&patch, "cutoff"), crate::modulation::DEFAULT_DEPTH);
+    let noise = module_view::find(kudelma_modules::osc::NOISE.id, false).unwrap();
+    let patch = modulated(noise).expect("Noise takes modulation");
+    assert_eq!(depth(&patch, "colour"), 0.5, "one step of three choices");
 }
 
 /// The header has the ID with its version, the scale, the commit when there

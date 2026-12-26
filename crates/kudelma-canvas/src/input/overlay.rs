@@ -167,8 +167,13 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::voices::marks(layout, picture, live, self.style));
                 }
             }
-            // A waveform's dot is a contour's one dot, drawn the same way.
-            (crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_), Some(values)) => {
+            // A waveform's dot, and a sweep's, is a contour's one dot, drawn the same way.
+            (
+                crate::face::FacePicture::Contour(_)
+                | crate::face::FacePicture::Wave(_)
+                | crate::face::FacePicture::Sweep(_),
+                Some(values),
+            ) => {
                 if let Some(live) = state
                     .faces
                     .contour((module, widget))
@@ -213,6 +218,8 @@ impl CanvasModel<'_> {
             (
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::Split(_)
+                | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Notes(_)
                 | crate::face::FacePicture::Fan(_)
                 | crate::face::FacePicture::Splits(_)
@@ -230,7 +237,8 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
-                | crate::face::FacePicture::Wave(_),
+                | crate::face::FacePicture::Wave(_)
+                | crate::face::FacePicture::Sweep(_),
                 None,
             ) => {}
         }

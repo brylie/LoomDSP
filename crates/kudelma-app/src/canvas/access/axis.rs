@@ -9,9 +9,13 @@ use kudelma_ui::access::{Access, Action, Role, Value};
 /// The slider of axis `n` of the face `widget`, counted across its
 /// handles: named "Cutoff handle", with its knob twin's value, range, and
 /// step, so what it says and what an arrow does cannot differ. `None` for
-/// an axis the face has not, or whose twin a mode hides.
+/// an axis the face has not, or whose twin a mode hides, or
+/// that sets nothing now.
 pub(super) fn access(tile: &Tile, ids: &WidgetIds, (widget, detail): (&Widget, &Detail), n: usize) -> Option<Access> {
     let axis = crate::a11y::tree::face_axes(&detail.kind).get(n).copied()?;
+    if crate::a11y::tree::is_still(widget, &detail.kind, n) {
+        return None;
+    }
     let twin = tile.widgets.get(axis.twin).filter(|twin| !twin.hidden)?;
     let twin_detail = ids.detail(tile.id, axis.twin);
     let kind = twin_detail.map_or(&detail.kind, |d| &d.kind);

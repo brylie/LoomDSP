@@ -28,8 +28,11 @@ pub(crate) mod phase_ring;
 pub(crate) mod pitch_line;
 mod ring;
 pub(crate) mod rows;
+pub(crate) mod slopes;
+pub(crate) mod split;
 pub(crate) mod splits;
 pub(crate) mod state_space;
+pub(crate) mod sweep;
 pub(crate) mod taps;
 mod teeth;
 pub(crate) mod time_trace;
@@ -61,6 +64,21 @@ pub(crate) const PRESS_S: &str = "Press S to hear the whole state.";
 /// Divide's face's hover text: both ways to reset its counts
 /// (module-faces.md, Divide near zero).
 pub(crate) const RESET_COUNTS_HOW: &str = "Double-click, or Reset counts in the inspector, to reset the counts.";
+
+/// What the face `face` of `d` says in its hover text about using it: what
+/// only the pointer can do there, with its keyboard twin, as on Divide, or
+/// where its picture is set, as on a slopes face, whose lines take no click.
+/// Empty for the rest.
+pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
+    match face.draws {
+        FaceDraw::NumberLine {
+            form: kudelma_core::LineForm::Quotient { .. },
+        } => RESET_COUNTS_HOW.to_string(),
+        FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
+        FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
+        _ => String::new(),
+    }
+}
 
 /// The face's view for the scene: its size, its handles with their knob
 /// twins, whether it has a row of readouts, and its stable name.
@@ -173,9 +191,14 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
+        FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
+        FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
+        FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),
         // Neither has readouts: the controls under it show every value
         // (module-faces.md, The shape form, The split picture).
         FaceDraw::Splits(_) => (kudelma_canvas::Archetype::Splits, 0),
+        // No readouts: the controls under it show every value
+        // (module-faces.md, The shape form).
         FaceDraw::StateSpace(draw) => (
             kudelma_canvas::Archetype::StateSpace {
                 signal: state_space::signal(d, &draw.view_at(values)),
@@ -569,6 +592,9 @@ pub(crate) fn value(
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
+        FaceDraw::Split(_) => return split::value(d, face, node, false, None),
+        FaceDraw::Slopes(_) => return slopes::value(d, face, node),
+        FaceDraw::Sweep(_) => return sweep::value(d, face, node, false),
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).
         FaceDraw::Notes(_) => return notes::value(d, face, node, &notes::Around::plain(tempo, sample_rate), None),
@@ -618,6 +644,7 @@ pub(crate) fn value(
         handle_meanings: Vec::new(),
         falls: Vec::new(),
         yields: Vec::new(),
+        still: Vec::new(),
         ticks: peak_ticks(face, params, sample_rate),
         tracks: Vec::new(),
     }
@@ -977,8 +1004,8 @@ pub(crate) struct FaceReadings {
     /// screen reader gets its words at most every 250 ms (module-faces.md,
     /// rule 2).
     pub(crate) ramped_from: Option<kudelma_core::Tempo>,
-    /// The span each contour face's axis is held at during a drag, by
-    /// (module, widget) (module-faces.md, The contour form).
+    /// The span each contour face's and split face's axis is held at during
+    /// a drag, by (module, widget) (module-faces.md, The contour form).
     pub(crate) held_axes: std::collections::BTreeMap<(u32, usize), f32>,
     /// Each waveform face's last whole captured cycle, as heights on its
     /// axis, by (module, widget), while it captures (module-faces.md, The
@@ -1170,17 +1197,18 @@ impl crate::App {
         }
     }
 
-    /// Holds the time axis of each contour face and note picture of tile
+    /// Holds the axis of each contour face, split face, and note picture of tile
     /// `module` where it is now, for the rest of the drag, so a handle stays
     /// under the pointer (module-faces.md, The contour form, The note picture). The first edit of the drag
     /// holds it, before it moves anything.
-    pub(crate) fn hold_time_axes(&mut self, module: ModuleId) {
+    pub(crate) fn hold_face_axes(&mut self, module: ModuleId) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
         for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
             let seconds = match w.face_spec().map(|face| face.draws) {
                 Some(FaceDraw::Contour(draw)) => (draw.contour)(&node.params).seconds(),
+                Some(FaceDraw::Split(draw)) => split::axis_end(node, draw),
                 Some(FaceDraw::Notes(draw)) => {
                     let controller = &self.session.controller;
                     let around = notes::Around::now(controller, crate::scene::tempo_now(controller));
@@ -1377,6 +1405,9 @@ impl crate::App {
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
+                | FaceDraw::Split(_)
+                | FaceDraw::Slopes(_)
+                | FaceDraw::Sweep(_)
                 | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
@@ -1626,8 +1657,40 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::Splits(_) => return Some(line.join(" ")),
+            // With a cable its words name no Frequency.
+            FaceDraw::Split(_) => {
+                return Some(split::value(d, face, node, split::cabled(graph, id, d, face), None).line);
+            }
+            FaceDraw::Sweep(draw) => {
+                return Some(sweep::whole_line(
+                    controller,
+                    (id, node),
+                    face,
+                    draw,
+                    &self.face_readings(),
+                ));
+            }
+            FaceDraw::Slopes(draw) => {
+                return Some(slopes::whole_line(controller, (id, node), face, draw));
+            }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }
+        line.extend(self.handle_sentences((id, node), widget, face, tempo));
+        Some(line.join(" "))
+    }
+
+    /// What moves each handle of the response curve `face` of module `id` now,
+    /// and over what range, a sentence each.
+    fn handle_sentences(
+        &self,
+        (id, node): (ModuleId, &Node),
+        widget: usize,
+        face: &FaceSpec,
+        tempo: kudelma_core::Tempo,
+    ) -> Vec<String> {
+        let controller = &self.session.controller;
+        let d = node.descriptor;
+        let mut words = Vec::new();
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;
         for handle in face.handles {
@@ -1649,12 +1712,12 @@ impl crate::App {
                     used.map(|hz| [hz, hz])
                 });
             let source = taps::band_source(d, face, &node.params, along);
-            let sources = BandSources::of(graph, id, node, source);
+            let sources = BandSources::of(controller.graph(), id, node, source);
             if let Some((anchor, axis, spec)) = band_terms(face, node, along, rate, tempo) {
-                line.extend(band_sentence(sources, &spec, anchor, used, axis));
+                words.extend(band_sentence(sources, &spec, anchor, used, axis));
             }
         }
-        Some(line.join(" "))
+        words
     }
 
     /// S on a focused face: its whole line, once, as a status a screen

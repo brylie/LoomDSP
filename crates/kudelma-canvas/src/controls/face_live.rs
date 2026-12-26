@@ -189,7 +189,9 @@ impl PanelValues {
             FacePicture::NumberLine(_) => self.line_live.get(&key).map(Newest::Line),
             FacePicture::PhaseRing(_) => self.ring_live.get(&key).map(Newest::Ring),
             FacePicture::Body(_) => self.body_live.get(&key).map(Newest::Body),
-            FacePicture::Contour(_) | FacePicture::Wave(_) => self.contour_live.get(&key).map(Newest::Contour),
+            FacePicture::Contour(_) | FacePicture::Wave(_) | FacePicture::Sweep(_) => {
+                self.contour_live.get(&key).map(Newest::Contour)
+            }
             FacePicture::Bar(_) | FacePicture::Rows(_) => self.bar_live.get(&key).map(Newest::Bar),
             FacePicture::Lamps(_) => self.lamps_live.get(&key).map(Newest::Lamps),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
@@ -198,6 +200,8 @@ impl PanelValues {
             FacePicture::Response
             | FacePicture::TimeTrace
             | FacePicture::Chain(_)
+            | FacePicture::Split(_)
+            | FacePicture::Slopes(_)
             | FacePicture::Notes(_)
             | FacePicture::Fan(_)
             | FacePicture::StateSpace(_)

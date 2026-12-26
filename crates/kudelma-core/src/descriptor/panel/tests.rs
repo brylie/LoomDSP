@@ -1632,4 +1632,7 @@ mod band_reads;
 mod cases;
 mod line_faces;
 mod shared_axis;
+mod slopes_faces;
+mod split_faces;
+mod sweep_faces;
 mod taps_faces;

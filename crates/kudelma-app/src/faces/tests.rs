@@ -513,7 +513,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
     // A key is wider than a cell, so the name "C#" fits inside it.
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    let mut faces = [0; 18];
+    let mut faces = [0; 21];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -564,6 +564,9 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Fan => (kudelma_style::DARK.faces.min.fan, 15),
             kudelma_core::FaceKind::Splits => (kudelma_style::DARK.faces.min.splits, 16),
             kudelma_core::FaceKind::Rows => (kudelma_style::DARK.faces.min.rows, 17),
+            kudelma_core::FaceKind::Split => (kudelma_style::DARK.faces.min.taps, 18),
+            kudelma_core::FaceKind::Slopes => (kudelma_style::DARK.faces.min.taps, 19),
+            kudelma_core::FaceKind::Sweep => (kudelma_style::DARK.faces.min.waveform, 20),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -594,11 +597,11 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[8], 7,
         "the LFO, Phase Mirror, the Oscillator, the Additive, Wavetable, Subharmonic, and Bit Reducer"
     );
-    assert_eq!(
-        faces[9], 6,
-        "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
-    );
+    assert_eq!(faces[9], 5, "Compare, Slew, Sample and Hold, Random, and Multiply");
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
+    assert_eq!(faces[18], 1, "the Ring Modulator");
+    assert_eq!(faces[19], 1, "Noise");
+    assert_eq!(faces[20], 1, "the Swept Sine");
     assert_eq!(
         faces[11], 9,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"

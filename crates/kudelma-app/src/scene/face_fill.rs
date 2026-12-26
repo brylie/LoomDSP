@@ -682,6 +682,81 @@ pub(super) fn fill_ring(
     }
 }
 
+/// Sets a split face's picture and its words, from the parameters and
+/// whether a cable takes its own sine's place (module-faces.md, The split
+/// face).
+pub(super) fn fill_split(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let d = node.descriptor;
+    let cabled = crate::faces::split::cabled(controller.graph(), id, d, face);
+    let held = readings.held_axes.get(&(id.0, index)).copied();
+    let mut face_value = crate::faces::split::value(d, face, node, cabled, held);
+    // The modulated sum is a live value, set apart, as a transfer face's
+    // curve is: keep the one shown.
+    if let (Some(kudelma_canvas::FacePicture::Split(old)), kudelma_canvas::FacePicture::Split(new)) = (
+        values
+            .get(id.0, index)
+            .and_then(|v| v.face.as_ref())
+            .map(|f| &f.picture),
+        &mut face_value.picture,
+    ) {
+        new.live.clone_from(&old.live);
+    }
+    let text = face_value.parts[1..].join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+    }
+}
+
+/// Sets a sweep face's picture, its words, and its dot, a live value, where
+/// the module's own pitch output says it is (module-faces.md, The sweep
+/// face).
+fn fill_sweep(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
+    (draw, readings): (kudelma_core::SweepDraw, &crate::faces::FaceReadings),
+) {
+    use crate::faces::sweep;
+    let d = node.descriptor;
+    let follows = sweep::follows(controller.graph(), id, d, draw);
+    let mut face_value = sweep::value(d, face, node, follows);
+    // The modulated path is a live value, set apart: keep the one shown.
+    let shown = values
+        .get(id.0, index)
+        .and_then(|v| v.face.as_ref())
+        .map(|f| &f.picture);
+    if let (Some(kudelma_canvas::FacePicture::Sweep(old)), kudelma_canvas::FacePicture::Sweep(new)) =
+        (shown, &mut face_value.picture)
+    {
+        new.live.clone_from(&old.live);
+    }
+    let live = sweep::live(controller, (id, node), draw, sweep::now(id, d, draw, readings));
+    let text = format!("{} {}", face_value.parts[1..].join(" "), crate::faces::PRESS_S);
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_contour_live(tile, index, live);
+    }
+}
+
 /// Sets a note picture's bars and its description at `tempo`, in the scale
 /// the patch plays now, under the time axis a drag `held`, with what the
 /// module reports of itself in `playing`. `ramped` sets it
@@ -823,11 +898,12 @@ fn wave_points(
 }
 
 /// The modulated curve of a face drawn with a dashed one, at the live
-/// parameters `live`: a contour's, a transfer face's, a waveform's, and a
-/// taps face's tail; a split picture's line; and where a note picture's or
-/// a voice fan's handle would stand, a fan's on the axis that goes `side` to
-/// each side ([`fan_side`]). `None` for every other face. A wave drawn by
-/// hand follows `newest`, a stroke the engine does not have yet.
+/// parameters `live`: a contour's, a transfer face's, a waveform's, a taps
+/// face's tail, a split face's sum, a slopes face's playing line, a sweep's
+/// path, and a split picture's line; and where a note picture's or a voice
+/// fan's handle would stand, a fan's on the axis that goes `side` to each
+/// side ([`fan_side`]). `None` for every other face. A wave drawn by hand
+/// follows `newest`, a stroke the engine does not have yet.
 pub(super) fn modulated(
     face: &kudelma_core::FaceSpec,
     (id, node): (ModuleId, &Node),
@@ -850,6 +926,9 @@ pub(super) fn modulated(
         }
         kudelma_core::FaceDraw::Fan(draw) => crate::faces::fan::live_points(&draw, node, live, side?),
         kudelma_core::FaceDraw::Splits(_) => crate::faces::splits::live_points(node.descriptor, face, set, live),
+        kudelma_core::FaceDraw::Split(draw) => crate::faces::split::live_points(node.descriptor, draw, set, live),
+        kudelma_core::FaceDraw::Slopes(draw) => crate::faces::slopes::live_points(node.descriptor, draw, set, live),
+        kudelma_core::FaceDraw::Sweep(draw) => crate::faces::sweep::live_points(draw, set, live),
         kudelma_core::FaceDraw::Taps { .. } => {
             let rate = controller.config().sample_rate;
             crate::faces::taps::live_points(face, (set, live), (tempo_now(controller), rate))
@@ -992,6 +1071,20 @@ pub(super) fn fill_any_face(
             dashed_curve(values, hierarchy, (id, node, index), modulation, points, false);
             return;
         }
+        kudelma_core::FaceDraw::Sweep(draw) => {
+            fill_sweep(values, controller, hierarchy, (id, node, index, face), (draw, readings));
+            let modulated = |live: &[f32]| crate::faces::sweep::live_points(draw, &node.params, live);
+            let modulation = (controller, reaches, &mut *source);
+            dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, true);
+            return;
+        }
+        kudelma_core::FaceDraw::Split(draw) => {
+            fill_split(values, controller, hierarchy, (id, node, index, face), readings);
+            let modulated = |live: &[f32]| crate::faces::split::live_points(node.descriptor, draw, &node.params, live);
+            let modulation = (controller, reaches, &mut *source);
+            dashed_curve(values, hierarchy, (id, node, index), modulation, modulated, true);
+            return;
+        }
         kudelma_core::FaceDraw::Contour(draw) => {
             fill_contour(values, controller, hierarchy, (id, node, index, face), readings);
             let modulated = |live: &[f32]| crate::faces::contour::live_points(draw, &node.params, live);
@@ -1033,6 +1126,7 @@ pub(super) fn fill_any_face(
         kudelma_core::FaceDraw::ResponseCurve { .. }
         | kudelma_core::FaceDraw::Measured { .. }
         | kudelma_core::FaceDraw::Taps { .. }
+        | kudelma_core::FaceDraw::Slopes(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
         | kudelma_core::FaceDraw::StateSpace(_) => {}
     }
@@ -1050,9 +1144,14 @@ pub(super) fn fill_any_face(
     );
     set_running_edge(values, hierarchy, face, readings);
     // A taps face's tail, or a map's rule, at the modulated values, dashed
-    // over the set one.
+    // over the set one, and a slopes face's line for the choice that plays.
     let ruled = matches!(spec.draws, kudelma_core::FaceDraw::StateSpace(draw) if draw.rule.is_some());
-    if ruled || matches!(spec.draws, kudelma_core::FaceDraw::Taps { .. }) {
+    if ruled
+        || matches!(
+            spec.draws,
+            kudelma_core::FaceDraw::Taps { .. } | kudelma_core::FaceDraw::Slopes(_)
+        )
+    {
         // A wave drawn by hand has returned above, so there is no stroke here.
         let modulated = |live: &[f32]| modulated(spec, (id, node), (controller, None), live, None).unwrap_or_default();
         dashed_curve(

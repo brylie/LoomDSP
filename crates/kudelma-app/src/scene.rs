@@ -429,21 +429,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 let about = display.map_or("", |v| v.description);
                 ("", HoverText::new(name, about, w.bind()).titled(name))
             } else if let Some(face) = w.face_spec() {
-                // A face says how to use what only the pointer can do there,
-                // and its keyboard twin: Divide's double-click
-                // (module-faces.md, Divide near zero).
-                let resets = matches!(
-                    face.draws,
-                    kudelma_core::FaceDraw::NumberLine {
-                        form: kudelma_core::LineForm::Quotient { .. },
-                    }
-                );
-                let how = match face.draws {
-                    _ if resets => crate::faces::RESET_COUNTS_HOW,
-                    kudelma_core::FaceDraw::Waveform(draw) => draw.note.unwrap_or(""),
-                    _ => "",
-                };
-                ("", HoverText::new("", how, "").titled(d.name))
+                // A face says how to use it where its picture does not show
+                // it (module-faces.md, Divide near zero, The slopes face).
+                let how = crate::faces::hover_how(d, face);
+                ("", HoverText::new("", &how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
                 // A scope of the module's state has no output to take its
                 // words from, and no caption, as a framed display has none
@@ -1267,6 +1256,9 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
@@ -1387,6 +1379,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         for w in d.panel.widgets {
             let (own, inputs) = match w.face_spec().map(|face| face.draws) {
                 Some(kudelma_core::FaceDraw::NumberLine { form }) => (vec![form.output()], form.inputs()),
+                // A sweep's dot reads the module's own pitch output.
+                Some(kudelma_core::FaceDraw::Sweep(draw)) => (vec![draw.now], Vec::new()),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input
                     // unless a cable drives it (ADR-0066).
@@ -1410,6 +1404,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
+                    | kudelma_core::FaceDraw::Split(_)
+                    | kudelma_core::FaceDraw::Slopes(_)
                     | kudelma_core::FaceDraw::Notes(_)
                     | kudelma_core::FaceDraw::StateSpace(_)
                     | kudelma_core::FaceDraw::Splits(_),

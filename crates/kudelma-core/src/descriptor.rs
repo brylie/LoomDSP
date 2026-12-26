@@ -37,11 +37,11 @@ pub use face::{
     Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw,
     NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS, ResponseLevels,
     ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP,
-    SignalForm, SplitDots, SplitsDraw, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook, StateNow,
-    StatePath, StatePlace, StateRule, StateRun, StateShape, StateView, Stem, StepPattern, TRACE_SECONDS, Tail,
-    TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
-    TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle,
-    WaveStack, WaveformDraw, no_marks,
+    SignalForm, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StateArms, StateDraw, StateHandle, StateImage,
+    StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView, Stem,
+    StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom,
+    TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells,
+    VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
 };
 pub use format::{
     decibel_text, minus_signs, near_note_text, note_text, number_text, percent_points, percent_text, shown_number,

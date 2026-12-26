@@ -10,8 +10,11 @@ mod lamps;
 mod notes;
 mod pitch_line;
 mod rows;
+mod slopes;
+mod split;
 mod splits;
 mod state;
+mod sweep;
 mod trace;
 mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
@@ -20,11 +23,14 @@ pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
+pub use slopes::{Slope, SlopesDraw};
+pub use split::SplitDraw;
 pub use splits::{SplitDots, SplitsDraw};
 pub use state::{
     ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
     StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
 };
+pub use sweep::SweepDraw;
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -85,6 +91,15 @@ pub enum FaceKind {
     /// The last seconds of what goes in and what comes out: inputs faint,
     /// outputs bright, thresholds dashed (module-faces.md, The time trace).
     TimeTrace,
+    /// An example tone and the difference and the sum it splits into, on a
+    /// linear frequency axis (module-faces.md, The split face).
+    Split,
+    /// A line for each choice of a list, from low frequencies to high
+    /// (module-faces.md, The slopes face).
+    Slopes,
+    /// A frequency that moves from a start to an end, time across
+    /// (module-faces.md, The sweep face).
+    Sweep,
     /// The Voice lanes archetype in its note picture form: the notes that go
     /// in and the notes that come out, on one picture (module-faces.md, The
     /// note picture).
@@ -119,6 +134,9 @@ impl FaceKind {
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
+            Self::Split => "sum and difference",
+            Self::Slopes => "spectrum slope",
+            Self::Sweep => "frequency path",
             Self::Notes => "note picture",
             Self::StateSpace => "state space",
             Self::Splits => "split picture",
@@ -800,6 +818,15 @@ pub enum FaceDraw {
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
+    /// An example tone and the difference and the sum it splits into
+    /// (module-faces.md, The split face).
+    Split(SplitDraw),
+    /// A line for each choice of a list, from low frequencies to high
+    /// (module-faces.md, The slopes face).
+    Slopes(SlopesDraw),
+    /// A frequency that moves from a start to an end, time across
+    /// (module-faces.md, The sweep face).
+    Sweep(SweepDraw),
     /// The notes that go in and the notes that come out, for an example
     /// (module-faces.md, The note picture).
     Notes(NotesDraw),
@@ -1330,6 +1357,9 @@ impl PartialEq for FaceDraw {
                     && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
             }
             (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
+            (Self::Split(a), Self::Split(b)) => a == b,
+            (Self::Slopes(a), Self::Slopes(b)) => a == b,
+            (Self::Sweep(a), Self::Sweep(b)) => a == b,
             (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
             (Self::Splits(a), Self::Splits(b)) => a == b,
             (Self::Notes(a), Self::Notes(b)) => {
@@ -1354,6 +1384,9 @@ impl PartialEq for FaceDraw {
                 | Self::Transfer(_)
                 | Self::Waveform(_)
                 | Self::TimeTrace(_)
+                | Self::Split(_)
+                | Self::Slopes(_)
+                | Self::Sweep(_)
                 | Self::Notes(_)
                 | Self::StateSpace(_)
                 | Self::Splits(_),
@@ -1387,6 +1420,9 @@ impl FaceDraw {
             | Self::Fan(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
+            | Self::Split(_)
+            | Self::Slopes(_)
+            | Self::Sweep(_)
             | Self::Notes(_)
             | Self::StateSpace(_)
             | Self::Splits(_) => 0,
@@ -1414,6 +1450,9 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
+            | FaceDraw::Split(_)
+            | FaceDraw::Slopes(_)
+            | FaceDraw::Sweep(_)
             | FaceDraw::Notes(_)
             | FaceDraw::StateSpace(_)
             | FaceDraw::Splits(_) => None,
@@ -1464,8 +1503,11 @@ impl FaceSpec {
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
             | FaceDraw::StateSpace(_)
-            | FaceDraw::Splits(_) => &[],
-            FaceDraw::Notes(_) => &[],
+            | FaceDraw::Splits(_)
+            | FaceDraw::Split(_)
+            | FaceDraw::Slopes(_)
+            | FaceDraw::Sweep(_)
+            | FaceDraw::Notes(_) => &[],
         }
     }
 

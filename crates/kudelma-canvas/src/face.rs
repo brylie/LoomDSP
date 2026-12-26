@@ -27,8 +27,11 @@ pub mod notes;
 pub mod number_line;
 pub mod phase_ring;
 pub mod rows;
+pub mod slopes;
+pub mod split;
 pub mod splits;
 pub mod state_space;
+pub mod sweep;
 pub mod taps;
 pub mod time_trace;
 pub mod transfer;
@@ -164,6 +167,15 @@ pub enum Archetype {
         /// the face taller at its smallest.
         lane: bool,
     },
+    /// An example tone and the difference and the sum it splits into
+    /// (module-faces.md, The split face).
+    Split,
+    /// A line for each choice of a list, from low frequencies to high
+    /// (module-faces.md, The slopes face).
+    Slopes,
+    /// A frequency that moves from a start to an end, time across
+    /// (module-faces.md, The sweep face).
+    Sweep,
     /// The notes that go in and the notes that come out (module-faces.md,
     /// The note picture).
     Notes,
@@ -189,7 +201,7 @@ impl Archetype {
             Self::NumberLine { .. } => DARK.faces.min.number_line,
             Self::PhaseRing(phase_ring::RingRoom::Two) => [DARK.faces.min.phase_ring_two; 2],
             Self::PhaseRing(_) => [DARK.faces.min.phase_ring_one; 2],
-            Self::Taps { .. } => DARK.faces.min.taps,
+            Self::Taps { .. } | Self::Split | Self::Slopes => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::Body { .. } => DARK.faces.min.body,
             Self::Rows { .. } => DARK.faces.min.rows,
@@ -199,7 +211,7 @@ impl Archetype {
             Self::Fan => DARK.faces.min.fan,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
-            Self::Waveform => DARK.faces.min.waveform,
+            Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
             Self::Notes => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
             Self::TimeTrace { lane: true } => DARK.faces.min.time_trace_lane,
@@ -226,6 +238,9 @@ impl Archetype {
             | Self::Fan
             | Self::Waveform
             | Self::TimeTrace { .. }
+            | Self::Split
+            | Self::Slopes
+            | Self::Sweep
             | Self::Notes
             | Self::StateSpace { .. }
             | Self::Splits => 0,
@@ -404,6 +419,11 @@ pub struct FaceValue {
     /// no length, whose handle lies on its neighbour's corner. Empty for
     /// most faces (module-faces.md, Handles that overlap).
     pub yields: Vec<usize>,
+    /// The handles whose axis across the face sets nothing now, by index: a
+    /// drag or an arrow moves them up and down only, as the Ring
+    /// Modulator's with a cable in Modulator. Empty for most faces
+    /// (module-faces.md, The split face).
+    pub still: Vec<usize>,
     /// Places along a response curve's axis, from 0 at its start to 1 at
     /// its end, of a tick under the foot of the plot: one at each of
     /// Formant's peaks, so the count reads even where close peaks merge
@@ -463,6 +483,12 @@ pub enum FacePicture {
     /// A time trace: its lines, lane, and marks are all in its trace, drawn
     /// in the trace buffer, so the still picture is the well alone.
     TimeTrace,
+    /// A split face's axis, stems, and names.
+    Split(split::SplitPicture),
+    /// A slopes face's other lines and its words.
+    Slopes(slopes::SlopesPicture),
+    /// A sweep face's axis and its other path.
+    Sweep(sweep::SweepPicture),
     /// A state space face's still shape; its path and its dot are in its
     /// trace.
     StateSpace(state_space::StatePicture),
@@ -636,6 +662,8 @@ impl FaceLayout {
         let band = match face.archetype {
             Archetype::Taps { .. } => taps::LABEL_BAND,
             Archetype::Transfer { ends: true, .. } => transfer::LABEL_BAND,
+            Archetype::Split => split::LABEL_BAND,
+            Archetype::Slopes => slopes::LABEL_BAND,
             _ if face.measured => FREQUENCY_BAND,
             _ => 0.0,
         };
@@ -656,6 +684,17 @@ impl FaceLayout {
         // handle at a low end covers no word.
         if let Archetype::NumberLine { named: true } = face.archetype {
             let column = number_line::name_column().min(layout.plot.width);
+            layout.plot.x += column;
+            layout.plot.width -= column;
+        }
+        // A split face keeps a row over its plot too, for the tone's name.
+        if matches!(face.archetype, Archetype::Split) {
+            layout.plot.y += split::TOP_BAND;
+            layout.plot.height = (layout.plot.height - split::TOP_BAND).max(0.0);
+        }
+        // A sweep face keeps a column left of its plot for its axis's labels.
+        if matches!(face.archetype, Archetype::Sweep) {
+            let column = sweep::label_column().min(layout.plot.width);
             layout.plot.x += column;
             layout.plot.width -= column;
         }
@@ -751,6 +790,9 @@ impl FaceLayout {
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform
+            | Archetype::Split
+            | Archetype::Slopes
+            | Archetype::Sweep
             | Archetype::Notes => Self::new(rect, face),
         }
     }
@@ -846,6 +888,7 @@ impl FaceLayout {
             Archetype::Taps { .. } => taps::handle_centre(self, place),
             Archetype::Waveform => wave::handle_centre(self, place),
             Archetype::Body { round: true } => body::handle_centre(self, place),
+            Archetype::Sweep => sweep::handle_centre(self, place),
             Archetype::Notes => notes::handle_point(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
@@ -860,6 +903,8 @@ impl FaceLayout {
             | Archetype::Body { round: false }
             | Archetype::Rows { .. }
             | Archetype::Contour { .. }
+            | Archetype::Split
+            | Archetype::Slopes
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }
@@ -1018,7 +1063,8 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows:
     let axes: Vec<usize> = handles
         .into_iter()
         .filter(|&h| value.handles.get(h).is_some_and(|place| place.shown))
-        .flat_map(|h| starts[h]..starts[h] + face.handles[h].axes.len())
+        // An axis that sets nothing now has no readout.
+        .flat_map(|h| starts[h] + usize::from(value.still.contains(&h))..starts[h] + face.handles[h].axes.len())
         // An axis a mode hides has no label, so it takes no place.
         .filter(|&a| value.readouts.get(a).is_some_and(|(label, _)| !label.is_empty()))
         .collect();
@@ -1175,6 +1221,29 @@ pub(crate) fn build(
             );
         }
         FacePicture::TimeTrace => {}
+        FacePicture::Sweep(picture) => {
+            sweep::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+        }
+        FacePicture::Slopes(picture) => {
+            slopes::build(layout, value, picture, style, &mut Picture { shapes, lines, over });
+        }
+        FacePicture::Split(picture) => {
+            split::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
+        }
         FacePicture::StateSpace(picture) => {
             state_space::build(
                 layout,
@@ -1464,6 +1533,9 @@ pub(crate) fn axis_labels<'a>(layout: &FaceLayout, picture: &'a FacePicture) -> 
     match picture {
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
+        FacePicture::Split(picture) => split::labels(layout, picture),
+        FacePicture::Slopes(picture) => slopes::labels(layout, picture),
+        FacePicture::Sweep(picture) => sweep::labels(layout, picture),
         _ => Vec::new(),
     }
 }
@@ -1475,11 +1547,11 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     let mut shapes = Vec::new();
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
-    // on its curve, a wave's on its cycle, a note picture's on its bars, a
-    // state space's on its shape, a bell's Beats on its beat line
-    // (module-faces.md, The bells form), a shell's Size on its edge, a
-    // hi-hat's Pedal on its top plate, and a split picture and a lifted one
-    // have their own line.
+    // on its curve, a wave's on its cycle, a split face's on its stem, a
+    // sweep's on its path, a note picture's on its bars, a state space's on
+    // its shape, a bell's Beats on its beat line (module-faces.md, The bells
+    // form), a shell's Size on its edge, a hi-hat's Pedal on its top plate,
+    // and a split picture and a lifted one have their own line.
     let bell = matches!(&value.picture, FacePicture::Body(picture)
         if picture.bells.is_some()
             || matches!(picture.shape, body::BodyShape::Shell { .. } | body::BodyShape::Plates { .. }));
@@ -1489,6 +1561,8 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
             | FacePicture::StateSpace(_)
             | FacePicture::Transfer(_)
             | FacePicture::Wave(_)
+            | FacePicture::Split(_)
+            | FacePicture::Sweep(_)
             | FacePicture::Notes(_)
             | FacePicture::Splits(_)
     ) && !bell;
@@ -1523,6 +1597,8 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Wave(_)
         | FacePicture::Response
         | FacePicture::Body(_)
+        | FacePicture::Split(_)
+        | FacePicture::Sweep(_)
         | FacePicture::Notes(_)
         | FacePicture::Fan(_)
         | FacePicture::StateSpace(_)
@@ -1537,13 +1613,14 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Rows(_)
         | FacePicture::Lamps(_)
         | FacePicture::Voices(_)
+        | FacePicture::Slopes(_)
         | FacePicture::TimeTrace => Vec::new(),
     }
 }
 
 mod strokes;
-use strokes::crossings;
-pub(crate) use strokes::{cut, line_style};
+use strokes::{capsule, crossings, cutoff_line};
+pub(crate) use strokes::{cut, emphasis, line_style};
 
 /// A curve's line at `width`, cut to its output's line style.
 fn curve_pieces(layout: &FaceLayout, curve: &FaceCurve, width: f32, style: &Style) -> Vec<(Point, Point)> {
@@ -1646,82 +1723,6 @@ fn curve_points<'a>(
             .filter(|(from, to)| from < to)
             .map(move |(from, to)| (at(from), at(to), drawn(from, to)))
     })
-}
-
-/// The thicker line over a curve while its face has focus and it is the
-/// response the handles sit on, or while its output's row has focus or the
-/// pointer (G13), in its line style (H2): one turned capsule per piece, for
-/// the overlay.
-pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
-    let width = style.faces.curve.focus_width;
-    // A contour's line keeps its own signal colour when it thickens.
-    let audio = match &value.picture {
-        FacePicture::Contour(picture) => style.signal(picture.signal),
-        FacePicture::Wave(picture) => picture.colour(style),
-        _ => style.signal(kudelma_style::SignalRole::Audio),
-    };
-    // A contour's line past the plot's edge is cut there, as its picture
-    // is (module-faces.md, The contour form).
-    let cut;
-    let curve = if let FacePicture::Contour(_) = &value.picture {
-        cut = FaceCurve {
-            points: contour::cut_at(&curve.points, contour::emphasis_limit(layout, &curve.points, style)),
-            ..curve.clone()
-        };
-        &cut
-    } else {
-        curve
-    };
-    curve_pieces(layout, curve, width, style)
-        .into_iter()
-        .map(|(from, to)| capsule(from, to, width, audio))
-        .collect()
-}
-
-/// A line from `from` to `to` as a shape, for the overlay: a turned capsule
-/// `width` wide, whose round ends reach half its width past them.
-fn capsule(from: Point, to: Point, width: f32, colour: Color) -> Shape {
-    let delta = to - from;
-    let length = delta.x.hypot(delta.y) + width;
-    let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);
-    Shape::new(
-        Rect::new(
-            Point::new(centre.x - length * 0.5, centre.y - width * 0.5),
-            Size::new(length, width),
-        ),
-        width * 0.5,
-        colour,
-        Color::TRANSPARENT,
-        0.0,
-    )
-    .turned(delta.y.atan2(delta.x))
-}
-
-/// The orange dashed line through a handle, the face's height, at its
-/// frequency (G9). It ties the handle to its frequency when the handle sits
-/// off the curve.
-fn cutoff_line(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
-    // A round skin places its handle on its circle.
-    let x = if layout.archetype == (Archetype::Body { round: true }) {
-        layout.handle_point(place).x
-    } else {
-        layout.at(place.x, 0.0).x
-    };
-    let [dash, gap] = style.faces.cutoff_line.dash;
-    let width = style.faces.cutoff_line.width;
-    let (top, bottom) = (layout.area.y + WELL_PADDING, layout.plot.y + layout.plot.height);
-    let mut y = top;
-    while y < bottom && dash > 0.0 {
-        let length = dash.min(bottom - y);
-        shapes.push(Shape::new(
-            Rect::new(Point::new(x - width * 0.5, y), Size::new(width, length)),
-            0.0,
-            style.roles.value,
-            Color::TRANSPARENT,
-            0.0,
-        ));
-        y += dash + gap;
-    }
 }
 
 #[cfg(test)]

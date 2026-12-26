@@ -294,8 +294,8 @@ fn a_closed_list_steps_in_the_order_the_open_list_shows() {
 }
 
 /// With no pointer, and no Home, End, or Page key (some keyboards have
-/// none): Tab to the tile, Enter into its controls, Space, Down and Up, and
-/// Enter choose an option, and a closed list steps up and down.
+/// none): Tab to the tile, Enter into its face, Tab to the list under it,
+/// Space, Down and Up, and Enter choose an option, and a closed list steps up and down.
 #[test]
 fn a_list_is_worked_by_plain_keys_alone() {
     let (mut ui, noise) = with_module(&osc::NOISE);
@@ -311,7 +311,10 @@ fn a_list_is_worked_by_plain_keys_alone() {
     }
     assert!(ui.app().session.selection.contains(&noise), "Tab reaches the tile");
     ui.tap(Key::Enter, none);
-    assert_eq!(focused(&mut ui), Some(id.clone()), "Enter goes to its control");
+    let face = Some(tile_id(noise).with("face"));
+    assert_eq!(focused(&mut ui), face, "Enter goes to its first control");
+    ui.tap(Key::Tab, none);
+    assert_eq!(focused(&mut ui), Some(id.clone()), "Tab goes on to the list");
     ui.tap(Key::Space, none);
     assert!(is_open(&mut ui, &id));
     for key in [Key::Down, Key::Down, Key::Up] {
@@ -382,7 +385,9 @@ fn an_inert_list_does_not_open_and_says_why() {
     let id = control(noise, "colour");
     let mut scene = ui.app().session.scene.modules().to_vec();
     let tile = scene.iter_mut().find(|tile| tile.id == noise).unwrap();
-    tile.panel.widgets[0].inert = true;
+    let mut widgets = tile.panel.widgets.iter_mut();
+    let list = widgets.find(|w| matches!(w.kind, kudelma_canvas::WidgetViewKind::Select { .. }));
+    list.expect("a list").inert = true;
     ui.app_mut().session.scene = kudelma_canvas::Scene::new(scene, Vec::new());
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&id);

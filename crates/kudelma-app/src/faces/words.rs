@@ -39,6 +39,10 @@ fn words_of(spec: &kudelma_core::ParamSpec, value: f32) -> String {
     if !spec.options.choices.is_empty() {
         return crate::param::format(spec, value);
     }
+    // A mix with a named middle reads its knob's words, "70% ring".
+    if spec.options.mix_words.is_some() {
+        return crate::param::format(spec, value);
+    }
     // A percent with words for its ends says them, "Off" and "Full", as
     // its knob does.
     if spec.options.percent {

@@ -252,6 +252,7 @@ pub use descriptor::{NoteWords, NotesDraw, NotesInput};
 pub use descriptor::{OutputBands, PortSymbol};
 pub use descriptor::{PanelStatus, PanelText, StatusLine};
 pub use descriptor::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
+pub use descriptor::{Slope, SlopesDraw, SplitDraw, SweepDraw};
 pub use descriptor::{SplitDots, SplitsDraw};
 pub use descriptor::{StateLive, StateLook, StateNow, StatePath, StatePlace};
 pub use descriptor::{StateRule, StateRun, StateShape, StateView};
