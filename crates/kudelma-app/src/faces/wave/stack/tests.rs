@@ -3,6 +3,7 @@
 use super::*;
 use crate::faces::tests::one;
 use kudelma_core::{Builtin, data_index, param_index};
+use kudelma_modules::level::REMAP;
 use kudelma_modules::lfo::LFO;
 use kudelma_modules::osc::WAVETABLE;
 
@@ -22,10 +23,15 @@ fn shown(table: Builtin, position: f32) -> (Controller, ModuleId, FaceValue) {
 
 /// The face's value for module `id` as it is now.
 fn value_of(controller: &Controller, id: ModuleId) -> FaceValue {
-    let node = controller.graph().node(id).unwrap();
+    value_with(controller, id, controller.graph().node(id).unwrap())
+}
+
+/// The face's value for `node`, module `id`, with the table that `tables`
+/// plays for it.
+fn value_with(tables: &Controller, id: ModuleId, node: &Node) -> FaceValue {
     let (_, face) = node.descriptor.face().expect("a face");
     let mut value = super::super::value(node.descriptor, face, node, ("", ""), None, None);
-    put_waves(controller, (id, node, face), &mut value);
+    put_waves(tables, (id, node, face), &mut value);
     value
 }
 
@@ -156,12 +162,15 @@ fn a_cycle_has_no_stack() {
 }
 
 /// While the module plays no table yet, the face has its handle and no wave:
-/// a line would say what does not sound.
+/// a line would say what does not sound. The built-in tables are built once
+/// for the process, so another test can have built this module's already. The
+/// face reads a controller with no table instead.
 #[test]
 fn before_its_table_is_built_the_face_has_no_wave() {
     let (controller, id) = one(&WAVETABLE);
-    assert!(controller.playing_table(id, data_index!(WAVETABLE, "table")).is_none());
-    let value = value_of(&controller, id);
+    let (no_table, _) = one(&REMAP);
+    assert!(no_table.playing_table(id, data_index!(WAVETABLE, "table")).is_none());
+    let value = value_with(&no_table, id, controller.graph().node(id).unwrap());
     assert!(value.curves[0].points.is_empty(), "{:?}", value.curves[0].points);
     assert!(stack_of(&value).waves.is_empty());
     assert_eq!(value.handles.len(), 1);
