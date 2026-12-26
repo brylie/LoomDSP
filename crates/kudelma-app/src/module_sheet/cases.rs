@@ -397,6 +397,37 @@ const CONSTANT: &[Case] = &[Case::of(
     "-60 dB",
     &[("unit", Choice("Decibels")), ("level", Number(-60.0))],
 )];
+/// The Filter Bank's cases: narrow bands with room between them, narrow
+/// bands so close that they fill the face, and a harmonic bank whose top
+/// bands are silent (filters.md, rules 37 and 40).
+const BANK: &[Case] = &[
+    Case::of("Resonance 80%", &[("resonance", Number(0.8))]),
+    Case::of(
+        "Close and narrow: 16 bands, 0.05 oct",
+        &[
+            ("bands", Number(16.0)),
+            ("spacing", Number(0.05)),
+            ("resonance", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "So close that Spacing is lifted: 4 bands, 0.05 oct",
+        &[
+            ("bands", Number(4.0)),
+            ("spacing", Number(0.05)),
+            ("resonance", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "Harmonic, 3 kHz, 16 bands, 7 sound",
+        &[
+            ("tuning", Choice("Harmonic")),
+            ("frequency", Number(3_000.0)),
+            ("bands", Number(16.0)),
+            ("resonance", Number(0.8)),
+        ],
+    ),
+];
 
 /// The Comb Filter's cases: teeth so close that the face fills them, the
 /// same with damping, and the peaks an octave down that a negative Feedback
@@ -694,6 +725,26 @@ const CHAOS_STEPS: &[Case] = &[
     Case::of("Chaos 50%, moved by an LFO", &[("chaos", Number(0.5))]).assigned("chaos"),
 ];
 
+/// The All-Pass Stage's cases: both orders, a steep turn, and the places
+/// where its axis's labels must move out of the curve's way.
+const ALL_PASS_STAGE: &[Case] = &[
+    Case::of("Second, Resonance 0.2", &[("order", Choice("Second"))]),
+    Case::of(
+        "Second, Resonance 90%, 300 Hz",
+        &[
+            ("order", Choice("Second")),
+            ("resonance", Number(0.9)),
+            ("frequency", Number(300.0)),
+        ],
+    ),
+    Case::of("First at 20 Hz", &[("frequency", Number(20.0))]),
+    Case::of("First at 20 kHz", &[("frequency", Number(20_000.0))]),
+    Case::of(
+        "Second at 40 Hz",
+        &[("order", Choice("Second")), ("frequency", Number(40.0))],
+    ),
+];
+
 /// Pitch Quantiser's cases: a pitch past each end of the line. In On
 /// trigger mode the held output is left behind by its input, and an input
 /// past the furthest axis is held at its end (module-faces.md, The pitch
@@ -745,12 +796,13 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 66] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 68] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
     (&level::REMAP, REMAP),
+    (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
     (&route::MUTE, MUTE),
     (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
@@ -786,6 +838,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 66] = [
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
+    (&filter::bank::BANK, BANK),
     (&lfo::LFO, LFO),
     (&math::CONSTANT, CONSTANT),
     (&osc::OSCILLATOR, OSCILLATOR),

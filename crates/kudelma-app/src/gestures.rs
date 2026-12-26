@@ -204,8 +204,9 @@ impl Gestures {
         self.depth_drag = Some(target);
     }
 
-    /// Holds contour face `face`'s axis at `seconds`, unless the drag holds
-    /// it already.
+    /// Holds face `face`'s axis at `seconds`, or the handle that stands on a
+    /// mark on the mark of that number (module-faces.md, A handle on a
+    /// distance), unless the drag holds it already.
     pub fn hold_axis(&mut self, face: (u32, usize), seconds: f32) {
         self.contour_axes.entry(face).or_insert(seconds);
     }

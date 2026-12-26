@@ -93,8 +93,10 @@ pub(crate) fn update_live_curves(
             let curves = match (params, solid) {
                 (Some(_), Some(_)) if several => Vec::new(),
                 (Some(params), Some(solid)) => {
+                    let tables = crate::faces::scale_in_force(controller, face);
+                    let context = crate::faces::context(controller, &tables);
                     let patched = crate::faces::cabled(graph, id, d);
-                    crate::faces::live_curves(d, face, &solid.curves, &params, sample_rate, &patched)
+                    crate::faces::live_curves(d, face, &solid.curves, &params, context, &patched)
                         .into_iter()
                         .filter(|curve| held.keeps(key, Held::Curve(curve.output), curve.moved, now))
                         .map(|curve| curve.points)

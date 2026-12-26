@@ -28,6 +28,7 @@ pub(crate) const FACES: Faces = Faces {
     },
     focus_inset: 2.0,
     band_clear: 4.0,
+    phase_label_clear: 2.0,
     curve: FaceCurve {
         width: 2.75,
         focus_width: 4.0,

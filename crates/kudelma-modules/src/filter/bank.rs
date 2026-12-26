@@ -7,13 +7,16 @@ use super::tuned_hz;
 use kudelma_core::scale::ScaleView;
 use kudelma_core::signal::pitch;
 use kudelma_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor,
+    ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
+    SignalType, Widget, param_index,
 };
 use kudelma_dsp::blend::{Law, MemberFade};
 use kudelma_dsp::filter::svf::{Coefficients, Svf};
 use kudelma_rt::Smoothed;
 use kudelma_theory::snap::{self, cents_of_pitch};
+
+mod face;
 
 /// The tunings, in choice order.
 const TUNINGS: &[&str] = &["Spaced", "Harmonic", "Scale"];
@@ -142,23 +145,36 @@ pub static BANK: ModuleDescriptor = ModuleDescriptor {
         .smooth(GLIDE_SECONDS),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Bank::new(config))),
-    // A unit of margin each side, so the edge labels fit. Bands is a count,
-    // so a number tile: one row down, its box stands level with the knobs'
-    // dials, as on the Delay.
-    panel: Panel::new(15, 6, &[
-            Widget::select(4, 0, "tuning").wide(7),
-            Widget::knob(0, 3, "frequency"),
-            Widget::knob(4, 3, "spacing"),
-            Widget::knob(8, 3, "resonance"),
-            Widget::number(12, 3, "bands").wide(3),
+    // The face, then Tuning, then the knobs. A unit of margin each side, so
+    // the edge labels fit. Bands is a count, so a number tile: one row down,
+    // its box stands level with the knobs' dials, as on the Delay.
+    panel: Panel::new(15, 12, &[
+            Widget::face(0, 0, 15, 6, &face::FACE),
+            Widget::select(4, 6, "tuning").wide(7),
+            Widget::knob(0, 9, "frequency"),
+            Widget::knob(4, 9, "spacing"),
+            Widget::knob(8, 9, "resonance"),
+            Widget::number(12, 9, "bands").wide(3),
         ])
     .spoken(spoken_line),
-    displays: &[],
+    displays: &[DisplaySpec {
+        name: "frequency",
+        label: "Frequency",
+        description: "The frequency the bands start from now, after the frequency input and assignments. In Scale, the first band is the scale note at or below it.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 24_000.0,
+            unit: "Hz",
+            format: DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
+    }],
     data: &[],
     roles: &[],
 };
 
-/// "Filter Bank, 8 bands, spaced half an octave from 110 Hz. Resonance
+/// "Filter Bank. 8 bands, spaced half an octave from 110 Hz. Resonance
 /// 30%." (rule 40). Harmonic says "on the harmonics of", and Scale "on the
 /// scale from".
 fn spoken_line(read: &PanelRead<'_>) -> String {
@@ -176,7 +192,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
         HARMONIC => format!("on the harmonics of {frequency}"),
         _ => format!("on the scale from {frequency}"),
     };
-    format!("Filter Bank, {count}, {tuning}. Resonance {}.", text(Bank::RESONANCE))
+    format!("Filter Bank. {count}, {tuning}. Resonance {}.", text(Bank::RESONANCE))
 }
 
 /// A spacing in words: "half an octave", "an octave", "2 octaves", or
@@ -239,6 +255,12 @@ fn band_hz(tuning: usize, base_pitch: f32, spacing: f32, scale: Option<ScaleView
         }
         _ => harmonics(base_hz, out),
     }
+}
+
+/// The damping for a resonance from 0 to 1: a Q from 1 to 500, logarithmic.
+#[inline]
+fn damping_of(resonance: f32) -> f32 {
+    MOST_Q.powf(-resonance)
 }
 
 /// The harmonic series of `base_hz`.
@@ -368,6 +390,9 @@ struct Bank {
     /// from.
     hz: [[f32; MOST]; 3],
     keys: [Option<BandKey>; 3],
+    /// The frequency the last sample used, in Hz: the `frequency` display
+    /// value.
+    used: f32,
 }
 
 impl Bank {
@@ -397,6 +422,7 @@ impl Bank {
             count_knob: count,
             hz: [[0.0; MOST]; 3],
             keys: [None; 3],
+            used: params[Self::FREQUENCY].default,
         }
     }
 
@@ -453,10 +479,12 @@ impl Module for Bank {
         // `split` binds by position: `in`, `frequency`, then `out`.
         let ([input, frequency_in], [out]) = io.split::<2, 1>();
         let rate = self.sample_rate;
+        let mut last = None;
         for i in 0..input.len() {
             let x = super::guard_ringing(input[i]);
             let frequency = frequency_p.map_or(i, self.frequency.tick(), pitch::from_hz);
             let base = pitch::from_hz(tuned_hz(frequency + frequency_in[i], rate));
+            last = Some(base);
             let spacing = spacing_p.at_or(i, self.spacing.tick());
             let spacing = if spacing.is_nan() {
                 0.5
@@ -469,7 +497,7 @@ impl Module for Bank {
             } else {
                 resonance.clamp(0.0, 1.0)
             };
-            let damping = MOST_Q.powf(-resonance);
+            let damping = damping_of(resonance);
             let count = bands_from(bands_p.at_or(i, self.count_knob));
             self.count.set_target(count as f32);
             let level = self.count.tick().max(1.0).sqrt().recip();
@@ -486,6 +514,14 @@ impl Module for Bank {
             }
             out[i] = level * y;
         }
+        if let Some(base) = last {
+            self.used = pitch::to_hz(base);
+        }
+    }
+
+    /// The frequency the last sample used (module-faces.md, The band).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.used;
     }
 
     fn set_param(&mut self, index: usize, value: f32) {

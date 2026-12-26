@@ -199,6 +199,7 @@ impl PanelValues {
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Response
+            | FacePicture::Phase
             | FacePicture::TimeTrace
             | FacePicture::Chain(_)
             | FacePicture::Split(_)

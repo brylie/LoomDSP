@@ -7,7 +7,7 @@ use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, Widget, param_index,
+    ProcessContext, ResponseAxis, SignalType, Widget, param_index,
 };
 use kudelma_core::{FillsRole, roles};
 use kudelma_dsp::filter::{crossover, ladder, one_pole, svf};
@@ -196,11 +196,13 @@ static SVF_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["low_pass", "band_pass", "high_pass", "notch"],
         magnitude: svf_magnitude,
-        range_db: FILTER_RANGE_DB,
+        axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
         peaks: None,
         turns: None,
         whole: None,
+        follows_scale: false,
+        stand: None,
         line: None,
     },
 };
@@ -449,11 +451,13 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["low_pass", "high_pass"],
         magnitude: onepole_magnitude,
-        range_db: FILTER_RANGE_DB,
+        axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
         peaks: None,
         turns: None,
         whole: None,
+        follows_scale: false,
+        stand: None,
         line: None,
     },
 };
@@ -685,11 +689,13 @@ static LADDER_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude: ladder_magnitude,
-        range_db: FILTER_RANGE_DB,
+        axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
         peaks: None,
         turns: None,
         whole: None,
+        follows_scale: false,
+        stand: None,
         line: None,
     },
 };
@@ -958,11 +964,13 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["low", "mid", "high"],
         magnitude: crossover_magnitude,
-        range_db: FILTER_RANGE_DB,
+        axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: true,
         peaks: None,
         turns: None,
         whole: None,
+        follows_scale: false,
+        stand: None,
         line: None,
     },
 };

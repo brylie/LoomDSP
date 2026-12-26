@@ -98,9 +98,10 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
             {
                 c.set_param_named(module, spec.name, value(spec)).unwrap();
             }
-            if d.param_index("bands").is_some() {
-                // Crossover's High split shows with three bands.
-                c.set_param_named(module, "bands", 1.0).unwrap();
+            if let Some(bands) = d.param_index("bands") {
+                // Crossover's High split shows with three bands, and the
+                // Filter Bank's Spacing with two or more.
+                c.set_param_named(module, "bands", d.params[bands].max).unwrap();
             }
             if other {
                 // The comb's Depth shows in Notches.
@@ -109,6 +110,12 @@ fn painted(zoom: f32, mut width: impl FnMut(&str, TextStyle) -> f32) -> (Vec<Rea
             app.commit();
             app.refresh_values();
             for (h, handle) in face.handles.iter().enumerate() {
+                // A handle with nowhere to stand has no readout, as Spacing's
+                // while one band is in sight.
+                let value = app.session.values.get(module.0, index).unwrap();
+                if !value.face.as_ref().unwrap().handles[h].shown {
+                    continue;
+                }
                 let tile = app.session.scene.module(module.0).expect("its tile").clone();
                 let row_end = tile.widget_bounds(index).expect("its face").x + tile.widget_bounds(index).unwrap().width
                     - kudelma_style::DARK.faces.well.padding;

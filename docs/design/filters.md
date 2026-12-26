@@ -121,7 +121,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 26. **First** is the first-order all-pass of a `one_pole::OnePole`, `low - high`; **Second** is the second-order all-pass of an `svf::Svf`, `x - 2 k × band`. Both are the bilinear transform of the analogue all-pass with the same poles. Their magnitude is exactly 1, and their phases are `-2 atan(w)` and `-2 atan2(k w, 1 - w²)` of the warped frequency `w` (Zavalishin, as `one_pole.rs` and `svf.rs` cite; Smith, *Introduction to Digital Filters*, "Allpass Filter Sections").
 27. **A phaser:** the help page and the example patch chain four stages, sum them with the dry signal at equal level in a Mixer, and move all four Frequency jacks from one LFO. Each First stage then gives one notch per two stages.
-28. **Face:** none yet; it takes the Response curve, drawing the phase instead of the magnitude. **Spoken line:** "All-Pass Stage, first order. Frequency 1000 Hz." Second adds the resonance: "All-Pass Stage, second order. Frequency 1000 Hz, resonance 0.2."
+28. **Face:** the Response curve on [the phase axis](module-faces.md#the-phase-axis): the stage's phase, worked out from the filter's own formula, with a handle for Frequency (x) that lies on the line, half way through the turn. Its level is the same at every frequency, so a level curve would say nothing. The axis is a whole cycle in both orders, so First is seen to turn half as far as Second. Resonance is the steepness of the line, and is on its knob. **Spoken line:** "All-Pass Stage, first order. Frequency 1000 Hz." Second adds the resonance: "All-Pass Stage, second order. Frequency 1000 Hz, resonance 0.2."
 
 ## Filter Bank (MT-FILTER-09)
 
@@ -138,6 +138,8 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 | `bands` | Bands | 1 to 16 | 8 | Whole numbers. |
 | `resonance` | Resonance | 0 to 1 | 0.3 | Q from 1 to 500, logarithmic. |
 
+Display: `frequency`, the frequency used now (Hz), after the input and assignments. In Scale it is the frequency the scale is read from, not the first band. The face's live curve reads it.
+
 ### Filter Bank rules
 
 35. **Band `i`** (from 0) is at `f × 2^(i × spacing)` in Spaced, `f × (i + 1)` in Harmonic, and in Scale at scale step `i` counted upward from the step of `f`, by the one rule for [counting scale steps](scale-and-tuning.md#following-the-scale): step 0 is the scale note at or below `f`, and a frequency set on a note counts that note: a frequency up to 0.01 cent below a note counts as on it, because the stored pitch may round below the note by an `f32` step, about 4e-4 cent on that path. So the bank is the scale, built upward from the base. It reads the patch scale with `ctx.scale_at`, and follows a change of the scale at the next frame. It has no `scale` setting of its own: it reads no notes and counts from no root of its own, so it follows the patch scale only.
@@ -145,7 +147,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 37. **A band above `0.45 × f_s` is silent** rather than clamped, so the top bands of a Harmonic bank at a high base do not pile up on one frequency. Its state is cleared, and it fades in over 10 ms if it comes back below.
 38. **High resonance:** at Q 500 a band rings for about `Q / (π f)` seconds per neper. A short click into the bank gives a chord of decaying sines. The help page says so, and that the bank is quiet with a click, because a narrow band takes little energy.
 39. **Bands** changes count with a 10 ms fade of the bands that come or go; the rest keep running.
-40. **Face:** none yet; it takes the Response curve. **Spoken line:** "Filter Bank, 8 bands, spaced half an octave from 110 Hz. Resonance 30%." Harmonic says "on the harmonics of 110 Hz", and Scale "on the scale from 110 Hz".
+40. **Face:** the Response curve, of the whole sum: the bands' outputs added as complex numbers, because bands that overlap add with their phases, times `1 / sqrt(bands)`. The range is −48 to +24 dB, since a close bank adds up above 0 dB. The curve has a point, and the axis a tick, at each band; a band the module silences (rule 37) has neither. Two handles on the curve: Frequency (x), on the lowest band, and in Spaced, Spacing (x), on the highest band in sight when that is not the lowest ([a handle on a distance](module-faces.md#a-handle-on-a-distance)); Resonance is on its knob. In Scale the bands stand on the patch's tuning and the scale in force now, and the picture is drawn again when one of them changes, not when the playhead moves. **Spoken line**, the face's own (`line`): "Filter Bank. 8 bands, spaced half an octave from 110 Hz. Resonance 30%." Harmonic says "on the harmonics of 110 Hz", and Scale "on the scale from 110 Hz".
 
 ## Formant (MT-FILTER-08)
 

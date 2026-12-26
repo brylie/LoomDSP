@@ -813,7 +813,7 @@ fn the_delays_key_holds_the_tempo_and_the_bar() {
         let (controller, id) = one(module);
         let node = controller.graph().node(id).unwrap();
         let (_, face) = node.descriptor.face().unwrap();
-        crate::faces::face_key(node.descriptor, face, node, 48_000.0, tempo, &|_| false)
+        crate::faces::face_key(node.descriptor, face, node, &48_000.0.into(), tempo, &|_| false)
     };
     let faster = kudelma_core::Tempo { bpm: 121.0, ..TEMPO };
     let three = kudelma_core::Tempo {

@@ -3,6 +3,19 @@
 
 use super::*;
 
+/// The value of `face` of module `id` from its settings, its cables, and the
+/// scale in force, with no live reading.
+fn settled(
+    controller: &kudelma_core::Controller,
+    (id, node, face): (ModuleId, &Node, &FaceSpec),
+    tempo: kudelma_core::Tempo,
+) -> FaceValue {
+    let d = node.descriptor;
+    let tables = scale_in_force(controller, face);
+    let patched = cabled(controller.graph(), id, d);
+    value(d, face, node, context(controller, &tables), tempo, &patched)
+}
+
 impl crate::App {
     /// What the number lines read now: each probed output's last sample,
     /// from the meter levels, and each Divide's counts since its reset.
@@ -87,10 +100,12 @@ impl crate::App {
     }
 
     /// Holds the axis of each contour face, split face, and note picture of tile
-    /// `module` where it is now, for the rest of the drag, so a handle stays
-    /// under the pointer (module-faces.md, The contour form, The note picture). The first edit of the drag
-    /// holds it, before it moves anything.
-    pub(crate) fn hold_face_axes(&mut self, module: ModuleId) {
+    /// `module`, and the mark of a response curve's handle on `param`, the one
+    /// dragged, where they are now for the rest of the drag, so a handle stays
+    /// under the pointer (module-faces.md, The contour form, The note picture,
+    /// A handle on a distance). The first edit of the drag holds them, before
+    /// it moves anything.
+    pub(crate) fn hold_face_axes(&mut self, module: ModuleId, param: usize) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
@@ -102,6 +117,12 @@ impl crate::App {
                     let controller = &self.session.controller;
                     let around = notes::Around::now(controller, crate::scene::tempo_now(controller));
                     notes::seconds(&draw, node, &around)
+                }
+                Some(FaceDraw::ResponseCurve { stand: Some(_), .. }) => {
+                    let face = w.face_spec();
+                    let mark = face.and_then(|face| stand::mark(&self.session.controller, face, node, param));
+                    let Some(mark) = mark else { continue };
+                    mark as f32
                 }
                 _ => continue,
             };
@@ -440,9 +461,8 @@ impl crate::App {
         let node = graph.node(id)?;
         let d = node.descriptor;
         let face = d.panel.widgets.get(widget)?.face_spec()?;
-        let patched = cabled(graph, id, d);
         let tempo = crate::scene::tempo_now(controller);
-        let value = value(d, face, node, controller.config().sample_rate, tempo, &patched);
+        let value = settled(controller, (id, node, face), tempo);
         let mut line = value.parts;
         match face.draws {
             FaceDraw::Notes(_) => {
@@ -592,7 +612,7 @@ impl crate::App {
         let mut words = Vec::new();
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;
-        for handle in face.handles {
+        for handle in face.placed_handles() {
             let Some(along) = d.param_index(handle.along) else {
                 continue;
             };

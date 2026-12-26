@@ -404,9 +404,24 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "how far a live shape must be from the knobs' shape to be drawn: a number tolerance",
     ),
     behaviour(
+        "crates/kudelma-canvas/src/face/phase_axis.rs",
+        "ASCENT",
+        "how far a label's letters reach over their row's middle, for their text size: a measure of the font",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/phase_axis.rs",
+        "DESCENT",
+        "how far a label's letters reach under their row's middle, for their text size: a measure of the font",
+    ),
+    behaviour(
         "crates/kudelma-app/src/faces/live_curve.rs",
         "MOVED_DB",
         "how far in dB a live curve must be from the solid one to be drawn: a level, not a size",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/live_curve.rs",
+        "MOVED_CYCLES",
+        "how far in cycles a live phase must be from the solid one to be drawn: a phase, not a size",
     ),
     behaviour(
         "crates/kudelma-app/src/faces/live_curve.rs",

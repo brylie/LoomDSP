@@ -11,6 +11,10 @@ use std::time::{Duration, Instant};
 /// to be drawn.
 const MOVED_DB: f32 = 0.5;
 
+/// How far from the solid curve, in cycles, a live phase must be at some
+/// place to be drawn.
+const MOVED_CYCLES: f32 = 0.01;
+
 /// How far from the knob's place, in px at 100% zoom, a live mark must be to
 /// be drawn.
 const MARK_APART: f32 = 2.0;
@@ -25,7 +29,8 @@ pub(crate) struct LiveCurve {
     pub(crate) output: usize,
     /// Its line, left to right, as the solid curve's.
     pub(crate) points: Vec<[f32; 2]>,
-    /// True when it is at least [`MOVED_DB`] from the solid curve somewhere.
+    /// True when it is at least [`MOVED_DB`], or [`MOVED_CYCLES`], from the
+    /// solid curve somewhere.
     pub(crate) moved: bool,
 }
 
@@ -52,7 +57,7 @@ pub(crate) fn live_marks(
     sample_rate: f32,
     width: f32,
 ) -> Vec<LiveMark> {
-    let handles = face.handles.iter().filter_map(|handle| d.param_index(handle.along));
+    let handles = face.placed_handles().filter_map(|handle| d.param_index(handle.along));
     handles
         .filter(|&param| d.is_shown(param, params))
         .map(|param| {
@@ -76,22 +81,24 @@ pub(crate) enum Held {
 
 /// The responses a face draws at `params`, the values in use now, each
 /// compared with the solid curve of its output in `solid`.
-pub(crate) fn live_curves(
+pub(crate) fn live_curves<'c>(
     d: &ModuleDescriptor,
     face: &FaceSpec,
     solid: &[FaceCurve],
     params: &[f32],
-    sample_rate: f32,
+    context: impl Into<ResponseContext<'c>>,
     patched: &dyn Fn(super::Port<'_>) -> bool,
 ) -> Vec<LiveCurve> {
-    let FaceDraw::ResponseCurve {
-        responses, range_db, ..
-    } = face.draws
-    else {
+    let FaceDraw::ResponseCurve { responses, axis, .. } = face.draws else {
         return Vec::new();
     };
-    let apart = MOVED_DB / (range_db[1] - range_db[0]);
-    curve_lines(d, face, params, sample_rate, patched, true)
+    let moved = match axis {
+        kudelma_core::ResponseAxis::Level(_) => MOVED_DB,
+        kudelma_core::ResponseAxis::Phase => MOVED_CYCLES,
+    };
+    let [low, high] = axis.range();
+    let apart = moved / (high - low);
+    curve_lines(d, face, params, &context.into(), patched, true)
         .into_iter()
         .map(|Line { index, points, .. }| {
             let output = d.outputs.iter().position(|p| p.name == responses[index]).unwrap_or(0);

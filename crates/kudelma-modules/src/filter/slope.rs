@@ -8,8 +8,8 @@ use crate::fade::Fading;
 use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, FaceDraw, FaceKind, FaceSpec, FillsRole, Handle, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType,
-    Widget, param_index, roles,
+    Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, ResponseAxis,
+    SignalType, Widget, param_index, roles,
 };
 use kudelma_dsp::filter::butterworth::{Butterworth, Coefficients, Dampings, Response, magnitude_db, section_dampings};
 use kudelma_rt::Smoothed;
@@ -136,11 +136,13 @@ static FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude,
-        range_db: FILTER_RANGE_DB,
+        axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
         peaks: None,
         turns: None,
         whole: None,
+        follows_scale: false,
+        stand: None,
         line: Some(spoken_line),
     },
 };

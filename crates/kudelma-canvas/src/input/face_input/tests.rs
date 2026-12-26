@@ -2101,6 +2101,7 @@ fn a_handles_hover_text_says_its_readout() {
 mod handle_look;
 mod level_handles;
 mod shared_axis;
+mod standing;
 mod thicker_curve;
 mod track_handles;
 

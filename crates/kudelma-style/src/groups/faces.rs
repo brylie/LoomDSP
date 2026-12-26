@@ -22,6 +22,9 @@ crate::group! {
         /// The room between a control in a contour's title band and the
         /// top of a handle at full level under it.
         band_clear: Spacing,
+        /// The least room between a label's letters, tails included, and a
+        /// line or a curve on the phase axis.
+        phase_label_clear: Spacing,
         /// A response curve's line.
         curve: (FaceCurve),
         /// The legend under a face with more than one response (H3).

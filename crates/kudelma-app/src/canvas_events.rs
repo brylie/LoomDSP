@@ -502,7 +502,7 @@ impl App {
                     let known = self.known_values(target.module, target.index, &target.spec);
                     let value = scene::control_value(target.kind, &target.spec, position, &known);
                     if self.session.edits.gesture_open() {
-                        self.hold_face_axes(target.module);
+                        self.hold_face_axes(target.module, target.index);
                         self.hold_handle_sides(module);
                     }
                     self.set_param(target.module.0, target.index, value);
