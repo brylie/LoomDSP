@@ -9323,6 +9323,32 @@
         }
       }
     },
+    "fork": {
+      "$description": "A fork's path (module-faces.md, The fork form).",
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "Both branches' width, the same, so at phone size they read as two ways, not as odds.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "idle": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.4667, 0.4902, 0.5333], "alpha": 1.0000, "hex": "#777d88" },
+        "$description": "The path while dark: the grey of a knob's track.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "mark",
+            "checked_on": [{ "surface": "surfaces.tile", "floor": "mark 3:1", "contrast": 3.28 }],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 0.0, "vision": "normal" }
+          }
+        }
+      }
+    },
     "port_meter": {
       "$description": "The meter in a port row (module-faces.md, The meter in a port row).",
       "well": {

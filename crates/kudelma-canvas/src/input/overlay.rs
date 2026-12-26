@@ -164,22 +164,14 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::rows::mark(layout, picture, live.step, self.style));
                 }
             }
-            (crate::face::FacePicture::Lamps(picture), Some(values)) => {
+            // A fork lights its ways from the lamps' live store.
+            (crate::face::FacePicture::Lamps(_) | crate::face::FacePicture::Fork(_), Some(values)) => {
                 if let Some(live) = state
                     .faces
                     .lamps((module, widget))
                     .or_else(|| values.lamps_live(module, widget))
                 {
-                    shapes.extend(crate::face::lamps::marks(layout, picture, live, self.style));
-                }
-            }
-            (crate::face::FacePicture::Fork(picture), Some(values)) => {
-                if let Some(live) = state
-                    .faces
-                    .lamps((module, widget))
-                    .or_else(|| values.lamps_live(module, widget))
-                {
-                    shapes.extend(crate::face::fork::marks(layout, picture, live, self.style));
+                    shapes.extend(crate::face::fork::lit_marks(layout, &value.picture, live, self.style));
                 }
             }
             (crate::face::FacePicture::Voices(picture), Some(values)) => {

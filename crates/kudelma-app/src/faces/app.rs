@@ -540,10 +540,7 @@ impl crate::App {
             }
             FaceDraw::Fork(_) => {
                 let live = fork::live(id, widget, face, &self.face_readings());
-                line.push(fork::live_words(d, face, &live));
-                if voices(controller, id) > 1 {
-                    line.push(VOICE_ONE.to_string());
-                }
+                line.push(fork::now_words(controller, (id, d, face), &live));
                 return Some(line.join(" "));
             }
             FaceDraw::Transfer(_) => {

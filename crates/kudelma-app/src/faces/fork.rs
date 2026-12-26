@@ -107,3 +107,33 @@ pub(crate) fn live_words(d: &ModuleDescriptor, face: &FaceSpec, live: &LampsLive
 
 #[cfg(test)]
 mod tests;
+
+/// The archetype of the fork `draw` draws on `d`: the row of the input it
+/// leaves and the rows of the two outputs it reaches (module-faces.md, The
+/// fork form). Its area is between those ports' labels, so it has no
+/// readout rows.
+pub(crate) fn archetype(d: &ModuleDescriptor, draw: &ForkDraw) -> kudelma_canvas::Archetype {
+    let (from, ways) = ports(d, draw);
+    let index = |i: usize| u8::try_from(i).unwrap_or(u8::MAX);
+    kudelma_canvas::Archetype::Fork {
+        from: index(from),
+        ways: ways.map(index),
+    }
+}
+
+/// The fork's live words, "Last choice: B.", then "Voice 1." where module
+/// `id` plays more than one voice, as its spoken line and the face's
+/// description both say them (module-faces.md, The fork form, Screen
+/// reader).
+pub(crate) fn now_words(
+    controller: &kudelma_core::Controller,
+    (id, d, face): (ModuleId, &ModuleDescriptor, &FaceSpec),
+    live: &LampsLive,
+) -> String {
+    let words = live_words(d, face, live);
+    if super::voices(controller, id) > 1 {
+        format!("{words} {}", super::VOICE_ONE)
+    } else {
+        words
+    }
+}

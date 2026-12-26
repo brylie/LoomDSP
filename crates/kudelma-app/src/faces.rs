@@ -193,19 +193,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
-        // Its area is between its ports' labels (module-faces.md, The fork
-        // form).
-        FaceDraw::Fork(draw) => {
-            let (from, ways) = fork::ports(d, &draw);
-            let index = |i: usize| u8::try_from(i).unwrap_or(u8::MAX);
-            (
-                kudelma_canvas::Archetype::Fork {
-                    from: index(from),
-                    ways: ways.map(index),
-                },
-                0,
-            )
-        }
+        // Between its ports' labels (module-faces.md, The fork form).
+        FaceDraw::Fork(draw) => (fork::archetype(d, &draw), 0),
         // No readouts: its words stand beside the plot (module-faces.md,
         // rule G8 on a transfer face), and the level form's axis ends
         // under it.

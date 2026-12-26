@@ -194,5 +194,20 @@ impl ModuleView {
     }
 }
 
+/// The lit marks of a face lit from the lamps' live store: a lamp column's
+/// lamps, or a fork's ways and their lamps. Any other picture has none.
+pub(crate) fn lit_marks(
+    layout: &FaceLayout,
+    picture: &super::FacePicture,
+    live: &crate::LampsLive,
+    style: &Style,
+) -> Vec<Shape> {
+    match picture {
+        super::FacePicture::Lamps(lamps) => super::lamps::marks(layout, lamps, live, style),
+        super::FacePicture::Fork(fork) => marks(layout, fork, live, style),
+        _ => Vec::new(),
+    }
+}
+
 #[cfg(test)]
 mod tests;

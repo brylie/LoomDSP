@@ -466,6 +466,9 @@ pub const COLOUR_USES: &[ColourUse] = &[
         &[("surfaces.slot", Floor::Mark), ("surfaces.face_well", Floor::Mark)],
     ),
     colour("faces.levels.body", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
+    // A fork's path before any event is the whole face, so it is a mark
+    // read against the tile it stands on (module-faces.md, The fork form).
+    colour("faces.fork.idle", Use::Mark, &[("surfaces.tile", Floor::Mark)]),
     // A held voice's number on its lit cell (module-faces.md, The voice
     // cells).
     colour("faces.voices.text", Use::Text, &[("roles.gate", Floor::Text)]),
@@ -474,11 +477,11 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // 4.5:1. The rest of its floors are in `keys_meet_their_floors`.
     colour("faces.keys.natural", Use::Mark, &[("surfaces.slot", Floor::Mark)]),
     colour("faces.keys.text", Use::Text, &[("roles.light_on", Floor::Text)]),
-    colour("faces.state.inside", Use::Decoration, NONE),
     // A chord keyboard (module-faces.md, The chord keyboard): a lit key is
     // `roles.pitch`, which meets its floor on the grey in
     // `chord_keys_meet_their_floors`.
     colour("faces.keys.chord_white", Use::Decoration, NONE),
+    colour("faces.state.inside", Use::Decoration, NONE),
     // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",
