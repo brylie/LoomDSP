@@ -416,7 +416,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                 .inputs
                 .iter()
                 .chain(node.descriptor.outputs)
-                .any(|spec| spec.channels == Channels::Voices)
+                .any(|spec| spec.channels.is_voices())
             {
                 let width = if node.descriptor.inputs[port].channels == Channels::Voices {
                     layout
@@ -523,7 +523,7 @@ impl<'l, 'a> Builder<'l, 'a> {
                 .inputs
                 .iter()
                 .chain(node.descriptor.outputs)
-                .any(|spec| spec.channels == Channels::Voices)
+                .any(|spec| spec.channels.is_voices())
             {
                 let width = layout.widths.outputs[&from];
                 let channels = layout

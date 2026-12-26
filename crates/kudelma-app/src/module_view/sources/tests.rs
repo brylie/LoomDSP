@@ -188,7 +188,7 @@ fn every_input_gets_a_source_of_its_own() {
                 .collect();
             // Written out here, not taken from the code it checks.
             let transport = descriptor.id == transport::TRANSPORT.id;
-            let chord = descriptor.id == note::CHORD.id;
+            let chord = descriptor.id == note::CHORD_SEQUENCER.id;
             let reader = descriptor.id == sample::READER.id;
             let hub = descriptor.id == clock::START_RESET.id;
             let bounce = descriptor.id == phys::BOUNCE.id;

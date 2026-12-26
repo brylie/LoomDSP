@@ -72,6 +72,7 @@ fn scene_with_ports_at(widgets: Vec<WidgetView>, hover: HoverText, position: Poi
             id: 1,
             title: "Osc".into(),
             hover: HoverText::default(),
+            choice_icon: None,
             icon: None,
             position,
             inputs: vec![port("in")],
@@ -511,6 +512,7 @@ fn the_typed_field_scrolls_to_the_caret() {
 fn an_open_list_hides_hover_text() {
     let scene = scene(vec![widget(
         WidgetViewKind::Select {
+            icons: Vec::new(),
             held: &[],
             name: crate::NameSide::Above,
             app: None,
@@ -593,6 +595,7 @@ fn the_header_icon_shows_before_the_name_down_to_its_edge() {
     let module = scene.modules()[0].clone();
     scene = Scene::new(
         vec![ModuleView {
+            choice_icon: None,
             icon: Some("sources"),
             ..module
         }],

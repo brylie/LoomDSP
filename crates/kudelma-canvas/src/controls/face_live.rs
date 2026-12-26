@@ -176,7 +176,13 @@ impl PanelValues {
             FacePicture::Lamps(_) => self.lamps_live.get(&key).map(Newest::Lamps),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
-            FacePicture::Response | FacePicture::TimeTrace | FacePicture::Chain(_) => return None,
+            FacePicture::Response
+            | FacePicture::TimeTrace
+            | FacePicture::Chain(_)
+            | FacePicture::Notes(_)
+            | FacePicture::StateSpace(_) => {
+                return None;
+            }
         })
     }
 }

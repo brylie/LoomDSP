@@ -8,7 +8,7 @@ fn drawing(name: &str) -> Drawing {
         id,
         name: name.to_string(),
         number: None,
-        icon: TileIcon::Module("test.no-drawing"),
+        icon: TileIcon::Module("test.no-drawing", None),
         sink: false,
         sub_patch: false,
     });

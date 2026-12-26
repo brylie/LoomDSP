@@ -51,7 +51,7 @@ fn bundles(descriptor: &ModuleDescriptor) -> bool {
         .inputs
         .iter()
         .chain(descriptor.outputs)
-        .any(|port| port.channels == Channels::Voices)
+        .any(|port| port.channels.is_voices())
 }
 
 /// Only ordinary DSP and delay modules can be copied per stereo side.
@@ -102,11 +102,7 @@ fn outputs(graph: &Graph, widths: &Widths, id: ModuleId) -> Vec<Width> {
                 .get(index)
                 .map_or(Channels::PerChannel, |port| port.channels);
             Width {
-                voices: if channels == Channels::Voices {
-                    declared
-                } else {
-                    widths.voices[&id]
-                },
+                voices: channels.output_voices(declared).unwrap_or_else(|| widths.voices[&id]),
                 sides: if channels == Channels::Stereo
                     || widths.per_channel.contains(&id)
                     || channels == Channels::PerChannel && bundle_sides == 2
@@ -136,10 +132,12 @@ pub(crate) fn infer(graph: &Graph) -> Widths {
     let mut queue: VecDeque<_> = graph
         .nodes()
         .filter(|(_, node)| {
-            node.descriptor
-                .outputs
-                .iter()
-                .any(|port| matches!(port.channels, Channels::Stereo | Channels::Voices))
+            node.descriptor.outputs.iter().any(|port| {
+                matches!(
+                    port.channels,
+                    Channels::Stereo | Channels::Voices | Channels::FixedVoices(_)
+                )
+            })
         })
         .map(|(id, _)| id)
         .collect();

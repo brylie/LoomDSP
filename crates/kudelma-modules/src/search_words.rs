@@ -124,7 +124,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::mix::STEREO_MIXER, &["panning", "volume", "sum"]),
     (&crate::mix::WIDTH, &["widener", "stereo width", "mono maker"]),
     (&crate::note::ARPEGGIATOR, &["broken chord"]),
-    (&crate::note::CHORD, &["harmony", "triad"]),
+    (&crate::note::CHORD_SEQUENCER, &["harmony", "triad", "progression", "chord progression", "voice leading"]),
     (&crate::note::FILTER, &["keyboard split", "key zone", "velocity split"]),
     (&crate::note::HOLD, &["sustain pedal", "latch", "gate length"]),
     (&crate::note::NOTE_VALUES, &[]),

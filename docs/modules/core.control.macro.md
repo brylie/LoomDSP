@@ -40,15 +40,13 @@ None.
 
 ## When to use it
 
-Use it when one gesture should shape a whole sound. Add a Macro, then assign its output to as many parameters as you like, each with its own depth. Turning the one knob then moves them all together, and it is the knob to map to a MIDI controller when you perform.
+Use a Macro when one gesture should shape a whole sound. Assign its output to as many parameters as you like, each with its own depth. One turn of the knob then moves them all. It is the knob to map to a MIDI controller when you perform.
 
-The output is the knob's value, smoothed over 5 ms so a fast turn never clicks.
-
-**Range** sets the span of the knob and the output. On "0 to 1", the default, a knob at 0 leaves every target where it is. On "-1 to 1", the knob's middle is 0: its arc starts at the top, and turning it left pushes a target the other way. Both hold for an assignment that follows the source, the default. An assignment set to unipolar or bipolar maps the knob its own way ([modulation](../design/modulation.md)). Use it when one gesture should move a sound both ways from where it rests. Switching back to "0 to 1" moves a value below 0 up to 0, with a 5 ms glide.
+**Try this:** in the example patch, turn **Value** up slowly. One movement makes the sound brighter and rougher together.
 
 ## Example patch
 
-One knob that opens the filter and raises the drive together. Turn **Value** up.
+One knob that opens the filter and raises the drive.
 
 ```ron example
 Patch(
@@ -73,8 +71,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **At 0, nothing moves.** On the "0 to 1" range, each target then stays where you set it. So set up the calm sound first, and let the Macro take it further.
+- **On "-1 to 1", the middle is the resting place.** Turn left to push the targets the other way. Use it when one gesture should move a sound both ways.
+- **A new range keeps the value if it can.** Go back to "0 to 1" with a value below 0, and the value moves up to 0.
+- **An assignment can have its own rule.** If you set one to unipolar or bipolar, it reads the knob in that way, whatever Range says.
+- **Fast turns do not click.** The output takes 5 ms to follow the knob.
+
+[Modulation without cables](../learn/modulation-without-cables.md) explains assignments, and the [design](../design/p2-modules.md#macro-mt-ui-02) has every rule.
+
 ## See also
 
-- [Modulation without cables](../learn/modulation-without-cables.md)
+- [XY Pad](core.control.xy-pad.md), to move two things with one hand
 - [Button](core.control.button.md)
-- [Reading a module face](../learn/reading-a-module-face.md)

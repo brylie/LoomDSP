@@ -36,6 +36,7 @@ pub(crate) const fn gate_output(name: &'static str, label: &'static str, descrip
 
 pub(crate) mod automaton;
 mod hit_length;
+mod interval;
 pub(crate) mod markov;
 mod repeater;
 mod shaper;
@@ -180,7 +181,7 @@ static EUCLID_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     reads: &["step"],
     mode: Some("source"),
     ..crate::phase::ring_face(
-        &[],
+        &[kudelma_core::Handle::along("rotation")],
         kudelma_core::RingForm::Euclid {
             input: "phase",
             source: "source",

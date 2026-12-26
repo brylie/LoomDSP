@@ -66,27 +66,15 @@ Compresses, limits, expands, gates, or ducks a signal, with a sidechain that can
 
 ## When to use it
 
-Use Dynamics to even out a vocal, hold a peak down, clean up noise between phrases, or make room for a kick. Pick the mode first, and the knobs that do nothing in that mode hide themselves.
+Use Dynamics to change how loud and quiet parts of a sound compare. Pick a **Mode** first, and the knobs that it does not use hide themselves:
 
-Watch the curve to see what the settings mean, and the meter to see how hard it works. Everything to the right of the threshold on the curve is where it compresses or limits, and everything to the left is where it expands or gates. Drag the knee point on the curve to set Threshold, and the point on the slope up or down to set Ratio: drag it down for a flatter slope, a higher ratio. While sound comes in, a white dot shows where it lands on the curve, so you see each hit pushed down.
+- **Compress:** turns loud parts down, to even out a voice or a bass.
+- **Limit:** lets nothing past the threshold.
+- **Expand:** turns quiet parts down, to push noise back.
+- **Gate:** closes between sounds.
+- **Duck:** turns the sound down while another one plays. Cable a kick into **Sidechain** to make room for it.
 
-A cable on Side sets the level instead of the input. Duck with a kick on Side lowers a pad on each hit. The Factor output carries the same gain, from 0 to 1, so one detector can move anything else in a patch.
-
-In Gate and Duck, Hold is how long it stays as it is after the signal falls. Turn it up if a gate closes between words, or if a duck pumps.
-
-Attack and release always describe the signal. Attack is how fast it reacts when the signal rises, and release is how fast it reacts when the signal falls, in every mode. Limit has no Attack knob, because it always reacts at once when the signal rises. Each time is one time constant: the gain covers about 63% of the way, in dB, in that time. Some tools count from 10% to 90% instead, so 10 ms here is about 22 ms by that count. Set it by ear.
-
-Make-up sets how the result is turned back up after compressing:
-
-- **Manual** leaves it to Output.
-- **Auto make-up**, in Compress only, turns the result up by what the curve takes off a steady full-scale input, at most 24 dB. A full-scale signal then comes out at full scale, while the gain it needs is within 24 dB; past that it comes out quieter. The gain comes from the settings alone, and does not listen to the sound. In the other modes it does nothing.
-- **Match** turns the result to the loudness of the input, so you hear the sound of a setting without its change in level. It is slow on purpose, and it is for comparing. Pick another choice when you have chosen. It compares loudness with a simple version of the measure in ITU-R BS.1770: it keeps the standard's K-weighting, and averages with a one-pole filter over about 400 ms, where the standard averages blocks. So it is not a LUFS reading.
-
-The curve includes Auto make-up. The meter and the Factor output leave out make-up and Match: they show only the reduction. [Make-up gain and Match](../learn/dynamics-detection.md#make-up-gain-and-match) says more.
-
-Its output is always stereo, because both sides get one gain and the stereo image holds still. Limit has no lookahead, so it adds no delay, and a fast peak is turned down on its own sample, which can add some distortion. It has no true-peak mode either, so the signal between samples can pass the ceiling. Limit is for shaping sound in a patch, and is not a mastering limiter.
-
-Limit's ceiling applies before Match, Output, and Mix, so leave Make-up away from Match when a ceiling must hold. After a switch to Limit from Compress with Auto make-up, the make-up fades out over about 20 ms, and the ceiling holds once it has. The ceiling shapes the sound. It does not protect your speakers or ears: output safety does that, at the end of the patch. [What a limiter's ceiling promises](../learn/dynamics-detection.md#what-a-limiters-ceiling-promises) explains why.
+**Try this:** play drums, and drag the knee on the curve down and to the left. The white dot shows where each hit lands, and the meter shows how far it is turned down. Then set Make-up to Match, to hear the change without the drop in level.
 
 ## Example patch
 
@@ -112,9 +100,18 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **Attack always means that the sound got louder,** and Release that it got quieter, in every mode. You can think about the sound, and not about which way the gain moves.
+- **The times may seem long.** Each one is the time to cover about 63% of the way. Some tools count from 10% to 90%, so 10 ms here is about 22 ms there. Set them by ear.
+- **If a gate closes between words, or a duck pumps, turn Hold up.** It waits that long before it lets go.
+- **Match is for comparing.** It follows the loudness slowly, so it undoes some of the work. When you have chosen, go back to Manual or Auto make-up.
+- **Limit does not protect your speakers or your ears.** It shapes a sound inside the patch, and Match and Output come after it. [Output safety](../learn/output-safety.md) protects you, at the end of the patch.
+- **Factor lets one sound move anything.** It carries the same gain, from 0 to 1, for other modules to use.
+
+[How a dynamics processor hears a level](../learn/dynamics-detection.md) explains the ideas, and the [design](../design/dynamics-eq-crossover.md#dynamics-mt-dyn-01) has every rule.
+
 ## See also
 
-- [How a dynamics processor hears a level](../learn/dynamics-detection.md)
-- [Output safety](../learn/output-safety.md)
-- [Crossover](core.filter.crossover.md)
+- [Crossover](core.filter.crossover.md), to work on the lows and the highs apart
 - [EQ](core.filter.eq.md)

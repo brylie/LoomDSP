@@ -258,40 +258,7 @@ impl Registry {
         if descriptor.outputs.iter().any(|port| port.channels == Channels::Downmix) {
             return Err(invalid("an output cannot be Downmix"));
         }
-        if descriptor.role.factory().is_none()
-            && descriptor
-                .inputs
-                .iter()
-                .chain(descriptor.outputs)
-                .any(|port| port.channels == Channels::Voices)
-        {
-            return Err(invalid("only DSP modules can own Voices ports"));
-        }
-        if descriptor.outputs.iter().any(|port| port.channels == Channels::Voices)
-            && !descriptor.params.iter().any(|param| {
-                param.name == crate::shared_names::VOICES
-                    && param.options.integer
-                    && param.options.shapes_graph
-                    && param.min == 1.0
-                    && param.max == 16.0
-            })
-        {
-            return Err(invalid(
-                "a Voices output needs a graph-shaping integer voices parameter from 1 to 16",
-            ));
-        }
-        if descriptor
-            .inputs
-            .iter()
-            .chain(descriptor.outputs)
-            .any(|port| port.channels == Channels::Voices)
-            && descriptor
-                .inputs
-                .iter()
-                .any(|port| !matches!(port.channels, Channels::Voices | Channels::Downmix))
-        {
-            return Err(invalid("a module with a Voices port needs Voices or Downmix inputs"));
-        }
+        check_voice_ports(descriptor).map_err(invalid)?;
         let has_stereo_port = descriptor
             .inputs
             .iter()
@@ -344,12 +311,12 @@ impl Registry {
                     "the Scale and Tuning module needs a PerChannel active-scale output at the declared index",
                 ));
             }
-            if descriptor
-                .inputs
-                .iter()
-                .chain(descriptor.outputs)
-                .any(|port| matches!(port.channels, Channels::Voices | Channels::Stereo))
-            {
+            if descriptor.inputs.iter().chain(descriptor.outputs).any(|port| {
+                matches!(
+                    port.channels,
+                    Channels::Voices | Channels::FixedVoices(_) | Channels::Stereo
+                )
+            }) {
                 return Err(invalid(
                     "the Scale and Tuning module cannot have Voices or Stereo ports",
                 ));
@@ -656,3 +623,65 @@ impl Registry {
 mod held_tests;
 #[cfg(test)]
 mod tests;
+
+/// The rules for ports that carry voices (polyphony spec, rules 3 to 5 and
+/// 12): where a fixed width may be and how wide, which modules may read or
+/// hand out voices, and the `voices` parameter that sets a `Voices` output's
+/// width. Gives the reason when `descriptor` breaks one.
+fn check_voice_ports(descriptor: &ModuleDescriptor) -> Result<(), &'static str> {
+    if descriptor
+        .inputs
+        .iter()
+        .any(|port| matches!(port.channels, Channels::FixedVoices(_)))
+    {
+        return Err("an input cannot be FixedVoices");
+    }
+    let fixed = descriptor.outputs.iter().filter_map(|port| match port.channels {
+        Channels::FixedVoices(voices) => Some(voices),
+        Channels::PerChannel | Channels::Downmix | Channels::Stereo | Channels::Voices => None,
+    });
+    if fixed.clone().any(|voices| !(1..=16).contains(&voices)) {
+        return Err("a FixedVoices output has 1 to 16 voices");
+    }
+    if fixed.clone().next().is_some()
+        && descriptor
+            .params
+            .iter()
+            .any(|param| param.name == crate::shared_names::VOICES)
+    {
+        return Err("a module with a FixedVoices output hands out no voices, so it has no voices parameter");
+    }
+    if descriptor.role.factory().is_none()
+        && descriptor
+            .inputs
+            .iter()
+            .chain(descriptor.outputs)
+            .any(|port| port.channels.is_voices())
+    {
+        return Err("only DSP modules can own Voices ports");
+    }
+    if descriptor.outputs.iter().any(|port| port.channels == Channels::Voices)
+        && !descriptor.params.iter().any(|param| {
+            param.name == crate::shared_names::VOICES
+                && param.options.integer
+                && param.options.shapes_graph
+                && param.min == 1.0
+                && param.max == 16.0
+        })
+    {
+        return Err("a Voices output needs a graph-shaping integer voices parameter from 1 to 16");
+    }
+    if descriptor
+        .inputs
+        .iter()
+        .chain(descriptor.outputs)
+        .any(|port| port.channels.is_voices())
+        && descriptor
+            .inputs
+            .iter()
+            .any(|port| !matches!(port.channels, Channels::Voices | Channels::Downmix))
+    {
+        return Err("a module with a Voices port needs Voices or Downmix inputs");
+    }
+    Ok(())
+}

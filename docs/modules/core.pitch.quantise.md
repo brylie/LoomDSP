@@ -34,8 +34,9 @@ Snaps a pitch to the nearest note of a scale, and pulses when the note changes.
 
 ## Panel
 
-14 by 11 grid units.
+14 by 15 grid units.
 
+- Number line face
 - Select: **Mode** (`mode`)
 - Select: **Scale** (`scale`)
 - Step grid: **Scale notes** (`scale`), lanes Own scale

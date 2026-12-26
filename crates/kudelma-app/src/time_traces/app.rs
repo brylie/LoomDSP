@@ -73,13 +73,14 @@ impl App {
         // Their words carry live values, so a screen reader gets them at
         // most every 250 ms (module-faces.md, The time trace).
         if !faces.is_empty() && self.session.trace_words.open(self.clock.now(), crate::motion::STEP) {
-            self.say_time_traces(&faces);
+            self.say_traces(&faces);
         }
     }
 
-    /// Sets the descriptions of these time trace faces from their traces
+    /// Sets the descriptions of these faces, time traces or state spaces,
+    /// from their traces
     /// now, for the module and the tile it is drawn on.
-    fn say_time_traces(&mut self, faces: &[(u32, usize)]) {
+    pub(crate) fn say_traces(&mut self, faces: &[(u32, usize)]) {
         let graph = self.session.controller.graph();
         let mut texts = Vec::new();
         for &(module, widget) in faces {

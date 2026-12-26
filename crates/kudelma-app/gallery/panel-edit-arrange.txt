@@ -186,7 +186,7 @@ Overlays End
 Overlays Begin(Rect { x: 756.0, y: 114.0, width: 286.0, height: 675.0 })
 Overlays Quad(Quad { rect: Rect { x: 756.0, y: 114.0, width: 276.0, height: 40.0 }, fill: #00000000, border: #6cb4f0ff, border_width: 2.0, radius: 10.0, angle: 0.0 })
 Overlays End
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 47.388885, y: 267.58337, width: 9.851851, height: 9.851851 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 39.999996, y: 258.96298, width: 147.77777, height: 233.98148 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 47.388885, y: 267.58337, width: 9.851851, height: 9.851851 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 39.999996, y: 258.96298, width: 147.77777, height: 233.98148 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 5.5H7.5C9 5.5 9.5 3.5 10.5 4.5C11.5 5.5 12.5 11 14.5 13.5", fill: "" }, grid: 16.0, rect: Rect { x: 244.42592, y: 267.58337, width: 9.851851, height: 9.851851 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 237.03702, y: 258.96298, width: 147.77777, height: 246.2963 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M5 1.75V6M11 1.75V6M8 11V14.5M3 6H13V7.5A5 4 0 0 1 3 7.5Z", fill: "M3 6H13V7.5A5 4 0 0 1 3 7.5Z" }, grid: 16.0, rect: Rect { x: 490.7222, y: 267.58337, width: 9.851851, height: 9.851851 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 483.3333, y: 258.96298, width: 135.46295, height: 61.574066 } })
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 490.7222, y: 439.99075, width: 9.851851, height: 9.851851 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 483.3333, y: 431.3704, width: 221.66669, height: 197.03702 } })
@@ -200,6 +200,7 @@ Canvas.text text "Out" style=TextStyle { size: 8.5, line_height: 1.2, weight: Me
 Canvas.text text "" style=TextStyle { size: 8.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Shape" style=TextStyle { size: 8.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Sine" style=TextStyle { size: 8.62037, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 56.009254, y: 432.60187, width: 7.3888884, height: 7.3888884 }, stroke: 1.5, colour: #9aa0adff, clip: Rect { x: 39.999996, y: 258.96298, width: 147.77777, height: 233.98148 } })
 Canvas.text text "Tune" style=TextStyle { size: 8.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Octave" style=TextStyle { size: 8.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "+0oct" style=TextStyle { size: 8.62037, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false

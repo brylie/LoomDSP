@@ -67,11 +67,11 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Phase::new(config))),
     panel: Panel::new(
         11,
-        7,
+        8,
         &[
-            Widget::face(0, 0, 11, 4, &PHASE_FACE),
-            Widget::number(1, 4, "octave").wide(4),
-            Widget::knob(6, 4, "tune"),
+            Widget::face(0, 0, 11, 5, &PHASE_FACE),
+            Widget::number(1, 5, "octave").wide(4),
+            Widget::knob(6, 5, "tune"),
             fired_light(),
         ],
     ),
@@ -80,8 +80,9 @@ pub static PHASE: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Phase Generator's face: one ring, the phase it makes (module-faces.md, Which
-/// phase ring is which).
+/// Phase Generator's face: one ring, the phase it makes, and with a cable in `phase`
+/// a thin one outside, the phase it follows (module-faces.md, Which phase
+/// ring is which).
 static PHASE_FACE: FaceSpec = ring_face(
     &[],
     RingForm::One {
@@ -89,6 +90,7 @@ static PHASE_FACE: FaceSpec = ring_face(
         words: "Phase",
         from_transport: false,
         running: None,
+        follows: Some("phase"),
     },
 );
 

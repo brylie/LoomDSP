@@ -22,9 +22,10 @@ fn note_values() {
         .check(reference!("note_values"));
 }
 
-/// Reference render for `core.note.chord`: four chords in Clock mode, one
-/// every 1,200 frames, the library item's progression, on 8 voices in
-/// Oldest. The gate falls and rises again in the third chord, and the
+/// Reference render for `core.seq.chords`: four chords in Clock mode, one
+/// every 1,200 frames, with their inversions written and voice leading off,
+/// on 8 voices in Oldest. Voice leading is checked against the
+/// specification's worked example in `chord_leading.rs`. The gate falls and rises again in the third chord, and the
 /// velocity rises at each step.
 #[test]
 fn note_chord() {
@@ -46,28 +47,69 @@ fn note_chord() {
     let lane = SlotData::Pattern(std::sync::Arc::new(
         Pattern::new(vec![Lane::Chords(steps)], Vec::new()).0,
     ));
-    Harness::new(&note::CHORD)
+    Harness::new(&note::CHORD_SEQUENCER)
         .reference_outputs(&[
-            output!(note::CHORD, "pitch"),
-            output!(note::CHORD, "gate"),
-            output!(note::CHORD, "velocity"),
+            output!(note::CHORD_SEQUENCER, "pitch"),
+            output!(note::CHORD_SEQUENCER, "gate"),
+            output!(note::CHORD_SEQUENCER, "velocity"),
         ])
         .seconds(0.1)
-        .data(data!(note::CHORD, "chords"), lane)
-        .param(param!(note::CHORD, "read"), 1.0)
+        .data(data!(note::CHORD_SEQUENCER, "chords"), lane)
+        .param(param!(note::CHORD_SEQUENCER, "voice_leading"), 0.0)
+        .param(param!(note::CHORD_SEQUENCER, "read"), 1.0)
         .input(
-            input!(note::CHORD, "clock"),
+            input!(note::CHORD_SEQUENCER, "clock"),
             Signal::from_fn(|frame| trigger(frame % 1_200 == 0)),
         )
         .input(
-            input!(note::CHORD, "gate"),
+            input!(note::CHORD_SEQUENCER, "gate"),
             Signal::from_fn(|frame| if (3_000..3_300).contains(&frame) { 0.0 } else { 1.0 }),
         )
         .input(
-            input!(note::CHORD, "velocity"),
+            input!(note::CHORD_SEQUENCER, "velocity"),
             Signal::from_fn(|frame| 0.5 + (frame / 1_200) as f32 * 0.1),
         )
         .check(reference!("note_chord"));
+}
+
+/// Reference render for `core.seq.chords` with Voice leading on, its
+/// default: the worked example's four chords, C, A minor, F, and G 7, all in
+/// root position, one every 1,200 frames in Clock mode. It holds the voicings
+/// C4 E4 G4, C4 E4 A4, C4 F4 A4, and B3 D4 F4 G4 (p2-modules.md, Voice
+/// leading) in the output, at every block size.
+#[test]
+fn note_chord_led() {
+    use kudelma_core::{Chord, ChordEntry, ChordRoot, ChordShape, Lane, NoteName, Pattern, SlotData};
+    let chord = |root: &str, shape: &str| {
+        Some(ChordEntry::Chord(Chord {
+            root: ChordRoot::Name(NoteName::parse(root).unwrap()),
+            shape: ChordShape::parse(shape).unwrap(),
+            inversion: None,
+            octave_spread: None,
+        }))
+    };
+    let steps = vec![
+        chord("C", "major"),
+        chord("A", "minor"),
+        chord("F", "major"),
+        chord("G", "7"),
+    ];
+    let lane = SlotData::Pattern(std::sync::Arc::new(
+        Pattern::new(vec![Lane::Chords(steps)], Vec::new()).0,
+    ));
+    Harness::new(&note::CHORD_SEQUENCER)
+        .reference_outputs(&[
+            output!(note::CHORD_SEQUENCER, "pitch"),
+            output!(note::CHORD_SEQUENCER, "gate"),
+        ])
+        .seconds(0.1)
+        .data(data!(note::CHORD_SEQUENCER, "chords"), lane)
+        .param(param!(note::CHORD_SEQUENCER, "read"), 1.0)
+        .input(
+            input!(note::CHORD_SEQUENCER, "clock"),
+            Signal::from_fn(|frame| trigger(frame % 1_200 == 0)),
+        )
+        .check(reference!("note_chord_led"));
 }
 
 /// Note Variation: twelve notes over a slow pitch wave in C major, each

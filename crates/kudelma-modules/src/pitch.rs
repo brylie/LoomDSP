@@ -7,6 +7,7 @@ use kudelma_core::scale::{Scale, Tuning};
 use kudelma_core::{DataDefault, DataKind, DataSlotSpec, LaneKind, ParamOptions, ParamSpec, PatternSpec, PortIo};
 
 mod math;
+pub mod picture;
 mod quantise;
 mod scale;
 pub use math::MATH;

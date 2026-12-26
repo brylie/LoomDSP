@@ -27,6 +27,7 @@ fn tile(output: bool, width: u8) -> ModuleView {
         title: "Audio".into(),
         hover: HoverText::default(),
         icon: None,
+        choice_icon: None,
         position: Point::new(100.0, 60.0),
         inputs: ports(!output),
         outputs: ports(output),

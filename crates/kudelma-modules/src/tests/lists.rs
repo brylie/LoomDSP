@@ -52,6 +52,7 @@ const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     fx::INSPECTOR_ONLY,
     gate::INSPECTOR_ONLY,
     io::INSPECTOR_ONLY,
+    lfo::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
     midi::INSPECTOR_ONLY,
     note::INSPECTOR_ONLY,

@@ -21,7 +21,7 @@ Kudelma is in early alpha. This guide covers the current source build. Check the
    - **Windows:** double-click `kudelma-app.exe` in the unpacked folder. The app is not signed yet, so Windows may show **Windows protected your PC**: choose **More info**, then **Run anyway**. If Smart App Control is on, Windows can block the app completely. Please leave your protection on, and wait for a signed build.
 4. Get a patch to start from. Every patch is in the [patch library](https://brylie.github.io/Kudelma/library/): download `fm-feedback.ron` and open it in the app. The Linux and Windows downloads also have them, in their `patch-library/patches` folder.
 
-The Linux and Windows downloads also have a `README.txt` with these steps. To check a download, compare its SHA-256 with the `SHA256SUMS.txt` file on the release page.
+The Linux and Windows downloads also have a `README.txt` with these steps. To check a download, compare its SHA-256 with the `SHA256SUMS.txt` file on the release page. To check that it was built on GitHub from Kudelma's own source, use the [GitHub CLI](https://cli.github.com), signed in to any GitHub account: `gh attestation verify <file> -R brylie/Kudelma`. Your system does not read this proof, so it can still warn you the first time.
 
 ### Build from source
 
