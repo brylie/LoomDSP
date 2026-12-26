@@ -45,7 +45,7 @@ Passes gates or values down a chain of stages on each trigger, and adds the firs
 
 ## Panel
 
-17 by 6 grid units.
+17 by 7 grid units.
 
 - Readout: **Stages** (`stages`): Stages 1 to 8: as bits, stage 1 first, in Gates mode, and as the stepped value in Values mode.
 - Knob: **Change** (`change`)

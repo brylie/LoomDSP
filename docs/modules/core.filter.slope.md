@@ -38,7 +38,7 @@ A low-pass or high-pass filter with a steepness from 6 to 48 dB per octave and n
 
 ## Panel
 
-13 by 12 grid units.
+14 by 12 grid units.
 
 - Response curve face, with handles on **Cutoff** (`cutoff`)
 - Two-way box: **Response** (`response`)
