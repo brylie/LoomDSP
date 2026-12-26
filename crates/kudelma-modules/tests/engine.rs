@@ -904,8 +904,7 @@ fn midi_note_runs_unconnected_and_a_noise_source_does_not() {
 
 /// An engine running `max_block`-frame buffers with a Clock at 1/4 on the
 /// left output and a Phase Ratio's trigger on the bar phase on the right. The LFO in
-/// synced mode passes the bar phase on, since its phase input follows the
-/// transport. The fade-in has played and the transport has been reset, so
+/// Notes, at 1 bar, passes the bar phase on. The fade-in has played and the transport has been reset, so
 /// the next frame is bar 1.
 fn clock_against_bar(block: usize) -> EngineParts {
     let config = EngineConfig {
@@ -917,7 +916,7 @@ fn clock_against_bar(block: usize) -> EngineParts {
     let c = &mut parts.controller;
     let clock = c.add_module(&clock::CLOCK).unwrap();
     let lfo = c.add_module(&lfo::LFO).unwrap();
-    c.set(lfo, param!(lfo::LFO, "sync"), 1.0).unwrap();
+    c.set(lfo, param!(lfo::LFO, "rate_mode"), 2.0).unwrap();
     let bar = c.add_module(&phase::SCALE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
     let join = c.add_module(&mix::JOIN).unwrap();

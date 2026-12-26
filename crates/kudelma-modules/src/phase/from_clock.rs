@@ -85,6 +85,7 @@ static FROM_CLOCK_FACE: FaceSpec = ring_face(
         words: "Cycle phase",
         from_transport: false,
         running: Some("running"),
+        follows: None,
     },
 );
 

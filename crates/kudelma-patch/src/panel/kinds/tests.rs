@@ -333,13 +333,18 @@ fn the_modules_behind_many_items_are_found_by_an_index() {
 }
 
 /// A face that stands for a place counted from 1 shows it as a number
-/// readout where it is exposed: the Counter's `step` and Step Select's.
+/// readout where it is exposed: the Counter's `step`, Clock
+/// Divide's `pulse`, and Step Select's `step`.
 /// One that stands for a level shows it as a light: the Envelope's
 /// `level` (module-faces.md, Counting steps, The lamp column).
 #[test]
 fn an_exposed_face_shows_a_step_as_a_number() {
     use kudelma_modules::logic;
-    for (kind, name) in [(logic::COUNTER.id, "step"), (logic::STEP_SELECT.id, "step")] {
+    for (kind, name) in [
+        (logic::COUNTER.id, "step"),
+        (logic::DIVIDE.id, "pulse"),
+        (logic::STEP_SELECT.id, "step"),
+    ] {
         let facts = module(kind, &ItemRef::display(name));
         assert_eq!(facts.own, NUMBER_READOUT, "{kind}");
     }

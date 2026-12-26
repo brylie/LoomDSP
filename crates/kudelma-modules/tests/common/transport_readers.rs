@@ -38,7 +38,7 @@ pub const READERS: &[(&str, &[(&str, &ModuleDescriptor)])] = &[
     ("gate/shaper.rs", &[("SHAPER", &gate::SHAPER)]),
     ("lfo.rs", &[("LFO", &lfo::LFO)]),
     ("note/arpeggiator.rs", &[("ARPEGGIATOR", &note::ARPEGGIATOR)]),
-    ("note/chord.rs", &[("CHORD", &note::CHORD)]),
+    ("note/chord.rs", &[("CHORD_SEQUENCER", &note::CHORD_SEQUENCER)]),
     ("note/hold.rs", &[("HOLD", &note::HOLD)]),
     ("note/repeat.rs", &[("REPEAT", &note::REPEAT)]),
     (

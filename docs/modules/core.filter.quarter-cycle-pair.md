@@ -33,20 +33,16 @@ None.
 
 ## When to use it
 
-The Quarter-Cycle Pair turns one signal into two that are the same in level and a quarter cycle apart at every frequency in its band. Together they are the signal's analytic pair, which makes two things possible:
+Use the Quarter-Cycle Pair to build things that need two copies of a sound, a quarter of a cycle apart at every frequency:
 
-- **A frequency shifter.** Multiply the **0°** output by a cosine and the **90°** output by a sine at the shift frequency, and subtract: every frequency in the sound moves up by the same number of hertz. Unlike a pitch shift, this breaks the harmonic spacing, so a tone turns bell-like or metallic. Add instead of subtracting to shift down.
-- **A smooth envelope.** Envelope is the length of the pair, `sqrt(real² + imaginary²)`: the input's amplitude, without the ripple a rectifier leaves at twice the input's frequency.
+- **A frequency shifter.** It moves every part of a sound by the same number of hertz, so a tone turns metallic or bell-like. The example patch is one.
+- **A smooth envelope.** The Envelope output follows how loud the sound is, without the ripple that a simpler follower leaves.
 
-The quarter cycle holds within 0.501 degree from about 5 Hz at 48 kHz (20 Hz at 192 kHz) up to 0.45 of the sample rate. Outside that band the difference drifts from 90 degrees, and a frequency shifter then lets some of the mirror image through: a faint copy that moves the other way. Inside the band the mirror image is about 47 dB down.
-
-Neither output is the input delayed: both have their phase moved, by amounts that change with frequency. Mixed back with the dry input, either output colours it like a phaser. The pair has no latency.
-
-The pair holds its input to ±1000 (+60 dB) inside the module, far above any real signal, so a runaway value from a feedback patch rings away in about a second instead of staying huge. Below that it is exactly linear, and the cable itself is never clipped.
+**Try this:** play the example patch and turn up the Rate of the LFO, which is how far the sound moves. At 3 Hz the saw beats slowly. At 100 Hz it is no longer in tune with itself.
 
 ## Example patch
 
-A frequency shifter: a saw moved up by 3 Hz, so its harmonics beat against each other. The LFO's Out and Out +90° are the sine and cosine. An Amplifier takes the result down 6 dB, since the shifted saw's peaks no longer line up.
+A frequency shifter: a saw moved up by 3 Hz, so its harmonics beat against each other. The Amplifier takes the result down 6 dB, since the peaks of the shifted saw no longer line up.
 
 ```ron example
 Patch(
@@ -76,8 +72,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **A frequency shift is not a pitch shift.** Harmonics at 100, 200, and 300 Hz become 110, 210, and 310 Hz. They no longer stand in simple ratios, so the ear hears a bell and not a note.
+- **Subtract to shift up, and add to shift down.** Multiply 0° by a cosine and 90° by a sine first. The LFO's Out +90° and Out are that pair.
+- **You may hear a faint copy that moves the other way,** at the very bottom and the very top. The quarter cycle is exact only from about 20 Hz up to near the top of hearing.
+- **Mixed with the dry sound, either output sounds like a phaser.** Both have their phase moved, and neither is the input delayed.
+
+The [design](../design/filters.md#quarter-cycle-pair-rules) has every rule.
+
 ## See also
 
-- [Phase and cycles](../learn/phase-and-cycles.md)
 - [LFO](core.mod.lfo.md)
 - [All-Pass Stage](core.filter.all-pass-stage.md)
+- [Phase and cycles](../learn/phase-and-cycles.md)

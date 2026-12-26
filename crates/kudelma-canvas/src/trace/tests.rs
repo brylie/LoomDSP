@@ -9,6 +9,7 @@ fn scope_scene() -> Scene {
         id: 7,
         title: "Scope".into(),
         hover: crate::scene::HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: vec![],

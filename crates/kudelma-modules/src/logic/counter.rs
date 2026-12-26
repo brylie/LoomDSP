@@ -110,15 +110,16 @@ pub static COUNTER: ModuleDescriptor = ModuleDescriptor {
 };
 
 /// Counter's face: its steps as a bar in rows of 16, the step now filled
-/// (module-faces.md, Counting steps).
+/// (module-faces.md, Counting steps). Its end is the handle for the count.
 const COUNTER_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     kind: kudelma_core::FaceKind::Bar,
-    handles: &[],
+    handles: &[kudelma_core::Handle::along("steps")],
     reads: &["step"],
     mode: None,
     draws: kudelma_core::FaceDraw::Bar(kudelma_core::BarDraw::Steps {
         step: "step",
         steps: "steps",
+        fires: None,
     }),
 };
 

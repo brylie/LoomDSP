@@ -4,7 +4,7 @@
 //! Threshold and on the slope for Ratio, and a dot where the input lands.
 
 use super::{Dynamics, Makeup, makeup_of, mode_of};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, TransferDraw};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, LevelForm, TransferDraw, TransferForm};
 use kudelma_dsp::dynamics::{Curve, Mode};
 
 /// Both axes, in dB: what the curve shows (rule 9).
@@ -87,12 +87,14 @@ pub(super) static DYNAMICS_FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::Transfer(TransferDraw {
         curve: transfer_curve,
         places: handle_places,
-        range_db: RANGE_DB,
-        level: LEVEL,
-        reduction: REDUCTION,
-        makeup: makeup_db,
-        gain: draws_gain,
+        range: RANGE_DB,
         band: 0,
+        form: TransferForm::Level(LevelForm {
+            level: LEVEL,
+            reduction: REDUCTION,
+            makeup: makeup_db,
+            gain: draws_gain,
+        }),
     }),
 };
 

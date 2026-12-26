@@ -84,6 +84,6 @@ impl WidgetViewKind {
         matches!(
             self,
             Self::Scope { .. } | Self::LevelHistory | Self::Spectrum | Self::XyScope { .. }
-        ) || matches!(self, Self::Face(face) if face.measured)
+        ) || matches!(self, Self::Face(face) if face.draws_a_trace())
     }
 }
