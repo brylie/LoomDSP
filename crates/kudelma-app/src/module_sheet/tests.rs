@@ -261,7 +261,9 @@ fn each_cell_holds_what_its_label_says() {
         kudelma_canvas::READABLE_ZOOM,
         0.75 * kudelma_canvas::READABLE_ZOOM,
     );
-    let plain: &[f32] = &[1_000.0, 0.2];
+    // Cutoff, Resonance, Key track, and its amount.
+    let plain: &[f32] = &[1_000.0, 0.2, 0.0, 1.0];
+    let tracking: &[f32] = &[1_000.0, 0.2, 1.0, 1.0];
     holds(
         &sheet(filter::SVF.id, SHORT),
         &[
@@ -272,17 +274,26 @@ fn each_cell_holds_what_its_label_says() {
             ("Header and jacks, 40%", header, Normal, plain),
             ("Cutoff hover text", 1.0, Normal, plain),
             // The first of the longest texts, where every letter is as wide.
-            ("Cutoff focused, widest text 10.2 kHz", 1.0, Normal, &[10_187.4, 0.2]),
+            (
+                "Cutoff focused, widest text 10.2 kHz",
+                1.0,
+                Normal,
+                &[10_187.4, 0.2, 0.0, 1.0],
+            ),
             ("Face handle focused", 1.0, Normal, plain),
             ("Pointer on face handle", 1.0, Normal, plain),
             // 40 px right of a 200 px throw is a fifth of the cutoff's three
             // decades, about 3.98 times; 20 px up adds 0.1 to the resonance.
-            ("Face handle dragged", 1.0, Normal, &[3_981.07, 0.3]),
+            ("Face handle dragged", 1.0, Normal, &[3_981.07, 0.3, 0.0, 1.0]),
             ("In port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
-            ("Every control at minimum", 1.0, Normal, &[20.0, 0.0]),
-            ("Every control at maximum", 1.0, Normal, &[20_000.0, 1.0]),
+            ("Every control at minimum", 1.0, Normal, &[20.0, 0.0, 0.0, 0.0]),
+            ("Every control at maximum", 1.0, Normal, &[20_000.0, 1.0, 1.0, 2.0]),
             ("Every control modulated", 1.0, Normal, plain),
+            ("Key track off, E5 in Pitch, 100%", 1.0, Normal, plain),
+            ("Key track on, E5 in Pitch, 100%", 1.0, Normal, tracking),
+            ("Key track off, 82%", 0.82, Normal, plain),
+            ("Key track on, E5 in Pitch, 82%", 0.82, Normal, tracking),
             ("Driven", 1.0, Normal, plain),
             ("Driven, with reduced motion", 1.0, Normal, plain),
             ("Driven, with increased contrast", 1.0, Normal, plain),
@@ -1071,6 +1082,7 @@ fn each_case_holds_what_it_names() {
         driven: false,
         voices: None,
         seconds: None,
+        played: false,
         in_major: false,
         level_db: None,
         chord: None,
@@ -1174,6 +1186,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             driven: false,
             voices: None,
             seconds: None,
+            played: false,
             in_major: false,
             level_db: None,
             chord: None,

@@ -29,6 +29,7 @@ pub(crate) mod mallet;
 pub mod notes;
 pub mod number_line;
 pub mod parts;
+pub(crate) mod phase_axis;
 pub mod phase_ring;
 mod response;
 pub mod rows;
@@ -38,6 +39,7 @@ pub mod splits;
 pub mod state_space;
 pub mod sweep;
 pub mod taps;
+mod ticks;
 pub mod time_trace;
 pub mod transfer;
 pub mod voices;
@@ -454,6 +456,11 @@ pub struct FaceValue {
     /// Modulator's with a cable in Modulator. Empty for most faces
     /// (module-faces.md, The split face).
     pub still: Vec<usize>,
+    /// The handles with no dotted line through them, by index, on a face
+    /// whose handles have one: the Filter Bank's Spacing sets a distance,
+    /// so a line would mark a place it does not set. Empty for most faces
+    /// (module-faces.md, A handle on a distance).
+    pub unlined: Vec<usize>,
     /// Places along a response curve's axis, from 0 at its start to 1 at
     /// its end, of a tick under the foot of the plot: one at each of
     /// Formant's peaks, so the count reads even where close peaks merge
@@ -480,6 +487,9 @@ pub enum FacePicture {
     /// [`FaceValue::curves`] and needs nothing more.
     #[default]
     Response,
+    /// A response curve that reads a phase: the lines and labels of its axis
+    /// under [`FaceValue::curves`] (module-faces.md, The phase axis).
+    Phase,
     /// A number line's rulers, ticks, zone, guard line, and notes.
     NumberLine(number_line::LinePicture),
     /// A phase ring's one ring or two, its steps, and its fire mark.
@@ -530,6 +540,14 @@ pub enum FacePicture {
     StateSpace(state_space::StatePicture),
     /// A split picture's dots, and its control's value now.
     Splits(splits::SplitsPicture),
+}
+
+impl FacePicture {
+    /// Whether it is a response curve, of a level or of a phase, whose lines
+    /// are [`FaceValue::curves`].
+    pub fn is_response(&self) -> bool {
+        matches!(self, Self::Response | Self::Phase)
+    }
 }
 
 /// One response curve.
@@ -1022,7 +1040,7 @@ pub(crate) fn build(
                 &mut Picture { shapes, lines, over },
             );
         }
-        FacePicture::Response => response::build(layout, face, value, bands, full, style, picture),
+        FacePicture::Response | FacePicture::Phase => response::build(layout, face, value, bands, full, style, picture),
     }
 }
 
@@ -1114,30 +1132,6 @@ pub(crate) fn sunk_well(rect: Rect, style: &Style) -> Shape {
     Shape::new(rect, radius, fill, Color::TRANSPARENT, 0.0).sunk(style.canvas.controls.well_shade)
 }
 
-/// A tick at each place in `ticks`, hanging just under the foot of the plot,
-/// as long as the number line's, in `text_dim`: a mark at 3:1 or more on
-/// the well. Under the foot no centre line, grid line, or band crosses it
-/// (module-faces.md, The curve's points).
-fn tick_shapes(layout: &FaceLayout, ticks: &[f32], style: &Style) -> Vec<Shape> {
-    let plot = layout.plot;
-    let line = &style.faces.line;
-    let (length, width) = (line.tick, line.tick_width);
-    let top = plot.y + plot.height + line.tick_gap;
-    ticks
-        .iter()
-        .map(|&place| {
-            let x = layout.at(place, 0.0).x;
-            Shape::new(
-                Rect::new(Point::new(x - width * 0.5, top), Size::new(width, length)),
-                0.0,
-                style.surfaces.text_dim,
-                Color::TRANSPARENT,
-                0.0,
-            )
-        })
-        .collect()
-}
-
 /// Each band as a fill the plot's height, from one place on the axis to
 /// the other, with a line in the full colour at each end: the band's reach
 /// is a mark at 3:1 on the well, where the fill alone is not. A response
@@ -1182,8 +1176,9 @@ pub(crate) fn shown_slots<'a>(
 /// The labels a face writes under its plot, each with its text, anchor, and
 /// side: a taps face's ends and decades, and a transfer face's ends and
 /// what its axis reads. None on other faces.
-pub(crate) fn axis_labels<'a>(layout: &FaceLayout, picture: &'a FacePicture) -> Vec<(&'a str, Point, taps::Side)> {
-    match picture {
+pub(crate) fn axis_labels<'a>(layout: &FaceLayout, value: &'a FaceValue) -> Vec<(&'a str, Point, taps::Side)> {
+    match &value.picture {
+        FacePicture::Phase => phase_axis::labels(layout, value),
         FacePicture::Taps(picture) => taps::labels(layout, picture),
         FacePicture::Transfer(picture) => transfer::labels(layout, picture),
         FacePicture::Split(picture) => split::labels(layout, picture),
@@ -1220,7 +1215,7 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
             | FacePicture::Splits(_)
     ) && !bell;
     for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
-        if lined && place.lifted.is_none() {
+        if lined && place.lifted.is_none() && !value.unlined.contains(&index) {
             cutoff_line(layout, *place, style, &mut shapes);
         }
         shapes.extend(handle::marks(layout, value, index, style));
@@ -1249,6 +1244,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         FacePicture::Contour(_)
         | FacePicture::Wave(_)
         | FacePicture::Response
+        | FacePicture::Phase
         | FacePicture::Body(_)
         | FacePicture::Split(_)
         | FacePicture::Sweep(_)
@@ -1327,7 +1323,7 @@ pub(crate) fn live_lines(
     style: &Style,
 ) -> Vec<Segment> {
     let picture = values.get(module, widget).and_then(|value| value.face.as_ref());
-    if picture.is_none_or(|value| value.picture != FacePicture::Response) {
+    if picture.is_none_or(|value| !value.picture.is_response()) {
         return Vec::new();
     }
     let mut lines = live_curve_lines(layout, values.live_curves(module, widget), style);

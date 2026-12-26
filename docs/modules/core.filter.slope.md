@@ -18,6 +18,7 @@ A low-pass or high-pass filter with a steepness from 6 to 48 dB per octave and n
 |---|---|---|---|
 | **In** (`in`) | audio | 0 | The audio to filter. |
 | **Cutoff** (`cutoff`) | pitch | 0 | Moves the cutoff as pitch: each +0.1 raises it one octave. |
+| **Pitch** (`pitch`) | pitch | 0 | The note the cutoff follows while Key track is on. 0 is middle C. |
 
 ## Outputs
 
@@ -32,6 +33,8 @@ A low-pass or high-pass filter with a steepness from 6 to 48 dB per octave and n
 | **Response** (`response`) | Low-pass or High-pass | Low-pass | What the filter passes: below the cutoff, or above it. |
 | **Slope** (`slope`) | 6 dB/oct, 12 dB/oct, 18 dB/oct, 24 dB/oct, 36 dB/oct, or 48 dB/oct | 24 dB/oct | How steeply the filter cuts past the cutoff. At 6 dB per octave the level about halves for each octave beyond it; at 24 dB it falls to about a sixteenth. |
 | **Cutoff** (`cutoff`) | 20 to 20000 Hz, logarithmic | 1000 Hz | The frequency where the output is 3 dB down, at every slope. |
+| **Key track** (`key_track`) | Off or On | Off | Moves the cutoff with the note on Pitch, so high and low notes keep the same tone. |
+| **Key track amount** (`key_track_amount`) | 0 to 2 (shown as 0% to 200%) | 100% | How far the cutoff follows the note while Key track is on. At 100% it moves one octave for each octave of the note. |
 
 ## Panel
 
@@ -41,6 +44,7 @@ A low-pass or high-pass filter with a steepness from 6 to 48 dB per octave and n
 - Select: **Response** (`response`)
 - Select: **Slope** (`slope`)
 - Knob: **Cutoff** (`cutoff`)
+- Toggle: **Key track** (`key_track`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -51,6 +55,10 @@ Use the Slope Filter when you want a plain, steep cut with no character of its o
 To turn the phase without a cut, use an [All-Pass Stage](core.filter.all-pass-stage.md).
 
 The cutoff input adds pitch at 0.1 per octave. To open the filter with an envelope, drag the envelope's output onto the Cutoff knob, then set how far it goes in the inspector.
+
+## Following the note
+
+Higher notes have brighter harmonics. Turn Key track on, and the filter opens as the note rises, so every note keeps the same tone. It finds the note that plays this sound and patches it into Pitch. Turn it off to hear the difference. For half the effect, set Key track amount in the inspector to 50%.
 
 ## Example patch
 

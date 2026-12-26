@@ -10,13 +10,13 @@ impl PartialEq for FaceDraw {
             (
                 Self::ResponseCurve {
                     responses: a,
-                    range_db: ar,
+                    axis: ar,
                     every_response: ae,
                     ..
                 },
                 Self::ResponseCurve {
                     responses: b,
-                    range_db: br,
+                    axis: br,
                     every_response: be,
                     ..
                 },

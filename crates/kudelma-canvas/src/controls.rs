@@ -521,6 +521,12 @@ impl PanelValues {
         self.held_sides.entry((module, widget)).or_insert(sides);
     }
 
+    /// True while a drag holds the handles of a face as they stood
+    /// ([`PanelValues::hold_sides`]).
+    pub fn holds_sides(&self, module: u32, widget: usize) -> bool {
+        self.held_sides.contains_key(&(module, widget))
+    }
+
     /// Lets every held side go, from the next time a face is set. True if any
     /// was held.
     pub fn release_sides(&mut self) -> bool {

@@ -117,11 +117,13 @@ fn the_delay_lines_band_runs_from_its_time_to_time_now() {
     assert_eq!(axis, BandAxis::Seconds { ends: [0.0001, 2.0] });
     let still = BandSources {
         input: false,
+        note: false,
         assignments: 0,
     };
     assert_eq!(crate::faces::band(still, anchor, Some([0.34; 2]), axis), None);
     let cable = BandSources {
         input: true,
+        note: false,
         assignments: 0,
     };
     let band = crate::faces::band(cable, anchor, Some([0.34; 2]), axis).unwrap();
@@ -811,7 +813,7 @@ fn the_delays_key_holds_the_tempo_and_the_bar() {
         let (controller, id) = one(module);
         let node = controller.graph().node(id).unwrap();
         let (_, face) = node.descriptor.face().unwrap();
-        crate::faces::face_key(node.descriptor, face, node, 48_000.0, tempo, &|_| false)
+        crate::faces::face_key(node.descriptor, face, node, &48_000.0.into(), tempo, &|_| false)
     };
     let faster = kudelma_core::Tempo { bpm: 121.0, ..TEMPO };
     let three = kudelma_core::Tempo {
@@ -1267,6 +1269,7 @@ fn the_delays_band_sentence_in_notes_says_the_unit_once() {
     assert_eq!(anchor, 0.375, "a dotted eighth at 120 BPM");
     let one_assignment = BandSources {
         input: false,
+        note: false,
         assignments: 1,
     };
     assert_eq!(

@@ -9,7 +9,9 @@ use kudelma_core::{
     DisplayKey, EngineConfig, EngineParts, FaceDraw, InputKey, ModuleDescriptor, ModuleId, ParamKey, input, output,
     param,
 };
-use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF, comb::COMB, slope::SLOPE};
+use kudelma_modules::filter::{
+    CROSSOVER, LADDER, ONEPOLE, SVF, all_pass_stage::ALL_PASS_STAGE, comb::COMB, slope::SLOPE,
+};
 use kudelma_modules::{
     acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, pitch,
     rand, time, transport, ui, voice,
@@ -71,7 +73,7 @@ fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
 }
 
 /// Multimode Filter, Ladder, Gentle Filter, and Slope Filter publish `cutoff`, and Comb Filter
-/// its `frequency`: the cutoff the last sample used, after the cutoff input. With the cutoff moving under a ramp, the
+/// and All-Pass Stage their `frequency`: the cutoff the last sample used, after the cutoff input. With the cutoff moving under a ramp, the
 /// value is the same bits at block sizes 1, 77, and 512, and lies within the
 /// octave around the knob (module-faces.md, The band; hard rule 2).
 #[test]
@@ -82,6 +84,7 @@ fn a_filter_publishes_the_cutoff_it_uses() {
         filter!(ONEPOLE),
         filter!(SLOPE),
         filter!(COMB, "frequency"),
+        filter!(ALL_PASS_STAGE, "frequency"),
     ] {
         let id = filter.cutoff.descriptor().id;
         let mut seen = Vec::new();
@@ -289,7 +292,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 
 /// The built modules for each face match the archetype each descriptor
 /// names, as the spec's table of built modules lists them: the response
-/// curve on Multimode Filter, Gentle Filter, Ladder, Slope Filter, Comb Filter, EQ, Crossover,
+/// curve on Multimode Filter, Gentle Filter, Ladder, Slope Filter, Comb Filter, All-Pass Stage, EQ, Crossover,
 /// Formant, and Spectrum, and the
 /// number line on Add, Subtract, Divide, Depth and Offset, Remap, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
@@ -332,7 +335,9 @@ fn the_built_faces_match_their_archetype() {
         (eq::EQ.id, ResponseCurve),
         (filter::CROSSOVER.id, ResponseCurve),
         (SLOPE.id, ResponseCurve),
+        (ALL_PASS_STAGE.id, ResponseCurve),
         (COMB.id, ResponseCurve),
+        (filter::bank::BANK.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),
         (math::ADD.id, NumberLine),
         (math::SUB.id, NumberLine),

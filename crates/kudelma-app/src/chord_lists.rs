@@ -386,7 +386,7 @@ pub(crate) fn scale_notes(controller: &Controller, chord: ModuleId, active: f32)
 
 /// The Scale module `id`'s active scale, as its `active` display shows it,
 /// counted from 1: 0 before the engine runs.
-fn active_scale(controller: &Controller, id: ModuleId) -> f32 {
+pub(crate) fn active_scale(controller: &Controller, id: ModuleId) -> f32 {
     let Some(node) = controller.graph().node(id) else {
         return 0.0;
     };

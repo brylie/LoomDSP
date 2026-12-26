@@ -195,7 +195,7 @@ fn face_lights(
             // is no band. A response curve's bands are its handles' along
             // the axis, so Comb Filter's feedback is none.
             let on_axis = !matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. })
-                || face.handles.iter().any(|handle| handle.along == *name);
+                || face.placed_handles().any(|handle| handle.along == *name);
             let band = band && !swings && on_axis;
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
             let range = in_own_range(face.draws).then_some(spec.range);
@@ -304,7 +304,7 @@ impl App {
                     // step).
                     if let kudelma_core::WidgetKind::Grid { spec } = w.kind {
                         // One that draws one lane at a time reads which.
-                        // The same entry as `chord_scale_light`'s.
+                        // The same entry as `scale_light`'s.
                         if let Some(choice) = spec.one_of {
                             return (d.display_index(choice.display))
                                 .map(|display| {
@@ -376,7 +376,7 @@ impl App {
                     .filter(|(_, node)| node.descriptor.panel.spoken.is_some())
                     .flat_map(|(id, node)| text_lights(id.0, node.descriptor)),
             )
-            .chain(self.chord_scale_light())
+            .chain(self.scale_light())
             .filter_map(|(light, (module, display), range, readout, face)| {
                 let source = self.session.controller.display_source(module, display)?;
                 // A lamp column's gate lights read one gate each, and a
@@ -421,21 +421,23 @@ impl App {
     }
 
     /// The patch's Scale module's `active` display, watched wherever its
-    /// tile is while any Chord has chord lists, or any note picture counts
-    /// steps along it: the Root list offers the active scale's steps, so a
-    /// scale switched by a cable reaches the lists and the pictures even with the Scale module off screen and nothing else moving
-    /// (p2-modules.md, The chord picker). On screen, it is the same light
+    /// tile is while any Chord has chord lists, any note picture counts steps
+    /// along it, or a response curve follows it: the Root list offers the
+    /// active scale's steps, and the Filter Bank's face draws its bands on
+    /// them, so a scale switched by a cable reaches them all even with the
+    /// Scale module off screen and nothing else moving (p2-modules.md, The
+    /// chord picker; module-faces.md, The curve's points). On screen, it is
+    /// the same light
     /// as its grid's own, so it is watched once.
-    fn chord_scale_light(&self) -> Option<Wanted> {
+    fn scale_light(&self) -> Option<Wanted> {
         let graph = self.session.controller.graph();
         // A note picture that moves notes along the scale draws the active
         // one too (module-faces.md, The note picture).
+        let counts = |face: &kudelma_core::FaceSpec| matches!(face.draws, kudelma_core::FaceDraw::Notes(draw) if draw.own_scale.is_some());
         let follows = |w: &kudelma_core::Widget| {
             w.picks_chord().is_some()
-                || matches!(
-                    w.face_spec().map(|face| face.draws),
-                    Some(kudelma_core::FaceDraw::Notes(draw)) if draw.own_scale.is_some()
-                )
+                || w.face_spec()
+                    .is_some_and(|face| counts(face) || crate::faces::follows_scale(face))
         };
         if !graph
             .nodes()
@@ -495,7 +497,7 @@ impl App {
             let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
                 continue;
             };
-            for along in face.handles.iter().filter_map(|handle| d.param_index(handle.along)) {
+            for along in face.placed_handles().filter_map(|handle| d.param_index(handle.along)) {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }

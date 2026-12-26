@@ -569,13 +569,15 @@ impl CanvasModel<'_> {
                 }
                 // A taps face's end and decade labels under its axis, then
                 // its readouts, as a response curve's, and a transfer face's
-                // ends (module-faces.md, The taps face, The level form).
-                crate::face::FacePicture::Taps(_)
+                // ends and a phase axis's parts of a cycle (module-faces.md,
+                // The taps face, The level form, The phase axis).
+                crate::face::FacePicture::Phase
+                | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
                 | crate::face::FacePicture::Split(_)
                 | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Sweep(_) => {
-                    for (text, anchor, side) in crate::face::axis_labels(&layout, &value.picture) {
+                    for (text, anchor, side) in crate::face::axis_labels(&layout, value) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
                             crate::face::taps::Side::Centre => Align::Center,

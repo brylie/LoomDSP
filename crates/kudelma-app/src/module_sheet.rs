@@ -957,7 +957,7 @@ impl Sheet {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
             let frames = (case.seconds).map_or(frames, |seconds| (seconds * SAMPLE_RATE) as usize);
-            let played = case.swept.is_some() || case.playing.is_some();
+            let played = case.played || case.swept.is_some() || case.playing.is_some();
             let patch = if case.voices.is_some() {
                 let patch = self.add_played(patch, frames)?;
                 // A short second run, so a note that starts in it shows as

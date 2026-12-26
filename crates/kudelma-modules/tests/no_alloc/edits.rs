@@ -609,3 +609,49 @@ fn staged_graph_edits_never_allocate_on_the_audio_thread() {
         assert_eq!(parts.controller.stats().leaked.load(Ordering::Relaxed), 0);
     }
 }
+
+/// Key track on each filter that has it allocates nothing: while the note
+/// moves, while the switch and the amount glide, and while both are moved by
+/// an assignment.
+#[test]
+fn key_track_never_allocates() {
+    use kudelma_modules::filter::{LADDER, ONEPOLE, SVF, key_track, slope};
+    for d in [&SVF, &LADDER, &ONEPOLE, &slope::SLOPE] {
+        let parts_of = key_track::tracks(d).unwrap();
+        let amount = d.params.iter().position(|p| p.name == "key_track_amount").unwrap();
+        let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+        let c = &mut parts.controller;
+        let noise = c.add_module(&osc::NOISE).unwrap();
+        let lfo = c.add_module(&lfo::LFO).unwrap();
+        let filter = c.add_module(d).unwrap();
+        let out = c.add_module(&io::AUDIO_OUT).unwrap();
+        let into = |port| kudelma_core::InputRef { module: filter, port };
+        let sound = c.output(noise, output!(osc::NOISE, "out")).unwrap();
+        let moving = c.output(lfo, output!(lfo::LFO, "out")).unwrap();
+        c.connect(sound, into(parts_of.sound)).unwrap();
+        c.connect(moving, into(parts_of.pitch)).unwrap();
+        let filtered = kudelma_core::OutputRef {
+            module: filter,
+            port: 0,
+        };
+        let out_in = c.input(out, input!(io::AUDIO_OUT, "in")).unwrap();
+        c.connect(filtered, out_in).unwrap();
+        c.commit().unwrap();
+        let (mut left, mut right) = ([0.0; 512], [0.0; 512]);
+        on_audio_thread(|| parts.engine.process(&mut left, &mut right));
+        for (index, value) in [(parts_of.switch, 1.0), (amount, 2.0), (parts_of.switch, 0.0)] {
+            parts.controller.set_param(filter, index, value).unwrap();
+            on_audio_thread(|| parts.engine.process(&mut left[..7], &mut right[..7]));
+            on_audio_thread(|| parts.engine.process(&mut left, &mut right));
+        }
+        let c = &mut parts.controller;
+        for index in [parts_of.switch, amount] {
+            c.add_assignment(moving, filter, index, 1.0).unwrap();
+        }
+        c.commit().unwrap();
+        for _ in 0..4 {
+            on_audio_thread(|| parts.engine.process(&mut left, &mut right));
+        }
+        assert!(left.iter().any(|x| *x != 0.0), "{} plays", d.id);
+    }
+}

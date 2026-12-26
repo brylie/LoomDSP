@@ -13,7 +13,8 @@ use std::time::Instant;
 
 /// The parameters module `id` plays with now, or `None` while nothing moves
 /// them. A value the module publishes, which has its cable and its
-/// assignments in it, is used while a cable reaches the input of its name;
+/// assignments in it, is used while a cable reaches the input of its name,
+/// or, for a cutoff, while Key track follows a note;
 /// every other one comes from the assignments, on each live frame.
 fn params_now(
     controller: &Controller,
@@ -28,7 +29,12 @@ fn params_now(
         .map(|(_, a)| a.param);
     let mut params = live_shape::live_params(controller, (id, node), moved, source);
     for (read, name) in face.reads.iter().enumerate() {
-        let Some(param) = d.param_index(name).filter(|_| crate::faces::is_fed(graph, id, d, name)) else {
+        let Some(param) = d.param_index(name).filter(|_| {
+            // The published cutoff has the note in it too (filters.md, Key
+            // track).
+            crate::faces::is_fed(graph, id, d, name)
+                || (*name == "cutoff" && crate::key_track::is_tracking(graph, id, node))
+        }) else {
             continue;
         };
         // A module that has not run yet publishes 0, which no frequency is.
@@ -87,8 +93,10 @@ pub(crate) fn update_live_curves(
             let curves = match (params, solid) {
                 (Some(_), Some(_)) if several => Vec::new(),
                 (Some(params), Some(solid)) => {
+                    let tables = crate::faces::scale_in_force(controller, face);
+                    let context = crate::faces::context(controller, &tables);
                     let patched = crate::faces::cabled(graph, id, d);
-                    crate::faces::live_curves(d, face, &solid.curves, &params, sample_rate, &patched)
+                    crate::faces::live_curves(d, face, &solid.curves, &params, context, &patched)
                         .into_iter()
                         .filter(|curve| held.keeps(key, Held::Curve(curve.output), curve.moved, now))
                         .map(|curve| curve.points)

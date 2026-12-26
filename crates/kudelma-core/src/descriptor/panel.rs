@@ -2537,8 +2537,24 @@ impl ModuleDescriptor {
         }
         self.check_face_draws(face)?;
         self.check_band_reads(face)?;
+        if let FaceDraw::ResponseCurve {
+            follows_scale: true,
+            whole: None,
+            ..
+        } = face.draws
+        {
+            return Err("a response curve that follows the scale needs `whole`, which is given the scale".to_string());
+        }
+        if let Some(stand) = face.stand()
+            && !face.handles.contains(&crate::Handle::along(stand.param))
+        {
+            return Err(format!(
+                "`{}` stands on the curve, but no handle runs along it alone",
+                stand.param
+            ));
+        }
         if face.kind == FaceKind::ResponseCurve {
-            for handle in face.handles {
+            for handle in face.placed_handles() {
                 let hz = self
                     .param_index(handle.along)
                     .is_some_and(|i| self.params[i].unit == "Hz");

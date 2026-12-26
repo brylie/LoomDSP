@@ -33,6 +33,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 |---|---|---|---|---|
 | `in` (input) | In | audio | 0 | The audio to filter. |
 | `cutoff` (input) | Cutoff | pitch | 0 | Adds pitch to the cutoff, 0.1 per octave. |
+| `pitch`, `key_track`, `key_track_amount` | | | | [Key track](#key-track). |
 | `out` (output) | Out | audio | | The filtered audio. |
 | `response` | Response | Low-pass, High-pass | Low-pass | Choice. |
 | `slope` | Slope | 6, 12, 18, 24, 36, 48 dB/oct | 24 dB/oct | Choice. How steeply the level falls past the cutoff. |
@@ -120,7 +121,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 26. **First** is the first-order all-pass of a `one_pole::OnePole`, `low - high`; **Second** is the second-order all-pass of an `svf::Svf`, `x - 2 k × band`. Both are the bilinear transform of the analogue all-pass with the same poles. Their magnitude is exactly 1, and their phases are `-2 atan(w)` and `-2 atan2(k w, 1 - w²)` of the warped frequency `w` (Zavalishin, as `one_pole.rs` and `svf.rs` cite; Smith, *Introduction to Digital Filters*, "Allpass Filter Sections").
 27. **A phaser:** the help page and the example patch chain four stages, sum them with the dry signal at equal level in a Mixer, and move all four Frequency jacks from one LFO. Each First stage then gives one notch per two stages.
-28. **Face:** none yet; it takes the Response curve, drawing the phase instead of the magnitude. **Spoken line:** "All-Pass Stage, first order. Frequency 1000 Hz." Second adds the resonance: "All-Pass Stage, second order. Frequency 1000 Hz, resonance 0.2."
+28. **Face:** the Response curve on [the phase axis](module-faces.md#the-phase-axis): the stage's phase, worked out from the filter's own formula, with a handle for Frequency (x) that lies on the line, half way through the turn. Its level is the same at every frequency, so a level curve would say nothing. The axis is a whole cycle in both orders, so First is seen to turn half as far as Second. Resonance is the steepness of the line, and is on its knob. **Spoken line:** "All-Pass Stage, first order. Frequency 1000 Hz." Second adds the resonance: "All-Pass Stage, second order. Frequency 1000 Hz, resonance 0.2."
 
 ## Filter Bank (MT-FILTER-09)
 
@@ -137,6 +138,8 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 | `bands` | Bands | 1 to 16 | 8 | Whole numbers. |
 | `resonance` | Resonance | 0 to 1 | 0.3 | Q from 1 to 500, logarithmic. |
 
+Display: `frequency`, the frequency used now (Hz), after the input and assignments. In Scale it is the frequency the scale is read from, not the first band. The face's live curve reads it.
+
 ### Filter Bank rules
 
 35. **Band `i`** (from 0) is at `f × 2^(i × spacing)` in Spaced, `f × (i + 1)` in Harmonic, and in Scale at scale step `i` counted upward from the step of `f`, by the one rule for [counting scale steps](scale-and-tuning.md#following-the-scale): step 0 is the scale note at or below `f`, and a frequency set on a note counts that note: a frequency up to 0.01 cent below a note counts as on it, because the stored pitch may round below the note by an `f32` step, about 4e-4 cent on that path. So the bank is the scale, built upward from the base. It reads the patch scale with `ctx.scale_at`, and follows a change of the scale at the next frame. It has no `scale` setting of its own: it reads no notes and counts from no root of its own, so it follows the patch scale only.
@@ -144,7 +147,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 37. **A band above `0.45 × f_s` is silent** rather than clamped, so the top bands of a Harmonic bank at a high base do not pile up on one frequency. Its state is cleared, and it fades in over 10 ms if it comes back below.
 38. **High resonance:** at Q 500 a band rings for about `Q / (π f)` seconds per neper. A short click into the bank gives a chord of decaying sines. The help page says so, and that the bank is quiet with a click, because a narrow band takes little energy.
 39. **Bands** changes count with a 10 ms fade of the bands that come or go; the rest keep running.
-40. **Face:** none yet; it takes the Response curve. **Spoken line:** "Filter Bank, 8 bands, spaced half an octave from 110 Hz. Resonance 30%." Harmonic says "on the harmonics of 110 Hz", and Scale "on the scale from 110 Hz".
+40. **Face:** the Response curve, of the whole sum: the bands' outputs added as complex numbers, because bands that overlap add with their phases, times `1 / sqrt(bands)`. The range is −48 to +24 dB, since a close bank adds up above 0 dB. The curve has a point, and the axis a tick, at each band; a band the module silences (rule 37) has neither. Two handles on the curve: Frequency (x), on the lowest band, and in Spaced, Spacing (x), on the highest band in sight when that is not the lowest ([a handle on a distance](module-faces.md#a-handle-on-a-distance)); Resonance is on its knob. In Scale the bands stand on the patch's tuning and the scale in force now, and the picture is drawn again when one of them changes, not when the playhead moves. **Spoken line**, the face's own (`line`): "Filter Bank. 8 bands, spaced half an octave from 110 Hz. Resonance 30%." Harmonic says "on the harmonics of 110 Hz", and Scale "on the scale from 110 Hz".
 
 ## Formant (MT-FILTER-08)
 
@@ -221,13 +224,45 @@ The defaults pass the input unchanged. The hover text names each knob's symbol i
 49. **Coefficients are smoothed** over 10 ms only when a knob moves; a jack is not smoothed, so a patch can change them at audio rate. Each coefficient is its knob plus its jack, held to the knob's range: Forward 0 to Forward 2 at ±4, Back 1 at ±2, and Back 2 at ±1, before the clamp of rule 47.
 50. **Face:** none yet; it takes the Response curve, from `biquad::magnitude_db`. **Spoken line:** "Biquad, low-pass shape, poles at radius 0.95." The shape word comes from the response at 0, `f_s / 4`, and `f_s / 2`: low-pass, high-pass, band-pass, notch, all-pass, or other.
 
+## Key track
+
+**Status:** Agreed (Brylie asked for a button that toggles it, 2026-12-25; the module designer's draft, 2026-12-25). Code: `crates/kudelma-modules/src/filter/key_track.rs`, `crates/kudelma-app/src/key_track.rs`.
+
+> I play a bass line into a Ladder, and the high notes sound dull. I press Key track. The filter opens as the note rises, and every note keeps the same tone.
+
+The Multimode Filter, Ladder, Gentle Filter, and Slope Filter each have it:
+
+| Port or parameter | Label | Range | Default | Notes |
+|---|---|---|---|---|
+| `pitch` (input) | Pitch | pitch | 0 | The note the cutoff follows while Key track is on. 0 is middle C. |
+| `key_track` | Key track | Off, On | Off | A switch on the tile. |
+| `key_track_amount` | Key track amount | 0 to 200% | 100% | In the inspector only. At 100% the cutoff moves one octave for each octave of the note. |
+
+1. **The sum, in octaves,** is `knob + cutoff jack / 0.1 + on × amount × pitch / 0.1`, clamped as every filter frequency is ([rule 2](#rules-for-all-seven)). It is the value the filter publishes as its `cutoff`. The centre is middle C: there the cutoff is what the knob says.
+2. **With the switch off, or with nothing in Pitch, the sound is bit for bit the same** as without Key track (ADR-0043). A press of the switch and a change of the amount glide over 10 ms.
+3. **Each voice follows its own note.** Pitch is `Channels::Downmix`, as Cutoff is.
+4. **Turning it on with nothing in Pitch finds the note and patches it.** The app follows the cable in In upstream, through the audio inputs of the modules on the way, to the first module whose own Pitch input has a cable, and connects that same source to the filter's Pitch. The cable and the switch are one undo step. The status bar says "Key track follows MIDI Note: Pitch." *Why a cable:* a module does not know its voice's note, and a cable can be seen and moved.
+5. **With no single note the switch stays off** and no cable is made. That is when no path has a note, or when two paths have notes that differ. The status bar says "No note found: patch a pitch into Pitch." *Why:* the switch never stands on doing nothing, and never guesses between two notes.
+6. **In a sub-patch,** a path that reaches the sub-patch's own inputs takes the sub-patch's own Pitch input as its note, when that has a cable outside.
+7. **A note with more voices than the sound is no note.** After a mix of the voices the sound is one signal, and a note with four voices would run the filter four times on the whole mix, four times as loud.
+8. **A pitch cable already in Cutoff moves to Pitch** when the switch goes on, if it comes from a pitch output. It is one undo step, and at 100% the sound is the same.
+9. **Patching Pitch by hand turns the switch on,** in the same undo step.
+10. **Turning it off keeps the cable,** so off and on compare the two sounds. Turning it on again uses that cable, with no search.
+11. **Only a press searches.** A MIDI control or an assignment that turns the switch does not patch a cable.
+12. **The face** counts a note as it counts a cable in Cutoff: while Key track is on and Pitch has a cable, [the live curve](module-faces.md#the-live-curve) shows the cutoff in use, and with reduced motion [the band](module-faces.md#the-band) does. The handle stays at the knob. Voice 1 only.
+13. **A screen reader** hears a switch named "Key track", on or off, and what it follows while it is on: "follows MIDI Note: Pitch".
+
+**On the panel** Key track is in Cutoff's row, just after Cutoff, and after Resonance where there is one. The Ladder's Drive is beside Slope, so the rule is the same on all four.
+
+The Comb Filter and the Filter Bank have no Key track: their Frequency inputs already take a note. The Low-Pass Gate has none, as Open sets the loudness too, nor Formant, whose peaks stay still while the note moves, nor the Biquad, which has no cutoff.
+
 ## Panels
 
 Each panel is sized from its sibling and drawn in a module sheet before review. All controls are knobs, and choices are select lists, as on the Multimode Filter and the Wave Shaper.
 
 | Module | Sibling | Widgets |
 |---|---|---|
-| Slope Filter | Multimode Filter | Face; Response and Slope selects; Cutoff knob |
+| Slope Filter | Multimode Filter | Face; Response and Slope selects; Cutoff knob; Key track switch |
 | Comb Filter | Multimode Filter | Face; Form select; Frequency, Feedback or Depth, Damping knobs |
 | Low-Pass Gate | Amplifier | Mode select; Open, Decay, Resonance knobs |
 | All-Pass Stage | Gentle Filter | Order select; Frequency and Resonance knobs |
@@ -288,6 +323,10 @@ The navigator's rulings on the review questions, 2026-12-08.
 - [ ] Every module: a reference render identical at block sizes 1, 77, and 512; silence in gives exact silence out (rule 6); no allocation, non-finite, reset, copy state, and glide checks pass. (test)
 - [ ] A choice change crossfades without a step larger than the input's level allows. (unit test)
 - [ ] Help pages, catalogue status, module sheets. (review)
+
+- [x] Key track: with the switch off, or with nothing in Pitch, the sound is bit for bit the same. On, an octave up moves the cutoff by the amount's share of an octave within 1 cent, the same at block sizes 1, 77, and 512. (unit test)
+- [x] Key track: each voice of a chord follows its own note. (integration test)
+- [x] Key track: a press finds the note, through a Pitch Math, through a mix of two sounds with one note, and in a sub-patch, and makes one cable in one undo step. With two notes, an audio input, a loop, or one voice of a chord, it stays off and says so. A pitch cable in Cutoff moves. A cable patched into Pitch by hand turns it on. (tests, kudelma-app)
 
 ## Sources
 
