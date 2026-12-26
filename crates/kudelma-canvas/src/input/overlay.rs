@@ -164,13 +164,14 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::rows::mark(layout, picture, live.step, self.style));
                 }
             }
-            (crate::face::FacePicture::Lamps(picture), Some(values)) => {
+            // A fork lights its ways from the lamps' live store.
+            (crate::face::FacePicture::Lamps(_) | crate::face::FacePicture::Fork(_), Some(values)) => {
                 if let Some(live) = state
                     .faces
                     .lamps((module, widget))
                     .or_else(|| values.lamps_live(module, widget))
                 {
-                    shapes.extend(crate::face::lamps::marks(layout, picture, live, self.style));
+                    shapes.extend(crate::face::fork::lit_marks(layout, &value.picture, live, self.style));
                 }
             }
             (crate::face::FacePicture::Voices(picture), Some(values)) => {
@@ -250,6 +251,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Bar(_)
                 | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Lamps(_)
+                | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
@@ -1051,7 +1053,11 @@ impl CanvasModel<'_> {
             let module = self.scene.module(port.module)?;
             let view = self.scene.port(port)?;
             let jack = self.scene.port_position(port)?;
-            let far = module.bounds().center_x();
+            // The box ends at the tile's middle, or at the fork's edge, so
+            // it never runs over the path (module-faces.md, The fork form).
+            let far = module
+                .fork_edge(port.output, port.index)
+                .unwrap_or_else(|| module.bounds().center_x());
             // The box is layout, from the one definition, as the label it
             // rings is: the two cannot drift apart under another style.
             let row_box = kudelma_style::DARK.row_box(view.shape, jack, far, crate::scene::ROW, px);

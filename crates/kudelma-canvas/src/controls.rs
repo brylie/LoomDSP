@@ -94,6 +94,11 @@ pub struct WidgetValue {
     /// The value as text, with its unit, shown while a knob is dragged or
     /// focused.
     pub text: String,
+    /// A control's value in the words its hover text says, when they say
+    /// more than `text`: a share of a way, "70% A" (module-faces.md, The
+    /// fork form). `None` for every other value, whose hover text has no
+    /// value line.
+    pub words: Option<String>,
     /// Meter: the number `text` says, when it says exactly one. `None` for
     /// other widgets. The canvas draws nothing from it: it is for what
     /// reports the value as a number, such as a screen reader.

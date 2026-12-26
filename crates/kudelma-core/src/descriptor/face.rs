@@ -7,6 +7,7 @@
 mod contour;
 mod draw_eq;
 mod fan;
+mod fork;
 mod lamps;
 mod notes;
 mod pitch_line;
@@ -20,6 +21,7 @@ mod trace;
 mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
 pub use fan::{FanDraw, VoiceFan};
+pub use fork::ForkDraw;
 pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
@@ -79,6 +81,10 @@ pub enum FaceKind {
     /// port of a routed group, lit for the one in use (module-faces.md,
     /// The lamp column).
     Lamps,
+    /// The Event lanes archetype in its fork form: the two ways an event
+    /// can go, as a path that forks, with the way taken lit
+    /// (module-faces.md, The fork form).
+    Fork,
     /// The Event lanes archetype in its voice form: a cell for each voice a
     /// module sees (module-faces.md, The voice cells).
     Voices,
@@ -134,6 +140,7 @@ impl FaceKind {
             Self::Contour => "contour",
             Self::Bar => "bar",
             Self::Lamps => "lamp column",
+            Self::Fork => "fork",
             Self::Voices => "voice cells",
             Self::Fan => "voice fan",
             Self::Transfer => "transfer curve",
@@ -833,6 +840,10 @@ pub enum FaceDraw {
     /// A lamp beside each port of a routed group, lit for the one in use
     /// (module-faces.md, The lamp column).
     Lamps(LampsDraw),
+    /// The two ways an event can go, as a path that forks from an input's
+    /// row to two outputs' rows, with the way taken lit (module-faces.md,
+    /// The fork form).
+    Fork(ForkDraw),
     /// A cell for each voice the module sees: which are held, and which go
     /// to its output (module-faces.md, The voice cells).
     Voices(VoicesDraw),
@@ -1319,6 +1330,7 @@ impl FaceDraw {
             | Self::Body { .. }
             | Self::Bar(_)
             | Self::Lamps(_)
+            | Self::Fork(_)
             | Self::Voices(_)
             | Self::Fan(_)
             | Self::Waveform(_)
@@ -1349,6 +1361,7 @@ impl FaceSpec {
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
+            | FaceDraw::Fork(_)
             | FaceDraw::Voices(_)
             | FaceDraw::Fan(_)
             | FaceDraw::Transfer(_)
@@ -1402,6 +1415,7 @@ impl FaceSpec {
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
+            | FaceDraw::Fork(_)
             | FaceDraw::Voices(_)
             | FaceDraw::Fan(_)
             | FaceDraw::Transfer(_)

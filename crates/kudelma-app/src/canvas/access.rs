@@ -1403,7 +1403,7 @@ fn piece_access(widget: &Widget, detail: &Detail, piece: Piece) -> Access {
                 .map_or(detail.name.clone(), |spec| spec.label.to_string());
             let access = slider(name, &detail.kind, detail.main.as_ref(), widget.position);
             match &detail.main {
-                Some(spec) => access.description(crate::param::format(spec, spec.denormalize(widget.position))),
+                Some(spec) => access.description(crate::param::words(spec, spec.denormalize(widget.position))),
                 None => access,
             }
         }

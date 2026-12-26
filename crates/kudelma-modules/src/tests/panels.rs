@@ -309,6 +309,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&gate::SHAPER, &env::ENVELOPE_FOLLOWER], &["gate"]),
     (&[&gate::REPEATER], &["fired"]),
     (&[&logic::STATE_MACHINE], &["changed"]),
+    (&[&rand::CHANCE], &["a", "b"]),
     (&[&logic::LOGIC], &["out"]),
     (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
     (&[&phys::BOUNCE], &["landed"]),

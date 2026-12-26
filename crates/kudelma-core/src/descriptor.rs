@@ -33,7 +33,7 @@ pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DIS
 pub use face::{
     BarDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour,
     ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw,
-    Followed, Handle, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue,
+    Followed, ForkDraw, Handle, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue,
     MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords,
     NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS,
     ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, STATE_PATH_POINTS,

@@ -553,6 +553,12 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "GLOW_STEP",
         "how far apart the glow's dots stand, a share of their width, so they join into one segment: rendering",
     ),
+    // #951: Chance's fork.
+    behaviour(
+        "crates/kudelma-canvas/src/face/fork.rs",
+        "FORK_AT",
+        "where the fork stands, a share of the space between its ports' labels, so the curve never runs under the label of the row it crosses: layout (module-faces.md, The fork form, The path)",
+    ),
     // #281: a curve's line.
     behaviour(
         "crates/kudelma-app/src/data_widgets/curves.rs",

@@ -339,6 +339,7 @@ impl ModuleView {
     pub(crate) fn port_widget_bounds(&self, kind: &WidgetViewKind) -> Option<Option<Rect>> {
         match kind {
             WidgetViewKind::Face(face) if matches!(face.archetype, Archetype::Lamps { .. }) => Some(self.lamp_bounds()),
+            WidgetViewKind::Face(face) if matches!(face.archetype, Archetype::Fork { .. }) => Some(self.fork_bounds()),
             WidgetViewKind::Light { beside: Some(port), .. } => Some(Some(self.port_lamp_bounds(*port))),
             _ => match kind.name_side() {
                 NameSide::InPortRow(row) => Some(Some(self.row_room(row))),

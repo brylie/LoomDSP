@@ -679,7 +679,8 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::StateSpace(_)
-                | crate::face::FacePicture::Splits(_) => {}
+                | crate::face::FacePicture::Splits(_)
+                | crate::face::FacePicture::Fork(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).

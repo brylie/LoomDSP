@@ -405,6 +405,55 @@ pub(super) fn fill_lamps(
     }
 }
 
+/// Sets a lamp column's or a fork's picture, description, and lit lamps: a
+/// fork lights its ways as a lamp column lights its lamps, from the same
+/// live store (module-faces.md, The fork form).
+fn fill_lit(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    from: (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    if from.3.kind == kudelma_core::FaceKind::Fork {
+        fill_fork(values, controller, hierarchy, from, readings);
+    } else {
+        fill_lamps(values, controller, hierarchy, from, readings);
+    }
+}
+
+/// Sets a fork's picture, its description, and how lit each way is
+/// (module-faces.md, The fork form). The path is built again only when
+/// the odds or the mode change; the lit way is a live value.
+pub(super) fn fill_fork(
+    values: &mut PanelValues,
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    (id, node, index, face): (ModuleId, &kudelma_core::Node, usize, &kudelma_core::FaceSpec),
+    readings: &crate::faces::FaceReadings,
+) {
+    let face_value = crate::faces::fork::value(node.descriptor, face, node);
+    let live = crate::faces::fork::live(id, index, face, readings);
+    let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    description.push(crate::faces::fork::now_words(
+        controller,
+        (id, node.descriptor, face),
+        &live,
+    ));
+    description.push(crate::faces::PRESS_S.to_string());
+    let text = description.join(" ");
+    let value = WidgetValue {
+        face: Some(face_value),
+        ..WidgetValue::default()
+    };
+    let slot = hierarchy.slot_of_part(id);
+    for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {
+        values.set_face_text(tile, index, text.clone());
+        values.set(tile, index, value.clone());
+        values.set_lamps_live(tile, index, live);
+    }
+}
+
 /// Sets a waveform face's picture, description, and its dot
 /// (module-faces.md, The Waveform face). The cycle is built again only
 /// when a setting or the notes change; the dot is a live value.
@@ -1093,8 +1142,8 @@ pub(super) fn fill_any_face(
             fill_bar(values, hierarchy, (id, node, index, face), readings);
             return;
         }
-        kudelma_core::FaceDraw::Lamps(_) => {
-            fill_lamps(values, controller, hierarchy, (id, node, index, face), readings);
+        kudelma_core::FaceDraw::Lamps(_) | kudelma_core::FaceDraw::Fork(_) => {
+            fill_lit(values, controller, hierarchy, (id, node, index, face), readings);
             return;
         }
         kudelma_core::FaceDraw::Transfer(draw) => {

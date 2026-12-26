@@ -5,6 +5,7 @@ use lists::ROWS_OFF_CENTRE;
 
 mod closing_up;
 mod displays;
+mod fork_layout;
 mod labels_and_types;
 mod layout;
 mod live_values;

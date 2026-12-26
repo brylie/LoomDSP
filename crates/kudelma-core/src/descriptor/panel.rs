@@ -2197,9 +2197,9 @@ impl ModuleDescriptor {
                     _ => {}
                 }
             } else if let WidgetKind::Face { face, width, height } = widget.kind {
-                if (width == 0 || height == 0) != matches!(face.draws, FaceDraw::Lamps(_)) {
+                if (width == 0 || height == 0) != matches!(face.draws, FaceDraw::Lamps(_) | FaceDraw::Fork(_)) {
                     return Err(name(
-                        "a face needs a width and a height; a lamp column, on its ports' rows, has neither",
+                        "a face needs a width and a height; a lamp column or a fork, on its ports' rows, has neither",
                     ));
                 }
                 self.check_face(i, face).map_err(|problem| name(&problem))?;

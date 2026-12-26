@@ -22,6 +22,7 @@ pub(crate) mod chain;
 pub(crate) mod chord_keys;
 pub(crate) mod contour;
 pub(crate) mod fan;
+pub(crate) mod fork;
 pub(crate) mod lamps;
 mod live_curve;
 pub(crate) mod notes;
@@ -192,6 +193,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             },
             0,
         ),
+        // Between its ports' labels (module-faces.md, The fork form).
+        FaceDraw::Fork(draw) => (fork::archetype(d, &draw), 0),
         // No readouts: its words stand beside the plot (module-faces.md,
         // rule G8 on a transfer face), and the level form's axis ends
         // under it.
@@ -612,6 +615,7 @@ pub(crate) fn value(
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
+        FaceDraw::Fork(_) => return fork::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
         FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),

@@ -466,6 +466,9 @@ pub const COLOUR_USES: &[ColourUse] = &[
         &[("surfaces.slot", Floor::Mark), ("surfaces.face_well", Floor::Mark)],
     ),
     colour("faces.levels.body", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
+    // A fork's path before any event is the whole face, so it is a mark
+    // read against the tile it stands on (module-faces.md, The fork form).
+    colour("faces.fork.idle", Use::Mark, &[("surfaces.tile", Floor::Mark)]),
     // A held voice's number on its lit cell (module-faces.md, The voice
     // cells).
     colour("faces.voices.text", Use::Text, &[("roles.gate", Floor::Text)]),

@@ -1,9 +1,9 @@
 //! The faces' tokens (module-faces.md; the designer's round G answers).
 
 use crate::{
-    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceHandle, FaceKeys,
-    FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FacePortMeter, FaceRing, FaceRows, FaceSplits,
-    FaceStack, FaceState, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
+    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FacePortMeter, FaceRing, FaceRows,
+    FaceSplits, FaceStack, FaceState, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -177,6 +177,12 @@ pub(crate) const FACES: Faces = Faces {
         ring_clear: 2.0,
     },
     lamp: FaceLamp { cell: 20.0 },
+    // The idle path is a knob's track grey, `surfaces.tile_edge`: 3.3:1 on
+    // the tile, so the two ways read before any event (WCAG 2.2, SC 1.4.11).
+    fork: FaceFork {
+        line: 3.0,
+        idle: hex(0x777D88),
+    },
     // With the light it is 98 wide, so on Audio Out's tile it fills the half
     // of the row that has no port, less the edge.
     port_meter: FacePortMeter {

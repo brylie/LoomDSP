@@ -928,17 +928,25 @@ impl ModuleView {
     /// The row of a port, in world units: its side's half of the tile's
     /// row, from the tile's edge, where its jack sits, to the tile's middle
     /// (visual-system.md, Jacks, The port row's marks). It is the port's
-    /// pointer target at every zoom.
+    /// pointer target at every zoom. On a tile with a fork it stops at the
+    /// fork's edge ([`ModuleView::fork_edge`]).
     pub fn port_row(&self, output: bool, index: usize) -> Rect {
         let half = self.side_width(output);
-        let x = if output {
-            self.position.x + self.width() - half
+        let (mut start, mut end) = if output {
+            (self.position.x + self.width() - half, self.position.x + self.width())
         } else {
-            self.position.x
+            (self.position.x, self.position.x + half)
         };
+        if let Some(edge) = self.fork_edge(output, index) {
+            if output {
+                start = start.max(edge);
+            } else {
+                end = end.min(edge);
+            }
+        }
         Rect::new(
-            Point::new(x, self.port_y(output, index) - ROW * 0.5),
-            Size::new(half, ROW),
+            Point::new(start, self.port_y(output, index) - ROW * 0.5),
+            Size::new((end - start).max(0.0), ROW),
         )
     }
 
@@ -1123,7 +1131,7 @@ impl ModuleView {
 
     /// The middle of port row `index`: ports sit in their rows, and a
     /// resized tile's extra height goes to its displays.
-    fn port_y(&self, output: bool, index: usize) -> f32 {
+    pub(crate) fn port_y(&self, output: bool, index: usize) -> f32 {
         if let Some(bands) = self.panel.bands.as_ref().filter(|b| output && !b.symbols.is_empty()) {
             let (band, place) = (index / bands.symbols.len(), index % bands.symbols.len());
             return self.panel_origin().y + bands.band_top(band) + ROW * (place as f32 + 0.5);

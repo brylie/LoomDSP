@@ -29,6 +29,7 @@ mod live_curves;
 mod live_positions;
 mod live_shape;
 mod port_view;
+mod second_value;
 mod sounding;
 use driven::{driven_run, driven_tiles};
 pub(crate) use face_fill::update_drawn_waves;
@@ -1414,6 +1415,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Contour(_)
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
+                    | kudelma_core::FaceDraw::Fork(_)
                     | kudelma_core::FaceDraw::Voices(_)
                     | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Transfer(_)
@@ -1717,27 +1719,8 @@ pub fn update_panel_values_dragging(
                         let live = (w.kind.shows_reach() && all.iter().any(|r| r.enabled))
                             .then(|| source.position(controller, id, p))
                             .flatten();
-                        // The second value of an XY pad or a range, worked out
-                        // the same way from its own parameter.
-                        let second = w.second().and_then(|name| d.param_index(name)).and_then(|q| {
-                            let spec = node.spec(q)?;
-                            let all = reaches.get(&(id, q)).map_or(&[][..], Vec::as_slice);
-                            let assigned = match &dragged {
-                                Some((key, reach)) if *key == (id, q) => std::slice::from_ref(reach),
-                                _ => all,
-                            };
-                            let value = node.params[q];
-                            Some(PartValue {
-                                position: control_position(w.kind, &spec, value),
-                                text: crate::param::format(&spec, value),
-                                modulation: crate::modulation::mark(w.kind, &spec, value, assigned),
-                                live: all
-                                    .iter()
-                                    .any(|r| r.enabled)
-                                    .then(|| source.position(controller, id, q))
-                                    .flatten(),
-                            })
-                        });
+                        let second =
+                            second_value::second_value(controller, (id, node, w), (&reaches, dragged.as_ref()), source);
                         // While a cable drives the Transport's run input, the
                         // Run toggle shows the state it sets (clock.md).
                         let value = if controller.follows_midi_clock()
@@ -1757,6 +1740,8 @@ pub fn update_panel_values_dragging(
                             peak: 0.0,
                             right: None,
                             text: both_values_text(w.kind, crate::param::format(spec, value), second.as_ref()),
+                            // A share of a way says the way on hover, "70% A".
+                            words: spec.options.way.map(|_| crate::param::words(spec, value)),
                             modulation: crate::modulation::mark(w.kind, spec, value, assigned),
                             live,
                             ghost: None,

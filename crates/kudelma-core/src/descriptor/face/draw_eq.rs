@@ -91,6 +91,7 @@ impl PartialEq for FaceDraw {
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
+            (Self::Fork(a), Self::Fork(b)) => a == b,
             (Self::Voices(a), Self::Voices(b)) => a.words == b.words,
             (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
             (Self::Transfer(a), Self::Transfer(b)) => {
@@ -127,6 +128,7 @@ impl PartialEq for FaceDraw {
                 | Self::Contour(_)
                 | Self::Bar(_)
                 | Self::Lamps(_)
+                | Self::Fork(_)
                 | Self::Voices(_)
                 | Self::Fan(_)
                 | Self::Transfer(_)

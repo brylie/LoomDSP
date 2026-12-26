@@ -55,8 +55,9 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 |---|---|
 | Inputs | `trigger` (trigger, default 0), `reset` (trigger, default **transport reset**) |
 | Outputs | `a`, `b` |
-| Parameters | `chance`: 0 to 1, default 0.5. `mode`: Follow or Latch, default Follow. `seed` (rule 1) |
-| Panel | A select list for `mode` over one knob, `chance`. `seed` in the inspector only. |
+| Parameters | `chance`: 0 to 1, default 0.5, shown as a percent, "50%", and on hover and to a screen reader as "50% A". `mode`: Follow or Latch, default Follow. `seed` (rule 1) |
+| Displays | `a` and `b`, Gates, high while that output is; `choice`, a Level: 0 before any choice, 1 for A, 2 for B |
+| Panel | The fork face among the port rows ([module faces](module-faces.md#the-fork-form)), a gate lamp beside A and B, and a select list for `mode` over one knob, `chance`. `seed` in the inspector only. |
 
 - **One choice per module** ([ADR-0081](../adr/0081-a-module-does-its-job-once.md)). More choices take more Chance modules, each with its own seed. *Why:* one input and two outputs is the whole job, and four Chance modules on one trigger give what four lanes gave, so lanes were built-in copies (ADR-0081, rule 2); a module that does one thing is easier to read on the canvas and to learn, and several lanes in one tile added a rule for unpatched lanes (an empty lane follows the one above) that a learner had to discover.
 - **The choice is made on the rising edge.** A draw `r` from 0 up to (not including) 1 picks A when `r < chance`, and B otherwise. So a chance of 0 never picks A, and 1 always does. Use only A for a probability gate.
@@ -65,6 +66,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 - **One stream**, from the seed and the module's key (rule 1). A trigger with no cable gets nothing.
 - **Modulation** of the chance is through assignments (ADR-0014), not extra inputs.
 - **Reset** (rule 2) restarts the stream from the seed, so a bar or section trigger replays the same choices (kept, agreed with the maintainer, 2026-12-12). In Latch it also sets both outputs to 0 until the next rising edge.
+- **The last choice** (`choice`) is for the face. It stays after the gate ends, until the next choice. A reset in Latch sets it to 0 at once. A reset in Follow during a held gate keeps it until that gate ends, then sets it to 0; with no gate held, at once (navigator, 2026-12-24). *Why:* the face must never say "No choice yet" beside a lit way. It survives a schedule swap, and the module's own reset sets it to 0.
 
 ## Euclidean rhythm (MT-GATE-02)
 
@@ -507,6 +509,9 @@ Chance:
 - [x] A gate of 100 frames chosen for A gives 100 frames on A and none on B (test).
 - [x] One clock on lane 1 drives lanes 2 to 4 when they have no cable. With the same clock cabled to lane 3, lane 3's choices are the same whether or not lane 2 has its own cable (test).
 - [x] The same seed gives the same choices at block sizes 1, 77, and 512 (reference test).
+- [x] Before any trigger nothing is lit and `choice` is 0; in Follow a way is lit while its gate is high, and a one-sample trigger still lights it; in Latch it stays lit (test).
+- [x] In Follow a reset during a held gate keeps its choice until the gate ends; in Latch a reset darkens both ways and the choice at once (test).
+- [x] The last choice survives a schedule swap, and the module's reset clears it (test).
 
 Spectrum:
 

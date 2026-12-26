@@ -223,7 +223,7 @@ use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
     acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
-    note, osc, phase, pitch, route, seq, time, transport, voice,
+    note, osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -644,6 +644,20 @@ const LANES: &[Case] = &[Case::of(
 )
 .driven()];
 
+/// Chance's cases: a held gate sent each way, in each mode, and the odds
+/// on the focused knob, so the lit branch, its lamp, and "70% A" show
+/// (module-faces.md, The fork form).
+const CHANCE: &[Case] = &[
+    Case::of("Held high, sent to A", &[("chance", Number(1.0))]).holding("trigger", 1.0),
+    Case::of("Held high, sent to B", &[("chance", Number(0.0))]).holding("trigger", 1.0),
+    Case::of(
+        "Latch, held high, sent to B",
+        &[("chance", Number(0.0)), ("mode", Choice("Latch"))],
+    )
+    .holding("trigger", 1.0),
+    Case::of("70%, the knob focused", &[("chance", Number(0.7))]).control("chance"),
+];
+
 /// The Subharmonic at the divisions that draw its longest wave and an odd
 /// one (module-faces.md, The Waveform face, The Subharmonic).
 const SUBHARMONIC: &[Case] = &[
@@ -721,7 +735,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 61] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 62] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -778,6 +792,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 61] = [
     (&mix::MIXER, MIXER),
     (&mix::STEREO_MIXER, MIXER),
     (&transport::TRANSPORT, TRANSPORT),
+    (&rand::CHANCE, CHANCE),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),
     (&voice::MERGE, VOICE_MERGE),

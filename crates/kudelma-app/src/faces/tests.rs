@@ -513,7 +513,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
     // A key is wider than a cell, so the name "C#" fits inside it.
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    let mut faces = [0; 22];
+    let mut faces = [0; 23];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -523,6 +523,12 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         // column).
         if face.kind == kudelma_core::FaceKind::Lamps {
             faces[11] += 1;
+            continue;
+        }
+        // So does a fork, between its ports' labels (module-faces.md, The
+        // fork form).
+        if face.kind == kudelma_core::FaceKind::Fork {
+            faces[22] += 1;
             continue;
         }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
@@ -620,6 +626,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     assert_eq!(faces[16], 1, "the Chaotic Source");
     assert_eq!(faces[17], 1, "Growing Pattern");
     assert_eq!(faces[21], 1, "Chord");
+    assert_eq!(faces[22], 1, "Chance");
     // Both faces are 5 rows, so the Simple Delay's readouts fit under its
     // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,

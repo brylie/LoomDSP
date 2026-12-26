@@ -141,6 +141,7 @@ impl FaceLayout {
             Archetype::NumberLine { .. }
             | Archetype::Bar
             | Archetype::Lamps { .. }
+            | Archetype::Fork { .. }
             | Archetype::Voices
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
@@ -258,6 +259,7 @@ impl FaceLayout {
             Archetype::ResponseCurve
             | Archetype::Bar
             | Archetype::Lamps { .. }
+            | Archetype::Fork { .. }
             | Archetype::Voices
             | Archetype::Fan
             | Archetype::TimeTrace { .. }

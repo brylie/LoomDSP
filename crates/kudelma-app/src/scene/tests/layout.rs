@@ -687,7 +687,10 @@ fn every_pointer_target_is_at_least_24_px() {
                 let lamps = matches!(
                     &m.panel.widgets[i].kind,
                     kudelma_canvas::WidgetViewKind::Face(face)
-                        if matches!(face.archetype, kudelma_canvas::Archetype::Lamps { .. })
+                        if matches!(
+                            face.archetype,
+                            kudelma_canvas::Archetype::Lamps { .. } | kudelma_canvas::Archetype::Fork { .. }
+                        )
                 ) || matches!(
                     m.panel.widgets[i].kind,
                     kudelma_canvas::WidgetViewKind::Light { beside: Some(_), .. }

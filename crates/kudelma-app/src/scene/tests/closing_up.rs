@@ -434,6 +434,15 @@ fn every_built_in_panel_lays_out_as_before_when_resized() {
                     assert_eq!(rect.width, kudelma_canvas::TARGET, "{kind} at {size:?}");
                     continue;
                 }
+                // A fork stands between its ports' labels, on their rows
+                // (module-faces.md, The fork form).
+                if let kudelma_canvas::WidgetViewKind::Face(face) = &tile.panel.widgets[index].kind
+                    && matches!(face.archetype, kudelma_canvas::Archetype::Fork { .. })
+                {
+                    let rect = tile.widget_bounds(index).expect("a fork has bounds");
+                    assert!(rect.width > 0.0, "{kind} at {size:?}");
+                    continue;
+                }
                 // So does a meter in a port row (module-faces.md, The meter in
                 // a port row).
                 if let kudelma_canvas::WidgetViewKind::PortMeter { .. } = tile.panel.widgets[index].kind {

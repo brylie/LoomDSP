@@ -193,7 +193,8 @@ impl PanelValues {
                 self.contour_live.get(&key).map(Newest::Contour)
             }
             FacePicture::Bar(_) | FacePicture::Rows(_) => self.bar_live.get(&key).map(Newest::Bar),
-            FacePicture::Lamps(_) => self.lamps_live.get(&key).map(Newest::Lamps),
+            // A fork's two ways light as two lamps do.
+            FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),

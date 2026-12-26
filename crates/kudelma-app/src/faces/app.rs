@@ -287,6 +287,7 @@ impl crate::App {
                 | FaceDraw::Contour(_)
                 | FaceDraw::Bar(_)
                 | FaceDraw::Lamps(_)
+                | FaceDraw::Fork(_)
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Waveform(_) => true,
                 FaceDraw::Taps { edge, .. } => edge.is_some(),
@@ -535,6 +536,11 @@ impl crate::App {
                 if !every && voices(controller, id) > 1 {
                     line.push(VOICE_ONE.to_string());
                 }
+                return Some(line.join(" "));
+            }
+            FaceDraw::Fork(_) => {
+                let live = fork::live(id, widget, face, &self.face_readings());
+                line.push(fork::now_words(controller, (id, d, face), &live));
                 return Some(line.join(" "));
             }
             FaceDraw::Transfer(_) => {

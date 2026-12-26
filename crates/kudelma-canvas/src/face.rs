@@ -20,6 +20,7 @@ pub mod chain;
 pub mod chord_keys;
 pub mod contour;
 pub mod fan;
+pub mod fork;
 pub(crate) mod handle;
 pub mod image;
 pub mod lamps;
@@ -151,6 +152,15 @@ pub enum Archetype {
         /// (module-faces.md, The lamp column, Names).
         names: bool,
     },
+    /// A path from one input's row that forks to two outputs' rows, the
+    /// way taken lit (module-faces.md, The fork form). Its area is the
+    /// space between those ports' labels.
+    Fork {
+        /// The input it leaves.
+        from: u8,
+        /// The two outputs it reaches: straight on, then by a curve.
+        ways: [u8; 2],
+    },
     /// The input level across and the output level up, with a dot where
     /// the input lands (module-faces.md, The level form).
     Transfer {
@@ -217,6 +227,7 @@ impl Archetype {
             Self::Fan => DARK.faces.min.fan,
             Self::Lamps { keys: false, .. } => [DARK.faces.lamp.cell; 2],
             Self::Lamps { keys: true, .. } => [DARK.faces.keys.width, DARK.faces.lamp.cell],
+            Self::Fork { .. } => [DARK.faces.lamp.cell; 2],
             Self::Waveform | Self::Sweep => DARK.faces.min.waveform,
             Self::Notes => DARK.faces.min.notes,
             Self::TimeTrace { lane: false } => DARK.faces.min.time_trace,
@@ -241,6 +252,7 @@ impl Archetype {
             | Self::Body { .. }
             | Self::Bar
             | Self::Lamps { .. }
+            | Self::Fork { .. }
             | Self::Voices
             | Self::Fan
             | Self::Waveform
@@ -477,6 +489,8 @@ pub enum FacePicture {
     Bar(bar::BarPicture),
     /// A lamp column's cells, one for each port in use.
     Lamps(lamps::LampPicture),
+    /// A fork's rows; its lit branch is live.
+    Fork(fork::ForkPicture),
     /// The voice cells: how many voices there are.
     Voices(voices::VoicesPicture),
     /// A voice fan's axis, dots, and words.
@@ -885,6 +899,9 @@ pub(crate) fn build(
         FacePicture::Lamps(picture) => {
             lamps::build(layout, picture, style, shapes);
         }
+        FacePicture::Fork(picture) => {
+            fork::build(layout, picture, style, shapes);
+        }
         FacePicture::Voices(picture) => {
             voices::build(layout, picture, style, shapes);
         }
@@ -1059,7 +1076,7 @@ fn well_rect(layout: &FaceLayout, face: &FaceView) -> Rect {
 /// too. A lamp column's cells stand beside their jacks on the tile itself,
 /// so it has no well (module-faces.md, The lamp column).
 fn well(layout: &FaceLayout, face: &FaceView, style: &Style) -> Option<Shape> {
-    if matches!(face.archetype, Archetype::Lamps { .. }) {
+    if matches!(face.archetype, Archetype::Lamps { .. } | Archetype::Fork { .. }) {
         return None;
     }
     // Over bars the well is theirs too: as wide as theirs, and down to
@@ -1234,6 +1251,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Rows(_)
         | FacePicture::ChordKeys(_)
         | FacePicture::Lamps(_)
+        | FacePicture::Fork(_)
         | FacePicture::Voices(_)
         | FacePicture::Slopes(_)
         | FacePicture::TimeTrace => Vec::new(),
