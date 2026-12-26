@@ -387,6 +387,42 @@ fn a_jump_starts_a_note_in_its_middle() {
     assert_eq!(go(&mut player, &clip, 4.0, 3.0), "-1");
 }
 
+/// At the first start, a note held over the loop point is silent, as the loop it
+/// started in was never played. That holds forward, and backward from there. Once
+/// a loop has come before, the same place is inside it.
+#[test]
+fn a_note_from_a_loop_that_never_played_is_silent() {
+    // From beat 7 to beat 1 of the next loop.
+    let clip = clip(&[(0.0, 7.0, 2.0)]);
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 0.5), "");
+    assert_eq!(
+        along(&mut player, &clip, 8.0, [0.5, 1.0, 7.0, 9.0].into_iter()),
+        ["7: +0", "9: -0"]
+    );
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 0.5), "");
+    assert_eq!(along(&mut player, &clip, 8.0, [0.5, 0.25, 0.0].into_iter()), [""; 0]);
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 8.5), "+0");
+}
+
+/// A start inside a note of the same loop plays the rest of it: forward to its
+/// end, and backward to its start.
+#[test]
+fn a_start_inside_a_note_plays_the_rest_of_it() {
+    let clip = clip(&[(0.0, 2.0, 4.0)]);
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 3.0), "+0");
+    assert_eq!(
+        along(&mut player, &clip, 8.0, [3.0, 4.0, 5.0, 6.0].into_iter()),
+        ["6: -0"]
+    );
+    let mut player = NotePlayer::new();
+    assert_eq!(jump(&mut player, &clip, 8.0, 3.0), "+0");
+    assert_eq!(along(&mut player, &clip, 8.0, [3.0, 2.5, 2.0].into_iter()), ["2: -0"]);
+}
+
 /// A pitch that is held on both sides of a jump sounds on, also by another note of
 /// that pitch, and ends where that note does. Of two notes around the place, the
 /// one that started last has the voice.

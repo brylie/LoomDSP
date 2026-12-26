@@ -208,9 +208,11 @@ impl Playing<'_> {
     /// Goes to `position`, in beats from the start of the first loop, where play
     /// goes on from. It ends the notes that sound and starts each note that
     /// `position` is inside, for what is left of it, and calls `event` for each.
-    /// A pitch that is held on both sides sounds on, with no event. A note that
-    /// started before `since` is not started: a phrase that plays from its
-    /// beginning has no note from a loop before it.
+    /// A pitch that is held on both sides sounds on, with no event.
+    /// `origin` is where the first loop that plays begins, and not the place of
+    /// the jump. A note that started before it is from a loop that was never
+    /// played, and stays silent: so a note that is held over the loop point does
+    /// not sound at the first beginning.
     ///
     /// The next [`Playing::go_to`], on this frame or a later one, starts the notes
     /// from exactly `position` on. So when play starts at a beat between two
@@ -219,7 +221,7 @@ impl Playing<'_> {
     /// loop's length plus the note's start: rounded another way, it can fall just
     /// after the start, as 2.1 does after 3 loops of 0.7 beats. A position that is
     /// not finite is ignored. `event` gives back whether a note that starts plays.
-    pub fn jump_to(&mut self, position: f64, since: f64, mut event: impl FnMut(NoteEvent) -> bool) {
+    pub fn jump_to(&mut self, position: f64, origin: f64, mut event: impl FnMut(NoteEvent) -> bool) {
         if !position.is_finite() {
             return;
         }
@@ -228,13 +230,13 @@ impl Playing<'_> {
         }
         // First the pitches that sound on, so the ends come before the starts.
         for index in 0..self.clip.notes().len() {
-            if let Some(note) = self.around(index, position, since) {
+            if let Some(note) = self.around(index, position, origin) {
                 self.hold(note);
             }
         }
         self.end_if(|note| !note.held, &mut event);
         for (index, &note) in self.clip.notes().iter().enumerate() {
-            let Some(inside) = self.around(index, position, since) else {
+            let Some(inside) = self.around(index, position, origin) else {
                 continue;
             };
             if !self.hold(inside) && event(NoteEvent::Start { index, note }) {
@@ -356,12 +358,12 @@ impl Playing<'_> {
     }
 
     /// Note `index` where `position` is inside it, past its start and before its
-    /// end, if it started at `since` or later.
-    fn around(&self, index: usize, position: f64, since: f64) -> Option<Sounding> {
+    /// end, if it started at `origin` or later.
+    fn around(&self, index: usize, position: f64, origin: f64) -> Option<Sounding> {
         let note = self.clip.notes().get(index).filter(|note| self.holds(note))?;
         let number = self.last_loop(position, |number| self.start_at(note, number));
         let (start, end) = (self.start_at(note, number), self.end_at(note, number));
-        (since <= start && start < position && position < end).then_some(Sounding {
+        (origin <= start && start < position && position < end).then_some(Sounding {
             index,
             pitch: note.pitch,
             start,
