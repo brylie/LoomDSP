@@ -267,10 +267,11 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 |---|---|---|---|
 | Face | split | (0, 0) | 13 × 7 |
 | Frequency | knob | (3, 7) | 3 × 3 |
-| Mix | knob | (7, 7) | 3 × 3 |
+| Mix | knob | (6, 7) | 5 × 3 |
 
 - The ports `in` and `modulator` are on the left edge, in that order, and `out` on the right.
 - **Knobs are 4 units apart,** so "Frequency" fits beside "Mix".
+- **Mix's cell is wider than its knob,** and the knob stays in the middle of it. *Why:* while the face's handle is held, both values stand under their knobs, each in its own cell, and "10% ring" is a little wider than 3 units. A cell of 5 keeps the knob where a cell of 3 had it.
 
 ## Drive (MT-FX-14)
 
