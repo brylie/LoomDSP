@@ -48,7 +48,7 @@ Module names are the built modules' labels, or the catalogue's working names for
 | **Number line** (build first) | Add, Subtract, Divide, Depth and Offset, Remap, Convert, Function, Macro, Phase Wrap and Fold, Pitch Quantiser, Scale and Tuning, Chord ([The chord keyboard](#the-chord-keyboard)) | An axis in the port's units; dots for the inputs and the output; arrows for adding. Depth and Offset, Remap, and Convert draw two rulers, the input above and the output below (G26); Remap draws a band on each | Offset, Remap's four ends, limits, the constant's value | On change, in any transport state, for settings, the equation, and the dots for inputs. | "Add. A 0.64 plus B minus 0.58 equals 0.06." The equation on focus, then at most every 250 ms while it changes. | Dots step every 250 ms; the equation text carries the values. |
 | **Phase ring** (build first) | Phase Generator, Phase Ratio, Phase Shift, Phase Split, Phase Span, Clock, Clock to Phase, Euclidean Rhythm, Euclidean Rings (the four-ring picture waits until a sub-patch can show a face; the built-in shows the sub-patch tile), Coupled phases | A track ring, an arc from 0, and a hand. Where a face has two rings, the outer is the input and the inner the output. Event modules: marks on the ring | The hand, for shift or rotation; on Phase Shift, the orange arc between its hands; on Phase Ratio and Phase Split, a whole number, from its place on the ring. No scroll gesture ([Handles on the number line and the phase ring](#handles-on-the-number-line-and-the-phase-ring)) | While playing | "Phase Ratio, 3 over 2. Input 0.37, output 0.56. Both meet at 0 every 2 bars." Ratio and meeting point always; positions while focused, at most every 250 ms. | The hand steps instead of sweeping, and the arc fills in steps: once per beat while the transport runs and drives the ring, every 250 ms otherwise ([Reduced motion](#reduced-motion)). |
 | **Waveform** | Oscillator, Wavetable, LFO, Phase Mirror, Scope, Subharmonic, Bit Reducer | One cycle of the shape at the current settings; a dot at the current phase ([The Waveform face](#the-waveform-face)). Wavetable: its table's waves, one behind another ([A table's waves](#a-tables-waves)) | Pulse width; Wavetable's Position; the LFO's Offset, Amount, and Skew; Phase Mirror's Turn; the Subharmonic's Division; the Bit Reducer's Rate and Bits | On change. The phase dot is While playing; Scope is Continuous. | "Oscillator waveform, Saw shape. C4, E4, G4." On focus, and when the voice list changes. | The phase dot steps every 250 ms, and a captured cycle refreshes at most once a second. Scope shows a still snapshot, refreshed once a second and labelled with its age. |
-| **Time trace** | Multiply, Compare, Slew, Sample and Hold, Random, Bounce, Fractal noise | The last few seconds: input faint, output bright, thresholds dashed | Thresholds and times on the trace | Continuous. Decimated to the face's width in pixels. | "Compare. Gate high. A crossed B 3 times in the last 2 seconds." Gate state on change while focused; counts on request. | No scrolling: a snapshot that refreshes each second, labelled "1 s ago". |
+| **Time trace** | Multiply, Compare, Slew, Sample and Hold, Random, Bounce, Fractal noise, Stutter (the slice form: [The slice form](#the-slice-form)) | The last few seconds: input faint, output bright, thresholds dashed | Thresholds and times on the trace | Continuous. Decimated to the face's width in pixels. | "Compare. Gate high. A crossed B 3 times in the last 2 seconds." Gate state on change while focused; counts on request. | No scrolling: a snapshot that refreshes each second, labelled "1 s ago". |
 | **Split** | Ring Modulator | An example tone on a linear frequency axis, and the difference and the sum it splits into ([The split face](#the-split-face)) | The sum: along for the spacing, up for the mix | On change | "Ring Modulator sum and difference. Frequency 100 Hz, mix Ring." On focus. | No change needed: nothing moves. |
 | **Slopes** | Noise | A line for each choice of a list, from low frequencies to high, the chosen one bright ([The slopes face](#the-slopes-face)) | None: the list picks the line | On change | "Noise spectrum slope. Colour Pink, softer highs." On focus. | No change needed: nothing moves. |
 | **Sweep** | Swept Sine | The path of a frequency from its start to its end, time across and frequency up; a white dot where it is now ([The sweep face](#the-sweep-face)) | Start and End, up and down | While playing | "Swept Sine frequency path. Start 20 Hz, end 20.0 kHz, time 2.0 s, curve Exponential." On focus. | The dot steps every 250 ms. |
@@ -136,7 +136,7 @@ Which built modules use each of the faces M2.5 builds:
 | Slopes | Noise |
 | Sweep | Swept Sine |
 
-That is 59 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
+That is 60 of the built modules. Diffuser sets a time and a feedback, and its magnitude is flat at every frequency, so a magnitude curve would show nothing: it takes the taps face, which draws a time.
 
 ### A face as a focus stop
 
@@ -465,12 +465,12 @@ It is the response curve's form for a module whose picture is a set of partials,
 
 Acceptance:
 
-- [ ] The stems are the modes that sound, at the module's pitch, and a strike starts each at its stem's level (`the_stems_are_the_modes_that_ring`); a mode that cannot ring has none (`only_modes_that_can_ring_have_a_stem`).
-- [ ] The stem stands on the floor and the bar hangs under it (`a_tone_stands_on_the_floor_and_hangs_under_it`), and the first bar ends at the handle (`the_first_bar_ends_at_the_handle`).
-- [ ] The handle goes down as Decay rises, and a drag follows the pointer (`the_handle_goes_down_as_the_tone_rings_longer`); it has a margin of its own (`the_handle_has_its_own_margin`).
-- [ ] Close tones draw the louder one (`close_tones_draw_the_louder`), and many tones have thin stems (`many_tones_have_thin_stems`).
-- [ ] The stems follow the pitch (`the_stems_follow_the_pitch`), and step with reduced motion (`the_picture_steps_with_reduced_motion_and_the_words_always`).
-- [ ] The picture rests in silence (`the_picture_moves_while_a_mode_rings`).
+- [x] The stems are the modes that sound, at the module's pitch, and a strike starts each at its stem's level (`the_stems_are_the_modes_that_ring`); a mode that cannot ring has none (`only_modes_that_can_ring_have_a_stem`).
+- [x] The stem stands on the floor and the bar hangs under it (`a_tone_stands_on_the_floor_and_hangs_under_it`), and the first bar ends at the handle (`the_first_bar_ends_at_the_handle`).
+- [x] The handle goes down as Decay rises, and a drag follows the pointer (`the_handle_goes_down_as_the_tone_rings_longer`); it has a margin of its own (`the_handle_has_its_own_margin`).
+- [x] Close tones draw the louder one (`close_tones_draw_the_louder`), and many tones have thin stems (`many_tones_have_thin_stems`).
+- [x] The stems follow the pitch (`the_stems_follow_the_pitch`), and step with reduced motion (`the_picture_steps_with_reduced_motion_and_the_words_always`).
+- [x] The picture rests in silence (`the_picture_moves_while_a_mode_rings`).
 
 ### The live curve
 
@@ -1634,12 +1634,12 @@ Stutter's face is the Time trace archetype in its **slice form**: the last of th
 
 Acceptance:
 
-- [ ] Only the repeating slice is bright, and only up to its end (`only_the_repeating_slice_is_bright`).
-- [ ] The loudest sound stays clear of the bracket and the handle (`the_sound_stays_clear_of_the_handle`), and a handle at the axis's end has room (`a_handle_at_the_end_has_room`).
-- [ ] The bracket is white only while the slice goes round (`the_bracket_says_what_goes_round`), and the trail stands behind the playhead and fades with the speed (`the_trail_follows_the_playhead_and_fades`).
-- [ ] One handle shows, at the slice's end (`the_handle_ends_the_slice`), and the note handle stands on its note (`the_note_handle_stands_on_its_choice`).
-- [ ] The axis holds while a slice is caught (`the_axis_holds_while_a_slice_is_caught`).
-- [ ] The strip steps under 1 s and with reduced motion, and scrolls else (`short_strips_step_and_long_ones_scroll`); a slice and the last picture show at once (`a_new_mode_and_the_last_picture_show_at_once`).
+- [x] Only the repeating slice is bright, and only up to its end (`only_the_repeating_slice_is_bright`).
+- [x] The loudest sound stays clear of the bracket and the handle (`the_sound_stays_clear_of_the_handle`), and a handle at the axis's end has room (`a_handle_at_the_end_has_room`).
+- [x] The bracket is white only while the slice goes round (`the_bracket_says_what_goes_round`), and the trail stands behind the playhead and fades with the speed (`the_trail_follows_the_playhead_and_fades`).
+- [x] One handle shows, at the slice's end (`the_handle_ends_the_slice`), and the note handle stands on its note (`the_note_handle_stands_on_its_choice`).
+- [x] The axis holds while a slice is caught (`the_axis_holds_while_a_slice_is_caught`).
+- [x] The strip steps under 1 s and with reduced motion, and scrolls else (`short_strips_step_and_long_ones_scroll`); a slice and the last picture show at once (`a_new_mode_and_the_last_picture_show_at_once`).
 
 ### One voice
 

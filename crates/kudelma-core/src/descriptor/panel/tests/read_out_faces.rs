@@ -130,3 +130,35 @@ fn the_registry_refuses_each_bad_read_out_face() {
     });
     refused(FaceSpec { draws: beside, ..STEMS }, "no such parameter");
 }
+
+/// A slice face may have a handle on a choice, as it places each one by the
+/// length its note gives (module-faces.md, A choice as a handle's twin). A
+/// stems face may not.
+#[test]
+fn a_slice_face_takes_a_handle_on_a_choice() {
+    static NOTE: [ParamSpec; 1] = [param("note", 0.0, 1.0, 0.0, "").integer().choices(&["1/4", "1/8"])];
+    const ALONG: &[Handle] = &[Handle::along("note")];
+    const LEVEL: &[Handle] = &[Handle::level("note")];
+    let checked = |face: FaceSpec| {
+        let face: &'static FaceSpec = Box::leak(Box::new(face));
+        let widgets: &'static [Widget] =
+            Box::leak(Box::new([Widget::face(0, 0, 9, 5, face), Widget::select(0, 5, "note")]));
+        ModuleDescriptor {
+            params: &NOTE,
+            displays: &NOW,
+            panel: Panel::new(9, 8, widgets),
+            ..NAMED
+        }
+        .check_panel()
+    };
+    let slice = checked(FaceSpec {
+        handles: ALONG,
+        ..SLICE
+    });
+    assert!(slice.is_ok(), "{slice:?}");
+    let stems = checked(FaceSpec {
+        handles: LEVEL,
+        ..STEMS
+    });
+    assert!(stems.unwrap_err().contains("gives each choice a place"));
+}

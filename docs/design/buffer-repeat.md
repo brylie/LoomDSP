@@ -70,7 +70,7 @@ How Stutter loops a slice of the sound while a gate is high, and slows the sound
 - [x] The same bits at block sizes 1 and 512 with both gates moving (`any_block_size_gives_the_same_bits`), and against a reference render forwards and backwards (`tests/reference/buffer_repeat_*.wav`).
 - [x] A copy taken mid-repeat carries the repeat on (`a_copy_carries_a_live_repeat`).
 - [x] No allocation in `process` or `copy_state_from`, no lasting NaN, reset, and glides (`tests/no_alloc.rs`, `tests/non_finite.rs`, `tests/reset.rs`, `tests/param_glide.rs`).
-- [ ] The picture listens, catches the slice for its first Length, goes round with it, and listens again (`the_picture_follows_the_gate`), and its length is the sound's in Seconds and in Notes (`the_face_and_the_sound_agree_on_the_length`). In silence nothing is published (`silence_publishes_nothing`).
+- [x] The picture listens, catches the slice for its first Length, goes round with it, and listens again (`the_picture_follows_the_gate`), and its length is the sound's in Seconds and in Notes (`the_face_and_the_sound_agree_on_the_length`). In silence nothing is published (`silence_publishes_nothing`).
 
 ## Out of scope
 
