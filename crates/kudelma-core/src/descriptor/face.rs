@@ -12,6 +12,7 @@ mod lamps;
 mod notes;
 mod parts;
 mod pitch_line;
+mod response;
 mod rows;
 mod slopes;
 mod split;
@@ -27,6 +28,9 @@ pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
+pub use response::{
+    HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, StandAt,
+};
 pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use slopes::{Slope, SlopesDraw};
 pub use split::SplitDraw;
@@ -249,35 +253,6 @@ impl Handle {
         std::iter::once(self.along).chain(self.across).chain(self.instead)
     }
 }
-
-/// The magnitude of one response of a module, in dB: the module's parameter
-/// values, the response's index in [`FaceDraw::ResponseCurve::responses`], a
-/// frequency in Hz, and the sample rate. It runs on the control thread when
-/// a parameter changes, never on the audio thread. NaN means the response is
-/// not there in the module's mode, as Crossover's mid band with two bands,
-/// so the face does not draw it.
-pub type Magnitude = fn(&[f32], usize, f32, f32) -> f32;
-
-/// Where a response curve has a peak narrower than its even points, in Hz:
-/// the module's parameter values and the sample rate. The face puts a point
-/// on each, so the peak is drawn to its full height, as Formant's are
-/// (module-faces.md, The curve's points). It runs on the control thread,
-/// with the magnitude.
-pub type ResponsePeaks = fn(&[f32], f32) -> Vec<f32>;
-
-/// Where a response curve turns, in Hz, low to high: every peak and every
-/// floor, by turns, of a curve that may have more of them than it has points,
-/// as the Comb Filter's teeth. The module's parameter values and the sample
-/// rate. The face draws each tooth that has room, and the line of the peaks
-/// over a fill where they crowd (module-faces.md, A curve with many teeth).
-/// It runs on the control thread, with the magnitude.
-pub type ResponseTurns = fn(&[f32], f32) -> Vec<f32>;
-
-/// The levels of a response at many places at once: the module's parameter
-/// values, the response's index, the places in Hz, and the sample rate. It
-/// gives what the magnitude gives at each place, and runs on the control
-/// thread (module-faces.md, The live curve).
-pub type ResponseLevels = fn(&[f32], usize, &[f32], f32) -> Vec<f32>;
 
 /// What a ruler of a number line reads in, for its tick labels and its
 /// spacing.
@@ -685,12 +660,12 @@ pub enum FaceDraw {
     ResponseCurve {
         /// The outputs that have a response, in output order.
         responses: &'static [&'static str],
-        /// The magnitude of each response.
+        /// Each response's value at a frequency, in the unit of `axis`.
         magnitude: Magnitude,
-        /// The axis's dB range, bottom and top: what the picture means, so
+        /// What the axis up reads, and its ends: what the picture means, so
         /// part of the face, not a token. A line outside it is cut at the
         /// edge (module-faces.md, Past the axis).
-        range_db: [f32; 2],
+        axis: ResponseAxis,
         /// True to draw every response the mode has, as Crossover draws each
         /// band; false to draw each patched output's, and the first when
         /// none is patched, as Multimode Filter does (module-faces.md, Multimode Filter's responses).
@@ -705,6 +680,14 @@ pub enum FaceDraw {
         /// module that works out one thing for the whole curve, as Formant's
         /// trim; `None` asks `magnitude` for each place.
         whole: Option<ResponseLevels>,
+        /// True when `peaks` and `whole` read the patch's scale, as the
+        /// Filter Bank's: the picture is then drawn again when the tuning or
+        /// the scale in force changes. The registry refuses it without
+        /// `whole`, since `magnitude` is given no scale.
+        follows_scale: bool,
+        /// The one handle whose parameter is no frequency, and where it
+        /// stands; `None` for a face whose handles all run along a frequency.
+        stand: Option<HandleStand>,
         /// Its own words after its name, through the panel's spoken path,
         /// as Formant lists its peaks; `None` speaks the handle settings
         /// (module-faces.md, A face on a tile).
@@ -1452,6 +1435,26 @@ impl FaceSpec {
             FaceDraw::Notes(draw) => draw.choice_place,
             _ => None,
         }
+    }
+
+    /// The handle of a response curve whose parameter is no frequency, and
+    /// where it stands.
+    pub fn stand(&self) -> Option<HandleStand> {
+        match self.draws {
+            FaceDraw::ResponseCurve { stand, .. } => stand,
+            _ => None,
+        }
+    }
+
+    /// The handles whose place is their own `along` parameter: all of them
+    /// but the one of [`FaceSpec::stand`]. Only these have a band, a live
+    /// mark, or a line through them.
+    pub fn placed_handles(&self) -> impl Iterator<Item = &'static Handle> + use<> {
+        let handles: &'static [Handle] = self.handles;
+        let stand = self.stand();
+        handles
+            .iter()
+            .filter(move |handle| stand.is_none_or(|stand| stand.param != handle.along))
     }
 
     /// Every parameter a handle edits, in handle order.

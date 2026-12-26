@@ -118,3 +118,43 @@ fn the_spoken_line_matches_the_spec() {
         "All-Pass Stage, second order. Frequency 1000 Hz, resonance 0.2."
     );
 }
+
+/// The face's phase is within 1 degree of the running stage's, in both
+/// orders, at low, default, and high Resonance (rule 28).
+#[test]
+fn the_faces_phase_is_the_stages_own() {
+    for (order, resonance) in [(0.0, 0.2), (1.0, 0.0), (1.0, 0.2), (1.0, 0.8)] {
+        for frequency in [150.0, 1_000.0, 6_000.0] {
+            let set = [
+                (AllPassStage::ORDER, order),
+                (AllPassStage::RESONANCE, resonance),
+                (AllPassStage::FREQUENCY, frequency),
+            ];
+            for hz in [100.0, 900.0, 1_300.0, 9_000.0] {
+                let mut module = stage(&set);
+                let input = sine(hz, 0.5, 0.5);
+                let out = process(&mut module, &[&input, &vec![0.0; input.len()]], 1, 512);
+                let params = params_with(ALL_PASS_STAGE.params, &set);
+                let drawn = f64::from(phase_cycles(&params, 0, hz as f32, RATE)) * TAU;
+                // Measured phases wrap, so only the part of a cycle counts.
+                let apart = (drawn - phase_of(&out[0], hz)).rem_euclid(TAU);
+                let degrees = apart.min(TAU - apart).to_degrees();
+                assert!(degrees < 1.0, "{set:?} at {hz} Hz: {degrees} degrees apart");
+            }
+        }
+    }
+}
+
+/// The face's phase falls from 0 at the lowest frequencies, half a cycle in
+/// First and a whole one in Second, and is half way at Frequency (rule 28).
+#[test]
+fn the_faces_phase_turns_half_or_a_whole_cycle() {
+    for (order, whole) in [(0.0, -0.5), (1.0, -1.0)] {
+        let set = [(AllPassStage::ORDER, order), (AllPassStage::FREQUENCY, 800.0)];
+        let params = params_with(ALL_PASS_STAGE.params, &set);
+        let at = |hz: f32| phase_cycles(&params, 0, hz, RATE);
+        assert!(at(1.0).abs() < 2e-3, "{}", at(1.0));
+        assert!((at(800.0) - whole * 0.5).abs() < 1e-3, "{}", at(800.0));
+        assert!((at(RATE * 0.499) - whole).abs() < 1e-2, "{}", at(RATE * 0.499));
+    }
+}

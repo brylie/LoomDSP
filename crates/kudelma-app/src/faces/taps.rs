@@ -235,6 +235,7 @@ pub(crate) fn value(
         falls: Vec::new(),
         tracks: Vec::new(),
         yields: Vec::new(),
+        unlined: Vec::new(),
         curves: Vec::new(),
         handles,
         line: parts.join(" "),

@@ -7824,6 +7824,16 @@
         }
       }
     },
+    "phase_label_clear": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "The least room between a label's letters, tails included, and a line or a curve on the phase axis.",
+      "$extensions": {
+        "org.kudelma": {
+          "kind": "spacing"
+        }
+      }
+    },
     "curve": {
       "$description": "A response curve's line.",
       "width": {

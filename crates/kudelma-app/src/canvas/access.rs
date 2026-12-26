@@ -705,8 +705,8 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
     }
     // A control its inner mode does not use says so after its value, and
     // still takes edits (panels.md, Designed panels).
-    if let Some(why) = &widget.unused {
-        description = Some(description.map_or_else(|| why.clone(), |text| format!("{text}. {why}")));
+    for more in [&widget.unused, &widget.follows].into_iter().flatten() {
+        description = Some(description.map_or_else(|| more.clone(), |text| format!("{text}. {more}")));
     }
     let role = control_role(&detail.kind);
     let access = match &detail.kind {

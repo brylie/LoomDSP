@@ -11,6 +11,8 @@ use super::*;
 pub(crate) struct BandSources {
     /// A cable reaches the input of the parameter's name.
     pub(crate) input: bool,
+    /// Key track moves the cutoff with a note (filters.md, Key track).
+    pub(crate) note: bool,
     /// How many enabled assignments act on the parameter.
     pub(crate) assignments: usize,
 }
@@ -29,12 +31,17 @@ impl BandSources {
             .assignments()
             .filter(|(_, a)| a.target == id && a.param == along && a.enabled)
             .count();
-        Self { input, assignments }
+        let note = name == "cutoff" && crate::key_track::is_tracking(graph, id, node);
+        Self {
+            input,
+            note,
+            assignments,
+        }
     }
 
     /// True when something moves the frequency.
     pub(crate) fn any(self) -> bool {
-        self.input || self.assignments > 0
+        self.input || self.note || self.assignments > 0
     }
 }
 
@@ -206,10 +213,17 @@ pub(crate) fn band_sentence(
     if !sources.any() || high - low <= anchor * 1e-3 {
         return None;
     }
-    let BandSources { input, assignments } = sources;
+    let BandSources {
+        input,
+        note,
+        assignments,
+    } = sources;
     let mut sources = Vec::new();
     if input {
         sources.push(format!("{} input", spec.label));
+    }
+    if note {
+        sources.push("Key track".to_string());
     }
     match assignments {
         0 => {}

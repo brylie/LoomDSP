@@ -1508,7 +1508,7 @@ pub fn update_face_bands(
             hierarchy,
             (id, node, index, face),
             (None, tempo, None),
-            reduced,
+            (reduced, None),
         );
     }
 }
@@ -1619,7 +1619,7 @@ pub fn update_tempo_faces(
             hierarchy,
             (id, node, index, face),
             (read, tempo, ramped_from),
-            reduced,
+            (reduced, None),
         );
     }
 }

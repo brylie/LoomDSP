@@ -150,6 +150,7 @@
   "core.struct.output": "Listen for the ringing tail after each pluck. The output carries that whole sound back from the smaller patch.",
   "core.voice.assign": "Let the notes ring into each other, then set [Voices] to one. Listen for the next attack to cut off the previous note.",
   "core.voice.merge": "Listen for changes in loudness while the pitch stays still. Each pulse takes its strength from the average of two note velocities.",
+  "core.voice.parts": "Listen for one low note on every beat: only the bass of an A minor 7 chord reaches the sine. The other three notes go out on their own cables, unheard, ready for other sounds.",
   "core.voice.split": "Try headphones and follow the pitches in each ear. Change [First] from one to two to hear the second voice in your left ear.",
   "core.voice.spread": "Nudge [Amount] away from zero and listen for the pitches to drift apart. The difference is clearest where notes overlap."
 }

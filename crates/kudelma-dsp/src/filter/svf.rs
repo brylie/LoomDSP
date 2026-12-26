@@ -188,5 +188,32 @@ pub fn magnitude_db(response: Response, cutoff_hz: f32, damping: f32, at_hz: f32
     to_db(numerator / denominator)
 }
 
+/// The magnitude of a sum of band-pass outputs at `at_hz`, in dB: each at
+/// one of `gains`, the integrator gains [`prewarp`] gives for the bands'
+/// cutoffs, all with one `damping` and each times that damping, so a band
+/// alone peaks at 0 dB. Where bands overlap they add with their phases, so
+/// their levels alone do not give the sum: between two equal bands one turns
+/// ahead and the other behind, and they partly cancel.
+///
+/// Each band is `j k w / (1 - w² + j k w)` at its own warped frequency `w`,
+/// exactly as [`magnitude_db`] takes it, and the parts are summed as complex
+/// numbers. No band at all is silence. Source: V. Zavalishin, "The Art of VA
+/// Filter Design", revision 2.1.2, 2020, section 4.4; the sum is first
+/// principles, since a sum of linear filters is linear.
+#[inline]
+pub fn band_sum_db(gains: &[f32], damping: f32, at_hz: f32, sample_rate: f32) -> f32 {
+    // The warp's tangent once for all bands: `w` is it over the band's gain.
+    let at = warped(at_hz, 1.0, sample_rate);
+    let (mut real, mut imaginary) = (0.0, 0.0);
+    for &g in gains {
+        let w = at / g;
+        let (still, turned) = (1.0 - w * w, damping * w);
+        let share = turned / (still * still + turned * turned);
+        real += turned * share;
+        imaginary += still * share;
+    }
+    to_db(f32::hypot(real, imaginary))
+}
+
 #[cfg(test)]
 mod tests;

@@ -420,7 +420,9 @@ impl App {
                     graph.node(ModuleId(from.module)).is_some() && graph.node(ModuleId(to.module)).is_some();
                 if !both_modules {
                     // A port or sub-patch tile at one end: a boundary record.
-                    self.connect_through_hierarchy(from, to);
+                    if self.connect_through_hierarchy(from, to) {
+                        self.note_patched(to.module, to.index);
+                    }
                     return;
                 }
                 let output = OutputRef {
@@ -444,7 +446,9 @@ impl App {
                                 Ok(())
                             });
                         }
-                        self.commit();
+                        if self.commit() {
+                            self.note_patched(to.module, to.index);
+                        }
                     }
                     Err(e) => self.alerts.warn(e.to_string()),
                 }
@@ -498,7 +502,7 @@ impl App {
                     let known = self.known_values(target.module, target.index, &target.spec);
                     let value = scene::control_value(target.kind, &target.spec, position, &known);
                     if self.session.edits.gesture_open() {
-                        self.hold_face_axes(target.module);
+                        self.hold_face_axes(target.module, target.index);
                         self.hold_handle_sides(module);
                     }
                     self.set_param(target.module.0, target.index, value);

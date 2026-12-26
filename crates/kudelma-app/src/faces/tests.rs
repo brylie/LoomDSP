@@ -29,7 +29,7 @@ pub(super) fn one(id: &'static kudelma_core::ModuleDescriptor) -> (Controller, M
 }
 
 /// The face of `node`'s module.
-fn face_of(node: &Node) -> &'static FaceSpec {
+pub(super) fn face_of(node: &Node) -> &'static FaceSpec {
     node.descriptor.face().expect("a face").1
 }
 
@@ -317,10 +317,12 @@ fn crossover_draws_the_bands_of_its_mode() {
 fn the_band_runs_from_the_knob_to_what_the_module_uses() {
     let cable = BandSources {
         input: true,
+        note: false,
         assignments: 0,
     };
     let nothing = BandSources {
         input: false,
+        note: false,
         assignments: 0,
     };
     assert_eq!(band(cable, 1_000.0, Some([1_000.0, 1_000.0]), HZ_48K), None);
@@ -353,6 +355,7 @@ fn the_band_runs_from_the_knob_to_what_the_module_uses() {
 fn a_time_band_runs_from_the_anchor_on_a_log_axis() {
     let cable = BandSources {
         input: true,
+        note: false,
         assignments: 0,
     };
     let axis = BandAxis::Seconds { ends: [0.0001, 2.0] };
@@ -593,8 +596,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[kind] += 1;
     }
     assert_eq!(
-        faces[0], 9,
-        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, EQ, Crossover, Spectrum, and Formant"
+        faces[0], 11,
+        "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, Filter Bank, All-Pass Stage, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
         faces[1], 10,
@@ -1418,6 +1421,7 @@ fn the_status_line_says_when_faces_are_simplified() {
 fn the_reduced_band_covers_the_range_and_the_knob() {
     let cable = BandSources {
         input: true,
+        note: false,
         assignments: 0,
     };
     let at = |hz: f32| axis_position(hz);

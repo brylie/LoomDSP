@@ -7,6 +7,8 @@
     reason = "this test binary uses only some of the shared helpers"
 )]
 mod common;
+#[path = "polyphony/key_track.rs"]
+mod key_track;
 #[path = "polyphony/staged.rs"]
 mod staged;
 

@@ -74,6 +74,9 @@ pub(super) struct Case {
     /// How many seconds it plays, for a picture that takes longer to build
     /// than the sheet's own run; `None` keeps that run.
     pub(super) seconds: Option<f32>,
+    /// True to play the case with only what it holds cabled in, so a live
+    /// picture of one held value shows.
+    pub(super) played: bool,
     /// True to put a Scale and Tuning module playing C major in the
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
@@ -108,6 +111,7 @@ impl Case {
             driven: false,
             voices: None,
             seconds: None,
+            played: false,
             in_major: false,
             level_db: None,
             chord: None,
@@ -136,6 +140,12 @@ impl Case {
     const fn driven_for(mut self, seconds: f32) -> Self {
         self.seconds = Some(seconds);
         self.driven()
+    }
+
+    /// The case played with only what it holds cabled in.
+    const fn played(mut self) -> Self {
+        self.played = true;
+        self
     }
 
     /// The case driven by its sound at `db` of full scale, so a face shows
@@ -397,6 +407,37 @@ const CONSTANT: &[Case] = &[Case::of(
     "-60 dB",
     &[("unit", Choice("Decibels")), ("level", Number(-60.0))],
 )];
+/// The Filter Bank's cases: narrow bands with room between them, narrow
+/// bands so close that they fill the face, and a harmonic bank whose top
+/// bands are silent (filters.md, rules 37 and 40).
+const BANK: &[Case] = &[
+    Case::of("Resonance 80%", &[("resonance", Number(0.8))]),
+    Case::of(
+        "Close and narrow: 16 bands, 0.05 oct",
+        &[
+            ("bands", Number(16.0)),
+            ("spacing", Number(0.05)),
+            ("resonance", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "So close that Spacing is lifted: 4 bands, 0.05 oct",
+        &[
+            ("bands", Number(4.0)),
+            ("spacing", Number(0.05)),
+            ("resonance", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "Harmonic, 3 kHz, 16 bands, 7 sound",
+        &[
+            ("tuning", Choice("Harmonic")),
+            ("frequency", Number(3_000.0)),
+            ("bands", Number(16.0)),
+            ("resonance", Number(0.8)),
+        ],
+    ),
+];
 
 /// The Comb Filter's cases: teeth so close that the face fills them, the
 /// same with damping, and the peaks an octave down that a negative Feedback
@@ -704,6 +745,26 @@ const CHAOS_STEPS: &[Case] = &[
     Case::of("Chaos 50%, moved by an LFO", &[("chaos", Number(0.5))]).assigned("chaos"),
 ];
 
+/// The All-Pass Stage's cases: both orders, a steep turn, and the places
+/// where its axis's labels must move out of the curve's way.
+const ALL_PASS_STAGE: &[Case] = &[
+    Case::of("Second, Resonance 0.2", &[("order", Choice("Second"))]),
+    Case::of(
+        "Second, Resonance 90%, 300 Hz",
+        &[
+            ("order", Choice("Second")),
+            ("resonance", Number(0.9)),
+            ("frequency", Number(300.0)),
+        ],
+    ),
+    Case::of("First at 20 Hz", &[("frequency", Number(20.0))]),
+    Case::of("First at 20 kHz", &[("frequency", Number(20_000.0))]),
+    Case::of(
+        "Second at 40 Hz",
+        &[("order", Choice("Second")), ("frequency", Number(40.0))],
+    ),
+];
+
 /// Pitch Quantiser's cases: a pitch past each end of the line. In On
 /// trigger mode the held output is left behind by its input, and an input
 /// past the furthest axis is held at its end (module-faces.md, The pitch
@@ -755,12 +816,13 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 63] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 69] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
     (&level::REMAP, REMAP),
+    (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
     (&route::MUTE, MUTE),
     (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
@@ -796,6 +858,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 63] = [
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
+    (&filter::bank::BANK, BANK),
     (&lfo::LFO, LFO),
     (&math::CONSTANT, CONSTANT),
     (&osc::OSCILLATOR, OSCILLATOR),
@@ -814,6 +877,10 @@ const OWN: [(&ModuleDescriptor, &[Case]); 63] = [
     (&transport::TRANSPORT, TRANSPORT),
     (&rand::CHANCE, CHANCE),
     (&voice::PARTS, PARTS),
+    (&filter::SVF, KEY_TRACK),
+    (&filter::LADDER, KEY_TRACK),
+    (&filter::ONEPOLE, KEY_TRACK),
+    (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),
     (&voice::MERGE, VOICE_MERGE),
@@ -1242,6 +1309,28 @@ const RING_MODULATOR: &[Case] = &[
     Case::of("Highest, 20 kHz", &[("frequency", Number(20_000.0))]),
     Case::of("A cable in Modulator", &[("mix", Number(0.7))]).holding("modulator", 0.5),
     Case::of("Handle focused", &[("mix", Number(0.7))]).focused("frequency"),
+];
+
+/// The pitch of E5, 16 semitones over middle C.
+const E5: f32 = 16.0 / 120.0;
+
+/// The filters' cases: a note held in Pitch, with Key track off, where
+/// nothing moves, and on, where the live curve shows the cutoff that sounds.
+/// The two zooms are a tile at 100% and the app's usual size, 82%.
+const KEY_TRACK: &[Case] = &[
+    Case::of("Key track off, E5 in Pitch, 100%", &[])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(1.0),
+    Case::of("Key track on, E5 in Pitch, 100%", &[("key_track", Number(1.0))])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(1.0),
+    Case::of("Key track off, 82%", &[]).zoomed(0.82),
+    Case::of("Key track on, E5 in Pitch, 82%", &[("key_track", Number(1.0))])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(0.82),
 ];
 
 /// Mute's cases: a cable in the gate decides, against the button's own value

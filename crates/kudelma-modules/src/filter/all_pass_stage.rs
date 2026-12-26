@@ -8,8 +8,9 @@ use super::{svf_damping, tuned_hz};
 use crate::fade::Fading;
 use kudelma_core::signal::pitch;
 use kudelma_core::{
-    Channels, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
+    PortRange, PortSpec, ProcessContext, ResponseAxis, SignalType, Widget, param_index,
 };
 use kudelma_dsp::filter::{one_pole, svf};
 use kudelma_rt::Smoothed;
@@ -100,19 +101,72 @@ pub static ALL_PASS_STAGE: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(AllPassStage::new(config))),
     panel: Panel::new(
-        7,
-        6,
+        13,
+        12,
         &[
-            Widget::select(0, 0, "order").wide(7),
-            Widget::knob(0, 3, "frequency"),
-            Widget::knob(4, 3, "resonance"),
+            Widget::face(0, 0, 13, 6, &FACE),
+            Widget::select(3, 6, "order").wide(7),
+            Widget::knob(3, 9, "frequency"),
+            Widget::knob(7, 9, "resonance"),
         ],
     )
     .spoken(spoken_line),
-    displays: &[],
+    displays: &[DisplaySpec {
+        name: "frequency",
+        label: "Frequency",
+        description: "The frequency the stage uses now, after its frequency input and assignments.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: 0.0,
+            max: 24_000.0,
+            unit: "Hz",
+            format: DisplayFormat::Number { decimals: 0 },
+        },
+        text: None,
+    }],
     data: &[],
     roles: &[],
 };
+
+/// The All-Pass Stage's face: its phase, with a handle for the frequency
+/// (rule 28). Its level is flat, so a level curve would say nothing.
+static FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::ResponseCurve,
+    handles: &[Handle::along("frequency")],
+    reads: &["frequency"],
+    mode: Some("order"),
+    draws: FaceDraw::ResponseCurve {
+        responses: &["out"],
+        magnitude: phase_cycles,
+        axis: ResponseAxis::Phase,
+        every_response: false,
+        peaks: None,
+        turns: None,
+        whole: None,
+        follows_scale: false,
+        stand: None,
+        line: Some(spoken_line),
+    },
+};
+
+/// The stage's phase for the face, in cycles, 0 or below, at the knobs'
+/// values as the module tunes them.
+fn phase_cycles(params: &[f32], _response: usize, at_hz: f32, sample_rate: f32) -> f32 {
+    let (Some(&order), Some(&frequency), Some(&resonance)) = (
+        params.get(AllPassStage::ORDER),
+        params.get(AllPassStage::FREQUENCY),
+        params.get(AllPassStage::RESONANCE),
+    ) else {
+        return f32::NAN;
+    };
+    let hz = tuned_hz(pitch::from_hz(frequency), sample_rate);
+    let radians = if is_second(order) {
+        svf::all_pass_phase(hz, svf_damping(resonance), at_hz, sample_rate)
+    } else {
+        one_pole::all_pass_phase(hz, at_hz, sample_rate)
+    };
+    radians / std::f32::consts::TAU
+}
 
 /// "All-Pass Stage, first order. Frequency 1000 Hz." (rule 28). Second adds
 /// the resonance.
@@ -180,6 +234,9 @@ struct AllPassStage {
     /// The frequency in pitch units.
     frequency: Smoothed,
     resonance: Smoothed,
+    /// The frequency the last sample used, in Hz: the `frequency` display
+    /// value.
+    used_frequency: f32,
     order: f32,
 }
 
@@ -197,6 +254,7 @@ impl AllPassStage {
             fade: Fading::new(Side::new(is_second(order)), (GLIDE_SECONDS * rate).round() as u32),
             frequency: Smoothed::new(pitch::from_hz(params[Self::FREQUENCY].default), rate, GLIDE_SECONDS),
             resonance: Smoothed::new(params[Self::RESONANCE].default, rate, GLIDE_SECONDS),
+            used_frequency: params[Self::FREQUENCY].default,
             order,
         }
     }
@@ -220,6 +278,7 @@ impl Module for AllPassStage {
             let x = kudelma_dsp::guard(input[i]);
             let frequency = frequency_p.map_or(i, self.frequency.tick(), pitch::from_hz);
             let hz = tuned_hz(frequency + frequency_in[i], self.sample_rate);
+            self.used_frequency = hz;
             let resonance = resonance_p.at_or(i, self.resonance.tick());
             let resonance = if resonance.is_nan() {
                 0.0
@@ -248,6 +307,11 @@ impl Module for AllPassStage {
         }
     }
 
+    /// The frequency the last sample used (module-faces.md, The live curve).
+    fn displays(&self, values: &mut [f32]) {
+        values[0] = self.used_frequency;
+    }
+
     fn param_glide(&self, index: usize) -> Option<f32> {
         match index {
             Self::FREQUENCY => self.frequency.gliding().map(pitch::to_hz),
@@ -262,6 +326,7 @@ impl Module for AllPassStage {
         for smoothed in [&mut self.frequency, &mut self.resonance] {
             smoothed.reset(smoothed.target());
         }
+        self.used_frequency = tuned_hz(self.frequency.target(), self.sample_rate);
     }
 }
 
