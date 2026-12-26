@@ -72,6 +72,7 @@ mod quantise;
 mod ranges;
 mod reference;
 mod reset;
+mod reset_follows_the_song;
 mod reverb;
 mod scale;
 mod scale_phase;

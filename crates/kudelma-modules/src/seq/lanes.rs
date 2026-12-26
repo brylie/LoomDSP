@@ -183,9 +183,9 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
         input(
             "reset",
             "Reset",
-            "A rising edge goes back to the first step of every row and starts the chances again; in Clock mode the rows then wait for the next clock.",
+            "A rising edge goes back to the first step of every row and starts the chances again; in Clock mode the rows then wait for the next clock. With no cable, the transport's return to bar 1 resets it.",
             SignalType::Gate,
-            PortDefault::Value(0.0),
+            PortDefault::TransportReset,
             PortRange::Signal,
         ),
         input(

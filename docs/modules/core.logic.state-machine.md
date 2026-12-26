@@ -19,7 +19,7 @@ Moves between numbered states when an event rises, by a table of moves, with one
 | **Event 2** (`event2`) | gate | 0 | A rising edge makes this state's move for event 2. |
 | **Event 3** (`event3`) | gate | 0 | A rising edge makes this state's move for event 3. |
 | **Event 4** (`event4`) | gate | 0 | A rising edge makes this state's move for event 4. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to State 1. Changed does not fire. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge goes back to State 1. Changed does not fire. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

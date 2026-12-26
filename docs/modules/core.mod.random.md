@@ -16,7 +16,7 @@ A new random value on each trigger, within a range, or a random walk. The seed m
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Trigger** (`trigger`) | gate | 0 | A rising edge makes a new value on both outputs. |
-| **Reset** (`reset`) | gate | 0 | A rising edge restarts the values from the seed. A walk also goes back to the middle. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge restarts the values from the seed. A walk also goes back to the middle. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

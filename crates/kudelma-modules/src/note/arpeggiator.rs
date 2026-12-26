@@ -95,9 +95,9 @@ pub static ARPEGGIATOR: ModuleDescriptor = ModuleDescriptor {
         input(
             "reset",
             "Reset",
-            "A rising edge goes back to the first note of the pattern and starts the random choices again.",
+            "A rising edge goes back to the first note of the pattern and starts the random choices again. With no cable, the transport's return to bar 1 resets it.",
             SignalType::Gate,
-            PortDefault::Value(0.0),
+            PortDefault::TransportReset,
         ),
         NOTE_INPUTS[5],
     ],

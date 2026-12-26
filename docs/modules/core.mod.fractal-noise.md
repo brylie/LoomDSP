@@ -15,7 +15,7 @@ Smooth random curves in layers, each twice as fast and half as tall as the last.
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to the start of the curve, so it plays the same way again. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge goes back to the start of the curve, so it plays the same way again. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

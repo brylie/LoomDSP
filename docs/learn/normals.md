@@ -23,6 +23,8 @@ Every Kudelma input has a normal: its port's default, shown in its hover text an
 | A transport signal | A sequencer's `phase` | The bar or beat phase, the play gate, or the transport's reset. |
 | The module's own phase | An oscillator's `phase` | The oscillator runs its own phase at its pitch. |
 
+The transport's reset is the normal of most `reset` inputs. When the song goes back to bar 1, a counter goes back to 1 and a random source to the start of its sequence, so the song plays the same each time from the top. To let one module run on, patch a Constant at 0 into its `reset`: any cable replaces the normal ([which modules follow](../design/clock.md#an-unpatched-reset-follows-the-song)).
+
 The rule is short: **when nothing reaches an input, it reads its normal.** That covers four cases that look different on the canvas:
 
 - **No cable.** The obvious one.

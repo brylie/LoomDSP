@@ -17,7 +17,7 @@ A Markov chain of notes: a line in the patch scale, each note picked from a styl
 |---|---|---|---|
 | **Phase** (`phase`) | phase | bar phase | One cycle plays Steps steps. A cable here drives it in either mode. With no cable, Phase mode follows the bar and waits while the transport is stopped. |
 | **Clock** (`clock`) | gate | 0 | Each rising edge plays one step, in Clock mode while the phase input has no cable. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes back to the first note at the next step. It does not forget what it learned. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge goes back to the first note at the next step. It does not forget what it learned. With no cable, the transport's return to bar 1 resets it. |
 | **Pitch** (`pitch`) | pitch | 0 | The notes to learn from, read as each one starts on Played, moved by octaves into the register and snapped to its nearest note. A note more than 10 octaves from middle C is not learned. |
 | **Played** (`played`) | gate | 0 | The gate of the notes to learn from. While Learn is on, each rising edge learns the note on Pitch. With no cable there is nothing to learn, and the style plays. |
 

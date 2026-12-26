@@ -16,7 +16,7 @@ Passes each trigger or gate to output A with a set chance, and to output B other
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Trigger** (`trigger`) | gate | 0 | A trigger or gate. Each rising edge makes a new choice. |
-| **Reset** (`reset`) | gate | 0 | A rising edge restarts the choices from the seed. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge restarts the choices from the seed. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

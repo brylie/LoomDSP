@@ -166,8 +166,8 @@ pub static RANDOM: ModuleDescriptor = ModuleDescriptor {
             name: "reset",
             label: "Reset",
             signal: SignalType::Gate,
-            description: "A rising edge restarts the values from the seed. A walk also goes back to the middle.",
-            default: PortDefault::Value(0.0),
+            description: "A rising edge restarts the values from the seed. A walk also goes back to the middle. With no cable, the transport's return to bar 1 resets it.",
+            default: PortDefault::TransportReset,
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
         },
@@ -538,9 +538,10 @@ pub static CHANCE: ModuleDescriptor = ModuleDescriptor {
         chance_gate(
             "reset",
             "Reset",
-            "A rising edge restarts the choices from the seed.",
+            "A rising edge restarts the choices from the seed. With no cable, the transport's return to bar 1 resets it.",
             Channels::Downmix,
-        ),
+        )
+        .with_default(PortDefault::TransportReset),
     ],
     outputs: &[
         chance_gate(

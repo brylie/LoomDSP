@@ -25,7 +25,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 | | |
 |---|---|
-| Inputs | `in` (audio, default 0). `clock` (gate), `select` (modulation, range 0 to 1), and `reset` (gate), each default 0, each downmixed |
+| Inputs | `in` (audio, default 0). `clock` (gate, default 0), `select` (modulation, range 0 to 1, default 0), and `reset` (gate, default **transport reset**), each downmixed |
 | Outputs | `out1` to `out8` |
 | Parameters | `mode`, `count`, `fade`, `repeats`, and `seed`, with Selector's ranges, defaults, and choices: Step, Select, Random; 2 to 8, default 4; 0 to 1 s, default 0.005 s, on the time mapping; Avoid, Allow |
 | Panel | Selector's turned around: the inputs at the top left, under them a column with a select list for `mode`, a number for `count`, and a knob for `fade`, and the lamp column beside the outputs on the right ([module faces](module-faces.md#the-lamp-column)). `repeats` and `seed` in the inspector only |
@@ -65,7 +65,7 @@ The [rules for M1 modules](p1-modules.md#rules-for-all-modules-here) apply: IDs 
 
 | | |
 |---|---|
-| Inputs | `in1` to `in4` (audio, default 0, each side of a stereo cable on its own). `rotate` and `reset` (gate, default 0, downmixed) |
+| Inputs | `in1` to `in4` (audio, default 0, each side of a stereo cable on its own). `rotate` (gate, default 0, downmixed). `reset` (gate, default **transport reset**, downmixed) |
 | Outputs | `out1` to `out4` |
 | Parameters | For each crossing, `in<i>_to_out<o>`, "In *i* to out *o*": the Mixer's level, 0 to 2 on the decibel mapping, smoothed over 5 ms. The default is 1 where *i* = *o* and 0 elsewhere. `mute_in<i>_to_out<o>`, "Mute in *i* to out *o*": the Mixer's mute, Off (default) or On. `fade`: 0 to 1 s, default 0.005 s, on the time mapping, as the Distributor's |
 | Panel | The [crossing grid](panel-widgets.md#crossing-grid): four rows (inputs) by four columns (outputs), each cell a crossing's level and mute, with "Out 1" to "Out 4" over the columns and "In 1" to "In 4" beside the rows. `fade` is in the inspector only |

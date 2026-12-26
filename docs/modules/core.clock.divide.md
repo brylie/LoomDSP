@@ -16,7 +16,7 @@ With Offset 0 it fires on the first clock after the start or a reset, then once 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
 | **Clock** (`clock`) | gate | 0 | The clock to count. |
-| **Reset** (`reset`) | gate | 0 | Starts the count again, so the next clock is the first. |
+| **Reset** (`reset`) | gate | transport reset | Starts the count again, so the next clock is the first. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

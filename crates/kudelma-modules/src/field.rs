@@ -45,8 +45,8 @@ pub static VORONOI: ModuleDescriptor = ModuleDescriptor {
             label: "Reset",
             signal: SignalType::Gate,
             description: "A rising edge puts every seed point back at its start, so the cells wander the same way \
-                          again.",
-            default: PortDefault::Value(0.0),
+                          again. With no cable, the transport's return to bar 1 resets it.",
+            default: PortDefault::TransportReset,
             range: PortRange::Signal,
             channels: Channels::Downmix,
         },

@@ -17,7 +17,7 @@ A Voronoi field: a plane divided into cells around seed points that wander. A pr
 |---|---|---|---|
 | **X** (`x`) | modulation | 0 | Moves the probe left and right. The plane runs from -1 to 1 and wraps, so 1 meets -1. |
 | **Y** (`y`) | modulation | 0 | Moves the probe down and up. The plane runs from -1 to 1 and wraps, so 1 meets -1. |
-| **Reset** (`reset`) | gate | 0 | A rising edge puts every seed point back at its start, so the cells wander the same way again. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge puts every seed point back at its start, so the cells wander the same way again. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

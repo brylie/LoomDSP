@@ -65,8 +65,9 @@ pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
         gate_input(
             "reset",
             "Reset",
-            "A rising edge goes back to the start row. In Clock mode the next clock then plays step 1.",
-        ),
+            "A rising edge goes back to the start row. In Clock mode the next clock then plays step 1. With no cable, the transport's return to bar 1 resets it.",
+        )
+        .with_default(PortDefault::TransportReset),
     ],
     outputs: &[
         gate_output("trigger", "Trigger", "Fires once on entering each live step."),

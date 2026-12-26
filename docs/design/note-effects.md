@@ -95,7 +95,7 @@ Pitch math and Note variation move a pitch by `n` scale steps with one shared fu
 
 | | |
 |---|---|
-| Inputs | `pitch` (pitch, default 0), `gate` (gate, default 0), `velocity` (modulation, 0 to 1, default 1), `reset` (trigger, default 0). All `Downmix`. |
+| Inputs | `pitch` (pitch, default 0), `gate` (gate, default 0), `velocity` (modulation, 0 to 1, default 1), `reset` (trigger, default **transport reset**). All `Downmix`. |
 | Outputs | `pitch`, `gate`, `velocity`. |
 | Parameters | `chance`: 0 to 1, shown as a percent, default 1. `delay`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0. `velocity`: 0 to 1, shown as a percent, default 0. `scale_steps`: whole 0 to 7, default 0. `seed` ([rule 7](#rules)). `scale`: 0 Patch (default), 1 Own (rule 5). |
 | Data | `scale`: a one-lane gate pattern, one cell per pitch class (Own only, rule 5). |
@@ -155,7 +155,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `reset` (trigger, `Downmix`, default 0). |
+| Inputs | `pitch`, `gate`, `velocity`, `pressure`, `timbre`, `level` (`Voices`), as Voice assigner's. `reset` (trigger, `Downmix`, default **transport reset**). |
 | Outputs | The five note outputs. |
 | Parameters | `time`: 0 to 0.25 s on the [time mapping](modulation.md#parameter-mapping), default 0.03. `direction`: 0 Up (default), 1 Down, 2 Alternate, 3 Random. `seed` (rule 7, Random only). `voices` default 8, `mode` default Oldest. |
 | Panel | `direction` and `mode` as selects and `time` as a knob on the top row; `voices` and `seed` as numbers 6 units wide below, `seed` shown for Random. 12 × 6. |
@@ -175,7 +175,7 @@ Note hold, Strum, Arpeggiator, and Note repeat are sources. These rules add to t
 
 | | |
 |---|---|
-| Inputs | `pitch`, `gate`, `velocity`, `level` (`Voices`), as Voice assigner's. `phase` (phase, default the bar phase), `clock` (trigger, default 0), `reset` (trigger, default 0), all `Downmix`, as Chord's. |
+| Inputs | `pitch`, `gate`, `velocity`, `level` (`Voices`), as Voice assigner's. `phase` (phase, default the bar phase), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), all `Downmix`, as Chord's. |
 | Outputs | The five note outputs. `pressure` and `timbre` are always 0, as on Chord. |
 | Parameters | `read`: 0 Phase (default), 1 Clock, as Chord's step reader. `division`: whole 1 to 64, default 16 (Phase). `pattern`: 0 Up (default), 1 Down, 2 Up and down, 3 As played, 4 Random. `octaves`: whole 1 to 4, default 1. `gate_length`: 0.05 to 1, shown as a percent, default 0.5. `seed` (rule 7, Random only). `voices` default 1, `mode` default Legato. |
 | Panel | `pattern`, `read`, and `mode` as selects on the top row; `division`, `octaves`, and `voices` as numbers 6 units wide below; `seed` as a number shown for Random, `gate_length` as a knob on the last row, and a [gate lamp](module-faces.md#a-lamp-beside-one-jack) beside the `gate` jack. 18 × 9. |

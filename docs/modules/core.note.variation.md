@@ -18,7 +18,7 @@ Small random changes to each note: whether it plays, how late it starts, its vel
 | **Pitch** (`pitch`) | pitch | 0 | The pitch of each note. 0 is middle C. |
 | **Gate** (`gate`) | gate | 0 | Each rise is a note, varied when it rises. |
 | **Velocity** (`velocity`) | modulation | 1 | The velocity of each note. |
-| **Reset** (`reset`) | gate | 0 | A rising edge starts the random choices again from the seed. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge starts the random choices again from the seed. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

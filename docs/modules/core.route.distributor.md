@@ -18,7 +18,7 @@ Sends one input to one of up to eight outputs: the next on a trigger, the one a 
 | **In** (`in`) | audio | 0 | The signal to send. |
 | **Trigger** (`trigger`) | gate | 0 | A rising edge moves to the next output, in Step mode, or picks one, in Random mode. |
 | **Select** (`select`) | modulation | 0 | In Select mode, picks the output. 0 is the first. With N outputs, 1 / N is the second, and so on. |
-| **Reset** (`reset`) | gate | 0 | A rising edge goes to output 1 and restarts the random picks from the seed. |
+| **Reset** (`reset`) | gate | transport reset | A rising edge goes to output 1 and restarts the random picks from the seed. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
 

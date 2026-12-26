@@ -37,7 +37,7 @@ Logic modules (OR, AND, compare, probability) come from FR-LIB-05 and FR-LIB-22.
 | | |
 |---|---|
 | ID | `core.clock.counter` (MT-LOGIC-04) |
-| Inputs | `trigger` (trigger, default 0), `reset` (trigger, default 0) |
+| Inputs | `trigger` (trigger, default 0), `reset` (trigger, default **transport reset**) |
 | Outputs | `phase` (phase), `wrap` (trigger) |
 | Parameters | `steps`, 1 to 64, default 4 |
 | Panel | The bar face across the top ([module faces](module-faces.md#counting-steps)), then a number for `steps` under it, and a lamp beside Wrap ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)) |

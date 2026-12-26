@@ -70,7 +70,7 @@ Passes gates or values down a chain of stages on each clock. Theory: a chain of 
 
 | | |
 |---|---|
-| Inputs | `in` (signal, default 0), `clock` (trigger, default 0), `reset` (trigger, default 0) |
+| Inputs | `in` (signal, default 0), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**) |
 | Outputs | `out1` to `out8` (stages 1 to 8), `stepped` |
 | Parameters | `mode` ("Mode"): Gates (default) or Values. `source` ("Source"): Loop (default) or Input. `length` ("Length"): whole number 1 to 16, default 8. `change` ("Change"): a share, saved 0 to 1 and shown as a percent, default 10%. *Why 10%:* a loop that slowly changes is what the module is for; at 0 it repeats its seeded start for ever. `seed` ("Seed"): in the inspector only. |
 | Display | `stages`: stages 1 to 8 as one readout. In Gates mode it reads stages 1 to 8 as eight bits, 1 for a high stage and 0 for a low one, stage 1 first, in two groups of four: "1011 0010" is stages 1, 3, 4, and 7 high. Stages 9 to 16 are not shown. In Values mode it reads the stepped value with three decimals. |
@@ -99,7 +99,7 @@ Moves between numbered states on events, with one gate out per state. Theory: a 
 
 | | |
 |---|---|
-| Inputs | `event1` to `event4` (trigger, default 0), `reset` (trigger, default 0) |
+| Inputs | `event1` to `event4` (trigger, default 0), `reset` (trigger, default **transport reset**) |
 | Outputs | `gate1` to `gate8` (gate), `state` (phase: the state as a count), `changed` (trigger) |
 | Parameters | `states` ("States"): whole number 2 to 8, default 4. For each state s and event e, `state{s}_event{e}` ("State s, event e"): Stay, or State 1 to State 8. |
 | Displays | `state`: the current state, counted from 1. `changed`: a trigger light. |

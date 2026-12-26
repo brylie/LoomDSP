@@ -34,7 +34,7 @@ Theory: an elementary cellular automaton (S. Wolfram, "Statistical Mechanics of 
 
 | | |
 |---|---|
-| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0) |
+| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**) |
 | Outputs | `trigger`, `gate`, `grown` (trigger) |
 | Parameters | `source` ("Source"): Phase (default) or Clock. `steps` ("Steps"): whole number 1 to 32, default 16. `rule` ("Rule"): whole number 0 to 255, default 30 (agreed with Brylie, 2026-12-13: rule 30 never settles from one cell). `start` ("Start"): One cell (default) or Random. `length` ("Length"): a share 0.01 to 1, shown as 1% to 100%, default 1. `seed` ("Seed"): in the inspector only. |
 | Displays | `row`: steps 1 to 16 of the newest row as a readout, up to `steps`, in groups of four, 1 for a live cell and 0 for a dead one, step 1 first: "1000 0000 0000 0000" is one live cell on step 1. Steps 17 to 32 are not shown. `step`: the step it is on, counted from 1, and 0 before the first, for the face to come. |
@@ -87,7 +87,7 @@ Theory: a first-order Markov chain over the notes of a register. A style weighs 
 
 | | |
 |---|---|
-| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default 0), `pitch` (pitch, default 0), `played` (gate, default 0) |
+| Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**), `pitch` (pitch, default 0), `played` (gate, default 0) |
 | Outputs | `pitch`, `gate`, `trigger` |
 | Parameters | `source` ("Source"): Phase (default) or Clock. `steps` ("Steps"): whole number 1 to 32, default 8. `style` ("Style"): Folk (default), Hymn, Song, Wide, or Even. `lowest` ("Lowest"): −36 to 36 st from middle C, default 0. `span` ("Span"): 1 to 48 st, default 24. `seed` ("Seed"). `learn` ("Learn"): Off (default) or On. `weight` ("Weight"): 0 to 64 moves, default 16. `clear` ("Clear"): a press, never saved ([transient](transient-params.md)). `length` ("Length"): a share 0.01 to 1, shown as 1% to 100%, default 0.5. `scale` ("Scale"): Patch (default) or Own ([scale awareness](scale-and-tuning.md#following-the-scale)). |
 | Data | `scale`: the module's own scale, used when Scale is Own, as on Pitch Quantise. |

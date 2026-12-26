@@ -61,7 +61,7 @@ Rules:
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
-| Reset | Gate in | 0 | A rising edge puts the particle in the middle, at rest, and starts its pushes again from the seed. |
+| Reset | Gate in | transport reset | A rising edge puts the particle in the middle, at rest, and starts its pushes again from the seed. |
 | Position | Out, -1 to 1 | | Where the particle is. |
 | Velocity | Out, -1 to 1 | | How fast it moves and which way, above 0 while rising; 1/3 is moving at Speed, and 1 is three times Speed, clamped. |
 
@@ -87,7 +87,7 @@ Rules:
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
-| Reset | Gate in | 0 | A rising edge goes back to the start of the curve. |
+| Reset | Gate in | transport reset | A rising edge goes back to the start of the curve. |
 | Out | Out, -1 to 1 | | The curve. |
 
 | Parameter | Range | Default | Notes |
@@ -115,7 +115,7 @@ Here `f(p) = p (2 - p)`, so `p = 1 - sqrt(1 - x)`, which needs only exact arithm
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
-| Reset | Gate in | 0 | A rising edge puts every phase at its seeded start. |
+| Reset | Gate in | transport reset | A rising edge puts every phase at its seeded start. |
 | Phase 1 to Phase 4 | Phase out | | Each phase, 0 to 1. |
 | Fire 1 to Fire 4 | Trigger out | | Fires each time that phase wraps, on its own or pulled over. |
 
@@ -147,7 +147,7 @@ Rules:
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
 | X, Y | In, -1 to 1 | 0 | The probe. Values past -1 or 1 wrap around the plane, so a rising ramp sweeps on through the cells. |
-| Reset | Gate in | 0 | A rising edge puts every seed point back at its start. |
+| Reset | Gate in | transport reset | A rising edge puts every seed point back at its start. |
 | Cell | Out, 0 to 1, stepped | | The nearest seed's number over Seeds less 1. |
 | Edge | Out, 0 to 1 | | The distance to the edge between the nearest two cells, times the square root of Seeds, clamped at 1: 0 on an edge, near 1 in the middle of an average cell. |
 | Cross | Trigger out | | Fires when the nearest seed changes, whether the probe moved or the cells did. |

@@ -237,8 +237,9 @@ pub static MARKOV: ModuleDescriptor = ModuleDescriptor {
         super::gate_input(
             "reset",
             "Reset",
-            "A rising edge goes back to the first note at the next step. It does not forget what it learned.",
-        ),
+            "A rising edge goes back to the first note at the next step. It does not forget what it learned. With no cable, the transport's return to bar 1 resets it.",
+        )
+        .with_default(PortDefault::TransportReset),
         PortSpec {
             name: "pitch",
             label: "Pitch",
