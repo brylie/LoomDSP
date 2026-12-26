@@ -112,8 +112,8 @@ Part A has four Note Cycles, plays each loop twice, and is done after two rounds
 flowchart LR
     subgraph partA[Part A]
         A1[Note Cycle A1] & A2[A2] & A3[A3] & A4[A4] -- end --> orA[OR]
-        orA --> delayA[Unit Delay] --> divA[Clock Divide<br/>N=2, Offset 1: loops each] --> stepA[OR]
-        restartA[Unit Delay<br/>restart] --> startA[Gate Shaper] -- start --> stepA
+        orA --> delayA[1-Sample Delay] --> divA[Clock Divide<br/>N=2, Offset 1: loops each] --> stepA[OR]
+        restartA[1-Sample Delay<br/>restart] --> startA[Gate Shaper] -- start --> stepA
         startA -- start --> resetA[OR] -- reset --> divA & cntA & roundsA
         stepA --> cntA[Counter<br/>N=4]
         cntA -- phase --> selA[Step Select<br/>4 steps]
@@ -122,7 +122,7 @@ flowchart LR
     end
 
     subgraph partB[Part B]
-        B1[Note Cycle B1] & B2[B2] -- end --> orB[OR] --> delayB[Unit Delay] --> divB[Clock Divide] --> cntB[Counter] -- phase --> selB[Step Select]
+        B1[Note Cycle B1] & B2[B2] -- end --> orB[OR] --> delayB[1-Sample Delay] --> divB[Clock Divide] --> cntB[Counter] -- phase --> selB[Step Select]
         selB -- play --> B1 & B2
         cntB -- wrap --> roundsB[Clock Divide<br/>rounds]
     end
@@ -141,7 +141,7 @@ flowchart LR
 
 The Note Cycles need no cable from the clock: each runs its own phase, in time with the song (rule 1). An Audio Cycle in the same place reads the bar phase. When a cycle's last loop ends, its Play falls one frame after its End. A Note Cycle waits 0.2 ms before it starts a new loop ([Note Cycle](note-cycle.md#rules), rule 5), so no first note is struck twice.
 
-**Each part has two Unit Delays: one after the OR of its ends, and one on its restart.** They are all the delays the loops need, so the compiler adds none, and the path from an End to a Play has one. *Why by hand:* a delay that the compiler places can fall between a part's Counter and its enable. When the part is done, its first cycle then gets a Play gate one frame long, and a Note Cycle takes that for a trigger and plays its phrase over the next part.
+**Each part has two 1-Sample Delays: one after the OR of its ends, and one on its restart.** They are all the delays the loops need, so the compiler adds none, and the path from an End to a Play has one. *Why by hand:* a delay that the compiler places can fall between a part's Counter and its enable. When the part is done, its first cycle then gets a Play gate one frame long, and a Note Cycle takes that for a trigger and plays its phrase over the next part.
 
 For phrases that take turns on one synth, a [Phrase Sequencer](phrase-sequencer.md) does the work of a part in one tile. The example uses separate cycles, because each can then have a synth of its own.
 
