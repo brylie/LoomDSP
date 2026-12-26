@@ -5,7 +5,7 @@ Why a patch stores notes apart from step patterns, why the end of one note must 
 - **Kind:** explainer.
 - **Used by:** [Module data specification](../design/module-data.md#notes) (notes and chords), [polyphony](../design/polyphony.md) (voices and the Chord module).
 - **Related:** [Voices and polyphony](voices-and-polyphony.md), [Phase and cycles](phase-and-cycles.md), [Triggers and gates](triggers-and-gates.md).
-- **Code:** `crates/kudelma-core/src/data/notes.rs` (a clip), `notes/player.rs` (its events: `go_to`, and `jump_to` for a jump), and `crates/kudelma-core/src/data/pattern/chord.rs` (a chord).
+- **Code:** `crates/kudelma-core/src/data/notes.rs` (a clip), `notes/player.rs` (its events: `go_to` for a step either way, and `jump_to` for a jump), and `crates/kudelma-core/src/data/pattern/chord.rs` (a chord).
 
 ## Steps and notes are two different things
 
@@ -61,7 +61,20 @@ A note that is exactly as long as the loop is a limit case. Its end and its next
 
 A note that never ends is the worst bug of a sequencer on stage. It comes from one mistake: something takes the note's end away. The clip is replaced while the note sounds, the loop gets shorter, or play jumps to another place.
 
-So the player does not look up the end in the clip. When a note starts, the player writes down when it ends, and keeps that. Another clip changes nothing about it. A jump, or a step back, ends all notes that sound at once. And a list that is full ends one note before it starts another.
+So the player does not look up the end in the clip. When a note starts, the player writes down when it ends, and keeps that. Another clip changes nothing about it. A jump ends the notes that sound, except a pitch that is held on both sides of it. And a list that is full ends one note before it starts another.
+
+## A clip played backward
+
+A phase can run backward, and then the clip does too. The player reads it as you would read the page from right to left: the right edge of a note comes first.
+
+```text
+beat      0    1    2    3
+note           |---------|
+forward        start     end
+backward       end       start
+```
+
+So a note starts at its end and stops at its start, and it sounds for as long as before. If the phase turns round inside a note, the note just goes on. That is why the player writes down both edges of a note when it starts, and not only the one it is heading for.
 
 ## A chord is a symbol
 

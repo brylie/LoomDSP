@@ -535,13 +535,16 @@ fn notes_never_allocate() {
             }
             copy.clone_from(&player);
         }
-        for (position, jumps) in [(7.25, false), (2.0, false), (9.0, true)] {
-            let mut playing = player.with(&clips[2], 1.0);
+        // Backward, then into the middle of every note, and out again.
+        for (clip, position, jumps) in [(2, 7.25, false), (1, 2.0, false), (1, 9.7, true), (0, 9.8, true)] {
+            let mut playing = player.with(&clips[clip], 1.0);
             playing.go_to(position, |_| true);
             if jumps {
-                playing.jump_to(position, |_| true);
+                playing.jump_to(position, 0.0, |_| true);
+                playing.end_to(position + 0.1, |_| true);
             }
         }
+        player.with(&clips[0], 1.0).stop(|_| true);
         player.reset();
     });
     assert!(events > 6_000, "{events}");

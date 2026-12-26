@@ -209,6 +209,7 @@ impl SlotData {
             }
             (DataDefault::Gates(lanes), _) => Self::Pattern(Arc::new(Pattern::gates(lanes))),
             (DataDefault::Values(lanes), _) => Self::Pattern(Arc::new(Pattern::values(lanes))),
+            (DataDefault::Notes(notes), _) => Self::Notes(Arc::new(Notes::new(notes.to_vec()).0)),
             (DataDefault::Builtin(table), _) => Self::Builtin(table),
             (DataDefault::Text(text), _) => Self::Text(Arc::from(text)),
             (DataDefault::Empty, DataKind::Buffer(limits)) if limits.wavetable => Self::Builtin(Builtin::Basic),
@@ -234,6 +235,7 @@ impl SlotData {
             DataDefault::MarkedCurve(points, markers) => {
                 Curve::new(points.to_vec(), owned_markers(markers)).1.is_nothing()
             }
+            DataDefault::Notes(notes) => Notes::new(notes.to_vec()).1.is_nothing(),
             DataDefault::Gates(lanes) => {
                 let fits = |on: &&[usize]| on.iter().all(|&step| step < Pattern::MAX_STEPS);
                 lanes.len() <= Pattern::MAX_LANES && lanes.iter().all(fits)

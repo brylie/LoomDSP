@@ -1,7 +1,7 @@
 //! Data slots: what a module keeps beyond its parameters (ADR-0032,
 //! `docs/design/module-data.md`).
 
-use crate::data::{CurvePoint, Pattern, SlotData};
+use crate::data::{CurvePoint, Note, Pattern, SlotData};
 use kudelma_dsp::wavetable::builtin::Builtin;
 
 /// Most data slots one module can declare.
@@ -294,6 +294,8 @@ pub enum DataDefault {
     /// A pattern with these values in each lane, from its first step on, each
     /// 0 to 1. A step past the last one listed is at 0.
     Values(&'static [&'static [f32]]),
+    /// These notes, in a slot of notes.
+    Notes(&'static [Note]),
     /// A built-in table, in a slot with the `wavetable` option.
     Builtin(Builtin),
     /// This text, in a text slot.
