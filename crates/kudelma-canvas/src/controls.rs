@@ -2869,19 +2869,19 @@ pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
     widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
 }
 
-/// A readout's box: as a number box's, in the widget's first two rows. A
-/// status line takes the row under it (panel-widgets.md, Readout).
+/// A readout's box: as a number box's, under its caption. A status line
+/// takes the row under it (panel-widgets.md, Readout).
 pub(crate) fn readout_box(rect: Rect, status: bool, style: &Style) -> Rect {
-    let rows = if status {
-        Rect::new(rect.position(), Size::new(rect.width, rect.height - GRID))
-    } else {
-        rect
-    };
     if status {
-        // With a status line it has no name above it, so it stands alone.
+        // The rows between the caption's, if any, and the status line's.
+        let caption = if rect.height < 2.5 * GRID { 0.0 } else { GRID };
+        let rows = Rect::new(
+            Point::new(rect.x, rect.y + caption),
+            Size::new(rect.width, rect.height - caption - GRID),
+        );
         return control_box(rows, NameSide::Above, style);
     }
-    number_box(rows, style)
+    number_box(rect, style)
 }
 
 /// A readout's box in its cell.
