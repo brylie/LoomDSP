@@ -59,6 +59,8 @@ out = in × (1 − mix + mix × m)
 
 The knob reads "Dry", "AM", and "Ring" at those points, and "70% ring" between them.
 
+The module's [face](../design/module-faces.md#the-split-face) draws this split on an example tone at 440 Hz: the tone in the middle, and a sideband on each side.
+
 ## 5. Slow and fast modulators
 
 The same multiply sounds very different at different modulator frequencies.

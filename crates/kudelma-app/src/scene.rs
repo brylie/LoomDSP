@@ -14,7 +14,7 @@ use kudelma_canvas::{
 use kudelma_core::ModuleNames;
 use kudelma_core::{
     Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, PanelSpan, ParamKey,
-    ParamSpec, PortDefault, PortSpec, SignalType, WidgetKind, closed_lines, param,
+    ParamSpec, PortDefault, PortSpec, ProbeTarget, SignalType, WidgetKind, closed_lines, param,
 };
 use kudelma_modules::{display, structure};
 use kudelma_patch::subpatch::{INPUT_OUT, OUTPUT_IN};
@@ -25,15 +25,18 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod driven;
 mod face_fill;
+mod live_curves;
 mod live_positions;
 mod live_shape;
 mod port_view;
 mod sounding;
 use driven::{driven_run, driven_tiles};
+pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use driven::{driven_ports, driven_toggle};
+pub(crate) use live_curves::update_live_curves;
 pub(crate) use live_positions::{HeldPositions, LiveSource};
 pub(crate) use sounding::update_sounding;
 
@@ -267,6 +270,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     name: NameSide::Above,
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
+                WidgetKind::Meter if w.beside.is_some() => port_meter_view(d, w),
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
@@ -281,12 +285,14 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     height,
                     status,
                     strip,
+                    lines,
                     ..
                 } => WidgetViewKind::Readout {
                     width,
                     height,
                     status: status.is_some(),
                     strip,
+                    lines,
                 },
                 WidgetKind::Scope => WidgetViewKind::Scope {
                     signal: declared_signal(d, w.bind()),
@@ -305,7 +311,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     },
                 },
                 WidgetKind::Face { face, width, height } => {
-                    WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
+                    WidgetViewKind::Face(Box::new(crate::faces::tile_view(d, w, (face, width, height), values)))
                 }
                 WidgetKind::Shape { width, decorative, .. } => WidgetViewKind::Shape {
                     width,
@@ -354,7 +360,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 (kind, _) => kind,
             };
-            let kind = kind.named(if d.in_title_band(w) {
+            let row = w.beside.filter(|_| w.is_control()).and_then(|port| d.input_index(port));
+            let kind = kind.named(if let Some(row) = row {
+                NameSide::InPortRow(row)
+            } else if d.in_title_band(w) {
                 NameSide::OnFace
             } else if d.names_below(w, values) {
                 NameSide::Below
@@ -365,6 +374,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // No caption and no hover text of the whole: the name on the
                 // C key says where the keys are, and a crossing grid's
                 // headings and cells name its parts (panel-widgets.md).
+                ("", HoverText::default())
+            } else if w.kind == WidgetKind::Cases {
+                // No caption: the number for the same parameter has it. Each
+                // square says its own case.
                 ("", HoverText::default())
             } else if w.is_control() {
                 let param = d.params.iter().find(|p| p.name == w.bind());
@@ -396,6 +409,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
+            } else if w.kind == WidgetKind::Meter && w.beside.is_some() {
+                // It says what it measures, and its value line the peak
+                // (module-faces.md, The meter in a port row).
+                ("", HoverText::default().titled(port_meter_words(d, w)))
             } else if let Some(port) = w.beside.and_then(|port| d.outputs.iter().find(|p| p.name == port)) {
                 // A lamp beside a jack draws no caption, and its hover text
                 // is its port's, as one output has one name (module-faces.md,
@@ -413,17 +430,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 let about = display.map_or("", |v| v.description);
                 ("", HoverText::new(name, about, w.bind()).titled(name))
             } else if let Some(face) = w.face_spec() {
-                // A face says how to use what only the pointer can do there,
-                // and its keyboard twin: Divide's double-click
-                // (module-faces.md, Divide near zero).
-                let resets = matches!(
-                    face.draws,
-                    kudelma_core::FaceDraw::NumberLine {
-                        form: kudelma_core::LineForm::Quotient { .. },
-                    }
-                );
-                let how = if resets { crate::faces::RESET_COUNTS_HOW } else { "" };
-                ("", HoverText::new("", how, "").titled(d.name))
+                // A face says how to use it where its picture does not show
+                // it (module-faces.md, Divide near zero, The slopes face).
+                let how = crate::faces::hover_how(d, face);
+                ("", HoverText::new("", &how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
                 // A scope of the module's state has no output to take its
                 // words from, and no caption, as a framed display has none
@@ -548,7 +558,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
 }
 
 /// The signal a module's output declares, or audio for one it does not have.
-fn declared_signal(d: &ModuleDescriptor, output: &str) -> SignalRole {
+pub(crate) fn declared_signal(d: &ModuleDescriptor, output: &str) -> SignalRole {
     d.outputs
         .iter()
         .find(|port| port.name == output)
@@ -664,8 +674,9 @@ pub fn default_panel_size(d: &ModuleDescriptor) -> (u8, u8) {
 /// Hides the marked widgets and closes the panel up around them, keeping
 /// its width (ADR-0030). A row that loses a widget closes its gap, each
 /// widget keeps the gap it had to the next one, up to one unit more than
-/// the row's smallest (the smallest alone when that would not fit), and the
-/// row is centred again in the space it had. A number one grid row below knobs is in their row
+/// the row's smallest (the smallest alone when that would not fit), or what
+/// two knobs' names need to stand centred, and the row is centred again in
+/// the space it had. A number one grid row below knobs is in their row
 /// (panels.md, Panel layout, principle 7), so it closes up with them. Grid
 /// rows that only hidden widgets used are removed, so the panel gets
 /// shorter.
@@ -736,6 +747,20 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         if widths.saturating_add(gaps.iter().sum()) > end - start {
             gaps.iter_mut().for_each(|g| *g = gap);
         }
+        // A gap too narrow for the names of the two knobs beside it widens,
+        // so each name stands centred under its own knob. The last name
+        // must still fit before the edge.
+        let named: Vec<u8> = (gaps.iter().zip(shown.windows(2)))
+            .map(|(&gap, pair)| gap.max(gap_for_names(&panel.widgets[pair[0]], &panel.widgets[pair[1]])))
+            .collect();
+        let room = (end - start).checked_sub(widths.saturating_add(named.iter().sum()));
+        let last = shown.last().map_or(0.0, |&i| past_its_knob(&panel.widgets[i]));
+        // The tile reaches half a unit past its panel, and a name stops
+        // short of its edge.
+        let margin = kudelma_canvas::GRID * 0.5 - kudelma_style::DARK.chrome.space.gap;
+        if room.is_some_and(|room| last <= f32::from(room.div_ceil(2)) * kudelma_canvas::GRID + margin) {
+            gaps = named;
+        }
         let used = widths.saturating_add(gaps.iter().sum());
         let mut x = start + (end - start - used.min(end - start)) / 2;
         for (n, &i) in shown.iter().enumerate() {
@@ -757,6 +782,36 @@ pub fn close_up(panel: &mut PanelView, hidden: &[bool]) {
         .map(|&row| row - lines_before(&closed, row))
         .collect();
     panel.height -= lines_before(&closed, panel.height);
+}
+
+/// The gap, in grid units, that knobs `a` and `b` side by side need for each
+/// name to stand centred under its own knob with a space between the two
+/// (panels.md, Panel layout, principle 5). 0 for any other pair.
+fn gap_for_names(a: &WidgetView, b: &WidgetView) -> u8 {
+    let (a, b) = (past_its_knob(a), past_its_knob(b));
+    if a.max(b) <= 0.0 {
+        return 0;
+    }
+    // Two names that both reach out get half the gap each, so the longer one
+    // sets it.
+    let reach = if a > 0.0 && b > 0.0 { 2.0 * a.max(b) } else { a + b };
+    // The room a caption may give up in any row (panels.md, Captions): a
+    // small shift off its knob, and a hair of the space beside it. The row
+    // does not widen for that.
+    let chrome = &kudelma_style::DARK.chrome.space;
+    let space = chrome.gap - chrome.tight - chrome.hair;
+    ((reach + space) / kudelma_canvas::GRID).ceil().max(0.0) as u8
+}
+
+/// How far the name of `w` reaches past each side of its knob, in world
+/// units. Below 0 it stays inside, and it is far below for a widget that is
+/// no knob, whose name is not under it.
+fn past_its_knob(w: &WidgetView) -> f32 {
+    if !matches!(w.kind, WidgetViewKind::Knob { .. }) {
+        return f32::NEG_INFINITY;
+    }
+    let name = kudelma_canvas::text_width(&w.label, kudelma_style::DARK.canvas.text.label);
+    (name - f32::from(w.size().0) * kudelma_canvas::GRID) * 0.5
 }
 
 /// True for a face with a title band, and for a widget that stands in
@@ -856,9 +911,10 @@ pub(crate) const PORT_PLACE_UNITS: u8 = 7;
 
 /// The values the panel layout depends on: each mode parameter that some
 /// `shown_when` names, by module (ADR-0030), and each that says what an
-/// input plays unplugged, since the port's hover text follows it
-/// (ADR-0066). The app rebuilds the scene when this changes, which is a
-/// mode click, never a knob turn.
+/// input plays unplugged or is called, since the port's texts follow it
+/// (ADR-0066, and port-and-parameter-text.md, A label that follows a
+/// mode). The app rebuilds the scene when this changes, which is a mode
+/// click, never a knob turn.
 pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
     let mut key = Vec::new();
     for (id, node) in controller.graph().nodes() {
@@ -874,7 +930,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             // mode's choice is part of the key.
             // The choice that picks the icon on the header (ADR-0110).
             let picks_icon = kudelma_style::icon_param(d.id) == Some(p.name);
-            if picks_icon || p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty())
+            if picks_icon
+                || p.options.shapes_graph
+                || !p.options.input_labels.is_empty()
+                || (p.options.unplugged.is_some() && !p.options.choices.is_empty())
             {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
@@ -1041,13 +1100,15 @@ pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveS
 /// those modules' shape previews, in `scope`. Values that
 /// did not change leave the panel generation alone, so the canvas rebuilds
 /// nothing, and a dot off screen or at the header-and-jacks step asks for no frame.
-/// Live positions come from `source`.
+/// Live positions come from `source`; `newest` is a stroke's data that the
+/// engine does not have yet.
 pub fn update_live_values(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
+    newest: crate::data_widgets::Newest<'_>,
 ) {
     let graph = controller.graph();
     let mut done = BTreeSet::new();
@@ -1089,7 +1150,7 @@ pub fn update_live_values(
             }
         }
     }
-    update_live_shapes(values, controller, hierarchy, scope, source, &done);
+    update_live_shapes(values, controller, hierarchy, scope, source, (&done, newest));
 }
 
 /// Updates the live shape of each shape preview in `scope` whose module has
@@ -1101,7 +1162,7 @@ fn update_live_shapes(
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
-    moved: &BTreeSet<(ModuleId, usize)>,
+    (moved, newest): (&BTreeSet<(ModuleId, usize)>, crate::data_widgets::Newest<'_>),
 ) {
     // The set is in module order, so a module's parameters are together.
     let moved: Vec<(ModuleId, usize)> = moved.iter().copied().collect();
@@ -1123,8 +1184,33 @@ fn update_live_shapes(
                 let moved = params.iter().map(|&(_, param)| param);
                 let live = live_shape::live_params(controller, (id, node), moved, source);
                 let live = live.as_deref().unwrap_or(&node.params);
-                if let Some(points) = face_fill::modulated(face, node, controller, live) {
+                face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
+                let side = face_fill::fan_side(values, id, index);
+                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, side) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
+                }
+                // A bell's beat at the played Beats, dashed over the set
+                // line by the overlay: a live value, which builds no tile
+                // again (module-faces.md, The bells form, The beat).
+                // A shaken shell's size at the played Size, the same way
+                // (module-faces.md, The body form, A shaken shell).
+                if let kudelma_core::FaceDraw::Body { .. } = face.draws {
+                    let played = crate::faces::body::played_rate(face, node, live);
+                    let size = crate::faces::body::played_size(face, node, live);
+                    let tiles = hierarchy.slot_of_part(id).map(|slot| slot.0).into_iter().chain([id.0]);
+                    for tile in tiles {
+                        if let Some(now) = values
+                            .body_live(tile, index)
+                            .filter(|now| now.played != played || now.size != size)
+                        {
+                            let next = kudelma_canvas::BodyLive {
+                                played,
+                                size,
+                                ..now.clone()
+                            };
+                            values.set_body_live(tile, index, next);
+                        }
+                    }
                 }
                 continue;
             }
@@ -1174,6 +1260,13 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1291,6 +1384,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         for w in d.panel.widgets {
             let (own, inputs) = match w.face_spec().map(|face| face.draws) {
                 Some(kudelma_core::FaceDraw::NumberLine { form }) => (vec![form.output()], form.inputs()),
+                // A sweep's dot reads the module's own pitch output.
+                Some(kudelma_core::FaceDraw::Sweep(draw)) => (vec![draw.now], Vec::new()),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input
                     // unless a cable drives it (ADR-0066).
@@ -1304,14 +1399,23 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Measured { .. }
                     | kudelma_core::FaceDraw::Taps { .. }
                     | kudelma_core::FaceDraw::Chain { .. }
+                    | kudelma_core::FaceDraw::ChordKeys { .. }
                     | kudelma_core::FaceDraw::Body { .. }
+                    | kudelma_core::FaceDraw::Rows(_)
                     | kudelma_core::FaceDraw::Contour(_)
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
                     | kudelma_core::FaceDraw::Fork(_)
+                    | kudelma_core::FaceDraw::Voices(_)
+                    | kudelma_core::FaceDraw::Fan(_)
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
-                    | kudelma_core::FaceDraw::TimeTrace(_),
+                    | kudelma_core::FaceDraw::TimeTrace(_)
+                    | kudelma_core::FaceDraw::Split(_)
+                    | kudelma_core::FaceDraw::Slopes(_)
+                    | kudelma_core::FaceDraw::Notes(_)
+                    | kudelma_core::FaceDraw::StateSpace(_)
+                    | kudelma_core::FaceDraw::Splits(_),
                 )
                 | None => {
                     continue;
@@ -1351,7 +1455,12 @@ pub fn modulated_faces<'g>(
         .flat_map(move |(id, node)| {
             let d = node.descriptor;
             d.panel.widgets.iter().enumerate().filter_map(move |(index, w)| {
-                let face = w.face_spec().filter(|face| face.reads.is_empty())?;
+                // A note picture and a voice fan have no band: a live line
+                // shows what moves.
+                let face = w.face_spec().filter(|face| {
+                    use kudelma_core::FaceDraw::{Fan, Notes};
+                    face.reads.is_empty() && !matches!(face.draws, Notes(_) | Fan(_))
+                })?;
                 let moved: Vec<usize> = face
                     .handles
                     .iter()
@@ -1402,7 +1511,8 @@ pub type TempoReadings<'a> = (
 );
 
 /// The faces whose picture follows the tempo, by module and widget: those
-/// with `FaceDraw::Taps::beats`, the Delay's.
+/// with `FaceDraw::Taps::follows_tempo`, the Delay's and the Simple Delay's, and
+/// the note pictures whose time is a note length.
 fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, usize)> + '_ {
     graph.nodes().flat_map(|(id, node)| {
         node.descriptor
@@ -1412,7 +1522,14 @@ fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, u
             .enumerate()
             .filter_map(move |(index, w)| {
                 let face = w.face_spec()?;
-                matches!(face.draws, kudelma_core::FaceDraw::Taps { beats: true, .. }).then_some((id, index))
+                let follows = matches!(
+                    face.draws,
+                    kudelma_core::FaceDraw::Taps {
+                        follows_tempo: true,
+                        ..
+                    }
+                ) || crate::faces::notes::follows_tempo(face, node);
+                follows.then_some((id, index))
             })
     })
 }
@@ -1470,6 +1587,20 @@ pub fn update_tempo_faces(
         let Some(face) = node.descriptor.panel.widgets[index].face_spec() else {
             continue;
         };
+        if let kudelma_core::FaceDraw::Notes(_) = face.draws {
+            // A picture whose time follows the tempo reads no read-out.
+            let playing = crate::faces::notes::Playing::default();
+            let face = (id, node, index, face);
+            face_fill::fill_notes(
+                values,
+                controller,
+                hierarchy,
+                face,
+                tempo,
+                (None, ramped_from.is_some(), playing),
+            );
+            continue;
+        }
         let read = reading(id.0, index);
         fill_face(
             values,
@@ -1744,11 +1875,14 @@ pub fn display_value(
     let position = d
         .meter_display(w)
         .map_or(stored, |display| display.range.position(stored));
-    let reading = meter_reading(d, w, stored, right);
+    // A meter in a port row says its peak in words, not one level.
+    let reading = meter_reading(d, w, stored, right).filter(|_| w.kind != WidgetKind::Meter || w.beside.is_none());
     let mut text = display_text(d, w, stored, right);
     let clips = w.kind == WidgetKind::Meter && d.meter_display(w).is_none();
     let hold = holds.get(display.key);
-    if clips && hold.lit {
+    if clips && w.beside.is_some() {
+        text = port_meter_text(hold);
+    } else if clips && hold.lit {
         text.push_str(". Would clip at the output");
     }
     WidgetValue {
@@ -2007,13 +2141,49 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
     }
 }
 
-/// The outputs that meters on these tiles show, with the widget each one
-/// feeds. A meter on a sub-patch's surface reads the inner output, so it and
-/// the inner meter share one probe.
-pub fn meter_outputs(controller: &Controller, hierarchy: &Hierarchy, tiles: &[u32]) -> Vec<((u32, usize), OutputRef)> {
+/// The view of a meter in a port row, with the port whose row it shares.
+fn port_meter_view(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> WidgetViewKind {
+    let output = d.output_index(w.bind());
+    WidgetViewKind::PortMeter {
+        output: output.is_some(),
+        port: output.or_else(|| d.input_index(w.bind())).unwrap_or(0),
+    }
+}
+
+/// What a meter in a port row measures, which titles its hover text and is
+/// its name to a screen reader (module-faces.md, The meter in a port row).
+fn port_meter_words(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> &'static str {
+    if d.output_index(w.bind()).is_none() {
+        "Level before output safety"
+    } else if d.id == kudelma_modules::io::AUDIO_IN.id {
+        "Level after Gain and Mute"
+    } else {
+        "Level"
+    }
+}
+
+/// What a meter in a port row says: its highest peak since the last reset,
+/// with none before any signal, and that it reached 0 dB once its light is
+/// on. It never says that the sound clipped, which only the output safety
+/// stage knows.
+fn port_meter_text(hold: crate::clip::Hold) -> String {
+    let peak = (hold.peak > 0.0).then(|| format!("Peak {}.", hold.text()));
+    let reached = hold.lit.then(|| "Reached 0 dB.".to_string());
+    [peak, reached].into_iter().flatten().collect::<Vec<_>>().join(" ")
+}
+
+/// What the meters on these tiles read, with the widget each one feeds: an
+/// output, or what an audio output module plays. A meter on a sub-patch's
+/// surface reads the inner output, so it and the inner meter share one
+/// probe.
+pub fn meter_targets(
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    tiles: &[u32],
+) -> Vec<((u32, usize), ProbeTarget)> {
     crate::surface::tile_displays(controller.graph(), hierarchy, tiles)
         .filter(|display| display.widget.kind == WidgetKind::Meter)
-        .filter_map(|display| Some((display.key, display.output()?)))
+        .filter_map(|display| Some((display.key, display.metered()?)))
         .collect()
 }
 
@@ -2194,20 +2364,90 @@ pub struct XyOutput {
     pub time: f32,
     /// The value at each edge of the frame.
     pub range: f32,
-    /// True to turn the trace by 45 degrees.
     /// The value at the middle of the frame: 0, or 0.5 for a unipolar
     /// scope.
     pub centre: f32,
     /// True to draw each point as a dot, not a line through them.
     pub dots: bool,
+    /// True to turn the trace by 45 degrees.
     pub rotate: bool,
+    /// The most points of a state space face's path; `None` for a scope
+    /// (module-faces.md, The shape form).
+    pub path: Option<usize>,
+    /// The arms a state space face's body has, which read the two outputs and
+    /// give the path its points; `None` for every other display.
+    pub arms: Option<kudelma_core::StateArms>,
+    /// How many of the module's state points make one live picture; 0 for a
+    /// path.
+    pub points: usize,
+}
+
+/// The path a state space face at `widget` draws: its view's two outputs,
+/// in its frame, over the time its cycles take at the rate the module is
+/// set to. A cable on the phase or the rate can move the point much faster,
+/// and the path then ends at its most points, so it is about as long as at
+/// the set rate. A map keeps a point for each cycle. `None` if the
+/// module lacks an output.
+fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget: (u32, usize)) -> Option<XyOutput> {
+    let d = node.descriptor;
+    let view = draw.view_at(&node.params);
+    if let Some(live) = draw.live {
+        return Some(XyOutput {
+            widget,
+            source: crate::live::XySource::State(ModuleId(widget.0)),
+            time: 0.0,
+            range: 1.0,
+            centre: 0.0,
+            dots: false,
+            rotate: false,
+            // The point alone: the module gives the shape under it.
+            path: Some(1),
+            arms: None,
+            points: live.points,
+        });
+    }
+    let trail = draw.trail(&node.params);
+    // A body's arms read their own two outputs, and the trace turns them into
+    // the path of its tip (`xy.rs`).
+    let [x, y] = view.arms.map_or([view.x, view.y], |arms| arms.reads);
+    let [low, high] = view.frame;
+    let module = ModuleId(widget.0);
+    let output = |name: &str| {
+        let port = d.outputs.iter().position(|p| p.name == name)?;
+        Some(OutputRef { module, port })
+    };
+    Some(XyOutput {
+        widget,
+        source: crate::live::XySource::Ports {
+            x: output(x)?,
+            y: output(y)?,
+            y_input: None,
+        },
+        time: d
+            .param_index(trail.rate)
+            .and_then(|index| node.params.get(index).copied())
+            .map_or(kudelma_core::XY_LONGEST_TRAIL, |hz| trail.seconds(hz)),
+        range: (high - low) * 0.5,
+        centre: (high + low) * 0.5,
+        // A map's points are steps apart, and a flow's lie on one line.
+        dots: view.path != kudelma_core::StatePath::Line,
+        rotate: false,
+        path: Some(match view.path {
+            kudelma_core::StatePath::Line => kudelma_core::STATE_PATH_POINTS,
+            kudelma_core::StatePath::Point => 1,
+            kudelma_core::StatePath::Dots | kudelma_core::StatePath::Stairs => usize::from(view.cycles),
+        }),
+        arms: view.arms,
+        points: 0,
+    })
 }
 
 /// The hover text of an XY scope of a module's state.
 const STATE_SCOPE_HOVER: &str =
     "The system's own state, before the sound is shaped: a dot for each step of a map, a line through a flow.";
 
-/// The XY scopes on these modules (panel-widgets.md, XY scope).
+/// The XY scopes on these modules, and the paths of their state space faces
+/// (panel-widgets.md, XY scope; module-faces.md, The shape form).
 pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
     let mut scopes = Vec::new();
     for &id in modules {
@@ -2218,6 +2458,10 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
         let param = |key: ParamKey, default: f32| key_value(node, key).unwrap_or(default);
         let module = ModuleId(id);
         for (index, w) in d.panel.widgets.iter().enumerate() {
+            if let Some(draw) = w.face_spec().and_then(|face| face.state_space()) {
+                scopes.extend(state_path(node, &draw, (id, index)));
+                continue;
+            }
             let WidgetKind::XyScope {
                 y,
                 trail,
@@ -2275,6 +2519,9 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                 centre: if unipolar { 0.5 } else { 0.0 },
                 dots,
                 rotate: param(param!(display::XY, "rotate"), 0.0) >= 0.5,
+                path: None,
+                arms: None,
+                points: 0,
             });
         }
     }
@@ -2390,7 +2637,7 @@ pub fn build_flat(
 }
 
 /// Builds the scene of one level: its modules as tiles, each nested
-/// sub-patch as a tile with its name and ports, each Patch input and
+/// sub-patch as a tile with its name and ports, each Sub-patch Input and
 /// output of the level as a port tile, and the cables between them as the
 /// level shows them (sub-patches.md, Editor model). A modulation line is
 /// drawn only between two modules of the level.
@@ -2461,7 +2708,13 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     follows_transport: transport_default(spec)
                         .filter(|_| !cabled.contains(&InputRef { module: id, port })),
-                    ..port_view(spec, d, &node.params, input_width(port))
+                    ..port_view(
+                        d.input_label(port, &node.params),
+                        spec,
+                        d,
+                        &node.params,
+                        input_width(port),
+                    )
                 })
                 .collect();
             let mut outputs: Vec<PortView> = d
@@ -2471,6 +2724,7 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     badge: badges.get(&OutputRef { module: id, port }).copied().unwrap_or(0),
                     ..port_view(
+                        spec.label,
                         spec,
                         d,
                         &node.params,
@@ -2655,8 +2909,8 @@ pub fn build_with_clock(
             Tile::Port(direction, name) => {
                 let d = controller.registry().resolve(direction.kind()).ok();
                 let description = match direction {
-                    Direction::Input => "A Patch input: what comes in through this port of the sub-patch.",
-                    Direction::Output => "A Patch output: what goes out through this port of the sub-patch.",
+                    Direction::Input => "A Sub-patch Input: what comes in through this port of the sub-patch.",
+                    Direction::Output => "A Sub-patch Output: what goes out through this port of the sub-patch.",
                 };
                 let (inputs, outputs) = match direction {
                     Direction::Input => (

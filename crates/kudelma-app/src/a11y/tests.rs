@@ -13,8 +13,10 @@ use kudelma_canvas::{CanvasEvent, ControlPart};
 use kudelma_core::{data_index, input, output, param};
 use kudelma_modules::{clock, display, distort, eq, filter, fx, gate, io, lfo, mix, osc, test_modules, transport, ui};
 
+mod additive;
 mod announced;
 mod bars_grid;
+mod cases;
 mod curve;
 mod empty_canvas;
 mod grid;
@@ -5187,9 +5189,8 @@ fn a_reverb_face_says_its_settings_and_the_side_it_shows() {
     assert!(said.contains("Left side shown."), "{said}");
 }
 
-/// The Bit Reducer's tile, whose face is not built yet, says its spoken
-/// line after its neighbours, with the Output at -3 dB left out as the
-/// spec's line leaves it (shapers.md, rule 26).
+/// The Bit Reducer's tile says its module's line, not its face's, after its
+/// neighbours, without the Output at -3 dB, as shapers.md rule 26 says.
 #[test]
 fn a_bit_reducer_tile_says_its_spoken_line_after_its_neighbours() {
     let mut ui = crate::ui_test::Ui::open("crushed-drums.ron");
@@ -6385,7 +6386,7 @@ fn a_curve_reads_its_points_in_its_axis_words() {
     let points = places
         .iter()
         .zip([0.0, 0.5, 0.8, 0.1, 0.3, 0.9, 1.0])
-        .map(|(&x, y)| kudelma_core::CurvePoint { x, y, bend: 0.0 })
+        .map(|(&x, y)| kudelma_core::CurvePoint::new(x, y))
         .collect();
     let (curve, _) = kudelma_core::Curve::new(points, []);
     app.session

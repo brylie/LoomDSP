@@ -72,19 +72,19 @@ impl App {
         self.give_traces(traces, &shown);
     }
 
-    /// Each meter on screen with the probe on its output and its own reset
+    /// Each meter on screen with the probe it reads and its own reset
     /// count. Two meters on one output share the probe and keep their own
     /// counts, so a reset of one clears only its news
     /// (`docs/design/panels.md`, Meter widget, Two meters on one output).
     pub(crate) fn peak_resets(&self) -> std::collections::HashMap<clip::MeterWidget, (ProbeId, u64)> {
-        scene::meter_outputs(
+        scene::meter_targets(
             &self.session.controller,
             &self.session.hierarchy,
             &self.visible_owners(),
         )
         .into_iter()
-        .filter_map(|(meter, output)| {
-            let probe = self.session.engine.live.probe(output)?;
+        .filter_map(|(meter, target)| {
+            let probe = self.session.engine.live.meter_probe(target)?;
             Some((meter, (probe, self.session.clip_holds.resets(meter))))
         })
         .collect()
@@ -140,15 +140,44 @@ impl App {
     }
 
     /// Takes new XY traces from the telemetry thread.
-    pub(crate) fn take_xy(&mut self, traces: Vec<(ProbeId, kudelma_canvas::Trace)>) {
+    pub(crate) fn take_xy(&mut self, mut traces: Vec<(ProbeId, kudelma_canvas::Trace)>) {
         if traces.is_empty() {
             return;
         }
-        let shown: Vec<_> = scene::xy_outputs(&self.session.controller, &self.visible_owners())
+        let outputs = scene::xy_outputs(&self.session.controller, &self.visible_owners());
+        let shown: Vec<_> = outputs
             .iter()
             .map(|scope| (scope.widget, self.session.engine.live.xy_probe(scope.source)))
             .collect();
+        // A live picture is its module's state, which becomes what the face
+        // draws here, where the module's settings are.
+        let graph = self.session.controller.graph();
+        for (scope, (_, showing)) in outputs.iter().zip(&shown).filter(|(scope, _)| scope.points > 0) {
+            let (module, widget) = scope.widget;
+            let Some(node) = graph.node(kudelma_core::ModuleId(module)) else {
+                continue;
+            };
+            if let Some(draw) = crate::faces::state_space_at(node.descriptor, widget)
+                && let Some((_, trace)) = traces.iter_mut().find(|(probe, _)| Some(*probe) == *showing)
+            {
+                crate::faces::state_space::place_live(&draw, &node.params, trace);
+            }
+        }
+        // The faces whose own path moved, for their words.
+        let paths: Vec<(u32, usize)> = outputs
+            .iter()
+            .zip(&shown)
+            .filter(|(scope, (_, showing))| {
+                scope.path.is_some() && traces.iter().any(|(probe, _)| Some(*probe) == *showing)
+            })
+            .map(|(scope, _)| scope.widget)
+            .collect();
         self.give_traces(traces, &shown);
+        // They carry where the point is, so a screen reader gets them at
+        // most every 250 ms (module-faces.md, The shape form).
+        if !paths.is_empty() && self.session.path_words.open(self.clock.now(), crate::motion::STEP) {
+            self.say_traces(&paths);
+        }
     }
 
     /// Takes new spectra from the telemetry thread. A scope on the same probe

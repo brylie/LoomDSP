@@ -68,8 +68,8 @@ pub(super) fn displays_after(changes: &[(usize, f32)], tempo: f64, frames: usize
 /// Tape and Analog at 100% wobble, with 1 and 4 taps: from the first frame
 /// after a reset, the wobble's amount stays within rule 20's depth for the
 /// first tap's time, `T / N` (rule 26), so the first tap never reads closer
-/// than 2 samples and the last never past the buffer, at 1 ms, 3 ms, and
-/// 8 s.
+/// than 2 samples and the last never past the buffer, at 1 ms, 3 ms, 8 s,
+/// and 16 s.
 #[test]
 fn a_wobbled_read_stays_inside_its_floor_and_the_buffer() {
     let rate = f64::from(RATE);
@@ -77,7 +77,7 @@ fn a_wobbled_read_stays_inside_its_floor_and_the_buffer() {
     for (mode, taps, seconds) in [TAPE, ANALOG]
         .into_iter()
         .flat_map(|mode| [1.0_f32, 4.0].map(|taps| (mode, taps)))
-        .flat_map(|(mode, taps)| [0.001_f32, 0.003, 8.0].map(|seconds| (mode, taps, seconds)))
+        .flat_map(|(mode, taps)| [0.001_f32, 0.003, 8.0, 16.0].map(|seconds| (mode, taps, seconds)))
     {
         let mut delay = delay_with(
             &[
@@ -180,12 +180,12 @@ fn ping_pong_reads_off_and_full_at_its_ends() {
     assert!(spread.check_choices().is_ok());
 }
 
-/// In Notes at 20 BPM, "1 bar" is 12 s, so it is held at 8 s with `held` 1;
+/// In Notes at 20 BPM, "2 bars" is 24 s, so it is held at 16 s with `held` 1;
 /// at 120 BPM a dotted eighth is 0.375 s and not held.
 #[test]
 fn a_note_past_the_longest_time_is_held() {
-    let bar = [(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("1 bar"))];
-    assert_eq!(displays_after(&bar, 20.0, 64), [8.0, 1.0]);
+    let bars = [(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("2 bars"))];
+    assert_eq!(displays_after(&bars, 20.0, 64), [16.0, 1.0]);
     let eighth = [(Delay::TIME_MODE, 1.0), (Delay::TIME_NOTE, note("1/8 dotted"))];
     assert_eq!(displays_after(&eighth, 120.0, 64), [0.375, 0.0]);
 }
@@ -278,13 +278,23 @@ fn shimmer_copies_inside_its_interval_blend() {
     }
 }
 
-/// Reverse holds its window between 20 ms and 4 s, with `held` 1 at either
-/// limit (rules 8 and 22).
+/// Reverse holds its window between 20 ms and 8 s, with `held` 1 at either
+/// limit (rules 8 and 22). Only a note passes 8 s: the knob ends there.
 #[test]
-fn reverse_holds_its_window_between_20_ms_and_4_s() {
+fn reverse_holds_its_window_between_20_ms_and_8_s() {
     assert_eq!(
         displays_after(&[(Delay::MODE, 4.0), (Delay::TIME, 6.0)], 120.0, 64),
-        [4.0, 1.0]
+        [6.0, 0.0]
+    );
+    let bars = [
+        (Delay::MODE, 4.0),
+        (Delay::TIME_MODE, 1.0),
+        (Delay::TIME_NOTE, note("4 bars")),
+    ];
+    assert_eq!(displays_after(&bars, 60.0, 64), [8.0, 1.0]);
+    assert_eq!(
+        displays_after(&[(Delay::MODE, 4.0), (Delay::TIME, 8.0)], 120.0, 64),
+        [8.0, 0.0]
     );
     assert_eq!(
         displays_after(&[(Delay::MODE, 4.0), (Delay::TIME, 0.005)], 120.0, 64),

@@ -12,6 +12,7 @@ fn layout(two: bool) -> FaceLayout {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Phase Ratio phase ring".to_string(),
     };
     FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 100.0)), &face)
@@ -29,6 +30,7 @@ fn sized(two: bool, size: Option<f32>, (width, height): (u8, u8)) -> FaceLayout 
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Ring".to_string(),
     };
     let size = size.map_or(
@@ -352,6 +354,7 @@ fn a_ring_of_steps_has_no_arc_over_its_cells() {
 /// tall, with `rows` rows under the ring.
 fn worded(room: RingRoom, rows: u8, height: u8) -> FaceLayout {
     let face = FaceView {
+        bars_below: 0,
         archetype: Archetype::PhaseRing(room),
         width: 11,
         height,

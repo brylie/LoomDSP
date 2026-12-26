@@ -711,7 +711,7 @@ fn run_and_read(ui: &mut crate::ui_test::Ui, seconds: f32) {
 
 /// The transport's probe on `target`, if the app has one now.
 fn transport_probe(ui: &crate::ui_test::Ui, target: kudelma_core::ProbeTarget) -> Option<kudelma_core::ProbeId> {
-    ui.app().session.engine.live.transport_probe(target)
+    ui.app().session.engine.live.other_probe(target)
 }
 
 /// On the ring patch with the engine running: an unpatched ring says

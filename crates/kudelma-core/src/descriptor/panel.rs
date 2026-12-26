@@ -10,15 +10,20 @@ use super::{
     ParamMapping, ParamSpec, ShownWhen,
 };
 
+mod cases;
 mod closing;
 mod crossings;
 mod curve;
 mod driven;
 mod face_draws;
+mod gates;
 mod grid;
 mod half;
+mod input_labels;
+mod kind_eq;
 mod text;
 mod twins;
+use cases::check_cases;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
@@ -231,9 +236,9 @@ pub struct Widget {
     /// (panel-widgets.md, Joined boxes). The box to its right shows no
     /// caption of its own. Set with [`Widget::joined`].
     pub joined: Option<&'static str>,
-    /// The output whose jack this light stands beside, drawn as a lamp
-    /// cell in place of its own grid place (module-faces.md, The lamp
-    /// column, A lamp beside one jack). Set with [`Widget::beside`].
+    /// The port whose row this widget stands on, in place of its own grid
+    /// place: a number (panels.md, Beside an input), a lamp, or a meter
+    /// (module-faces.md). Set with [`Widget::beside`] or [`Widget::port_meter`].
     pub beside: Option<&'static str>,
     /// The input that decides over this toggle while a cable is in it, and
     /// the display value of the state it sets. Set with
@@ -308,6 +313,10 @@ impl Widget {
     /// keeps a light's rules and can still be exposed. The registry
     /// refuses it on another kind, beside a port that is not an output, or
     /// beside one a lamp column covers (module-faces.md, The lamp column).
+    ///
+    /// Or this number, in the port row of input `port`, on the outputs'
+    /// side, with its name to its left. The registry refuses it in a row
+    /// that has an output (panels.md, Beside an input).
     pub const fn beside(mut self, port: &'static str) -> Self {
         self.beside = Some(port);
         self
@@ -341,13 +350,14 @@ impl Widget {
     /// True if this widget shows the item named `name`, as either of its
     /// parameters. A button's `mode` and `hold` do not count, because the
     /// button does not show them. A face binds nothing, the empty name
-    /// included. A step grid binds a data slot, not a parameter: ask
+    /// included. Nor do rule squares: they flip the bits of a parameter whose
+    /// control is the number beside them. A step grid binds a data slot, not a parameter: ask
     /// [`Widget::data_slot`] for it.
     pub fn binds(&self, name: &str) -> bool {
         if self.face_spec().is_some()
             || self.data_slot().is_some()
             || self.serves_grid().is_some()
-            || matches!(self.kind, WidgetKind::Keys { .. })
+            || matches!(self.kind, WidgetKind::Keys { .. } | WidgetKind::Cases)
         {
             return false;
         }
@@ -860,6 +870,7 @@ impl Widget {
                 empty: None,
                 status: None,
                 strip: false,
+                lines: 0,
             },
             x,
             y,
@@ -889,6 +900,7 @@ impl Widget {
                 empty: None,
                 status: None,
                 strip: false,
+                lines: 0,
             },
             x,
             y,
@@ -942,6 +954,7 @@ impl Widget {
                 text,
                 empty,
                 strip,
+                lines,
                 ..
             } => Self {
                 kind: WidgetKind::Readout {
@@ -951,6 +964,7 @@ impl Widget {
                     empty,
                     status: Some(status),
                     strip,
+                    lines,
                 },
                 ..self
             },
@@ -965,6 +979,18 @@ impl Widget {
     pub const fn strip(mut self) -> Self {
         if let WidgetKind::Readout { ref mut strip, .. } = self.kind {
             *strip = true;
+        }
+        self
+    }
+
+    /// A readout whose own text is `lines` lines, split at each line break,
+    /// from the left in a sunk well: words that a module shows, such as Voice
+    /// Split's two (panel-widgets.md, Readout, Lines in a well). Any other
+    /// widget is returned as it is.
+    #[must_use]
+    pub const fn in_well(mut self, count: u8) -> Self {
+        if let WidgetKind::Readout { ref mut lines, .. } = self.kind {
+            *lines = count;
         }
         self
     }
@@ -986,6 +1012,17 @@ impl Widget {
             beside: None,
             driven: None,
         }
+    }
+
+    /// A small stereo meter in the empty half of port `port`'s row, so it
+    /// takes no room on the panel (module-faces.md, The meter in a port
+    /// row). On an output it shows that output's level, and on the input of
+    /// an audio output module the level the module plays. The registry
+    /// refuses it where the other half holds a port, and on any other input.
+    pub const fn port_meter(port: &'static str) -> Self {
+        let mut meter = Self::meter(0, 0, port);
+        meter.beside = Some(port);
+        meter
     }
 
     /// A scope on output `output`: the signal over time, from a port probe
@@ -1278,6 +1315,9 @@ pub enum WidgetKind {
         /// True to draw the display value, 0 to 1, as a strip along the
         /// box's bottom edge.
         strip: bool,
+        /// How many lines its own text has, one under the other in a well,
+        /// or 0 for one line in no well ([`Widget::in_well`]).
+        lines: u8,
     },
     /// The level of one of the module's outputs, from a port probe: an RMS
     /// bar and a peak line, -60 dB to 0 dB.
@@ -1374,6 +1414,9 @@ pub enum WidgetKind {
         /// The whole-number parameter that says which octave the keys play.
         octave: &'static str,
     },
+    /// Eight squares for the eight cases of a rule, one for each bit of a
+    /// whole number from 0 to 255 (panel-widgets.md, Rule squares).
+    Cases,
     /// Lanes of steps on a pattern data slot (panel-widgets.md, Step grid).
     /// Not a control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1498,6 +1541,7 @@ impl WidgetKind {
             Self::Select | Self::TwoWay | Self::GridShow | Self::ChordField { .. } => (6, 3),
             Self::Button { .. } => (6, 3),
             Self::Keys { .. } => (14, 5),
+            Self::Cases => (16, 3),
         }
     }
 
@@ -1518,138 +1562,6 @@ impl WidgetKind {
         }
     }
 }
-
-/// Written by hand, not derived: a Shape holds its sampler, a function
-/// whose address is no stable identity, and a Readout compares only its
-/// width, so each kind compares what it shows.
-impl PartialEq for WidgetKind {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (
-                Self::Fader {
-                    vertical: a,
-                    meters: am,
-                },
-                Self::Fader {
-                    vertical: b,
-                    meters: bm,
-                },
-            ) => a == b && am == bm,
-            (Self::XyPad { y: a, corners: ac }, Self::XyPad { y: b, corners: bc }) => a == b && ac == bc,
-            (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
-            (
-                Self::Readout {
-                    width: a,
-                    height: ah,
-                    status: sa,
-                    strip: xa,
-                    ..
-                },
-                Self::Readout {
-                    width: b,
-                    height: bh,
-                    status: sb,
-                    strip: xb,
-                    ..
-                },
-            ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb,
-            (Self::Number { symbol: a }, Self::Number { symbol: b }) => a == b,
-            (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
-            (Self::Knob, Self::Knob)
-            | (Self::Toggle, Self::Toggle)
-            | (Self::Select, Self::Select)
-            | (Self::TwoWay, Self::TwoWay)
-            | (Self::Light, Self::Light)
-            | (Self::Meter, Self::Meter)
-            | (Self::Scope, Self::Scope)
-            | (Self::LevelHistory, Self::LevelHistory)
-            | (Self::Spectrum, Self::Spectrum) => true,
-            (
-                Self::XyScope {
-                    y: a,
-                    trail: ta,
-                    unipolar: ua,
-                    dots: da,
-                    state: sa,
-                },
-                Self::XyScope {
-                    y: b,
-                    trail: tb,
-                    unipolar: ub,
-                    dots: db,
-                    state: sb,
-                },
-            ) => a == b && ta == tb && ua == ub && da == db && sa == sb,
-            // Kinds compare their visible form. Function addresses are not
-            // stable identities for a shape sampler across codegen units.
-            (
-                Self::Shape {
-                    width: a,
-                    label: al,
-                    decorative: ad,
-                    ..
-                },
-                Self::Shape {
-                    width: b,
-                    label: bl,
-                    decorative: bd,
-                    ..
-                },
-            ) => a == b && al == bl && ad == bd,
-            (Self::Button { mode: am, hold: ah }, Self::Button { mode: bm, hold: bh }) => am == bm && ah == bh,
-            (
-                Self::Face {
-                    face: a,
-                    width: aw,
-                    height: ah,
-                },
-                Self::Face {
-                    face: b,
-                    width: bw,
-                    height: bh,
-                },
-            ) => a == b && aw == bw && ah == bh,
-            (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
-            (Self::Crossings { spec: a }, Self::Crossings { spec: b }) => a == b,
-            (Self::Curve { spec: a }, Self::Curve { spec: b }) => a == b,
-            (Self::GridShow, Self::GridShow) => true,
-            (Self::Keys { octave: a }, Self::Keys { octave: b }) => a == b,
-            (Self::ChordField { field: a }, Self::ChordField { field: b }) => a == b,
-            // Every kind is named here, not matched by `_`, so a new kind
-            // does not build until it has an arm above.
-            (
-                Self::Knob
-                | Self::Fader { .. }
-                | Self::Number { .. }
-                | Self::Toggle
-                | Self::Select
-                | Self::TwoWay
-                | Self::Light
-                | Self::Ring { .. }
-                | Self::Readout { .. }
-                | Self::Meter
-                | Self::Scope
-                | Self::LevelHistory
-                | Self::Spectrum
-                | Self::XyScope { .. }
-                | Self::Shape { .. }
-                | Self::XyPad { .. }
-                | Self::Range { .. }
-                | Self::Face { .. }
-                | Self::Button { .. }
-                | Self::Keys { .. }
-                | Self::Grid { .. }
-                | Self::Crossings { .. }
-                | Self::Curve { .. }
-                | Self::GridShow
-                | Self::ChordField { .. },
-                _,
-            ) => false,
-        }
-    }
-}
-
-impl Eq for WidgetKind {}
 
 /// How a [`WidgetKind::Button`] answers a gesture.
 ///
@@ -1760,7 +1672,8 @@ impl ModuleDescriptor {
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
-        // A lamp beside a jack takes no grid place (panel-widgets.md, Light).
+        // A lamp beside a jack takes no grid place (panel-widgets.md, Light),
+        // and neither does a number (panels.md) or a meter in a port row.
         if widget.beside.is_some() {
             return (0, 0);
         }
@@ -1980,6 +1893,7 @@ impl ModuleDescriptor {
         if self.displays.iter().filter(|d| d.kind == DisplayKind::Voices).count() > 1 {
             return Err("more than one display value for each voice".to_string());
         }
+        self.check_gate_displays()?;
         for param in self.params {
             param.check_choices()?;
             if let Some(DbSpan::PerChoice { param: by, spans }) = param.options.db_span {
@@ -2037,6 +1951,7 @@ impl ModuleDescriptor {
                     return problem("names a choice the parameter does not have");
                 }
             }
+            self.check_input_labels(param)?;
             if let Some(now) = param.options.now {
                 let problem = |text: &str| Err(format!("parameter `{}`: set to now `{now}`: {text}", param.name));
                 let Some(display) = self.displays.iter().find(|d| d.name == now) else {
@@ -2154,7 +2069,7 @@ impl ModuleDescriptor {
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
             if let Some(port) = widget.beside {
-                self.check_port_lamp(widget, port).map_err(|problem| name(&problem))?;
+                self.check_beside(widget, port).map_err(|problem| name(&problem))?;
             }
             if let Some(driven) = widget.driven {
                 self.check_driven(widget, driven).map_err(|problem| name(&problem))?;
@@ -2263,6 +2178,7 @@ impl ModuleDescriptor {
                             "a select list needs a whole-number parameter with 1 to 128 values",
                         ));
                     }
+                    WidgetKind::Cases => check_cases(panel, widget, param).map_err(name)?,
                     WidgetKind::Button { .. } if !(integer && param.min == 0.0 && param.max == 1.0) => {
                         return Err(name("a button needs a whole-number parameter from 0 to 1"));
                     }
@@ -2303,9 +2219,19 @@ impl ModuleDescriptor {
                 text,
                 status,
                 strip,
+                lines,
                 ..
             } = widget.kind
             {
+                if lines > 0 && (text.is_none() || status.is_some() || strip) {
+                    return Err(name(
+                        "a readout's lines need its own text, with no status line and no strip",
+                    ));
+                }
+                // The well has room for its lines and a row for its edges.
+                if lines > 0 && self.widget_size(widget).1 <= lines {
+                    return Err(name("a readout's well is a row taller than its lines"));
+                }
                 if height < 2 {
                     return Err(name("a readout is at least 2 grid rows tall"));
                 }
@@ -2335,6 +2261,8 @@ impl ModuleDescriptor {
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).
+            } else if widget.kind == WidgetKind::Meter && widget.beside.is_some() {
+                // `check_port_meter` has checked its port.
             } else if let WidgetKind::XyScope {
                 state: true, y, trail, ..
             } = widget.kind
@@ -2446,8 +2374,9 @@ impl ModuleDescriptor {
             if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            // A light beside a jack takes no room on the panel, so it
-            // overlaps nothing (module-faces.md, A lamp beside one jack).
+            // A widget beside a port takes no room on the panel, so it
+            // overlaps nothing (module-faces.md, A lamp beside one jack, The
+            // meter in a port row).
             for other in panel.widgets[..i]
                 .iter()
                 .filter(|other| widget.beside.is_none() && other.beside.is_none())
@@ -2509,13 +2438,7 @@ impl ModuleDescriptor {
         }
         // A face that places each choice may have a handle on a choice
         // (module-faces.md, A choice as a handle's twin).
-        let places_choices = matches!(
-            face.draws,
-            FaceDraw::Taps {
-                choice_place: Some(_),
-                ..
-            }
-        );
+        let places_choices = face.choice_place().is_some();
         let mut seen: Vec<&str> = Vec::new();
         for param in face.handle_params() {
             let Some(spec) = self.param_index(param).map(|i| &self.params[i]) else {
@@ -2570,6 +2493,23 @@ impl ModuleDescriptor {
                 handle.along
             ));
         }
+        // Two parameters share a handle's second axis only where no choice
+        // shows both, so the axis never means two things.
+        for handle in face.handles {
+            let Some(instead) = handle.instead else { continue };
+            let apart = handle.across.is_some_and(|across| {
+                let twin = |param| widgets.iter().find(|w| w.is_twin_of(param));
+                twin(across)
+                    .zip(twin(instead))
+                    .is_some_and(|(a, b)| self.never_shown_together(a, b))
+            });
+            if !apart {
+                return Err(format!(
+                    "handle on `{}`: `{instead}` takes its second axis only in modes that hide the first",
+                    handle.along
+                ));
+            }
+        }
         // A choice snaps along the axis to its place, so it is never a
         // level handle, which moves up and down only.
         if let Some(handle) = face.handles.iter().find(|h| {
@@ -2594,6 +2534,7 @@ impl ModuleDescriptor {
             return Err(format!("reads `{read}`: no such display value"));
         }
         self.check_face_draws(face)?;
+        self.check_band_reads(face)?;
         if face.kind == FaceKind::ResponseCurve {
             for handle in face.handles {
                 let hz = self
@@ -2615,7 +2556,7 @@ impl ModuleDescriptor {
         let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
         if let Some(above) = widgets
             .iter()
-            .find(|w| w.is_control() && u16::from(w.y) < bottom && !in_band(w))
+            .find(|w| w.is_control() && w.beside.is_none() && u16::from(w.y) < bottom && !in_band(w))
         {
             return Err(format!(
                 "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",

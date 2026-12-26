@@ -33,6 +33,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(note::CHORD_SEQUENCER, "division"),
             param!(note::CHORD_SEQUENCER, "steps"),
             param!(note::CHORD_SEQUENCER, "inversion"),
+            param!(pitch::CHORD, "inversion"),
+            param!(pitch::CHORD, "spread"),
             param!(seq::LANES, "division"),
             param!(distort::shaper::SHAPER, "harmonic"),
             param!(voice::ASSIGN, "voices"),
@@ -145,24 +147,27 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(level::SLEW, "rise"),
             param!(level::SLEW, "fall"),
             param!(note::CHORD_SEQUENCER, "octave"),
+            param!(pitch::CHORD, "octave"),
             param!(osc::OSCILLATOR, "octave"),
             param!(osc::WAVETABLE, "octave"),
             param!(osc::SWEEP, "start"),
             param!(osc::SWEEP, "end"),
             param!(osc::SWEEP, "time"),
             param!(osc::MODAL, "octave"),
+            // Beside an input, where a knob has no room.
+            param!(osc::ADDITIVE, "tune"),
             param!(osc::ADDITIVE, "octave"),
             param!(phase::PHASE, "octave"),
             param!(transport::TRANSPORT, "beats"),
         ],
         Number { symbol: None },
     ),
-    // The three constants hold one plain value each: it is dragged,
+    // The two constants show one plain value at a time: it is dragged,
     // typed, and modulated like a knob (ADR-0094).
     (
         &[
             param!(math::CONSTANT, "value"),
-            param!(level::CONSTANT, "level"),
+            param!(math::CONSTANT, "level"),
             param!(math::PITCH_CONSTANT, "semitones"),
         ],
         Number { symbol: None },
@@ -305,6 +310,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&gate::REPEATER], &["fired"]),
     (&[&logic::STATE_MACHINE], &["changed"]),
     (&[&rand::CHANCE], &["a", "b"]),
+    (&[&logic::LOGIC], &["out"]),
     (&[&phase::COUPLED], &["fired1", "fired2", "fired3", "fired4"]),
     (&[&phys::BOUNCE], &["landed"]),
     (&[&field::VORONOI], &["cross"]),
@@ -320,6 +326,9 @@ const METERS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&dynamics::DYNAMICS], &["reduction"]),
     (&[&env::ENVELOPE_FOLLOWER], &["out"]),
     (&[&mix::MIXER, &mix::STEREO_MIXER], &["out"]),
+    // In the row of their one port (module-faces.md, The meter in a port row).
+    (&[&crate::io::AUDIO_OUT], &["in"]),
+    (&[&crate::io::AUDIO_IN], &["out"]),
 ];
 
 #[test]
@@ -562,8 +571,6 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         param!(gate::REPEATER, "note"),
         param!(gate::SHAPER, "delay_note"),
         param!(gate::SHAPER, "note"),
-        param!(note::HOLD, "note"),
-        param!(note::REPEAT, "note"),
     ]
     .map(|key| (key.descriptor().id, key.name()));
     expected.sort_unstable();

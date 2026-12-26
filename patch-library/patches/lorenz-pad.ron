@@ -77,7 +77,7 @@ Patch(
     },
     modules: [
         // The patch's clock: one transport per patch (ADR-0015), slow, at 70 BPM.
-        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 70.0}, position: Some((0.0, 1380.0))),
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 70.0}, position: Some((0.0, 1480.0))),
         PatchModule(id: 2, kind: "core.pitch.scale@1", data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 880.0))),
@@ -104,7 +104,7 @@ Patch(
         // it starts with X (In 4) on the filter and Y (In 1) on the pan. Y feeds two
         // inputs, so every turn gives both a new coordinate and neither stands still.
         PatchModule(id: 11, kind: "core.route.matrix@1", position: Some((1080.0, 880.0))),
-        PatchModule(id: 12, kind: "core.clock.divide@1", params: {"division": 4.0}, position: Some((520.0, 1380.0))),
+        PatchModule(id: 12, kind: "core.clock.divide@1", params: {"division": 4.0}, position: Some((520.0, 1480.0))),
         PatchModule(id: 13, kind: "core.level.depth-offset@1", label: Some("Cutoff span"), params: {"depth": 0.15}, position: Some((1620.0, 880.0))),
         PatchModule(id: 14, kind: "core.level.depth-offset@1", label: Some("Pan span"), params: {"depth": 0.8}, position: Some((1620.0, 1140.0))),
         PatchModule(id: 15, kind: "core.struct.subpatch@1", label: Some("Harmonic tremolo"), subpatch: Some("harmonic tremolo"), params: {"rate": 0.2, "depth": 0.6}, position: Some((2720.0, 0.0))),

@@ -104,7 +104,7 @@ static OUT: ModuleDescriptor = ModuleDescriptor {
     }],
     outputs: &[],
     params: &[],
-    role: ModuleRole::AudioOutput,
+    role: ModuleRole::AudioOutput(None),
     panel: Panel::EMPTY,
     displays: &[],
     data: &[],

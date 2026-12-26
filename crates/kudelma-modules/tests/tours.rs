@@ -20,17 +20,15 @@ struct Tour {
 /// Every tour in the library.
 const TOURS: [Tour; 3] = [
     Tour {
-        file: "eight-bells-one-tune.ron",
+        file: "six-bars-one-tune.ron",
         tempo: 88.0,
         instruments: &[
             "Marimba",
             "Xylophone",
             "Vibraphone",
             "Glockenspiel",
-            "Tubular bells",
-            "Singing bowl",
-            "Kalimba",
             "Celesta",
+            "Kalimba",
         ],
     },
     Tour {
@@ -133,7 +131,7 @@ fn each_value_of_the_row_is_the_instrument_the_notes_name() {
 /// the tempo of the patch. Each shares its patch with parts that follow the
 /// transport.
 const ONCE_A_BAR: [(&str, &str, f32); 7] = [
-    ("eight-bells-one-tune.ron", "Which instrument", 88.0),
+    ("six-bars-one-tune.ron", "Which instrument", 88.0),
     ("six-plucked-strings-one-tune.ron", "Which instrument", 84.0),
     ("six-bowed-strings-one-tune.ron", "Which instrument", 72.0),
     ("pizzicato-and-bow.ron", "Roots", 76.0),

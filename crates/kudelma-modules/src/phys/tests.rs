@@ -183,19 +183,3 @@ fn pendulum_reset_hangs_it() {
     let [a1, _, _, y] = render::<4>(m.as_mut(), &vec![0.0; 64], 64);
     assert_eq!((a1[63], y[63]), (0.5, -1.0));
 }
-
-/// The scope shows the last swings of the tip, not a speck: its window is
-/// [`SCOPE_SWINGS`] slow swings at any rate (living-systems.md, Pendulum,
-/// rule 6).
-#[test]
-fn the_pendulum_s_scope_shows_several_swings() {
-    let trail = PENDULUM.panel.widgets.iter().find_map(|w| match w.kind {
-        kudelma_core::WidgetKind::XyScope { trail, .. } => trail,
-        _ => None,
-    });
-    let trail = trail.expect("the scope keeps a trail of its own");
-    let rate = &PENDULUM.params[Pendulum::RATE];
-    assert_eq!(trail.rate, rate.name);
-    let swings = trail.seconds(rate.default) * rate.default;
-    assert_eq!(swings, f32::from(SCOPE_SWINGS));
-}

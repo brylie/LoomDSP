@@ -48,11 +48,6 @@ pub(crate) fn sine(hz: f64, amplitude: f64, seconds: f64) -> Vec<f32> {
         .collect()
 }
 
-/// The RMS level of `signal`.
-pub(crate) fn rms(signal: &[f32]) -> f64 {
-    (signal.iter().map(|&x| f64::from(x) * f64::from(x)).sum::<f64>() / signal.len() as f64).sqrt()
-}
-
 /// The amplitude of `signal`'s component at `hz`, over whole periods at its
 /// end.
 pub(crate) fn amplitude_at(signal: &[f32], hz: f64) -> f64 {

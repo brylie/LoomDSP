@@ -40,6 +40,46 @@ pub(super) struct ChoiceDrag {
     handle: usize,
 }
 
+/// A drag of a handle that has a track: it keeps where the handle and the
+/// pointer were along the handles' axis at the press, as shares of it
+/// ([`FaceLayout::handle_share`]), so
+/// the handle moves as far as the pointer does and a press alone changes
+/// nothing (module-faces.md, The bells form, The handle).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct TrackDrag {
+    /// The face's widget on the tile.
+    widget: usize,
+    /// The handle on the face.
+    handle: usize,
+    /// Where the handle was at the press.
+    from: f32,
+    /// Where the pointer was at the press.
+    pointer: f32,
+    /// The knob twin's position at the press, which a drag back to the
+    /// press's place sets again, bit for bit.
+    value: f32,
+    /// Whether the track runs up the plot, as an upright handle's does,
+    /// rather than across it.
+    upright: bool,
+}
+
+/// The position `track` gives at `at` across the plot, between its two
+/// nearest entries; `None` where the track leaves the value as it is, or
+/// next to such a place.
+pub(super) fn along_track(track: &[f32], at: f32) -> Option<f32> {
+    let last = track.len().checked_sub(1)?;
+    let place = at.clamp(0.0, 1.0) * last as f32;
+    let low = (place.floor() as usize).min(last);
+    let high = (low + 1).min(last);
+    let between = place - low as f32;
+    let position = if between == 0.0 {
+        track[low]
+    } else {
+        track[low] + (track[high] - track[low]) * between
+    };
+    position.is_finite().then_some(position)
+}
+
 /// The index of the place in `places` nearest `at`; a tie goes to the
 /// lower one.
 fn nearest(places: &[f32], at: f32) -> Option<usize> {
@@ -65,13 +105,14 @@ impl CanvasModel<'_> {
     }
 
     /// True when handle `handle` of the face at `widget` has an axis shown:
-    /// a handle's axis shows exactly while its knob twin does
-    /// (module-faces.md, Its place on a tile).
+    /// a handle's axis shows exactly while its knob twin does, on a face
+    /// that shows (module-faces.md, Its place on a tile).
     pub(crate) fn handle_shown(&self, module: u32, widget: usize, handle: usize) -> bool {
         let Some(tile) = self.scene.module(module) else {
             return false;
         };
-        let Some(face) = tile.panel.widgets.get(widget).and_then(WidgetView::face) else {
+        let shown = tile.panel.widgets.get(widget).filter(|view| !view.hidden);
+        let Some(face) = shown.and_then(WidgetView::face) else {
             return false;
         };
         face.handles
@@ -81,11 +122,22 @@ impl CanvasModel<'_> {
 
     /// Whether widget `twin` on tile `module` shows now: a face handle's
     /// axis moves only while its twin does.
-    fn twin_shown(&self, module: u32, twin: usize) -> bool {
+    pub(super) fn twin_shown(&self, module: u32, twin: usize) -> bool {
         self.scene
             .module(module)
             .and_then(|tile| tile.panel.widgets.get(twin))
             .is_some_and(|widget| !widget.hidden)
+    }
+
+    /// The axis a handle moves up and down: its second, or the one that
+    /// takes its place where a mode hides it; else its only one.
+    fn across<'v>(&self, module: u32, view: &'v crate::face::HandleView) -> Option<&'v crate::face::AxisView> {
+        let mut second = view.axes.iter().skip(1);
+        second
+            .clone()
+            .find(|axis| self.twin_shown(module, axis.twin))
+            .or_else(|| second.next())
+            .or(view.axes.first())
     }
 
     /// The face handle whose target holds `world` on tile `module`: the
@@ -148,7 +200,7 @@ impl CanvasModel<'_> {
             .get(handle)?;
         let pick = match axis {
             Axis::Along => view.axes.first(),
-            Axis::Across => view.axes.get(1).or(view.axes.first()),
+            Axis::Across => self.across(module, view),
         }?;
         Some((
             twin,
@@ -167,9 +219,20 @@ impl CanvasModel<'_> {
         let view = tile.panel.widgets.get(widget)?.face()?.handles.get(handle)?;
         let pick = match axis {
             Axis::Along => view.axes.first(),
-            Axis::Across => view.axes.get(1).or(view.axes.first()),
+            Axis::Across => self.across(module, view),
         }?;
+        // An axis that sets nothing now does not move, as Frequency with a
+        // cable in Modulator (module-faces.md, The split face).
+        if matches!(axis, Axis::Along) && self.is_still(module, widget, handle) {
+            return None;
+        }
         self.twin_shown(module, pick.twin).then_some(pick.twin)
+    }
+
+    /// True while handle `handle`'s axis across the face sets nothing.
+    fn is_still(&self, module: u32, widget: usize, handle: usize) -> bool {
+        let value = self.values.and_then(|values| values.get(module, widget)?.face.as_ref());
+        value.is_some_and(|face| face.still.contains(&handle))
     }
 
     /// Moves a handle's axis as an arrow on its knob twin does: the twin's
@@ -405,6 +468,26 @@ impl CanvasModel<'_> {
                 || value.stops.get(handle).is_some_and(|stops| !stops.is_empty())
         });
         let choice = snaps.then_some(ChoiceDrag { widget, handle });
+        // A handle with a track keeps its place and the pointer's, so the
+        // drag moves it as far as the pointer moves.
+        let world = state.camera.to_world(screen);
+        let track = self.face_parts(module, widget).and_then(|(_, layout, value)| {
+            value.tracks.get(handle).filter(|track| !track.is_empty())?;
+            let place = value.handles.get(handle)?;
+            let (twin, part) = along?;
+            Some(TrackDrag {
+                widget,
+                handle,
+                from: if upright { place.y } else { place.x },
+                pointer: if upright {
+                    layout.handle_share_up(world.y)
+                } else {
+                    layout.handle_share(world.x)
+                },
+                value: self.part_position(module, twin, part),
+                upright,
+            })
+        });
         self.begin(
             state,
             Interaction::Handle {
@@ -415,6 +498,7 @@ impl CanvasModel<'_> {
                 axes,
                 falls,
                 choice,
+                track,
             },
             out,
         );
@@ -438,17 +522,21 @@ impl CanvasModel<'_> {
 
     /// Moves the face handle held by the pointer, now at `screen`, by how
     /// far the pointer moved since the last move. A falling handle's value
-    /// rises as the pointer moves down, so its drag's up and down turn
-    /// over (module-faces.md, The level form).
+    /// rises as the pointer moves down, or left for a sideways handle, so
+    /// that axis of its drag turns over (module-faces.md, The level form).
     pub(super) fn move_handle(&self, state: &mut CanvasInput, screen: Point, out: &mut Reaction) {
         let pointer = state.camera.to_world(screen);
         let fine = state.modifiers.shift;
+        let zoom = state.camera.zoom;
         let Interaction::Handle {
             module,
+            widget,
+            handle,
             last,
             axes,
             falls,
             choice,
+            track,
             ..
         } = &mut state.interaction
         else {
@@ -456,8 +544,111 @@ impl CanvasModel<'_> {
         };
         let moved = screen - *last;
         *last = screen;
-        let moved = if *falls { Vector::new(moved.x, -moved.y) } else { moved };
+        if let Some(drag) = *track {
+            self.drag_track(*module, axes, drag, pointer, out);
+            return;
+        }
+        // A level handle has no axis across, so its up and down turn over; a
+        // sideways handle's left and right do.
+        let moved = match (*falls, axes[0].is_some()) {
+            (false, _) => moved,
+            (true, false) => Vector::new(moved.x, -moved.y),
+            (true, true) => Vector::new(-moved.x, moved.y),
+        };
+        if choice.is_none()
+            && let Some(axis) = axes[0].as_mut()
+            && let Some((_, layout, value)) = self.face_parts(*module, *widget)
+            && let Some(ends) = value.travel.get(*handle).copied().flatten()
+        {
+            self.drag_along(*module, axis, (moved.x, layout.plot.width * zoom, ends), fine, out);
+            // A drag is no click: a quick next drag must not reset the value.
+            state.last_handle_click = None;
+            return;
+        }
         self.drag_handle(*module, (axes, choice), (moved, pointer), fine, out);
+    }
+
+    /// A handle dragged by `moved` screen pixels along a plot `wide` pixels
+    /// wide, whose ends are the positions `ends` of its twin: it follows the
+    /// pointer and stops at the ends, Shift 10 times finer. The face's axis is
+    /// held first, so the ends stay until the release (module-faces.md, The
+    /// voice fan).
+    fn drag_along(
+        &self,
+        module: u32,
+        (twin, part, position): &mut (usize, ControlPart, f32),
+        (moved, wide, [low, high]): (f32, f32, [f32; 2]),
+        fine: bool,
+        out: &mut Reaction,
+    ) {
+        if !self.twin_shown(module, *twin) {
+            return;
+        }
+        let share = moved / wide.max(f32::EPSILON) * if fine { 0.1 } else { 1.0 };
+        let next = (*position + share * (high - low)).clamp(low, high);
+        if next == *position {
+            return;
+        }
+        *position = next;
+        let (widget, part) = (*twin, *part);
+        self.emit(out, CanvasEvent::HoldAxis { module, widget, part });
+        self.emit(
+            out,
+            CanvasEvent::SetControl {
+                module,
+                widget,
+                part,
+                position: next,
+            },
+        );
+    }
+
+    /// A handle with a track dragged to `pointer`, the pointer's place in
+    /// the world now: its twin takes the position the track gives where the
+    /// handle is now, as far from its place at the press as the pointer is
+    /// from its own. Past the track's end the value stays (module-faces.md,
+    /// The bells form, The handle).
+    fn drag_track(
+        &self,
+        module: u32,
+        axes: &mut super::HandleAxes,
+        drag: TrackDrag,
+        pointer: Point,
+        out: &mut Reaction,
+    ) {
+        // An upright handle's one axis is its second.
+        let Some((twin, part, position)) = axes.iter_mut().find_map(Option::as_mut) else {
+            return;
+        };
+        if !self.twin_shown(module, *twin) {
+            return;
+        }
+        let Some((_, layout, value)) = self.face_parts(module, drag.widget) else {
+            return;
+        };
+        let Some(track) = value.tracks.get(drag.handle) else {
+            return;
+        };
+        let now = if drag.upright {
+            layout.handle_share_up(pointer.y)
+        } else {
+            layout.handle_share(pointer.x)
+        };
+        // At the press's place, by a move straight up or down or a drag
+        // back, the value is the press's: the track is read between its
+        // places, so that place may read a hair off it.
+        let next = if now == drag.pointer {
+            drag.value
+        } else {
+            let Some(next) = along_track(track, drag.from + now - drag.pointer) else {
+                return;
+            };
+            next
+        };
+        if next != *position {
+            *position = next;
+            self.set_part(out, module, *twin, *part, next);
+        }
     }
 
     /// A handle dragged by `moved` screen pixels: across moves `along`,

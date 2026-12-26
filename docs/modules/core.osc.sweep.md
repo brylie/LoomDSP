@@ -38,8 +38,9 @@ A sine whose frequency moves from Start to End over a set time, for test signals
 
 ## Panel
 
-15 by 6 grid units.
+15 by 13 grid units.
 
+- Frequency path face, with handles on **Start** (`start`), **End** (`end`)
 - Select: **Curve** (`curve`)
 - Select: **Repeat** (`repeat`)
 - Light: **Swept** (`swept`): Flashes each time the sweep reaches End.
@@ -48,6 +49,10 @@ A sine whose frequency moves from Start to End over a set time, for test signals
 - Number: **Time** (`time`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
+
+## The picture
+
+The face shows the path of the frequency through one sweep: time goes across, and frequency goes up. **Exponential** is a straight line, and **Linear** bends. The one you did not choose is faint behind it. Drag the bar at the left end for **Start** and the one at the right for **End**. The white dot is where the sweep is now.
 
 ## How it moves
 

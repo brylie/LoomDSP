@@ -50,6 +50,9 @@ pub struct Line<S> {
     pub look: PathLook,
     /// True for a line from the module's own output.
     pub output: bool,
+    /// What is added to every value it draws: the set value of the
+    /// parameter its face line adds, or 0.
+    pub offset: f32,
 }
 
 /// One time trace on screen, and what it reads.
@@ -117,16 +120,33 @@ pub fn trace_faces(controller: &Controller, visible: &[u32]) -> Vec<TraceFace> {
                     }
                 };
                 let role = crate::scene::signal_role(signal);
-                let look = match line.look {
-                    TraceLook::Faint => PathLook::Faint(role),
-                    TraceLook::Bright => PathLook::Bright(role),
-                    TraceLook::Lane => PathLook::Lane(role),
-                    TraceLook::Threshold => PathLook::Threshold,
+                let offset = line
+                    .plus
+                    .and_then(|name| d.params.iter().position(|p| p.name == name))
+                    .and_then(|index| node.params.get(index).copied())
+                    .unwrap_or(0.0);
+                let look = match (line.look, source) {
+                    (TraceLook::Faint, _) => PathLook::Faint(role),
+                    (TraceLook::Bright, _) => PathLook::Bright(role),
+                    (TraceLook::Lane, _) => PathLook::Lane(role),
+                    // A threshold with no cable is only its set value: a
+                    // solid dim line, as dashes are for live values.
+                    (TraceLook::Threshold, Source::Constant(_)) => PathLook::SetLevel,
+                    (TraceLook::Threshold, Source::Output(_)) => PathLook::Threshold,
+                };
+                let source = match source {
+                    Source::Constant(value) => Source::Constant(value + offset),
+                    probed => probed,
                 };
                 lines.push(Line {
                     source,
                     look,
                     output: matches!(line.from, TraceFrom::Output(_)),
+                    offset: if matches!(source, Source::Constant(_)) {
+                        0.0
+                    } else {
+                        offset
+                    },
                 });
             }
             faces.push(TraceFace {
@@ -382,7 +402,20 @@ impl TimeTraces {
             .iter()
             .map(|line| match line.source {
                 LineSource::Constant(value) => heard.iter().map(|&h| h.then(|| Column::of(value))).collect(),
-                LineSource::Probe(_) => probed.next().unwrap_or_else(|| vec![None; n]),
+                LineSource::Probe(_) => {
+                    let columns = probed.next().unwrap_or_else(|| vec![None; n]);
+                    let o = line.offset;
+                    columns
+                        .into_iter()
+                        .map(|c| {
+                            c.map(|c| Column {
+                                low: c.low + o,
+                                high: c.high + o,
+                                ..c
+                            })
+                        })
+                        .collect()
+                }
             })
             .collect();
         let [low, high] = match want.range {
@@ -445,7 +478,9 @@ impl TimeTraces {
                 LineNow {
                     value: match line.source {
                         LineSource::Constant(value) => Some(value),
-                        LineSource::Probe(probe) => self.histories.get(&probe).and_then(|h| h.last),
+                        LineSource::Probe(probe) => {
+                            self.histories.get(&probe).and_then(|h| h.last).map(|v| v + line.offset)
+                        }
                     },
                     peak: filled.clone().map(|c| c.low.abs().max(c.high.abs())).reduce(f32::max),
                     rises: filled.map(|c| c.rises).sum(),

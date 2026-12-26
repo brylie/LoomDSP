@@ -193,6 +193,8 @@ static SVF_FACE: FaceSpec = FaceSpec {
         range_db: FILTER_RANGE_DB,
         every_response: false,
         peaks: None,
+        turns: None,
+        whole: None,
         line: None,
     },
 };
@@ -425,6 +427,8 @@ static ONEPOLE_FACE: FaceSpec = FaceSpec {
         range_db: FILTER_RANGE_DB,
         every_response: false,
         peaks: None,
+        turns: None,
+        whole: None,
         line: None,
     },
 };
@@ -645,6 +649,8 @@ static LADDER_FACE: FaceSpec = FaceSpec {
         range_db: FILTER_RANGE_DB,
         every_response: false,
         peaks: None,
+        turns: None,
+        whole: None,
         line: None,
     },
 };
@@ -906,6 +912,8 @@ static CROSSOVER_FACE: FaceSpec = FaceSpec {
         range_db: FILTER_RANGE_DB,
         every_response: true,
         peaks: None,
+        turns: None,
+        whole: None,
         line: None,
     },
 };

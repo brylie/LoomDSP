@@ -172,6 +172,10 @@ pub(super) fn canvas_events(snapshot: &UiSnapshot, ids: &WidgetIds, request: Can
                 key: key as u8,
             }]
         }
+        (Action::Click, Piece::Key(place)) if matches!(detail.kind, WidgetViewKind::Cases) => {
+            let rule = kudelma_canvas::rule_at(main);
+            set(ControlPart::Main, kudelma_canvas::case_flipped(rule, place))
+        }
         (Action::Click, Piece::Whole) if matches!(detail.kind, WidgetViewKind::TwoWay { .. }) => {
             set(ControlPart::Main, if main >= 0.5 { 0.0 } else { 1.0 })
         }
@@ -425,7 +429,8 @@ fn cell_events(
 /// each sent at once (panel-widgets.md, Curve, Screen reader). Increment
 /// and Decrement step a point's value 1% and a bend 0.05, and SetValue sets
 /// it; the curve keeps a point between its neighbours. An end point's place
-/// across takes none, and a step at a value's end sends nothing.
+/// across takes none, nor does a pinned end, and a step at a value's end
+/// sends nothing.
 fn curve_events(
     module: u32,
     widget: usize,
@@ -451,7 +456,7 @@ fn curve_events(
                 return Vec::new();
             };
             let end = point == 0 || point + 1 == data.points.len();
-            if end && !level {
+            if end && (!level || data.pinned) {
                 return Vec::new();
             }
             let now = if level { y } else { x };
@@ -463,7 +468,7 @@ fn curve_events(
                 to: if level { [x, to] } else { [to, y] },
             }
         }
-        Piece::CurveSegment(segment) => {
+        Piece::CurveSegment(segment) if data.bends_at(segment) => {
             let now = data.bends.get(segment).copied().unwrap_or(0.0);
             let Some(bend) = asked(now, kudelma_canvas::CURVE_BEND_STEP, -1.0).filter(|&bend| bend != now) else {
                 return Vec::new();

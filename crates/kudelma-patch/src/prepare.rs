@@ -89,7 +89,7 @@ impl Patch {
     /// Refuses a patch that has more modules than an engine holds, before any
     /// of them is built: a patch file has room for a million. Stereo copies, and
     /// the parts of slots, are counted when they are added. A module that the
-    /// engine does not run, such as the Audio Out, takes no room there.
+    /// engine runs itself, such as the 1-Sample Delay, takes no room there.
     fn check_modules(&self, registry: &Registry, most: usize) -> Result<(), PatchError> {
         let takes_room = |module: &PatchModule| {
             let is_port = [INPUT_KIND, OUTPUT_KIND].contains(&module.kind.as_str());

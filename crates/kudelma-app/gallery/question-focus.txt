@@ -152,7 +152,7 @@ Canvas.text text "Sine" style=TextStyle { size: 11.5, line_height: 1.2, weight: 
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 453.49997, y: 851.9286, width: 9.857143, height: 9.857143 }, stroke: 1.5, colour: #9aa0adff, clip: Rect { x: 432.14282, y: 620.2857, width: 197.14288, height: 251.7143 } })
 Canvas.text text "Tune" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Octave" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
-Canvas.text text "+0oct" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text text "0 oct" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text Begin(Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 })
 Canvas.text Quad(Quad { rect: Rect { x: 954.0, y: 716.0, width: 200.0, height: 150.0 }, fill: #1e2025ff, border: #454954ff, border_width: 0.0, radius: 4.0, angle: 0.0, relief: Relief { shade: 0.0, light: 0.0, sink: 3.0 } })
 Canvas.text Quad(Quad { rect: Rect { x: 1019.4595, y: 720.0, width: 69.081085, height: 61.405407 }, fill: #2b2e35ff, border: #777d88ff, border_width: 0.0, radius: 1.0, angle: 0.0 })

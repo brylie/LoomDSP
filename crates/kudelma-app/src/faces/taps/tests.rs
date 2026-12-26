@@ -50,11 +50,12 @@ fn the_delay_lines_face_shows_its_time() {
     assert!(!picture.stems[0].faded);
     assert!(picture.stems[0].holds_handle, "the Time handle sits on it");
     assert_eq!(picture.first_echo, 0, "no stem at 0");
-    assert_eq!(value.handles.len(), 1);
+    let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
+    assert_eq!(shown, [true, false], "Time in Seconds, and no Note");
     assert!((value.handles[0].x - at).abs() < 1e-6 && value.handles[0].y == 1.0);
     assert_eq!(value.readouts, [("Time".to_string(), "200 ms".to_string())]);
     assert_eq!(value.line, "Simple Delay. 200 ms.");
-    let view = crate::faces::view(d, face, 9, 5, &node.params);
+    let view = crate::faces::view(d, face, 13, 5, &node.params);
     assert_eq!(
         view.archetype,
         kudelma_canvas::Archetype::Taps { signed: false, band: 0 }
@@ -107,10 +108,11 @@ fn the_all_pass_face_shows_its_impulse_response() {
 /// modulation).
 #[test]
 fn the_delay_lines_band_runs_from_its_time_to_time_now() {
+    const TIME: usize = param_index!(time::DELAY, "time");
     let (controller, line) = one(&time::DELAY);
     let node = controller.graph().node(line).unwrap();
     let face = node.descriptor.face().unwrap().1;
-    let (anchor, axis, spec) = crate::faces::band_terms(face, node, 0, 48_000.0, TEMPO).unwrap();
+    let (anchor, axis, spec) = crate::faces::band_terms(face, node, TIME, 48_000.0, TEMPO).unwrap();
     assert_eq!(anchor, 0.2);
     assert_eq!(axis, BandAxis::Seconds { ends: [0.0001, 2.0] });
     let still = BandSources {
@@ -251,8 +253,8 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     assert_eq!(view.name, "Delay taps, Reverse mode");
 }
 
-/// A held time: Notes at 1 bar and 20 BPM holds at 8 s, so the Note
-/// readout and the line say "held at 8.0 s", and the Note handle, at 12 s,
+/// A held time: Notes at 1 bar dotted and 20 BPM holds at 16 s, so the Note
+/// readout and the line say "held at 16.0 s", and the Note handle, at 18 s,
 /// is past the axis end (module-faces.md, Marks outside the axis).
 #[test]
 fn a_held_note_says_held_and_points_past_the_end() {
@@ -262,7 +264,7 @@ fn a_held_note_says_held_and_points_past_the_end() {
         .params
         .iter()
         .find(|p| p.name == "note")
-        .and_then(|p| p.options.choices.iter().position(|&c| c == "1 bar"))
+        .and_then(|p| p.options.choices.iter().position(|&c| c == "1 bar dotted"))
         .unwrap();
     controller
         .set(id, param!(fx::delay::DELAY, "note"), bar as f32)
@@ -276,9 +278,9 @@ fn a_held_note_says_held_and_points_past_the_end() {
     let value = crate::faces::value(node.descriptor, face, node, 48_000.0, slow, &|_| false);
     assert_eq!(
         value.readouts[0],
-        ("Note length".to_string(), "1 bar, held at 8.0 s".to_string())
+        ("Note length".to_string(), "1 bar dotted, held at 16.0 s".to_string())
     );
-    assert!(value.line.contains("Held at 8.0 s, 1 bar."), "{}", value.line);
+    assert!(value.line.contains("Held at 16.0 s, a dotted bar."), "{}", value.line);
     let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
         panic!("a taps picture")
     };
@@ -478,11 +480,11 @@ fn a_held_handle_says_where_it_is_held() {
     let time = tree.node("Time handle").description();
     assert!(time.is_some_and(|d| d.starts_with("10.0 ms, held at ")), "{time:?}");
     set(&mut ui, "mode", mode_index("Clean"));
-    notes_at(&mut ui, 20.0, 4.0, "1 bar");
+    notes_at(&mut ui, 20.0, 4.0, "2 bars");
     let tree = ui.a11y_tree();
     assert_eq!(
         tree.node("Note length handle").description(),
-        Some("1 bar, held at 8.0 s")
+        Some("2 bars, held at 16.0 s")
     );
 }
 
@@ -795,12 +797,13 @@ fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
     };
     assert_eq!(beats_at(&fx::delay::DELAY, slow), places(&[0.75, 1.5, 3.0, 6.0]));
     for module in [&time::DELAY, &time::ALLPASS] {
-        assert!(beats_at(module, TEMPO).is_empty(), "{module} has no tempo");
+        assert!(beats_at(module, TEMPO).is_empty(), "{module} draws no ticks");
     }
 }
 
 /// The Delay's cache key holds the tempo and the quarter notes in a bar;
-/// the Simple Delay's does not, since it has no tempo (module-faces.md, The
+/// so does the Simple Delay's, and the Diffuser's does not, since it has no
+/// tempo (module-faces.md, The
 /// taps face, Drawing).
 #[test]
 fn the_delays_key_holds_the_tempo_and_the_bar() {
@@ -818,7 +821,12 @@ fn the_delays_key_holds_the_tempo_and_the_bar() {
     let delay = key(&fx::delay::DELAY, TEMPO);
     assert_ne!(delay, key(&fx::delay::DELAY, faster));
     assert_ne!(delay, key(&fx::delay::DELAY, three));
-    assert_eq!(key(&time::DELAY, TEMPO), key(&time::DELAY, faster));
+    assert_ne!(
+        key(&time::DELAY, TEMPO),
+        key(&time::DELAY, faster),
+        "a note follows the tempo"
+    );
+    assert_eq!(key(&time::ALLPASS, TEMPO), key(&time::ALLPASS, faster));
 }
 
 /// The Delay's face under a tempo ramp, an LFO at 8 Hz on the Transport's

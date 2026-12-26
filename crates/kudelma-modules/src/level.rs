@@ -164,98 +164,6 @@ impl Module for Amp {
     }
 }
 
-/// `core.level.constant` (MT-LEVEL-01): a fixed level, set in decibels.
-pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
-    id: "core.level.constant",
-    version: 1,
-    name: "Level Constant",
-    category: "Level",
-    family: kudelma_core::Family::LevelAndRouting,
-    description: "Outputs a fixed level, set in decibels. 0 dB is a factor of 1.",
-    inputs: &[],
-    outputs: &[PortSpec {
-        name: "out",
-        label: "Out",
-        signal: SignalType::Modulation,
-        description: "The level as a factor: 10 to the power of dB over 20.",
-        default: PortDefault::Value(1.0),
-        range: kudelma_core::PortRange::Span(0.0, 1.0),
-        channels: Channels::PerChannel,
-    }],
-    params: &[ParamSpec {
-        name: "level",
-        label: "Level",
-        description: "The level in decibels. 0 dB is 1.0 and -6 dB is about 0.5.",
-        min: -60.0,
-        max: 12.0,
-        default: 0.0,
-        unit: "dB",
-        options: ParamOptions::DEFAULT,
-    }
-    .signed()
-    .smooth(0.005)],
-    role: ModuleRole::Dsp(|config| {
-        Box::new(ConstantLevel {
-            db: Smoothed::new(
-                0.0,
-                config.sample_rate,
-                CONSTANT.params[ConstantLevel::LEVEL].options.smooth_seconds,
-            ),
-        })
-    }),
-    // One plain value beside the output, as on Constant (ADR-0094).
-    panel: Panel::new(
-        crate::math::CONSTANT_COLUMNS,
-        3,
-        &[Widget::number(0, 0, "level").wide(crate::math::CONSTANT_COLUMNS)],
-    )
-    .beside_ports(),
-    displays: &[],
-    data: &[],
-    roles: &[],
-};
-
-#[derive(Clone)]
-struct ConstantLevel {
-    /// The level in dB. Smoothed in dB, so a turn sounds even.
-    db: Smoothed,
-}
-
-impl ConstantLevel {
-    const LEVEL: usize = param_index!(CONSTANT, "level");
-}
-
-impl Module for ConstantLevel {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        kudelma_core::copy_state(self, other)
-    }
-
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let modulated = io.param(Self::LEVEL);
-        let ([], [out]) = io.split::<0, 1>();
-        for (i, out) in out.iter_mut().enumerate() {
-            let db = modulated.at_or(i, self.db.tick());
-            *out = kudelma_dsp::decibels::db_to_gain(db);
-        }
-    }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        if index == Self::LEVEL {
-            self.db.set_target(value);
-        }
-    }
-
-    fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::LEVEL { self.db.gliding() } else { None }
-    }
-
-    fn reset(&mut self) {
-        let target = self.db.target();
-        self.db.reset(target);
-    }
-}
-
 /// `core.level.clamp` (MT-LEVEL-05): limits a signal to a range.
 pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
     id: "core.level.clamp",
@@ -629,16 +537,16 @@ pub static REMAP: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Remap::new(config.sample_rate))),
     panel: Panel::new(
         17,
-        7,
+        8,
         &[
-            Widget::face(0, 0, 17, 4, &REMAP_FACE),
+            Widget::face(0, 0, 17, 5, &REMAP_FACE),
             // A 4-column cell for each knob, so "Out high" keeps clear of
             // the border, and a one-column gap between the In pair and
             // the Out pair (D3a look review, findings 1 and 6).
-            Widget::number(0, 4, "in_low").wide(4),
-            Widget::number(4, 4, "in_high").wide(4),
-            Widget::number(9, 4, "out_low").wide(4),
-            Widget::number(13, 4, "out_high").wide(4),
+            Widget::number(0, 5, "in_low").wide(4),
+            Widget::number(4, 5, "in_high").wide(4),
+            Widget::number(9, 5, "out_low").wide(4),
+            Widget::number(13, 5, "out_high").wide(4),
         ],
     ),
     displays: &[],
@@ -646,11 +554,16 @@ pub static REMAP: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
-/// Remap's face: two rulers, each on its own range ends, the input above
-/// and the output below (module-faces.md, G26). It has no handles: the
-/// rulers are drawn from the four knobs.
+/// Remap's face: a band on each of two rulers, the input's above and the
+/// output's below, with a handle on each of the four ends (module-faces.md,
+/// G26).
 static REMAP_FACE: FaceSpec = line_face(
-    &[],
+    &[
+        Handle::along("in_low"),
+        Handle::along("in_high"),
+        Handle::along("out_low"),
+        Handle::along("out_high"),
+    ],
     LineForm::Remap {
         input: "in",
         output: "out",
@@ -919,7 +832,6 @@ impl Module for Slew {
 #[rustfmt::skip]
 pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &AMP,
-    &CONSTANT,
     &CLAMP,
     &SCALE,
     &REMAP,

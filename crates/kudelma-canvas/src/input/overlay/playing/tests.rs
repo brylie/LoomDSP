@@ -24,6 +24,7 @@ fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, Grid
         names: crate::data_view::LABEL_UNITS,
         scrolls: steps > usize::from(across),
         picker: false,
+        under_face: false,
     };
     let data = GridData {
         lanes: vec![vec![GridCell::new(false, 0.0); drawn]; lanes],

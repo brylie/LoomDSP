@@ -172,6 +172,9 @@ pub enum NameSide {
     /// select list sunk a step deeper with no caption, a switch with its name to
     /// its left (module-faces.md, The contour form, The title band).
     OnFace,
+    /// To its left, on one line in the tile's port row of this index, on the
+    /// outputs' side, which has no jack there (panels.md, Beside an input).
+    InPortRow(usize),
 }
 
 /// What a widget on a panel is. Mirrors `kudelma_core::WidgetKind`, so the
@@ -202,6 +205,9 @@ pub enum WidgetViewKind {
     /// held and latched is in its [`crate::WidgetValue::keys`]. Not a
     /// control: it takes its own pointer and keys, and is a focus stop.
     Keys,
+    /// Eight squares, one for each case of a rule (panel-widgets.md, Rule
+    /// squares). A control on one whole number from 0 to 255.
+    Cases,
     /// A square with a point (panel-widgets.md, XY pad).
     XyPad {
         /// The text of `x`, then of `y`.
@@ -288,6 +294,9 @@ pub enum WidgetViewKind {
         /// True to draw its value, 0 to 1, as a strip along the box's
         /// bottom edge (panel-widgets.md, Readout, Strip).
         strip: bool,
+        /// How many lines of text stand in a well, or 0 for one line in no
+        /// well (panel-widgets.md, Readout, Lines in a well).
+        lines: u8,
     },
     /// A level meter: an RMS bar and a peak line. The bar starts from `zero`,
     /// from 0 at the bottom to 1 at the top. Above 0, the meter shows a display
@@ -303,6 +312,14 @@ pub enum WidgetViewKind {
         /// turns to the warning text above 0 dB, and it draws no clip light
         /// (module-faces.md, The Levels face).
         strip: bool,
+    },
+    /// A stereo meter in the empty half of a port's row, with its clip
+    /// light after it (module-faces.md, The meter in a port row).
+    PortMeter {
+        /// True when the port is an output, so the meter is in the left half.
+        output: bool,
+        /// The port whose row it is in, on its side.
+        port: usize,
     },
     /// A scope: a frame, and the trace the app sets in
     /// [`crate::ScopeTraces`].
@@ -486,6 +503,8 @@ impl WidgetView {
                 width, height, status, ..
             } => (*width, *height + u8::from(*status)),
             WidgetViewKind::Meter { .. } => (3, 6),
+            // It stands in a port row, not on the panel's grid.
+            WidgetViewKind::PortMeter { .. } => (0, 0),
             WidgetViewKind::Scope { .. } => (9, 5),
             WidgetViewKind::LevelHistory => (9, 6),
             WidgetViewKind::Spectrum => (9, 5),
@@ -496,6 +515,7 @@ impl WidgetView {
             WidgetViewKind::Ring { .. } => (2, 2),
             WidgetViewKind::Button => (6, 3),
             WidgetViewKind::Keys => (14, 5),
+            WidgetViewKind::Cases => (16, 3),
             WidgetViewKind::Select { .. } | WidgetViewKind::TwoWay { .. } => (6, 3),
             WidgetViewKind::Note { width } => (*width, 1),
             WidgetViewKind::Face(face) => (face.width, face.height),
@@ -547,6 +567,7 @@ impl WidgetView {
                     | WidgetViewKind::Ring { .. }
                     | WidgetViewKind::Readout { .. }
                     | WidgetViewKind::Meter { .. }
+                    | WidgetViewKind::PortMeter { .. }
                     | WidgetViewKind::Scope { .. }
                     | WidgetViewKind::LevelHistory
                     | WidgetViewKind::Spectrum
@@ -917,27 +938,12 @@ impl ModuleView {
             .find(|&i| !self.panel.widgets[i].is_control() && self.widget_bounds(i).is_some_and(|b| b.contains(point)))
     }
 
-    /// The meter with a clip light under a world point, by widget index.
-    pub fn clip_meter_at(&self, point: Point) -> Option<usize> {
-        self.display_at(point)
-            .filter(|&i| matches!(self.panel.widgets[i].kind, WidgetViewKind::Meter { clips: true, .. }))
-    }
-
     /// The face under a world point, by widget index: a double-click there
     /// is the face's own where its archetype gives one, as Divide's reset
     /// of its counts is (module-faces.md, A face as a focus stop).
     pub fn face_at(&self, point: Point) -> Option<usize> {
         self.display_at(point)
             .filter(|&i| matches!(self.panel.widgets[i].kind, WidgetViewKind::Face(_)))
-    }
-
-    /// The meter whose clip light is under a world point, by widget index. The
-    /// light takes the top grid row, so it is an easy target.
-    pub fn clip_light_at(&self, point: Point) -> Option<usize> {
-        self.clip_meter_at(point).filter(|&i| {
-            self.widget_bounds(i)
-                .is_some_and(|rect| point.y < rect.y + crate::controls::CLIP_ROW)
-        })
     }
 
     /// The world bounds of panel widget `index`.
@@ -950,8 +956,11 @@ impl ModuleView {
     /// A meter moved by an edge keeps its declared size in that direction.
     pub fn widget_bounds(&self, index: usize) -> Option<Rect> {
         let widget = self.panel.widgets.get(index).filter(|w| !w.hidden)?;
-        if let Some(bounds) = self.lamp_widget_bounds(&widget.kind) {
+        if let Some(bounds) = self.port_widget_bounds(&widget.kind) {
             return bounds;
+        }
+        if let WidgetViewKind::PortMeter { output, port } = widget.kind {
+            return Some(self.port_meter_bounds(output, port));
         }
         let origin = self.panel_origin();
         let (w, h) = widget.size();
@@ -1071,22 +1080,20 @@ impl ModuleView {
     /// inside the row's focus ring (G5). An input's label moves on by the
     /// clock mark's room when it shows one.
     pub fn label_start(&self, output: bool, index: usize) -> f32 {
-        let port = if output {
-            self.outputs.get(index)
-        } else {
-            self.inputs.get(index)
-        };
-        let Some(port) = port else {
+        let ports = if output { &self.outputs } else { &self.inputs };
+        if index >= ports.len() {
             return 0.0;
-        };
-        let mark = if !output && port.follows_transport.is_some() {
-            DARK.canvas.clock_mark.space
-        } else {
-            0.0
-        };
-        self.lamp_label_start()
-            .filter(|_| output)
-            .unwrap_or(DARK.label_start(port.shape) + mark)
+        }
+        let plain = self.plain_label_start(output, index);
+        if output {
+            return self.lamp_label_start().unwrap_or(plain);
+        }
+        if self.named_lamps(false) {
+            // Past the column's cells, for every input label, so they keep
+            // one edge (module-faces.md, The lamp column, Names).
+            return plain + DARK.port_lamp_room();
+        }
+        plain
     }
 
     /// Room for a port's label, in world units: from its start to the
@@ -1866,6 +1873,12 @@ pub enum Hit {
         widget: usize,
         /// The part of the curve under the point.
         part: crate::input::CurvePart,
+        /// The section that shows its bend handle: the one a drag
+        /// here would bend, or whose column holds the point. `None` over a
+        /// point or a flag, where a bend changes nothing, and where the
+        /// tile draws no handles (panel-widgets.md, Curve, The bend
+        /// handle).
+        section: Option<usize>,
     },
     /// A control on a module's panel.
     Widget {
@@ -1934,6 +1947,7 @@ pub fn snap(point: Point) -> Point {
 }
 
 mod driven;
+mod meters;
 mod modulations;
 mod placement;
 #[cfg(test)]

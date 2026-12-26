@@ -2,7 +2,7 @@
 //! engine runs (`docs/design/sub-patches.md`, Flattening; ADR-0031).
 //!
 //! The control side expands each instance into its definition's modules,
-//! recursively, before a patch is applied. A Patch input or output inside a
+//! recursively, before a patch is applied. A Sub-patch Input or Output inside a
 //! definition is removed, and a cable into it continues from its other
 //! side. An exposed parameter's instance value is written to the inner
 //! parameter. Each flat module gets a [`ModuleId`] from a [`FlatIds`] table
@@ -484,9 +484,9 @@ enum Member {
     Module(ModuleId, ResolvedModule),
     /// An instance, flattened.
     Instance(Inner),
-    /// A Patch input of a definition, with its port name.
+    /// A Sub-patch Input of a definition, with its port name.
     Input(String),
-    /// A Patch output of a definition, with its port name.
+    /// A Sub-patch Output of a definition, with its port name.
     Output(String),
     /// A slot: its role, and the level id of its current part, which is
     /// another member of the level (sub-patches.md, Slots).
@@ -796,7 +796,7 @@ impl Flat {
 
 /// Flattens one level. `path` is the instance path of this level (empty at
 /// the top), and `definition` is the definition it is the inside of, or
-/// `None` at the top level, where Patch inputs and outputs are ordinary
+/// `None` at the top level, where Sub-patch Inputs and Outputs are ordinary
 /// modules.
 fn flatten_level(
     ctx: &mut Context<'_>,
@@ -1842,7 +1842,7 @@ pub(crate) fn part_own_param(registry: &Registry, kind: &str, role_id: &str, par
     descriptor.param_index(&own).map(|_| own)
 }
 
-/// The port name a Patch input or output gives its sub-patch: its label,
+/// The port name a Sub-patch Input or Output gives its sub-patch: its label,
 /// else `fallback`.
 pub(crate) fn port_name(module: &PatchModule, fallback: &str) -> String {
     module

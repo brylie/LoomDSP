@@ -87,3 +87,23 @@ fn pitch_quantise_on_trigger() {
         )
         .check(reference!("pitch_quantise_on_trigger"));
 }
+
+/// Reference render for `core.pitch.chord`: a root cable that walks up a
+/// semitone every 400 frames from C4, a Minor 7 shape in drop 2 with a gate
+/// high for the second half, so all four voices of both outputs move.
+#[test]
+fn pitch_chord() {
+    Harness::new(&pitch::CHORD)
+        .frames(2_400)
+        .param(param!(pitch::CHORD, "shape"), 8.0)
+        .param(param!(pitch::CHORD, "drop"), 1.0)
+        .input(
+            input!(pitch::CHORD, "root"),
+            Signal::from_fn(|frame| (frame / 400) as f32 / 120.0),
+        )
+        .input(
+            input!(pitch::CHORD, "gate"),
+            Signal::from_fn(|frame| if frame >= 1_200 { 1.0 } else { 0.0 }),
+        )
+        .check(reference!("pitch_chord"));
+}

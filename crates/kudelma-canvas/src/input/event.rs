@@ -190,6 +190,17 @@ pub enum CanvasEvent {
         /// Which of the control's values this sets.
         part: ControlPart,
     },
+    /// Hold the axis of the face whose handle moves this control where it is
+    /// until the gesture ends, so the axis does not move under the pointer
+    /// (module-faces.md, The voice fan). It comes before the drag's edit.
+    HoldAxis {
+        /// Module ID.
+        module: u32,
+        /// Index in the module's panel widgets of the handle's knob.
+        widget: usize,
+        /// Which of the control's values the handle moves.
+        part: ControlPart,
+    },
     /// Set a control on a module's panel. `position` is the knob position
     /// from 0 to 1, 0 or 1 for a toggle, or the option index for a
     /// select. A button reports [`CanvasEvent::ButtonPressed`] instead.
@@ -708,6 +719,20 @@ pub enum CurveEdit {
     Remove {
         /// The point.
         point: usize,
+    },
+    /// Point `point` turns smooth, or into a corner (panel-widgets.md, Curve,
+    /// Smooth points). A point that is always a corner stays one.
+    Smooth {
+        /// The point.
+        point: usize,
+        /// True for a smooth point, false for a corner.
+        smooth: bool,
+    },
+    /// Both ends are pinned where the slot pins them, or unpinned where they
+    /// are (panel-widgets.md, Curve, Pinned ends).
+    Pin {
+        /// True to pin them.
+        pinned: bool,
     },
     /// The slot's marker `marker`, counted in the order the slot declares
     /// its markers, moves to point `point` (panel-widgets.md, Curve,

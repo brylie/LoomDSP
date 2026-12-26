@@ -9,7 +9,7 @@
 mod tuning;
 
 use super::super::super::Result;
-use super::{BARS, Event, LADDER, Play, Tour};
+use super::{BARS, BELLS, Event, LADDER, Play, Tour};
 use kudelma_analysis::review::Fault;
 use kudelma_analysis::review::notebook::{Case, Track, csv_rows};
 use kudelma_analysis::review::read::read_audio;
@@ -170,7 +170,7 @@ impl Tour<'_> {
         let (sound, source) = read_audio(&folder.join(&item.file), aiff, false)?;
         let (start, end) = bounds(&sound.left);
         let recorded = &sound.left[start..];
-        let bar = item.module == BARS;
+        let bar = item.module == BARS || item.module == BELLS;
         let unpitched = matches!(item.module.as_str(), "drum" | "shaker");
         let struck = bar || item.module == "plucked-string";
         // A bar or pluck is struck and left. Other voices hold for the

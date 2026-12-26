@@ -118,8 +118,10 @@ fn page_lists_ports_and_parameters() {
     for d in registry.iter() {
         let text = page(d);
         assert!(text.starts_with(&format!("# {}\n", d.name)));
-        for p in d.inputs.iter().chain(d.outputs) {
-            assert!(text.contains(&port_name(p)), "{} {}", d.id, p.name);
+        // An input whose label follows a mode has every label.
+        let reference = d.reference();
+        for p in reference.inputs.iter().chain(&reference.outputs) {
+            assert!(text.contains(&name(&p.label, p.name)), "{} {}", d.id, p.name);
         }
         for (index, p) in d.params.iter().enumerate() {
             let range = cell(&d.range_text_at_defaults(index).unwrap_or_default());

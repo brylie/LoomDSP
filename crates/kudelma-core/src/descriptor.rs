@@ -31,14 +31,22 @@ pub use data::{
 };
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
-    BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, Contour, ContourAxis, ContourDraw,
-    ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, ForkDraw, Handle, LampCells, LampLit, LampWords,
-    LampsDraw, LineForm, LineValue, MAX_TRACE_LINES, Magnitude, MarkLook, PartOf, RUNNERS, ResponsePeaks, RingForm,
-    Ruler, RulerUnit, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw,
-    TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, WaveCapture, WaveformDraw,
-    no_marks,
+    BarDraw, BodyShape, BodyTone, BodyTones, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour,
+    ContourAxis, ContourDraw, ContourPart, ContourStage, DrawnCycle, FACE_ROWS, FaceDraw, FaceKind, FaceSpec, FanDraw,
+    Followed, ForkDraw, Handle, ImageView, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue,
+    MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords,
+    NotesDraw, NotesInput, PartOf, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, ROW_STEPS, RUNNERS,
+    ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, RowsDraw, RowsState, Ruler, RulerUnit, STATE_PATH_POINTS,
+    STATE_PATH_STEP, SignalForm, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StateArms, StateDraw,
+    StateHandle, StateImage, StateLive, StateLook, StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape,
+    StateView, Stem, StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw,
+    TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell,
+    VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
 };
-pub use format::{decibel_text, minus_signs, note_text, number_text, percent_points, percent_text, shown_number};
+pub use format::{
+    CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
+    percent_points, percent_text, shown_number,
+};
 pub use key::{DataKey, DisplayKey, InputKey, OutputKey, ParamKey};
 pub use lint::{MissingText, SpecKind, Undocumented, assert_documented};
 pub use panel::{
@@ -49,8 +57,8 @@ pub use panel::{
     XY_SHORTEST_TRAIL, XyTrail, closed_lines, control_takes_modulation,
 };
 pub use param::{
-    BoundsPerChoice, Centred, CountChoices, DbSpan, MixWords, NotANumber, ParamMapper, ParamMapping, ParamOptions,
-    ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
+    BoundsPerChoice, Centred, CountChoices, DbSpan, InputLabels, MixWords, NotANumber, ParamMapper, ParamMapping,
+    ParamOptions, ParamRange, ParamSpec, ShownWhen, TIME_FLOOR, Unplugged,
 };
 pub use port::{Channels, Polarity, PortDefault, PortRange, PortSpec};
 pub use reference::{ExampleError, ParamRef, PortRef, Reference, example_in};
@@ -101,9 +109,12 @@ pub enum ModuleRole {
     /// takes no parameters, display values, or data slots.
     UnitDelay,
     /// Sends its two inputs (left, right) to the engine output.
-    /// It has one stereo input and no outputs, and like the unit delay
-    /// no parameters, display values, or data slots.
-    AudioOutput,
+    /// It has one stereo input and no outputs. The engine adds its input to
+    /// the output, times the level its instance works out
+    /// ([`Module::output_level`](crate::Module::output_level)), before the
+    /// output safety stage. With no factory it plays at full level, and like
+    /// the unit delay has no parameters, display values, or data slots.
+    AudioOutput(Option<ModuleFactory>),
     /// One end of a named link, a Send or a Receive (ADR-0083). The control
     /// thread joins the two ends as a cable before it compiles the graph, so
     /// neither runs while joined. An unjoined Receive runs, and outputs 0.
@@ -134,7 +145,8 @@ impl ModuleRole {
             | Self::Transport { create, .. }
             | Self::Scale { create, .. }
             | Self::Link { create, .. } => Some(create),
-            Self::UnitDelay | Self::AudioOutput => None,
+            Self::AudioOutput(create) => create,
+            Self::UnitDelay => None,
         }
     }
 
@@ -181,7 +193,7 @@ impl std::fmt::Debug for ModuleRole {
             ModuleRole::Transport { .. } => f.write_str("Transport"),
             ModuleRole::Scale { .. } => f.write_str("Scale"),
             ModuleRole::UnitDelay => f.write_str("UnitDelay"),
-            ModuleRole::AudioOutput => f.write_str("AudioOutput"),
+            ModuleRole::AudioOutput(_) => f.write_str("AudioOutput"),
             ModuleRole::Link { end, .. } => write!(f, "Link({end:?})"),
         }
     }
@@ -310,7 +322,11 @@ impl ModuleDescriptor {
             .widgets
             .iter()
             .find_map(|widget| match widget.face_spec()?.draws {
-                FaceDraw::Chain { words, .. } => Some(words),
+                FaceDraw::Chain { words, .. }
+                | FaceDraw::ChordKeys { words, .. }
+                | FaceDraw::Voices(crate::VoicesDraw { words, .. }) => Some(words),
+                FaceDraw::Notes(draw) => Some(draw.readout),
+                FaceDraw::Rows(draw) => Some(draw.words),
                 _ => None,
             })
             .unwrap_or(0)
@@ -495,6 +511,47 @@ impl ModuleDescriptor {
                 choices.iter().any(|&c| c as f32 == choice)
             })
         })
+    }
+
+    /// The label input `input` shows for these values: the word its mode's
+    /// stored choice gives it, such as Memory's "Clock" in Data, or its own
+    /// label (port-and-parameter-text.md, A label that follows a mode). Every
+    /// view that names an input of a placed module asks here. An `input` past
+    /// the end gives "".
+    pub fn input_label(&self, input: usize, values: &[f32]) -> &'static str {
+        let Some(spec) = self.inputs.get(input) else {
+            return "";
+        };
+        self.params
+            .iter()
+            .enumerate()
+            .find_map(|(index, param)| {
+                let labels = param.options.input_labels.iter().find(|l| l.input == spec.name)?;
+                let choice = param.clamp(self.effective_value(index, values)) - param.min;
+                labels.labels.get(choice.round().max(0.0) as usize).copied()
+            })
+            .unwrap_or(spec.label)
+    }
+
+    /// Every label input `input` can show, each once, in the order of the
+    /// choices that give them. An input with no labels for a mode has its
+    /// own label alone, and an `input` past the end has none.
+    pub fn input_labels(&self, input: usize) -> Vec<&'static str> {
+        let Some(spec) = self.inputs.get(input) else {
+            return Vec::new();
+        };
+        let by_mode = self
+            .params
+            .iter()
+            .flat_map(|param| param.options.input_labels)
+            .find(|labels| labels.input == spec.name);
+        let mut labels = Vec::new();
+        for &label in by_mode.map_or(&[spec.label][..], |by_mode| by_mode.labels) {
+            if !labels.contains(&label) {
+                labels.push(label);
+            }
+        }
+        labels
     }
 
     /// What unconnected input `input` plays now, in words that follow

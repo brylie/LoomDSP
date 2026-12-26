@@ -116,7 +116,7 @@ fn heard_modules(graph: &Graph) -> BTreeSet<ModuleId> {
     }
     let mut pending: Vec<_> = graph
         .nodes()
-        .filter_map(|(id, node)| matches!(node.descriptor.role, ModuleRole::AudioOutput).then_some(id))
+        .filter_map(|(id, node)| matches!(node.descriptor.role, ModuleRole::AudioOutput(_)).then_some(id))
         .collect();
     let mut heard = BTreeSet::new();
     while let Some(id) = pending.pop() {
@@ -147,7 +147,7 @@ impl PatchMap {
             let node = graph.node(id);
             let kind = hierarchy.tile(graph, id);
             let instance = matches!(kind, Some(Tile::Instance(_)));
-            let output = node.is_some_and(|n| matches!(n.descriptor.role, ModuleRole::AudioOutput))
+            let output = node.is_some_and(|n| matches!(n.descriptor.role, ModuleRole::AudioOutput(_)))
                 || matches!(kind, Some(Tile::Port(Direction::Output, _)));
             if let Some(Tile::Port(direction, _)) = kind {
                 let end = (hierarchy.path_of(id).last(), direction.own_port().to_string());

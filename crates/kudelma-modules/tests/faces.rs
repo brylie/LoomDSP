@@ -1,5 +1,5 @@
 //! The module side of the response curve faces (module-faces.md): the
-//! `cutoff` display value the band reads, and each face's magnitude against
+//! `cutoff` display value the live curve and the band read, and each face's magnitude against
 //! the sound.
 
 use crate::common;
@@ -9,10 +9,10 @@ use kudelma_core::{
     DisplayKey, EngineConfig, EngineParts, FaceDraw, InputKey, ModuleDescriptor, ModuleId, ParamKey, input, output,
     param,
 };
-use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF};
+use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF, comb::COMB, slope::SLOPE};
 use kudelma_modules::{
-    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, osc, phase, rand, time,
-    transport, ui,
+    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, pitch,
+    rand, time, transport, ui, voice,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -28,11 +28,14 @@ struct Filter {
 /// The [`Filter`] keys of filter `$d`.
 macro_rules! filter {
     ($d:path) => {
+        filter!($d, "cutoff")
+    };
+    ($d:path, $cutoff:literal) => {
         Filter {
-            cutoff: kudelma_core::param!($d, "cutoff"),
-            cutoff_in: kudelma_core::input!($d, "cutoff"),
+            cutoff: kudelma_core::param!($d, $cutoff),
+            cutoff_in: kudelma_core::input!($d, $cutoff),
             input: kudelma_core::input!($d, "in"),
-            display: kudelma_core::display!($d, "cutoff"),
+            display: kudelma_core::display!($d, $cutoff),
         }
     };
 }
@@ -67,13 +70,19 @@ fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
     (parts, module)
 }
 
-/// Multimode Filter, Ladder, and Gentle Filter publish `cutoff`: the cutoff the last sample
-/// used, after the cutoff input. With the cutoff moving under a ramp, the
+/// Multimode Filter, Ladder, Gentle Filter, and Slope Filter publish `cutoff`, and Comb Filter
+/// its `frequency`: the cutoff the last sample used, after the cutoff input. With the cutoff moving under a ramp, the
 /// value is the same bits at block sizes 1, 77, and 512, and lies within the
 /// octave around the knob (module-faces.md, The band; hard rule 2).
 #[test]
 fn a_filter_publishes_the_cutoff_it_uses() {
-    for filter in [filter!(SVF), filter!(LADDER), filter!(ONEPOLE)] {
+    for filter in [
+        filter!(SVF),
+        filter!(LADDER),
+        filter!(ONEPOLE),
+        filter!(SLOPE),
+        filter!(COMB, "frequency"),
+    ] {
         let id = filter.cutoff.descriptor().id;
         let mut seen = Vec::new();
         for block in [1, 77, 512] {
@@ -89,6 +98,30 @@ fn a_filter_publishes_the_cutoff_it_uses() {
     }
 }
 
+/// Comb Filter publishes the feedback its last sample used, the knob's plus
+/// the input's, held at the ends of its range, at every block size
+/// (module-faces.md, The live curve; hard rule 2).
+#[test]
+fn the_comb_publishes_the_feedback_it_uses() {
+    for (added, used) in [(-1.0, -0.1), (0.05, 0.95), (1.0, 1.0)] {
+        for block in [1, 77, 512] {
+            let mut parts =
+                kudelma_core::create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+            let c = &mut parts.controller;
+            let comb = c.add_module(&COMB).unwrap();
+            let constant = c.add_module(&math::CONSTANT).unwrap();
+            c.set(constant, param!(math::CONSTANT, "value"), added).unwrap();
+            c.connect_ports(constant, output!(math::CONSTANT, "out"), comb, input!(COMB, "feedback"))
+                .unwrap();
+            c.commit().unwrap();
+            let index = display_index(&parts, comb, kudelma_core::display!(COMB, "feedback"));
+            render(&mut parts, 4_001, block, &[]);
+            let value = parts.controller.display(comb, index).expect("a display value");
+            assert!((value - used).abs() < 1e-3, "{added} at block {block}: {value}");
+        }
+    }
+}
+
 /// Each face's magnitude, for each response its module draws, matches a
 /// quiet sine measured through the module, within 0.2 dB where the response
 /// is above -40 dB: the face draws what the module does.
@@ -99,7 +132,7 @@ type FaceCase = (&'static ModuleDescriptor, InputKey, &'static [(ParamKey, f32)]
 #[test]
 fn each_face_draws_what_its_module_does() {
     use kudelma_core::{input, param};
-    let cases: [FaceCase; 4] = [
+    let cases: [FaceCase; 9] = [
         (
             &SVF,
             input!(SVF, "in"),
@@ -121,6 +154,54 @@ fn each_face_draws_what_its_module_does() {
             &[
                 (param!(CROSSOVER, "low_split"), 250.0),
                 (param!(CROSSOVER, "high_split"), 3_000.0),
+            ],
+        ),
+        (
+            &SLOPE,
+            input!(SLOPE, "in"),
+            &[
+                (param!(SLOPE, "response"), 0.0),
+                (param!(SLOPE, "slope"), 3.0),
+                (param!(SLOPE, "cutoff"), 1_000.0),
+            ],
+        ),
+        (
+            &SLOPE,
+            input!(SLOPE, "in"),
+            &[
+                (param!(SLOPE, "response"), 1.0),
+                (param!(SLOPE, "slope"), 0.0),
+                (param!(SLOPE, "cutoff"), 500.0),
+            ],
+        ),
+        (
+            &COMB,
+            input!(COMB, "in"),
+            &[
+                (param!(COMB, "form"), 0.0),
+                (param!(COMB, "frequency"), 200.0),
+                (param!(COMB, "feedback"), 0.8),
+                (param!(COMB, "damping"), 0.3),
+            ],
+        ),
+        (
+            &COMB,
+            input!(COMB, "in"),
+            &[
+                (param!(COMB, "form"), 0.0),
+                (param!(COMB, "frequency"), 300.0),
+                (param!(COMB, "feedback"), -0.6),
+                (param!(COMB, "damping"), 0.0),
+            ],
+        ),
+        (
+            &COMB,
+            input!(COMB, "in"),
+            &[
+                (param!(COMB, "form"), 1.0),
+                (param!(COMB, "frequency"), 700.0),
+                (param!(COMB, "depth"), 0.7),
+                (param!(COMB, "damping"), 0.2),
             ],
         ),
     ];
@@ -177,7 +258,7 @@ fn each_face_draws_what_its_module_does() {
             }
         }
     }
-    assert!(compared >= 25, "only {compared} comparisons ran");
+    assert!(compared >= 42, "only {compared} comparisons ran");
 }
 
 /// Every face's magnitude gives a number or NaN, never a panic, for a
@@ -208,7 +289,8 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 
 /// The built modules for each face match the archetype each descriptor
 /// names, as the spec's table of built modules lists them: the response
-/// curve on Multimode Filter, Gentle Filter, Ladder, EQ, Crossover, and Spectrum, and the
+/// curve on Multimode Filter, Gentle Filter, Ladder, Slope Filter, Comb Filter, EQ, Crossover,
+/// Formant, and Spectrum, and the
 /// number line on Add, Subtract, Divide, Depth and Offset, Remap, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
 /// Phase Generator, Phase Mirror, Reset, Reverse, Ratio, Shift, and Trigger, Clock,
@@ -216,19 +298,29 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Simple Delay, the Diffuser, the Delay, and the Reverb (The taps face); the
 /// level form on Dynamics (The level form); the body form on Bars and
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
-/// on Compare, Slew, Random, and Sample and Hold. Spectrum's face draws its
+/// on Compare, Slew, Random, and Sample and Hold; and the note picture on
+/// Note Hold, Note Repeat, Strum, and Note Variation; and the shape form on
+/// Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time
+/// Fractal. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, Contour, Fork, Lamps, NumberLine, PhaseRing, ResponseCurve, Taps, TimeTrace, Transfer,
-        Waveform,
+        Bar, Body, Chain, ChordKeys, Contour, Fan, Fork, Lamps, Notes, NumberLine, PhaseRing, ResponseCurve, Rows,
+        Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
-        (acoustic::BARS_AND_BELLS.id, Body),
+        (note::HOLD.id, Notes),
+        (note::REPEAT.id, Notes),
+        (note::STRUM.id, Notes),
+        (note::VARIATION.id, Notes),
+        (note::ARPEGGIATOR.id, Notes),
+        (acoustic::BARS.id, Body),
+        (acoustic::BELLS.id, Body),
         (acoustic::DRUM.id, Body),
+        (acoustic::CYMBAL.id, Body),
         (acoustic::SHAKER.id, Body),
         (acoustic::BOWED_STRING.id, Body),
         (acoustic::STRING_SECTION.id, Body),
@@ -239,6 +331,8 @@ fn the_built_faces_match_their_archetype() {
         (filter::formant::FORMANT.id, ResponseCurve),
         (eq::EQ.id, ResponseCurve),
         (filter::CROSSOVER.id, ResponseCurve),
+        (SLOPE.id, ResponseCurve),
+        (COMB.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),
         (math::ADD.id, NumberLine),
         (math::SUB.id, NumberLine),
@@ -248,6 +342,8 @@ fn the_built_faces_match_their_archetype() {
         (math::CONVERT.id, NumberLine),
         (ui::MACRO.id, NumberLine),
         (phase::WRAP.id, NumberLine),
+        (kudelma_modules::pitch::MATH.id, NumberLine),
+        (kudelma_modules::pitch::QUANTISE.id, NumberLine),
         (phase::PHASE.id, PhaseRing),
         (phase::MIRROR.id, Waveform),
         (phase::SCALE.id, PhaseRing),
@@ -262,6 +358,8 @@ fn the_built_faces_match_their_archetype() {
         (logic::DIVIDE.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
+        (gate::AUTOMATON.id, Rows),
+        (pitch::CHORD.id, ChordKeys),
         (logic::STEP_SELECT.id, Lamps),
         (kudelma_modules::route::SELECTOR.id, Lamps),
         (kudelma_modules::route::DISTRIBUTOR.id, Lamps),
@@ -270,19 +368,37 @@ fn the_built_faces_match_their_archetype() {
         (logic::FROM_BITS.id, Lamps),
         (kudelma_modules::note::NOTE_VALUES.id, Lamps),
         (rand::CHANCE.id, Fork),
+        (logic::LOGIC.id, Lamps),
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),
         (fx::reverb::REVERB.id, Taps),
         (kudelma_modules::dynamics::DYNAMICS.id, Transfer),
+        (kudelma_modules::distort::drive::DRIVE.id, Transfer),
+        (kudelma_modules::distort::shaper::SHAPER.id, Transfer),
         (lfo::LFO.id, Waveform),
         (osc::OSCILLATOR.id, Waveform),
+        (fx::subharmonic::SUBHARMONIC.id, Waveform),
+        (distort::reducer::REDUCER.id, Waveform),
+        (osc::ADDITIVE.id, Waveform),
+        (osc::WAVETABLE.id, Waveform),
         (logic::COMPARE.id, TimeTrace),
         (level::SLEW.id, TimeTrace),
         (rand::RANDOM.id, TimeTrace),
         (rand::SAMPLE_HOLD.id, TimeTrace),
-        (fx::ring::RING.id, TimeTrace),
+        (fx::ring::RING.id, Split),
+        (osc::NOISE.id, Slopes),
+        (osc::SWEEP.id, Sweep),
         (math::MUL.id, TimeTrace),
+        (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
+        (voice::MERGE.id, Voices),
+        (voice::SPLIT.id, Lamps),
+        (voice::SPREAD.id, Fan),
+        (kudelma_modules::chaos::CHAOTIC_SOURCE.id, Splits),
+        (kudelma_modules::chaos::ITERATED_MAP.id, StateSpace),
+        (kudelma_modules::phys::PENDULUM.id, StateSpace),
+        (kudelma_modules::field::VORONOI.id, StateSpace),
+        (kudelma_modules::pattern::ESCAPE_TIME.id, StateSpace),
     ];
     let registry = kudelma_modules::registry();
     let mut found = Vec::new();
@@ -353,7 +469,15 @@ fn the_number_lines_have_exactly_their_handles() {
         (&math::SUB, &[]),
         (&math::DIV, &[]),
         (&level::SCALE, &[param!(level::SCALE, "offset")]),
-        (&level::REMAP, &[]),
+        (
+            &level::REMAP,
+            &[
+                param!(level::REMAP, "in_low"),
+                param!(level::REMAP, "in_high"),
+                param!(level::REMAP, "out_low"),
+                param!(level::REMAP, "out_high"),
+            ],
+        ),
         (&math::CONVERT, &[]),
         (&ui::MACRO, &[param!(ui::MACRO, "value")]),
         (&phase::WRAP, &[]),

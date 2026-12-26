@@ -86,7 +86,7 @@ const VOICE: &str = r#"Patch(
     midi: [PatchMidiMapping(target: (7, "cutoff"), channel: 0, controller: 74)],
 )"#;
 
-/// Rule 2: a Patch input and output are removed, and the cables into and
+/// Rule 2: a Sub-patch Input and Output are removed, and the cables into and
 /// out of the instance continue to the inner modules. Top-level modules
 /// keep their ids, instances included, and inner ids come after them.
 #[test]
@@ -174,7 +174,7 @@ fn a_nested_patch_loads_into_a_controller() {
     assert!(graph.nodes().all(|(_, n)| !n.descriptor.id.starts_with("core.struct")));
 }
 
-/// One Patch input feeding two inner modules fans the outer cable out to
+/// One Sub-patch Input feeding two inner modules fans the outer cable out to
 /// both; one inner output feeding two outside inputs is two cables.
 #[test]
 fn a_port_fans_out() {
@@ -219,7 +219,7 @@ fn a_port_fans_out() {
     assert_eq!(flat.cables.len(), 4);
 }
 
-/// A Patch input cabled straight to a Patch output is a pass-through: the
+/// A Sub-patch Input cabled straight to a Sub-patch Output is a pass-through: the
 /// outer cable continues from whatever feeds the instance, through one
 /// level and through two.
 #[test]
@@ -662,7 +662,7 @@ fn every_mistake_is_refused_by_name() {
         ),
         (
             wrap(r#"modules: [PatchModule(id: 2, kind: "core.struct.input@1"), PatchModule(id: 3, kind: "core.level.depth-offset@1")], modulation: [PatchModulation(source: (2, "out"), target: (3, "depth"), depth: 0.5)]"#, ""),
-            r#"in sub-patch "Def": module 2 is a Patch input, and an assignment cannot start at a port"#,
+            r#"in sub-patch "Def": module 2 is a Sub-patch Input, and an assignment cannot start at a port"#,
         ),
         (
             r#"Patch(version: 1, subpatches: { "d": SubPatch(metadata: Metadata(name: "Def")) }, modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("d"), params: {"gain": 1.0})])"#.into(),
@@ -755,7 +755,7 @@ fn mappings_that_collide_after_flattening_are_refused_by_path() {
     assert_eq!(error, "two MIDI mappings use parameter `cutoff` of module 7 › 3");
 }
 
-/// At the top level, Patch inputs and outputs are ordinary modules, as
+/// At the top level, Sub-patch Inputs and Outputs are ordinary modules, as
 /// when a library file is opened on its own.
 #[test]
 fn ports_at_the_top_level_are_ordinary_modules() {

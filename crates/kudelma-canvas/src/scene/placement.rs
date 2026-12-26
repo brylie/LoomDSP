@@ -2,10 +2,21 @@
 //! unit right on a row the panel moves so it can centre, and the rectangles
 //! of frames and labels (panels.md, Half a unit).
 
-use super::{GRID, ModuleView, WidgetView};
+use super::{GRID, ModuleView, ROW, WidgetView};
 use kudelma_ui_core::{Point, Rect, Size, Vector};
 
 impl ModuleView {
+    /// The room of a number in port row `index`: the outputs' half of the
+    /// row, up to where the outputs' labels end, so its box ends level with
+    /// them (panels.md, Beside an input).
+    pub(crate) fn row_room(&self, index: usize) -> Rect {
+        let half = self.width() * 0.5;
+        Rect::new(
+            Point::new(self.position.x + half, self.port_y(true, index) - ROW * 0.5),
+            Size::new((half - self.label_start(true, 0)).max(0.0), ROW),
+        )
+    }
+
     /// How far `widget` stands right of its column: half a grid unit on a
     /// row the panel moves, and nothing elsewhere.
     pub(super) fn half_shift(&self, widget: &WidgetView) -> Vector {

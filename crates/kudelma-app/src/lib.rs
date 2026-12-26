@@ -49,6 +49,7 @@ mod editing;
 mod edits;
 #[cfg(test)]
 mod example_tests;
+mod face_images;
 mod faces;
 mod file_commands;
 mod files;
@@ -60,6 +61,8 @@ mod grid_edits;
 mod help;
 mod history;
 mod holds;
+#[cfg(test)]
+mod input_label_tests;
 mod input_owner;
 mod input_session;
 mod input_watch;
@@ -1482,7 +1485,7 @@ impl App {
                 .session
                 .engine
                 .live
-                .transport_probe(kudelma_core::ProbeTarget::BeatPhase)
+                .other_probe(kudelma_core::ProbeTarget::BeatPhase)
                 .is_some();
             if wanted != has {
                 self.sync_probes();
@@ -1563,6 +1566,8 @@ impl App {
                 self.rig.midi.following_clock.as_deref(),
             );
             self.session.mode_key = mode_key;
+            // The other end of a cable names the port as its tile does.
+            self.refresh_patch_map();
             self.refresh_pane();
         }
         let mut shown: scene::ShownValues = self
@@ -1586,12 +1591,12 @@ impl App {
             .map(|(&(module, widget, _), &level)| ((module, widget), (level, 0.0, None)))
             .collect();
         let tiles = self.display_tiles();
-        for (widget, output) in scene::meter_outputs(&self.session.controller, &self.session.hierarchy, &tiles) {
+        for (widget, target) in scene::meter_targets(&self.session.controller, &self.session.hierarchy, &tiles) {
             let level = self
                 .session
                 .engine
                 .live
-                .probe(output)
+                .meter_probe(target)
                 .and_then(|probe| self.session.meter_levels.get(&probe))
                 .copied()
                 .unwrap_or_default();
@@ -1604,6 +1609,7 @@ impl App {
         if !reduced {
             self.session.face_ranges.clear();
             self.session.band_rings.clear();
+            self.session.note_steps.clear();
             self.session.ring_steps = crate::faces::phase_ring::RingSteps::default();
         }
         self.drop_stale_count_resets();
@@ -1630,6 +1636,7 @@ impl App {
             let boundary = self.session.line_step.open(now, crate::motion::STEP);
             // The rings step from the readings as they are now.
             readings.held_rings = self.step_rings(&readings, boundary, now);
+            readings.held_notes = self.step_notes();
             if boundary {
                 self.session.line_lasts = readings.lasts.clone();
             }
@@ -1669,6 +1676,7 @@ impl App {
             &self.session.lights,
         );
         self.refresh_sounding();
+        self.refresh_live_curves();
         self.follow_larger_list();
         self.session.data_widgets.fill_pickers(
             &mut self.session.values,
@@ -1802,13 +1810,13 @@ impl App {
     /// The outputs of the meters and level histories on screen: each needs a
     /// meter probe.
     fn metered_outputs(&self) -> BTreeSet<OutputRef> {
-        scene::meter_outputs(
+        scene::meter_targets(
             &self.session.controller,
             &self.session.hierarchy,
             &self.visible_owners(),
         )
         .into_iter()
-        .map(|(_, output)| output)
+        .filter_map(|(_, target)| target.output())
         .chain(
             scene::history_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
@@ -1855,19 +1863,29 @@ impl App {
         let wanted = self.metered_outputs();
         self.session.engine.live.sync(&mut self.session.controller, &wanted);
         self.sync_voice_watch();
-        let mut phases = BTreeSet::new();
+        // What no output carries: an audio output module's level, while its
+        // meter is on screen, and the transport's phases.
+        let mut others: BTreeSet<_> = scene::meter_targets(
+            &self.session.controller,
+            &self.session.hierarchy,
+            &self.visible_owners(),
+        )
+        .into_iter()
+        .map(|(_, target)| target)
+        .filter(|target| target.output().is_none())
+        .collect();
         if scene::rings_read_the_bar(&self.session.controller, &self.visible_owners()) {
-            phases.insert(kudelma_core::ProbeTarget::BarPhase);
+            others.insert(kudelma_core::ProbeTarget::BarPhase);
         }
         // The beat phase steps the rings the transport drives, only while
         // motion is reduced (module-faces.md, Reduced motion).
         if self.motion_reduced() && self.a_driven_ring_is_shown() {
-            phases.insert(kudelma_core::ProbeTarget::BeatPhase);
+            others.insert(kudelma_core::ProbeTarget::BeatPhase);
         }
         self.session
             .engine
             .live
-            .sync_transport(&mut self.session.controller, &phases);
+            .sync_others(&mut self.session.controller, &others);
         let scopes: BTreeSet<OutputRef> = scene::scope_outputs(
             &self.session.controller,
             &self.session.hierarchy,
@@ -1910,7 +1928,7 @@ impl App {
             .metered_outputs()
             .into_iter()
             .filter_map(|output| self.session.engine.live.probe(output))
-            .chain(self.session.engine.live.transport_probes())
+            .chain(self.session.engine.live.other_probes())
             .collect();
         let rate = self.session.engine.monitor.sample_rate();
         let mut scopes = std::collections::HashMap::<ProbeId, monitor::ScopeWant>::new();
@@ -1971,6 +1989,9 @@ impl App {
                         centre: scope.centre,
                         dots: scope.dots,
                         rotate: scope.rotate,
+                        path: scope.path,
+                        arms: scope.arms,
+                        points: scope.points,
                     };
                     Some((self.session.engine.live.xy_probe(scope.source)?, scope.widget, settings))
                 }),
@@ -1986,7 +2007,7 @@ impl App {
         let lasts = scene::line_outputs(&self.session.controller, &self.visible_owners())
             .into_iter()
             .filter_map(|output| self.session.engine.live.probe(output))
-            .chain(self.session.engine.live.transport_probes())
+            .chain(self.session.engine.live.other_probes())
             .collect();
         let list = monitor::WatchList {
             meters,
@@ -1998,6 +2019,7 @@ impl App {
             xy,
             waves,
             time_traces: self.time_trace_wants(),
+            images: self.image_wants(),
             peak_resets: self.peak_resets(),
             full_traces: self.session.seen.full_traces(),
             reduced_motion: self.motion_reduced(),
@@ -2770,7 +2792,7 @@ impl App {
             self.alerts.warn(format!("Cannot add {}: {why}", descriptor.name));
             return;
         }
-        // Inside a sub-patch, a Patch input or output is a port of it.
+        // Inside a sub-patch, a Sub-patch Input or Output is a port of it.
         if self.add_port_tile(&descriptor.kind(), placement) {
             return;
         }
@@ -2898,7 +2920,7 @@ impl App {
             }
             Message::ResetClip(id) => {
                 let id = surface::part_tile(&self.session.hierarchy, id);
-                let meters = scene::meter_outputs(&self.session.controller, &self.session.hierarchy, &[id]);
+                let meters = scene::meter_targets(&self.session.controller, &self.session.hierarchy, &[id]);
                 for (meter, _) in meters {
                     self.reset_clip(meter, true);
                 }
@@ -3324,6 +3346,7 @@ Delete or Backspace removes the selection.\n\
 Drag a knob up or down; Shift for fine steps; double-click resets it.\n\
 Tab and Shift-Tab select modules in reading order. Enter focuses the selected module's first control.\n\
 With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle or button.\n\
+On a curve, Enter goes in to its points. Left and Right choose a point or a line, and Enter grabs it. On a point, C turns it smooth or into a corner, and Delete removes it.\n\
 Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it.\n\
 While a patch or a library item is being checked, Escape cancels the check. An open menu, a field, or a selection takes Escape first.\n\
 Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\

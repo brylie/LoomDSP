@@ -13,6 +13,7 @@ fn layout() -> FaceLayout {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: String::new(),
     };
     FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 120.0)), &view)
@@ -94,6 +95,7 @@ fn the_corner_words_stand_between_the_band_controls() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: String::new(),
     };
     let area = Rect::new(Point::new(0.0, 0.0), Size::new(21.0 * grid, 9.0 * grid));
@@ -132,6 +134,7 @@ fn a_full_level_handle_clears_the_band_controls() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: String::new(),
     };
     let area = Rect::new(Point::new(0.0, 0.0), Size::new(21.0 * grid, 9.0 * grid));

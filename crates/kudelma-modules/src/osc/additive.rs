@@ -4,8 +4,9 @@
 //! shared own phase, the parameters, the seed, and guards.
 
 use kudelma_core::{
-    Channels, FillsRole, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec,
-    PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index, roles,
+    Channels, DataDefault, DataKind, DataSlotSpec, FillsRole, LaneKind, Module, ModuleConfig, ModuleDescriptor,
+    ModuleRole, Panel, ParamOptions, ParamSpec, PatternSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext,
+    SignalType, data_index, display_index, param_index, roles,
 };
 use kudelma_dsp::additive::{Bank, MOST_PARTIALS, Partials, Settings};
 
@@ -14,20 +15,35 @@ use crate::own_phase::{
     self, HardSync, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase, SYNC_PORT,
 };
 
+mod face;
+
+/// The drawing a new Additive starts with: `1/k` for partial `k`, a saw's.
+static SAW_LEVELS: [f32; MOST_PARTIALS] = {
+    let mut levels = [0.0; MOST_PARTIALS];
+    let mut k = 0;
+    while k < MOST_PARTIALS {
+        levels[k] = 1.0 / (k + 1) as f32;
+        k += 1;
+    }
+    levels
+};
+
 /// `core.osc.additive` (MT-SRC-03): a tone built from sine partials.
 pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
     id: "core.osc.additive",
-    version: 1,
+    version: 2,
     name: "Additive",
     category: "Oscillator",
     family: kudelma_core::Family::Sources,
-    description: "A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Drift.",
+    description: "A tone made of up to 64 sine partials. Draw how loud each one is, and shape them all with Slope, \
+                  Balance, Stretch, and Drift.",
     inputs: &[PITCH_PORT, PHASE_PORT, PM_PORT, SYNC_PORT],
     outputs: &[PortSpec {
         name: "out",
         label: "Out",
         signal: SignalType::Audio,
-        description: "The tone, from -1 to 1. Under hard sync it can pass 1 by about 0.05.",
+        description: "The tone. A saw drawing is as loud as the Oscillator's Saw. With Drift up, or with many high bars, it peaks well \
+                      above 1, so turn it down after the module.",
         default: PortDefault::Value(0.0),
         range: PortRange::Signal,
         channels: Channels::PerChannel,
@@ -41,7 +57,7 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
             description: "How many partials play. Those that would pass the top of the band fade out.",
             min: 1.0,
             max: MOST_PARTIALS as f32,
-            default: 16.0,
+            default: MOST_PARTIALS as f32,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
@@ -49,14 +65,15 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "slope",
             label: "Slope",
-            description: "How fast the partials fall: each is 1 over its number to this power. 0 is flat, 1 a \
-                          saw's spectrum, 2 with odd partials only a triangle's.",
-            min: 0.0,
-            max: 3.0,
-            default: 1.0,
+            description: "Tilts the drawing. Up is brighter, down is darker: 1 is 6 dB for each octave. An envelope \
+                          here opens and closes the tone, as on a filter.",
+            min: -2.0,
+            max: 2.0,
+            default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
-        },
+        }
+        .signed(),
         ParamSpec {
             name: "balance",
             label: "Balance",
@@ -83,11 +100,11 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "drift",
             label: "Drift",
-            description: "Lets each partial wander slowly in pitch, by up to 1%, so the tone lives. The Seed picks \
-                          the wandering.",
+            description: "Lets each partial wander slowly on its own, as a real instrument's do. At 0 the wave \
+                          repeats exactly, and every note has the same one.",
             min: 0.0,
             max: 1.0,
-            default: 0.2,
+            default: 0.3,
             unit: "",
             options: ParamOptions::DEFAULT,
         },
@@ -104,21 +121,21 @@ pub static ADDITIVE: ModuleDescriptor = ModuleDescriptor {
         .integer(),
     ],
     role: ModuleRole::Dsp(|config: &ModuleConfig| Box::new(Additive::new(config))),
-    panel: Panel::new(
-        12,
-        6,
-        &[
-            Widget::knob(0, 0, "tune"),
-            Widget::number(3, 0, "octave").wide(4),
-            Widget::number(9, 0, "partials").wide(3),
-            Widget::knob(0, 3, "slope"),
-            Widget::knob(3, 3, "balance"),
-            Widget::knob(6, 3, "stretch"),
-            Widget::knob(9, 3, "drift"),
-        ],
-    ),
-    displays: &[],
-    data: &[],
+    panel: Panel::new(24, 16, &face::WIDGETS),
+    displays: &[face::APART],
+    data: &[DataSlotSpec {
+        name: "levels",
+        label: "Partial levels",
+        description: "How loud each partial is. A new Additive holds a saw's.",
+        kind: DataKind::Pattern(PatternSpec {
+            lanes: &[LaneKind::Values],
+            steps: MOST_PARTIALS,
+            attributes: false,
+        }),
+        saved: true,
+        default: DataDefault::Values(&[&SAW_LEVELS]),
+        shown_when: None,
+    }],
     roles: &[FillsRole::of(&roles::SOURCE)],
 };
 
@@ -144,6 +161,8 @@ struct Additive {
     /// The phase cable's last value, for its step to the next; `None` while
     /// the own phase plays, and after a reset.
     cable: Option<f32>,
+    /// The last `phase_mod`, for its step to the next; `None` after a reset.
+    moved_by: Option<f32>,
     partials: f32,
     slope: f32,
     balance: f32,
@@ -166,6 +185,7 @@ impl Additive {
     const STRETCH: usize = param_index!(ADDITIVE, "stretch");
     const DRIFT: usize = param_index!(ADDITIVE, "drift");
     const SEED: usize = param_index!(ADDITIVE, "seed");
+    const LEVELS: usize = data_index!(ADDITIVE, "levels");
 
     /// The default tone, on the first stream.
     fn new(config: &ModuleConfig) -> Self {
@@ -176,6 +196,7 @@ impl Additive {
             phase: PitchedPhase::new(config.sample_rate),
             sync: HardSync::new(),
             cable: None,
+            moved_by: None,
             partials: default(Self::PARTIALS),
             slope: default(Self::SLOPE),
             balance: default(Self::BALANCE),
@@ -229,6 +250,8 @@ impl Module for Additive {
             Additive::STRETCH,
             Additive::DRIFT,
         ];
+        let drawn = io.pattern(Self::LEVELS);
+        self.bank.draw(|k| f64::from(drawn.step(0, k).value));
         let params = INDICES.map(|index| io.param(index));
         let seed = io.param(Self::SEED);
         let (phase_in, out) = own_phase::split(io, Self::PORTS);
@@ -250,6 +273,7 @@ impl Module for Additive {
         let speed = self.phase.clone();
         let (base, channel) = (self.seed, self.channel);
         let (bank, active, cable) = (&mut self.bank, &mut self.active, &mut self.cable);
+        let moved_by = &mut self.moved_by;
         // The partials for frame `i`, moved on by one frame.
         let partials = |i: usize| {
             let next = seed.map_or(i, base, |v| seed_from(v, base));
@@ -258,16 +282,20 @@ impl Module for Additive {
                 bank.restart(STREAMS.word(next, channel, 0));
             }
             bank.set(settings(i));
-            // The partials move by the fundamental's own step, or by the
+            // The offsets move by the fundamental's own step, or by the
             // cable's. Phase mod moves the read only, as it moves a
             // harmonic, so a `sync` cable that never wraps plays the same
-            // bits as none (oscillators.md, rule 19).
+            // bits as none (oscillators.md, rule 19). The partials fade by
+            // the speed of the read, with phase mod in it (rule 2).
             let now = phase_in.cable_at(i);
             let last = core::mem::replace(cable, now);
-            bank.advance(match now {
+            let step = match now {
                 Some(now) => last.map_or(0.0, |last| step_between(last, now)),
                 None => phase_in.own_step(i, &speed),
-            });
+            };
+            let shift = phase_in.moved_by(i);
+            let shifted = moved_by.replace(shift).map_or(0.0, |last| step_between(last, shift));
+            bank.advance_read_at(step, step + shifted);
             *bank.partials()
         };
         let plain = |wave: &Partials, p| wave.at(f64::from(p)) as f32;
@@ -303,13 +331,20 @@ impl Module for Additive {
         *slot = Self::bounded(index, value, *slot);
     }
 
-    /// The phase at 0 and the partials in line, the drift from its seed
-    /// again (live patching spec, rule 7).
+    /// Whether the partials are out of line, for the face's words (rule 16).
+    fn displays(&self, values: &mut [f32]) {
+        values[display_index!(ADDITIVE, "apart")] = f32::from(u8::from(self.bank.is_apart()));
+    }
+
+    /// The phase at 0 and the partials in line, at their levels with no
+    /// glide, the drift from its seed again (live patching spec, rule 7).
     fn reset(&mut self) {
         self.phase.reset();
         self.sync.reset();
         self.cable = None;
+        self.moved_by = None;
         self.restart(self.active);
+        self.bank.settle();
     }
 }
 

@@ -150,7 +150,7 @@ impl App {
                 .map(|entry| {
                     (
                         entry.name,
-                        entry.label.to_string(),
+                        entry.label.clone(),
                         entry.details.clone(),
                         entry.description,
                     )

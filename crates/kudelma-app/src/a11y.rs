@@ -55,6 +55,7 @@ fn widget_key(
     let grid = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Grid { .. }));
     let curve = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Curve { .. }));
     let keys = described.is_some_and(|w| matches!(w.kind, kudelma_core::WidgetKind::Keys { .. }));
+    let cases = described.is_some_and(|w| w.kind == kudelma_core::WidgetKind::Cases);
     let show = described.is_some_and(|w| w.shows_grid().is_some());
     let chord = described.and_then(|w| w.picks_chord());
     if let Some((_, field)) = chord {
@@ -67,6 +68,8 @@ fn widget_key(
         tree::WidgetKey::Curve
     } else if keys {
         tree::WidgetKey::Keys
+    } else if cases {
+        tree::WidgetKey::Cases
     } else if show {
         tree::WidgetKey::Show
     } else if !control {
@@ -548,10 +551,13 @@ impl crate::App {
                     .map_or_else(String::new, |port| port.label.to_string())
             } else if matches!(
                 view.kind,
-                kudelma_canvas::WidgetViewKind::Grid(_) | kudelma_canvas::WidgetViewKind::Ring { .. }
+                kudelma_canvas::WidgetViewKind::Grid(_)
+                    | kudelma_canvas::WidgetViewKind::Ring { .. }
+                    | kudelma_canvas::WidgetViewKind::PortMeter { .. }
             ) {
                 // A step grid draws no caption: its slot's label names it,
-                // as its hover text's title does, never the slot's ID.
+                // as its hover text's title does, never the slot's ID. So
+                // does what a meter in a port row measures.
                 view.hover.title.clone()
             } else {
                 uncaptioned = true;
@@ -591,6 +597,10 @@ impl crate::App {
                 _ if matches!(view.kind, kudelma_canvas::WidgetViewKind::Crossings(_)) => CROSSINGS.to_string(),
                 Some((spec, _)) if node.is_some() && uncaptioned => spec.label.to_string(),
                 Some((spec, _)) if node.is_some() => whole_name(name, spec.label),
+                // A scope of the module's state is bound to nothing that
+                // could name it, so it has its hover text's title
+                // (panel-widgets.md, XY scope, A module's state).
+                None if name.is_empty() => view.hover.title.clone(),
                 _ => name,
             };
             let value = self.session.values.get(tile.id, index);

@@ -40,6 +40,7 @@ const NUMBER_READOUT: WidgetKind = WidgetKind::Readout {
     empty: None,
     status: None,
     strip: false,
+    lines: 0,
 };
 
 /// True when `widget` is a face that stands for a place counted from 1,
@@ -147,6 +148,7 @@ impl ItemFacts {
                         empty: None,
                         status: None,
                         strip: false,
+                        lines: 0,
                     };
                 }
                 facts.trigger = item.kind == ItemKind::Display
@@ -216,6 +218,7 @@ impl ItemFacts {
                     empty: None,
                     status: None,
                     strip: false,
+                    lines: 0,
                 },
             },
             PanelKind::Meter => WidgetKind::Meter,

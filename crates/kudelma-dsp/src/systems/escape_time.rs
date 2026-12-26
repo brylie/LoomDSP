@@ -59,6 +59,8 @@ pub struct Tick {
     pub escaped: bool,
     /// Where the orbit is now, as (real, imaginary).
     pub z: (f64, f64),
+    /// True when a new orbit started during this tick.
+    pub started: bool,
 }
 
 /// An orbit that steps at a rate and starts again from the point each time
@@ -118,7 +120,8 @@ impl EscapeTime {
     #[inline]
     pub fn tick(&mut self, steps: f64, set: Set, point: (f64, f64), limit: u32) -> Tick {
         let limit = limit.max(1);
-        if !self.running {
+        let mut started = !self.running;
+        if started {
             self.start(set, point);
         }
         let steps = if steps.is_finite() { steps.max(0.0) } else { 0.0 };
@@ -138,25 +141,35 @@ impl EscapeTime {
             if self.steps >= limit {
                 self.count = 1.0;
                 self.start(set, point);
+                started = true;
             }
-            let (x, y) = self.z;
-            self.z = (x * x - y * y + self.c.0, 2.0 * x * y + self.c.1);
-            self.steps += 1;
-            let (x, y) = self.z;
-            if x * x + y * y > self.escape {
+            if self.step() {
                 self.count = f64::from(self.steps - 1) / f64::from(limit);
                 escaped = true;
                 self.start(set, point);
+                started = true;
             } else if self.steps >= limit {
                 self.count = 1.0;
                 self.start(set, point);
+                started = true;
             }
         }
         Tick {
             count: self.count,
             escaped,
             z: self.z,
+            started,
         }
+    }
+
+    /// Takes the orbit one step on. True when that step escaped.
+    #[inline]
+    fn step(&mut self) -> bool {
+        let (x, y) = self.z;
+        self.z = (x * x - y * y + self.c.0, 2.0 * x * y + self.c.1);
+        self.steps += 1;
+        let (x, y) = self.z;
+        x * x + y * y > self.escape
     }
 
     /// Starts a new orbit from `point`.
@@ -175,6 +188,27 @@ impl EscapeTime {
         self.steps = 0;
         self.running = true;
     }
+}
+
+/// How many steps the orbit of `point` stays before the step that escapes, or
+/// `None` when it reaches `limit` without escaping: the count of one place,
+/// for a picture of the set. It takes the same steps as [`EscapeTime`].
+///
+/// Two parts of the Mandelbrot set are known in closed form, the main
+/// cardioid and the disc of period 2 on its left (first principles: where the
+/// cycle of one or of two steps attracts). Points in them take no steps.
+#[inline]
+pub fn escape_after(set: Set, point: (f64, f64), limit: u32) -> Option<u32> {
+    if set == Set::Mandelbrot {
+        let (x, square) = (point.0 - 0.25, point.1 * point.1);
+        let q = x * x + square;
+        if q * (q + x) <= 0.25 * square || (point.0 + 1.0) * (point.0 + 1.0) + square <= 0.0625 {
+            return None;
+        }
+    }
+    let mut orbit = EscapeTime::new();
+    orbit.start(set, point);
+    (0..limit).find(|_| orbit.step())
 }
 
 #[cfg(test)]

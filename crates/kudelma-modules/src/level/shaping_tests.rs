@@ -19,18 +19,6 @@ fn process(descriptor: &ModuleDescriptor, params: &[(usize, f32)], input: &[f32]
     out
 }
 
-/// Level Constant outputs 1.0 at 0 dB and 0.5012 at -6 dB.
-#[test]
-fn constant_level_in_decibels() {
-    for (db, expected) in [(0.0, 1.0), (-6.0, 0.5012), (12.0, 3.981), (-60.0, 0.001)] {
-        let out = process(&CONSTANT, &[(0, db)], &[0.0; 4]);
-        assert!(
-            out.iter().all(|v| (v - expected).abs() < expected * 1e-3),
-            "{db} dB: {out:?}"
-        );
-    }
-}
-
 /// A NaN limit is ignored, crossed limits swap, and nothing panics.
 #[test]
 fn limit_never_panics_on_nan_or_crossed_limits() {

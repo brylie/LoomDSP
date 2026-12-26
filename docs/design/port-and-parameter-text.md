@@ -3,7 +3,7 @@
 Every port and parameter carries a short label and a one-sentence description, so users can learn what a control does where they use it.
 
 - **Kind:** living specification.
-- **Status:** Implemented, for ports, parameters, and display values ([#118](https://github.com/brylie/LoomDSP/issues/118)). [Module names and summaries](#module-names-and-summaries): Agreed and implemented, M1 ([#458](https://github.com/brylie/LoomDSP/issues/458)). [Module IDs and categories](#module-ids-and-categories): Agreed and implemented, M3 (ADR-0075). [Levels and saved values](#levels-and-saved-values): Agreed and implemented, M3 (ADR-0076).
+- **Status:** Implemented, for ports, parameters, and display values ([#118](https://github.com/brylie/LoomDSP/issues/118)). [Module names and summaries](#module-names-and-summaries): Agreed and implemented, M1 ([#458](https://github.com/brylie/LoomDSP/issues/458)). [Module IDs and categories](#module-ids-and-categories): Agreed and implemented, M3 (ADR-0075). [Levels and saved values](#levels-and-saved-values): Agreed and implemented, M3 (ADR-0076). [A label that follows a mode](#a-label-that-follows-a-mode): Agreed and implemented, M3 (ADR-0104).
 - **Decision behind it:** [ADR-0016](../adr/0016-ports-and-parameters-carry-their-own-text.md)
 - **Use case and requirements:** FR-LIB-11, FR-SDK-01, NFR-UX-04
 - **Issues:** #115 (fields and checks), #43 (help pages), [#118](https://github.com/brylie/LoomDSP/issues/118) (display values)
@@ -63,6 +63,37 @@ params: &[
 - [x] The harness fails on missing text unless `.allow_undocumented()` is called.
 - [x] The registry loads a module with missing text and keeps a note; `kudelma check` prints the notes.
 
+## A label that follows a mode
+
+A jack whose job changes with a mode has a label for each choice of that mode ([ADR-0104](../adr/0104-module-names-say-what-a-player-hears-or-does.md)). Memory's two inputs read Set and Reset, Toggle and Reset, or Data and Clock.
+
+1. **The label follows the choice that is set, not a modulated one.** *Why:* a label that changes with modulation cannot be read. The words for an unplugged jack follow the set choice too (ADR-0066). The mode's description says that modulation changes what the jacks do, but not their labels.
+2. **Every view of a placed module uses the same word:** the tile, the hover text, the inspector, the other end of a cable, a port made when a sub-patch is made, and the accessibility tree. They all ask `ModuleDescriptor::input_label`.
+3. **The saved name, the cable, and the description do not change with the mode.** The description is one text that explains every mode.
+4. **The tile keeps its size in every mode.** *Why:* a tile that changes size with a mode moves the patch around it.
+5. **Help lists every label once,** as "Set, Toggle, or Data". The module is not placed there, so it has no set choice.
+6. **The labels stand on the mode parameter,** one list for each input:
+
+    ```rust
+    .choices(&["Set/Reset", "Toggle", "Data"])
+    .input_labels(&[
+        InputLabels { input: "a", labels: &["Set", "Toggle", "Data"] },
+        InputLabels { input: "b", labels: &["Reset", "Reset", "Clock"] },
+    ])
+    ```
+
+    The registry refuses labels on a parameter without choice names, an input the module does not have or that has its labels already, a count that is not the count of choices, an empty label, and a default choice whose label is not the input's own `label`.
+
+Only inputs have such labels. A face, a crossing grid, and the words for a control that a cable takes over name a jack by its own label, as no module with such words has a jack that follows a mode.
+
+### Acceptance criteria: a label that follows a mode
+
+- [x] The label follows each choice, and a value past the last choice reads as the last. The registry refuses each mistake in rule 6.
+- [x] The tile, the inspector, the other end of a cable, and the accessibility tree name Memory's jacks by the mode, after a change of Mode and after an undo.
+- [x] Modulation of the mode leaves the labels.
+- [x] A port made by a collapse, or by a patch dropped as a sub-patch, takes the label of the saved mode.
+- [x] A change of mode leaves the tile's size and its cables.
+
 ## Display values
 
 **Status:** Implemented ([#118](https://github.com/brylie/LoomDSP/issues/118)). Code: `DisplaySpec` in `kudelma-core/src/descriptor/display.rs`, `panel_view` and `display_text` in `kudelma-app/src/scene.rs`, `hover_content` in `kudelma-canvas/src/widget/hover_text.rs`.
@@ -90,7 +121,7 @@ A module's display values (the lights and step positions of [panels](panels.md#d
 A module's name and one-line summary are the first text a user meets: in the browser, hover text, the inspector, and help. They speak to a musician.
 
 1. **Names are Title Case.** Every major word starts with a capital, including the part after a hyphen: Diffuser, Gentle Filter, 1-Sample Delay, Phase Wrap and Fold, Sample and Hold. Short joining words (and, or, of, the, a, to, in) stay lower case unless they come first. Acronyms keep their capitals (Multimode Filter, LFO, MIDI). *Why:* one rule, so names read as names and sort predictably.
-2. **The kind of value comes first in a name.** Constant, Level Constant, Pitch Constant. *Why:* parentheses read as an afterthought, and "Level Constant" says what it makes.
+2. **The kind of value comes first in a name.** Constant, Pitch Constant. *Why:* parentheses read as an afterthought, and "Pitch Constant" says what it makes.
 3. **A summary is at most two sentences, and the first says what the module does for the user.** "A filter that keeps the low, band, high, or notch part of a sound", not "State variable filter (trapezoidal integration)". *Why:* the summary shows in a tooltip and the browser's description line.
 4. **No internal method names, no requirement IDs, no claims of sound quality** in a summary or any descriptor text. How it is built (polyBLEP, trapezoidal integration, cubic interpolation) goes in the hand-written notes, with an explainer link where a term needs one. Words like warm, rich, classic, pristine, or ideal are left out: the user can hear the sound. *Why:* the plain style in AGENTS.md, and readers with English as a second language.
 5. **A choice parameter's range is its choices,** such as "ADSR or AD", in help and the generated pages. It leaves out [choices held back](panels.md#choices-held-back). A parameter with several control ranges gives its full range, then the control ranges as their own sentence.
@@ -182,7 +213,7 @@ For the parameters of modules a player can add, the label says what the control 
 | Label | The control reads | Saved as | Used for |
 |---|---|---|---|
 | **Gain** | dB | a linear factor, with the decibel mapping | A fixed trim on a signal that passes through: Amplifier, Audio In. An EQ band's boost or cut ("Low gain") is a number of dB, saved as dB. |
-| **Level** | dB | a linear factor, with the decibel mapping; dB on Level Constant, whose level is its result | How loud a channel or a made signal is: a Mixer channel, Level Constant. |
+| **Level** | dB | a linear factor, with the decibel mapping; dB on Constant, whose level is its result | How loud a channel or a made signal is: a Mixer channel, Constant. |
 | **Output** | dB | a linear factor, with the decibel mapping | The level after an effect's processing: 0 to 3.98, shown as −∞ to +12 dB, with 0 dB at 83% of the travel. On Dynamics it is 0 to 15.85, shown as −∞ to +24 dB, with 0 dB at 71%, because Dynamics' make-up gain can be set by hand here, and Auto make-up stops at +24 dB too. |
 | **Factor** | a plain number, which may be negative | the number | A multiplier: Sum, Hold, Dynamics' Factor output. Depth and Offset's is Depth, as its name says. |
 | **Feedback** | a share, which may be negative | -1 to 1 | A loop's own gain: Delay, Diffuser. |
@@ -195,7 +226,7 @@ For the parameters of modules a player can add, the label says what the control 
 
 1. **A share of a whole is saved 0 to 1, or -1 to 1 where it has a sign.** `.percent()` shows it as the value times 100: 0.55 reads "55%", and a typed "55%" sets 0.55. A parameter never has the unit "%". A percent past 100 is allowed only for a factor whose usual display is a percent, as a stereo width saved 0 to 2 would be shown 0 to 200%; the registry test lists each by module and key, and none is built yet. *Why:* a saved 0.5 then means half on every module (audit A-02). A share of one of two ways, as Chance's share of A, also names the way in its hover text and its spoken value, "70% A", while its field shows "70%" (`.share_of("A")`). *Why:* a bare "70%" does not say which way gets it.
 2. **A trim on a signal is saved as a linear factor** and uses the decibel mapping ([modulation](modulation.md#parameter-mapping)), so its knob reaches silence at the bottom. *Why:* the gain modules multiply, and one form for every trim means `"output": 0.5` is −6 dB everywhere (audit A-03).
-3. **A value that is itself a number of dB is saved in dB:** a threshold, a knee, a reduction range, an EQ boost or cut, Level Constant's level. It is read as written.
+3. **A value that is itself a number of dB is saved in dB:** a threshold, a knee, a reduction range, an EQ boost or cut, Constant's level. It is read as written.
 4. **A parameter with a unit has no other scale in the file.** Seconds are seconds and hertz are hertz.
 5. **When a saved value changes meaning, the module's version goes up,** so an old patch opens it as an [unknown module](unknown-modules.md) and `kudelma check` fails, instead of loading a wrong number in silence.
 6. **The help page gives the saved range, then how it reads,** such as "0 to 3.981072 (shown as −∞ to +12.0 dB)" or "0 to 1 (shown as 0% to 100%)". `ParamSpec::range_text` writes it from the descriptor.
@@ -220,7 +251,7 @@ A key is a port, parameter, display, or data-slot name (ADR-0075).
 
 - **Lower case words joined by underscores,** a number right after its word (`level1`, `out90`).
 - **A key splits where its label splits, and uses the label's words:** "Low cut" is `low_cut`, "Pre-delay" is `pre_delay`, "Low-pass" is `low_pass`.
-- **Words are spelled out,** except the allowed short words `lfo`, `svf`, `midi`, `adsr`, `mod`, and `freq`, and the symbol `q`. Never an abbreviation such as `n` or `op`. A single letter is a key word only where the label is that letter, as `a`, `b`, `x`, and `y` are.
+- **Words are spelled out,** except the allowed short words `lfo`, `svf`, `midi`, `adsr`, `mod`, and `freq`, and the symbol `q`. Never an abbreviation such as `n` or `op`. A single letter is a key word only where the label is that letter, as `a`, `b`, `x`, and `y` are. An input whose [label follows a mode](#a-label-that-follows-a-mode) has no single label to spell, so Memory's keys stay `a` and `b`.
 - **A key word of four letters or fewer is on the short-word list or the whole-word list.** The registry test `keys_follow_the_name_rule` checks every key word against both lists, so a new clipped word is a visible decision (ADR-0076).
 - **Keys join words with underscores, module IDs with hyphens.** A key and an ID then never look alike. Neither is changed to match the other.
 

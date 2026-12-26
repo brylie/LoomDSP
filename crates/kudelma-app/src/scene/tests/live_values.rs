@@ -141,6 +141,7 @@ fn the_frame_refresh_touches_only_live_dots() {
         &Hierarchy::flat(),
         LiveScope::All,
         &mut LiveSource::Now,
+        None,
     );
     let after = values.get(filter.0, knob).unwrap().clone();
     assert!(after.live.is_some());
@@ -152,6 +153,7 @@ fn the_frame_refresh_touches_only_live_dots() {
         &Hierarchy::flat(),
         LiveScope::All,
         &mut LiveSource::Now,
+        None,
     );
     assert_eq!(values.generation(), generation, "a still value changes nothing");
 }

@@ -198,13 +198,10 @@ pub fn audio_slots(descriptor: &'static ModuleDescriptor) -> impl Iterator<Item 
 /// The data `descriptor`'s module is given in a walk: the shared test audio
 /// in each audio slot (buffer-reader.md, rule 22), each wavetable slot's
 /// default with its levels built, as a render builds them
-/// (`docs/design/wavetables.md`, rule 15), and none for a module with
-/// neither.
+/// (`docs/design/wavetables.md`, rule 15), and every other slot's default as
+/// the engine lends it, so the Additive plays its saw drawing.
 pub fn slot_data(descriptor: &'static ModuleDescriptor) -> Vec<kudelma_core::SlotData> {
     let is_table = |slot: &kudelma_core::DataSlotSpec| slot.buffer().is_some_and(|spec| spec.wavetable);
-    if audio_slots(descriptor).next().is_none() && !descriptor.data.iter().any(is_table) {
-        return Vec::new();
-    }
     descriptor
         .data_keys()
         .map(|slot| {
@@ -213,7 +210,7 @@ pub fn slot_data(descriptor: &'static ModuleDescriptor) -> Vec<kudelma_core::Slo
             } else if is_table(slot.spec()) {
                 table_default(slot.spec())
             } else {
-                kudelma_core::SlotData::Empty
+                kudelma_core::SlotData::played_default(slot.spec())
             }
         })
         .collect()

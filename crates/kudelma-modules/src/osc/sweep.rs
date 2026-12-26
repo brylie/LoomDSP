@@ -5,11 +5,11 @@
 
 use kudelma_core::signal::{EdgeDetector, pitch, trigger};
 use kudelma_core::{
-    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole,
-    Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget,
-    input_index, param_index,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
+    ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortRange,
+    PortSpec, ProcessContext, SignalType, SweepDraw, Widget, input_index, param_index,
 };
-use kudelma_dsp::sweep::{Curve, Repeat, Sweep as Sweeper};
+use kudelma_dsp::sweep::{Curve, Repeat, Sweep as Sweeper, frequency};
 
 /// The lowest and highest frequency of Start and End, in hertz.
 const LOWEST_HZ: f32 = 1.0;
@@ -141,14 +141,15 @@ pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
     role: ModuleRole::Dsp(|config| Box::new(Sweep::new(config))),
     panel: Panel::new(
         15,
-        6,
+        13,
         &[
-            Widget::select(0, 0, "curve").wide(7),
-            Widget::select(7, 0, "repeat").wide(8),
+            Widget::face(0, 0, 15, 7, &SWEEP_FACE),
+            Widget::select(0, 7, "curve").wide(7),
+            Widget::select(7, 7, "repeat").wide(8),
             Widget::light(0, 0, "swept").beside("done"),
-            Widget::symbol(0, 3, "start", crate::symbols::SYMBOL_START).wide(5),
-            Widget::symbol(5, 3, "end", crate::symbols::SYMBOL_END).wide(5),
-            Widget::symbol(10, 3, "time", crate::symbols::SYMBOL_TIME).wide(5),
+            Widget::symbol(0, 10, "start", crate::symbols::SYMBOL_START).wide(5),
+            Widget::symbol(5, 10, "end", crate::symbols::SYMBOL_END).wide(5),
+            Widget::symbol(10, 10, "time", crate::symbols::SYMBOL_TIME).wide(5),
         ],
     ),
     displays: &[DisplaySpec {
@@ -162,6 +163,47 @@ pub static SWEEP: ModuleDescriptor = ModuleDescriptor {
     data: &[],
     roles: &[],
 };
+
+/// The face: the path from Start to End, time across and frequency up, with
+/// a bar on each end, and a dot where the sweep is now (module-faces.md, The
+/// sweep face).
+static SWEEP_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Sweep,
+    handles: &[Handle::level("start"), Handle::level("end")],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::Sweep(SweepDraw {
+        path: |params, place| path_at(params, place, curve_of(params[Sweep::CURVE])),
+        other: |params, place| {
+            let other = match curve_of(params[Sweep::CURVE]) {
+                Curve::Exponential => Curve::Linear,
+                Curve::Linear => Curve::Exponential,
+            };
+            path_at(params, place, other)
+        },
+        axis: [LOWEST_HZ, HIGHEST_HZ],
+        now: "pitch",
+        follows: "phase",
+        time: "time",
+        curve: "curve",
+    }),
+};
+
+/// The curve a value of the Curve parameter picks.
+fn curve_of(value: f32) -> Curve {
+    if value.round() >= 1.0 {
+        Curve::Linear
+    } else {
+        Curve::Exponential
+    }
+}
+
+/// The frequency at `place` through the sweep at these parameters, on
+/// `curve`: what the module plays there.
+fn path_at(params: &[f32], place: f32, curve: Curve) -> f32 {
+    let (start, end) = (params[Sweep::START], params[Sweep::END]);
+    frequency(f64::from(start), f64::from(end), curve, f64::from(place)) as f32
+}
 
 /// State for `core.osc.sweep`.
 #[derive(Clone)]
@@ -230,11 +272,7 @@ impl Module for Sweep {
         for i in 0..out.len() {
             let start = f64::from(bounded(start.at_or(i, self.start), LOWEST_HZ, HIGHEST_HZ, self.start));
             let end = f64::from(bounded(end.at_or(i, self.end), LOWEST_HZ, HIGHEST_HZ, self.end));
-            let curve = if curve.at_or(i, self.curve).round() >= 1.0 {
-                Curve::Linear
-            } else {
-                Curve::Exponential
-            };
+            let curve = curve_of(curve.at_or(i, self.curve));
             let tick = if own {
                 if self.trigger.rising(gate[i]) {
                     self.sweep.restart();

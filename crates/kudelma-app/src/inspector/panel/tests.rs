@@ -1964,7 +1964,7 @@ fn a_row_label_shows_its_hover_text() {
 /// What an input of module `id` says, by name, in the three places that
 /// say it (ADR-0066): the inspector's port line, the port's hover text,
 /// and the screen reader's description of the port. Selects the module.
-fn port_said(ui: &mut Ui, id: u32, input: &str) -> (String, String, String) {
+pub(super) fn port_said(ui: &mut Ui, id: u32, input: &str) -> (String, String, String) {
     ui.send(Message::Canvas(CanvasEvent::Select(vec![id])));
     ui.redraw();
     let (index, label) = {
@@ -1996,7 +1996,7 @@ fn port_said(ui: &mut Ui, id: u32, input: &str) -> (String, String, String) {
 
 /// What parameter `param` of the selected module `id` says it is not used
 /// for, shown on its inspector row and spoken in the row's name.
-fn param_unused(ui: &mut Ui, id: u32, param: &str) -> (Option<String>, String) {
+pub(super) fn param_unused(ui: &mut Ui, id: u32, param: &str) -> (Option<String>, String) {
     let crate::inspector::Inspector::Module(rows) = ui.app().inspector_model() else {
         panic!("module {id}'s inspector");
     };

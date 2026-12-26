@@ -582,6 +582,10 @@ pub struct Widget {
     /// face, The handles).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub handle_meanings: Vec<String>,
+    /// A face's handles whose axis across sets nothing now, by index
+    /// (module-faces.md, The split face).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub still_handles: Vec<usize>,
     /// For a control with nothing behind it, such as one bound to an empty
     /// slot, why it does nothing: `Filter has no part.`. Left out for every
     /// other widget (sub-patches.md, Empty slots).
@@ -677,7 +681,7 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
     let mut cut = Cut(Vec::new());
     let style = crate::canvas::canvas_style();
     kudelma_canvas::for_each_tile_text(module, style, |item| {
-        if let Some(shown) = item.caption_replacement(module, style, active, learn) {
+        if let Some(shown) = item.caption_replacement(module, style, active.as_slice(), learn) {
             cut.0.push((item.kind, shown.into_owned()));
             return;
         }
@@ -693,6 +697,7 @@ fn cut_labels(module: &ModuleView, active: Option<(usize, &str)>, learn: Option<
             | TextKind::Option(..)
             | TextKind::Value(..)
             | TextKind::Status(..)
+            | TextKind::Line(..)
             | TextKind::LaneNumber(..)
             | TextKind::Joiner(..) => None,
         };
@@ -720,7 +725,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Ring { .. } => "ring",
         WidgetViewKind::Readout { .. } => "readout",
         WidgetViewKind::Note { .. } => "note",
-        WidgetViewKind::Meter { .. } => "meter",
+        WidgetViewKind::Meter { .. } | WidgetViewKind::PortMeter { .. } => "meter",
         WidgetViewKind::Scope { .. } => "scope",
         WidgetViewKind::LevelHistory => "level_history",
         WidgetViewKind::Spectrum => "spectrum",
@@ -728,6 +733,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Shape { .. } => "shape",
         WidgetViewKind::Button => "button",
         WidgetViewKind::Keys => "keys",
+        WidgetViewKind::Cases => "rule_squares",
         WidgetViewKind::Face(_) => "face",
         WidgetViewKind::Grid(_) => "step_grid",
         WidgetViewKind::Crossings(_) => "crossing_grid",
@@ -1091,6 +1097,7 @@ impl App {
                 .as_ref()
                 .map(|face| face.readouts.clone())
                 .unwrap_or_default(),
+            still_handles: value.face.as_ref().map(|face| face.still.clone()).unwrap_or_default(),
             handle_meanings: value
                 .face
                 .as_ref()

@@ -798,3 +798,30 @@ fn an_old_key_or_an_old_version_does_not_load_as_the_new_one() {
         .unwrap_err();
     assert!(error.to_string().contains("numerator"), "{error}");
 }
+
+/// Version 1 of the Additive opens as an unknown module and the rest of the
+/// patch loads (sound-sources.md, Additive oscillator).
+#[test]
+fn the_first_additive_opens_as_unknown() {
+    // Kept as text (ADR-0080): a version no module has any more.
+    // ast-grep-ignore: module-id-literal
+    let old = "core.osc.additive@1";
+    let patch = Patch::from_ron(&SIMPLE.replace(&osc::OSCILLATOR.kind(), old)).unwrap();
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
+    patch.load_into(&mut parts.controller).unwrap();
+    let graph = parts.controller.graph();
+    let unknown = graph.nodes().filter_map(|(_, node)| node.unknown.as_ref());
+    assert_eq!(unknown.map(|u| u.kind.as_str()).collect::<Vec<_>>(), [old]);
+}
+
+/// A drawing nobody touched is not in the file, so its patch stays small.
+#[test]
+fn an_untouched_drawing_is_not_saved() {
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::default());
+    parts.controller.add_module(&osc::ADDITIVE).unwrap();
+    let text = Patch::from_graph("New", parts.controller.graph()).to_ron().unwrap();
+    assert!(
+        text.contains(&osc::ADDITIVE.kind()) && !text.contains("levels"),
+        "{text}"
+    );
+}

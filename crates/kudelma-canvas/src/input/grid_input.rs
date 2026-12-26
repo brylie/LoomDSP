@@ -228,6 +228,9 @@ impl CanvasModel<'_> {
             Some(Hit::Widget { module, widget }) if idle && self.crossings_of(module, widget).is_some() => {
                 Some(super::crossing_keys::pointer_hint(self.learn.is_some()))
             }
+            Some(Hit::Widget { module, widget }) if idle && self.learn.is_none() && self.is_cases(module, widget) => {
+                Some(super::case_input::CASE_HINT)
+            }
             // In learn mode a press on the keys does nothing, and the
             // line says why (panel-widgets.md, Keys).
             Some(Hit::Key { .. }) if idle && self.learn.is_some() => Some(KEYS_LEARN_HINT),

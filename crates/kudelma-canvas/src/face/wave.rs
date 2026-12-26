@@ -4,6 +4,8 @@
 //! face's one curve, heights from 0 at the axis's bottom to 1 at its top;
 //! the dot is live, drawn by the overlay as a contour's is.
 
+pub mod stack;
+
 use super::{FaceLayout, FaceValue, HandlePlace, Picture};
 use crate::trace::Segment;
 use kudelma_style::{SignalRole, Style};
@@ -19,6 +21,8 @@ pub enum WaveMark {
     Level,
     /// A short upright bar, for a handle that moves sideways.
     Sideways,
+    /// The round handle of a response curve, for one that moves both ways.
+    Both,
 }
 
 /// What a waveform face draws beyond its curve.
@@ -34,6 +38,15 @@ pub struct WavePicture {
     /// The height of the wave's top, for the faint dashed guide the Amount
     /// handle sits on; `None` for none.
     pub top: Option<f32>,
+    /// What goes in, a thin faint line under the cycle on the same axis;
+    /// empty for none.
+    pub under: Vec<[f32; 2]>,
+    /// The place across, from 0 to 1, of a short tick on the plot's floor;
+    /// `None` for none.
+    pub tick: Option<f32>,
+    /// Whether `notes` are the module's own readout, which starts at the
+    /// left of the row under the picture.
+    pub words_left: bool,
     /// The words at the right of the row under the picture: the voices'
     /// notes, "C4, E4, G4", or the module's own words, as the LFO's table.
     /// Empty for none.
@@ -44,6 +57,10 @@ pub struct WavePicture {
     /// The cycle at the modulated values, dashed over the set one in the
     /// assignment colour, as a contour's; empty while it lies on it.
     pub live: Vec<[f32; 2]>,
+    /// A table's waves and its words, for a face that draws them one behind
+    /// another; its one curve is then the wave that plays. `None` for a face
+    /// that draws one cycle.
+    pub stack: Option<stack::StackPicture>,
 }
 
 impl Default for WavePicture {
@@ -53,9 +70,25 @@ impl Default for WavePicture {
             zero: 0.5,
             marks: Vec::new(),
             top: None,
+            under: Vec::new(),
+            tick: None,
+            words_left: false,
             notes: String::new(),
             place: String::new(),
             live: Vec::new(),
+            stack: None,
+        }
+    }
+}
+
+impl WavePicture {
+    /// The colour of the face's one curve: its output's signal colour, or
+    /// among a table's waves, white, for the one that plays.
+    pub(crate) fn colour(&self, style: &Style) -> Color {
+        if self.stack.is_some() {
+            style.faces.now
+        } else {
+            style.signal(self.signal)
         }
     }
 }
@@ -72,14 +105,19 @@ pub(crate) fn build(
 ) {
     let plot = layout.plot;
     let width = style.faces.grid_width;
-    let zero = layout.at(0.0, picture.zero).y;
-    pictures.shapes.push(Shape::new(
-        Rect::new(Point::new(plot.x, zero - width * 0.5), Size::new(plot.width, width)),
-        0.0,
-        style.faces.grid,
-        Color::TRANSPARENT,
-        0.0,
-    ));
+    match &picture.stack {
+        Some(waves) => stack::build(layout, waves, picture.signal, full, style, pictures),
+        None => {
+            let zero = layout.at(0.0, picture.zero).y;
+            pictures.shapes.push(Shape::new(
+                Rect::new(Point::new(plot.x, zero - width * 0.5), Size::new(plot.width, width)),
+                0.0,
+                style.faces.grid,
+                Color::TRANSPARENT,
+                0.0,
+            ));
+        }
+    }
     if full && let Some(top) = picture.top {
         let a = layout.at(0.0, top);
         let b = layout.at(1.0, top);
@@ -90,7 +128,39 @@ pub(crate) fn build(
                 .map(|(from, to)| Segment::with_width(from, to, style.faces.grid, layout.area, width, min_px)),
         );
     }
-    let colour = style.signal(picture.signal);
+    // What goes in, under what comes out: thin and faint, as a time trace's
+    // input is, so the two differ by more than their colour.
+    let faint = style.trace_faint(picture.signal);
+    for run in inside_runs(&picture.under) {
+        let points: Vec<Point> = run.iter().map(|&[x, y]| layout.at(x, y)).collect();
+        pictures.lines.extend(points.windows(2).map(|pair| {
+            Segment::with_width(
+                pair[0],
+                pair[1],
+                faint,
+                layout.area,
+                style.faces.trace.input,
+                style.canvas.trace.min_px,
+            )
+        }));
+    }
+    if let Some(at) = picture.tick {
+        // Half as long as a handle's bar, so it does not read as one.
+        let height = style.faces.handle.bar[0] * 0.5;
+        let foot = layout.at(at, 0.0);
+        let wide = style.faces.trace.input;
+        pictures.shapes.push(Shape::new(
+            Rect::new(
+                Point::new(foot.x - wide * 0.5, foot.y - height),
+                Size::new(wide, height),
+            ),
+            0.0,
+            style.surfaces.text_dim,
+            Color::TRANSPARENT,
+            0.0,
+        ));
+    }
+    let colour = picture.colour(style);
     let (line, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);
     for curve in &value.curves {
         for run in inside_runs(&curve.points) {

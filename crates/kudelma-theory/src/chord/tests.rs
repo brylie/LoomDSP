@@ -24,6 +24,7 @@ fn voiced(inversion: u8, spread: u8) -> Voicing {
         octave: 0,
         inversion,
         spread,
+        ..Voicing::default()
     }
 }
 
@@ -227,6 +228,7 @@ fn notes_fold_into_the_pitch_range() {
         octave: 4,
         inversion: 0,
         spread: 3,
+        ..Voicing::default()
     };
     let pitches = in_c(name(0), Shape::Intervals(intervals::MAJOR), high);
     assert_eq!(pitches, expected(&t, &[(0, 4), (4, 4), (7, 4)]));
@@ -290,6 +292,7 @@ fn every_input_gives_an_answer() {
             octave,
             inversion: u8::MAX,
             spread: u8::MAX,
+            ..Voicing::default()
         };
         let pitches = in_c(name(11), Shape::Intervals(intervals::MAJ7), voicing);
         assert!(pitches.iter().all(|p| (-0.5..=0.5).contains(p)), "{pitches:?}");
@@ -315,7 +318,7 @@ fn a_wide_period_folds_to_the_nearest_place() {
     let t = Tuning::equal(3, 30_000.0).unwrap();
     let folded = |class, octave| {
         let mut note = Note { class, octave };
-        fold(&mut note, &t);
+        fold_by(&mut note, 0.0, &t);
         note.cents(&t)
     };
     assert_eq!(folded(1, 1), 10_000.0);
@@ -324,6 +327,6 @@ fn a_wide_period_folds_to_the_nearest_place() {
     assert_eq!(folded(1, 0), 10_000.0);
     let tie = Tuning::equal(2, 20_000.0).unwrap();
     let mut note = Note { class: 1, octave: 0 };
-    fold(&mut note, &tie);
+    fold_by(&mut note, 0.0, &tie);
     assert_eq!(note.octave, 0, "a tie keeps the note where it is");
 }

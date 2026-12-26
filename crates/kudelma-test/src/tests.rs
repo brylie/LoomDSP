@@ -473,7 +473,7 @@ fn parameters_of_another_module_fail() {
 }
 
 #[test]
-#[should_panic(expected = "the harness tests DSP modules")]
+#[should_panic(expected = "the harness tests modules with an instance")]
 fn unit_delays_are_refused() {
     static DELAY: ModuleDescriptor = ModuleDescriptor {
         id: "test.delay",

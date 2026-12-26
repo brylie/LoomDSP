@@ -479,6 +479,7 @@ fn snapshot_kinds() -> [WidgetViewKind; 5] {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: true,
+        bars_below: 0,
         name: "Spectrum response curve".into(),
     };
     [

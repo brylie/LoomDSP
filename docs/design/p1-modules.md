@@ -29,19 +29,23 @@ Modules in the clock family (Transport, Clock, Phase Ratio) are in [clock.md](cl
 
 ## Constant family (MT-LEVEL-01)
 
-The catalogue type is built as three modules, one per unit. *Why not one module with a unit setting:* the knob's range, mapping, and unit all change with the unit, and parameters are static ([descriptor rules](panels.md#module-panels-on-tiles-m1)). Three small tiles are clearer on stage than one tile whose knob changes meaning.
+The catalogue type is built as two modules: Constant, for a plain number or a level in decibels, and Pitch Constant. *Why a unit on Constant:* a player who needs a fixed value looks for one Constant, and the text of the value says its unit ([ADR-0109](../adr/0109-one-constant-for-a-number-or-a-level.md)).
 
 | Module | Output | Parameter | Range | Default |
 |---|---|---|---|---|
-| `core.math.constant` (exists) | The value, a plain number | `value` | Offers the [control ranges](control-ranges.md) | 0 |
-| `core.level.constant` Level Constant | `out`: a linear level factor | `level`, in dB | -60 to 12 dB, linear mapping in dB | 0 dB |
-| `core.pitch.constant` Pitch Constant | `out` (pitch signal): 0.1 per octave | `semitones` | -48 to 48 | 0 |
+| `core.math.constant` Constant | `out`: the number, or the level as a linear factor | `unit` | Number, Decibels | Number |
+| | | `value`, on Number | Offers the [control ranges](control-ranges.md) | 0 |
+| | | `level`, on Decibels | -60 to 12 dB, linear mapping in dB | 0 dB |
+| `core.pitch.constant` Pitch Constant | `out` (pitch signal): 0.1 per octave. Beside the value the tile reads the pitch as a note name, "E4 +20¢" | `semitones` | -48 to 48 | 0 |
 
-- Level output is `10^(dB/20)`. Pitch output is `semitones / 120`. *Why:* ADR-0007 gives the standard units of cables.
-- Both smooth over 5 ms and ignore `value` modulation rules beyond the ordinary [parameter mapping](modulation.md#parameter-mapping).
-- **Level Constant stores its value in dB with the linear mapping,** so a drag on its value is even in dB and the lowest setting is -60 dB (a factor of 0.001). It stays in dB: its level is the module's result, a number of dB read as written, not a trim on a signal ([saved values](port-and-parameter-text.md#levels-and-saved-values), rule 3). *Why:* a value in dB needs no other mapping to sound right, and a constant has no signal to silence. The ranges for `core.math.constant` come with [control ranges](control-ranges.md).
+- On Number the output is `value`. On Decibels it is `10^(level/20)`. Pitch output is `semitones / 120`. *Why:* ADR-0007 gives the standard units of cables.
+- `value`, `level`, and `semitones` smooth over 5 ms and follow the ordinary [parameter mapping](modulation.md#parameter-mapping).
+- **A number and a level are two parameters, not one that changes its meaning.** *Why:* a parameter's range, mapping, and unit are fixed ([descriptor rules](panels.md#module-panels-on-tiles-m1)), so modulation, a MIDI mapping, and a saved file never read a number in the wrong unit.
+- **Only the one shown counts.** The other keeps its number and its modulation, and does nothing to the output.
+- **A change of `unit` fades** from one result to the other in 5 ms, on a straight line. *Why:* 0 and 0 dB are 0 and 1 at the output, and the step would click.
+- **Unit stands in the inspector only,** first, above the value. The tile shows `value` or `level` in one place at one width. *Why:* it is set once, when the Constant is placed, and the value on the tile already says "dB".
+- **Level is stored in dB with the linear mapping,** so a drag on it is even in dB and the lowest setting is -60 dB (a factor of 0.001). It stays in dB: the level is the module's result, a number of dB read as written, not a trim on a signal ([saved values](port-and-parameter-text.md#levels-and-saved-values), rule 3). *Why:* a value in dB needs no other mapping to sound right, and a constant has no signal to silence.
 - **Ratio is dropped from MT-LEVEL-01.** Nothing says what a ratio outputs, and a ratio is `semitones / 12` through [Convert](https://github.com/brylie/LoomDSP/blob/main/crates/kudelma-modules/src/math.rs) when needed. The catalogue entry changes to match.
-- Existing patches that use `core.math.constant` load and sound the same.
 
 ## Phase Wrap and Fold (MT-PHASE-08)
 
@@ -69,23 +73,25 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 |---|---|
 | Inputs | `a` (default 0), `b` (default 0) |
 | Output | `gate` |
-| Parameters | `mode`: 0 Above (default), 1 Below, 2 Equal, 3 Window, 4 Rises, 5 Falls. `hysteresis`: 0 to 1, default 0. `width`: 0 to 10, default 0.1, with control ranges 0 to 0.1, 0 to 1 (the default), and 0 to 10, shown in Window only |
-| Panel | Its [time trace](module-faces.md#the-time-trace) across the top, then a select list for `mode`, a knob for `hysteresis`, and a knob for `width` |
+| Parameters | `mode`: 0 Above (default), 1 Below, 2 Equal, 3 Window, 4 Rises, 5 Falls. `hysteresis`: 0 to 1, default 0. `width`: 0 to 10, default 0.1, with control ranges 0 to 0.1, 0 to 1 (the default), and 0 to 10, shown in Window only. `threshold`: −10 to 10, default 0, signed, with control ranges −0.1 to 0.1, −1 to 1 (the default), and −10 to 10 |
+| Panel | Its [time trace](module-faces.md#the-time-trace) across the top, then a select list for `mode`, and knobs for `threshold`, `hysteresis`, and `width` |
 
 | Mode | `gate` |
 |---|---|
-| Above | High while `a` is above `b`. |
-| Below | High while `a` is below `b`. |
-| Equal | High while `a` is within 0.00001 of `b`. |
-| Window | High while `a` is within `width` of `b`: `b` is the centre, and `width` is the half-width. |
-| Rises | One pulse, one sample long, on the frame where `a` crosses above `b`. |
-| Falls | One pulse, one sample long, on the frame where `a` crosses below `b`. |
+| Above | High while `a` is above the level. |
+| Below | High while `a` is below the level. |
+| Equal | High while `a` is within 0.00001 of the level. |
+| Window | High while `a` is within `width` of the level: the level is the centre, and `width` is the half-width. |
+| Rises | One pulse, one sample long, on the frame where `a` crosses above the level. |
+| Falls | One pulse, one sample long, on the frame where `a` crosses below the level. |
 
-- **Four tests run on every frame, in every mode:** Above, Below, Equal, and Window. Each keeps its own state with its own hysteresis. The level modes output their own test. Rises fires on the frame where the Above test goes high, and Falls on the frame where the Below test goes high, so both fire at `b` and are ready again once `a` is back across the band. *Why:* a mode switch then never looks like an edge, and a noisy crossing gives one pulse, not a burst.
-- **Hysteresis** widens a test once it is high, so a noisy signal near the threshold does not chatter. Above stays high until `a` falls `hysteresis` below `b`; Below until `a` rises that far above `b`. Equal and Window stay high until `a` is more than their band plus `hysteresis` from `b`, on either side.
+- **The level is `b` plus `threshold`.** Every mode compares `a` with it, so all six speak of one level. With no cable in `b`, the level is `threshold` alone, as `b`'s normal is 0. *Why:* `b` stays a true normal ([ADR-0043](../adr/0043-unpatched-means-normalled.md), rule 2), so a cable plugged into `b` or pulled from it fades in a straight line over 5 ms ([live patching](live-patching.md#rules), rule 9). A straight line crosses `a` only when `a` lies between the old level and the new one, so a plug or a pull never fires a pulse that the levels do not call for. A knob plus a cable is also how a cutoff or a pitch works.
+- **`threshold` is not smoothed,** as `hysteresis` and `width` are not, and is read each frame. *Why:* a gliding level moves a crossing later than the knob says.
+- **Four tests run on every frame, in every mode:** Above, Below, Equal, and Window. Each keeps its own state with its own hysteresis. The level modes output their own test. Rises fires on the frame where the Above test goes high, and Falls on the frame where the Below test goes high, so both fire at the level and are ready again once `a` is back across the band. *Why:* a mode switch then never looks like an edge, and a noisy crossing gives one pulse, not a burst.
+- **Hysteresis** widens a test once it is high, so a noisy signal near the threshold does not chatter. Above stays high until `a` falls `hysteresis` below the level; Below until `a` rises that far above it. Equal and Window stay high until `a` is more than their band plus `hysteresis` from the level, on either side.
 - **Equal** has a fixed band of 0.00001 (a tenth of a millivolt at 1.0 = 10 V). *Why:* it is far below a cent of pitch (0.1 / 1200, about 0.00008), and far above the rounding of an `f32` up to about 10, so a step read back from a Counter's phase equals the value typed into a knob. Above about 128, the steps of an `f32` are wider than the band, so Equal there is exact equality.
 - **Window's** `width`: a width below 0.00001 counts as 0.00001, so a window is never narrower than Equal. Its knob is linear, with range switches for fine and wide windows ([control ranges](control-ranges.md)).
-- **After a reset, the first frame sets all four tests and fires nothing.** *Why:* a Compare patched in while `a` is already above `b` must not fire a stray pulse. This differs from `signal::EdgeDetector`, which fires when its input is high on its first frame.
+- **After a reset, the first frame sets all four tests and fires nothing.** *Why:* a Compare patched in while `a` is already above the level must not fire a stray pulse. This differs from `signal::EdgeDetector`, which fires when its input is high on its first frame.
 - A modulated `mode` is rounded to the nearest choice and held inside 0 to 5. An assignment's depth is a share of the whole range, so it reaches all six choices.
 - The output keeps the name `gate` in every mode, and its description names both behaviours.
 - Out of scope: a soft threshold that a signal below it sometimes passes. It is an idea in the [catalogue](../product/module-catalogue.md), not part of this module.
@@ -95,15 +101,17 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 
 | | |
 |---|---|
-| Inputs | `in1` to `in4` (gates, default 0) |
+| Inputs | `a` and `b`, labelled A and B (gates, default 0) |
 | Output | `out` |
 | Parameters | `mode`: 0 And (default), 1 Or, 2 Xor. `invert`: 0 or 1, default 0 |
-| Panel | A select list for `mode`, a toggle |
+| Displays | `inputs`, a Gate mask of A and B (A in bit 0); `out`, a Gate |
+| Panel | A select list for `mode`, a toggle; a lamp column beside A and B, and a gate lamp beside Out ([module faces](module-faces.md#the-lamp-column)) |
 
-- **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* an And of two wires must not need four cables. `PortIo::is_connected` reports cables only, which is the point here.
+- **Two inputs** (Agreed: Brylie, 2026-12-24). No library patch or help example joined more than two. To join more gates, chain modules, with `invert` only on the last.
+- **Only connected inputs count.** An unconnected input is ignored, not low. *Why:* one input alone must work, for Not. `PortIo::is_connected` reports cables only, which is the point here.
 - With no connected input, the result before `invert` is low.
-- Xor of more than two inputs is true when an odd number are high.
-- **Not** is one connected input with `invert` on, in Or. Nand, Nor, and Xnor are the three ops with `invert` on.
+- **One input alone** is that input, in every mode: And, Or, and Xor of one gate are the gate. **Not** is one connected input with `invert` on. Nand, Nor, and Xnor are the three ops with `invert` on.
+- **Lamps.** The `inputs` display lights the cell of each connected input that was high at any frame since the last read; an input with no cable never lights, and its cell has no slot. The `out` display lights Out's lamp the same way.
 
 ### Memory `core.logic.memory`
 
@@ -114,7 +122,7 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 | Parameter | `mode`: 0 Set/Reset (default), 1 Toggle, 2 Data |
 | Display value | `state` (a level), drawn as a lamp beside `out` ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)) |
 
-What the inputs mean depends on the mode:
+What the inputs mean, and their labels, depend on the mode ([a label that follows a mode](port-and-parameter-text.md#a-label-that-follows-a-mode)):
 
 | Mode | `a` | `b` |
 |---|---|---|
@@ -239,14 +247,14 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Input | `in` |
 | Output | `out` |
 | Parameters | `in_low`, `in_high`, `out_low`, `out_high`: each −10 to 10, offering the control ranges, smoothed over 5 ms. Defaults −1, 1, 0, 1 |
-| Panel | Its number line face, with the four knobs under it |
+| Panel | Its number line face, with the four numbers under it |
 
 - **The map** takes `in_low` to `out_low` and `in_high` to `out_high`, in a straight line: `out = out_low + ((in − in_low) × (out_high − out_low)) / (in_high − in_low)`. With the defaults (minus 1 to 1 onto 0 to 1) it turns a bipolar signal into a unipolar one. *Why a module of its own:* a range is set by its ends, and Scale by a factor and an offset. Mapping minus 1 to 1 onto 0 to 10 with Depth and Offset means working out a depth of 5 and an offset of 5. Four range ends are a different tile from a factor and an offset.
 - **Crossed ends flip the signal.** `out_low` above `out_high`, or `in_low` above `in_high`, inverts the map.
 - **No clipping.** An input outside the input range maps past the output range. Clamp limits a signal, and cables are never clipped (ADR-0007).
 - **An input range of zero width** (`in_low` equals `in_high`) gives `out_low` for every finite input. Close to zero width, the map is very steep, and a result that overflows holds at the largest finite value of its sign (rule 7). So when a smoothed `in_low` slides across `in_high`, a finite input gives a finite output on every frame.
 - **The product is taken before the division**, so finite inputs never give NaN, even at a width too small for a normal `f32`. A non-finite input follows IEEE rules: NaN gives NaN, and an infinite input gives an infinity of the map's sign, or NaN where the map is flat (`out_low` equals `out_high`, or zero width).
-- **Its face** is a number line with two rulers: the input's from `in_low` to `in_high` above, and the output's from `out_low` to `out_high` below, with a dot on each and a line between them ([module faces](module-faces.md#the-number-line)). The face has no handles: each ruler is drawn from the knobs, so a handle on a ruler end would move its own ruler under the pointer.
+- **Its face** is a number line with two rulers on one scale and a band on each: the input's from `in_low` to `in_high` above, and the output's from `out_low` to `out_high` below ([module faces](module-faces.md#the-number-line)). Each of the four ends is a handle to drag. The input's dot and the output's sit on their rulers, with a line between them. *Why one scale:* a wider band below then means a stronger signal, and a dragged end does not move its own ruler.
 
 ## Sample and Hold, and Slew (MT-RAND-02, MT-LEVEL-04)
 
@@ -399,10 +407,15 @@ Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 
 Every module also needs the checklist items in rule 6 above. The module-specific checks:
 
-- [ ] Level Constant at 0 dB outputs 1.0 and at −6 dB outputs 0.5012; Pitch Constant at 12 semitones outputs 0.1. Existing `core.math.constant` patches sound the same.
+- [x] Constant on Decibels outputs 1.0 at 0 dB and 0.5012 at −6 dB, and on Number exactly `value`. Tests: `a_level_in_decibels_is_a_factor`, `a_number_is_the_value_itself`; reference `level_constant`.
+- [x] A change of `unit` fades in 5 ms with no jump, the same at any block size, and the hidden parameter keeps its number. Tests: `a_change_of_unit_fades`, `a_hidden_setting_keeps_its_number`.
+- [ ] Pitch Constant at 12 semitones outputs 0.1.
 - [ ] Phase Wrap and Fold give the values in the rules for −0.25, 0, 0.25, 1, 1.25, and 2, and 0 for NaN and infinity.
 - [ ] Compare hysteresis does not chatter on a signal with noise smaller than the band. Logic ignores unconnected inputs. Memory edges land on the same frame at block sizes 1, 77, and 512, and reset wins a tie.
 - [x] Compare's Equal, Window, Rises, and Falls each follow a modulated `mode`; Rises and Falls fire once per crossing of a noisy ramp, at `b`; a mode switch with steady inputs and the first frame after a reset fire nothing; Equal holds a Counter's step 0.7 equal to a typed 0.7. Tests: `compare_follows_a_modulated_mode_to_equal`, `..._to_window`, `..._to_rises_and_falls`, `rises_and_falls_fire_once_per_noisy_crossing_at_b`, `a_mode_switch_with_steady_inputs_fires_nothing`, `the_first_frame_after_a_reset_fires_nothing`, `equal_holds_a_counters_step_equal_to_a_typed_value`; references `compare_window`, `compare_rises`, `compare_falls` at block sizes 1, 77, and 512.
+- [x] Compare's `threshold`: with nothing in `b`, each of the six modes compares `a` with `threshold`, at −0.5, 0, and 0.5; with a cable in `b`, the level is `b` plus `threshold`; a modulated `threshold` gives the same output at block sizes 1, 77, and 512. Tests: `compare_threshold::with_no_cable_each_mode_compares_a_with_threshold`, `with_a_cable_the_level_is_b_plus_threshold`, `threshold_is_read_each_frame`, `a_modulated_threshold_moves_the_level`.
+- [x] With `threshold` at 0.5 and `a` steady at 0.3, plugging a constant 0.6 into `b`, or pulling it, keeps Above low through the 5 ms fade, and Rises and Falls never fire, at block sizes 1, 77, and 512. Test: `compare_threshold::plugging_or_pulling_b_fires_nothing`.
+- [x] At `threshold` 0, every Compare test and the references `compare_window`, `compare_rises`, and `compare_falls` are unchanged. Tests: the Compare tests in `modulated_choices` and `reference/logic_set`, unedited, and the three references, whose files this change does not touch.
 - [x] Remap maps its defaults from −1 to 1 onto 0 to 1; crossed ends invert; a zero-width input range gives `out_low`; a smoothed `in_low` sliding across `in_high`, and a width too small for a normal `f32`, give only finite output from a finite input; a non-finite input follows the rules above. Tests: `the_defaults_turn_bipolar_into_unipolar`, `crossed_ends_invert`, `a_zero_width_input_range_gives_out_low`, `in_low_sliding_across_in_high_gives_only_finite_output`, `a_subnormal_width_gives_only_finite_values`, `an_overflow_holds_at_the_largest_finite_value`, `a_non_finite_input_follows_ieee_rules`; reference `remap`.
 - [x] Stereo Mixer: a mono input at the centre is −3 dB on each side and all on one side at each end, with its power held; a stereo input passes at unity at the centre and loses only its far side; levels, mutes, and the sum match the Mixer; the output is the same at block sizes 1, 77, and 512; a change of width glides with the cable fade on both sides, and a patch that opens on a stereo cable starts as a balance; a pan move glides over 5 ms from its frame with the power held on every frame; "L 40" and "Left 40" both type in; a screen reader names the controls "Pan 1" and "Mute 1". Tests: `stereo_mixer::a_mono_input_is_panned_with_the_constant_power_law`, `a_stereo_input_is_balanced`, `levels_mutes_and_the_sum_match_the_mixer`, `block_sizes_give_the_same_output`, `a_change_of_width_glides_over_the_cable_fade`, `a_pan_types_in_as_a_letter_or_a_word`, `live_changes::a_pan_glides_from_its_frame_at_constant_power`, `a11y::tests::the_stereo_mixers_pans_and_mutes_name_their_strip`; reference `stereo_mixer`.
 - [x] Mixer solo: for each of the 16 mute and solo states of two strips the output matches the rule, and each is the same at block sizes 1, 77, and 512; a solo fades over 5 ms as a mute does; the Stereo Mixer solos on both sides. Tests: `mixer_solo::each_of_the_16_states_matches_the_rule`, `each_state_is_the_same_at_every_block_size`, `a_solo_fades_like_a_mute`, `the_stereo_mixer_solos_on_both_sides`, `mute_wins_and_solo_silences_the_rest`; reference `mixer_solo`.
@@ -433,4 +446,4 @@ Every module also needs the checklist items in rule 6 above. The module-specific
 ## Open points
 
 - The Envelope `curve` and the new decay shape change how `adsr` sounds. Review the reference renders by ear in the pull request that builds it.
-- Four inputs for Mixer and Logic is a tile-size choice. If four proves too few, add a second module rather than a variable port count (ports are static).
+- Four inputs for Mixer is a tile-size choice. If four proves too few, add a second module rather than a variable port count (ports are static).

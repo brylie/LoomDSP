@@ -73,6 +73,14 @@ pub enum KudelmaError {
     /// value for each voice (telemetry.md, Voice values).
     #[error("module {0} has no display value for each voice")]
     NoVoiceValues(ModuleId),
+    /// A probe asked what a module plays, and the module is not an audio
+    /// output (telemetry.md, How it works, step 3).
+    #[error("module {0} is not an audio output, so it has no played level")]
+    NotAnAudioOutput(ModuleId),
+    /// A scope asked for on what an audio output plays, which has a meter
+    /// only (telemetry.md, How it works, step 3).
+    #[error("what module {0} plays can be metered, not drawn as a scope")]
+    PlayedIsMeterOnly(ModuleId),
     /// A module ID is already used.
     #[error("module id {0} is already in use")]
     DuplicateModuleId(ModuleId),

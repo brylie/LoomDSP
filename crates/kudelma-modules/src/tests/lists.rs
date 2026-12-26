@@ -46,13 +46,16 @@ pub(super) const INSPECTOR_ONLY: &[ParamKey] = &join::<_, { count(INSPECTOR_ONLY
 /// The sets' parts of [`INSPECTOR_ONLY`], one line each.
 const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
+    acoustic::INSPECTOR_ONLY,
     chaos::INSPECTOR_ONLY,
     display::INSPECTOR_ONLY,
     field::INSPECTOR_ONLY,
     fx::INSPECTOR_ONLY,
     gate::INSPECTOR_ONLY,
+    io::INSPECTOR_ONLY,
     lfo::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
+    math::INSPECTOR_ONLY,
     midi::INSPECTOR_ONLY,
     note::INSPECTOR_ONLY,
     osc::INSPECTOR_ONLY,
@@ -195,7 +198,7 @@ pub(super) const NUMBERS_OF_DB: &[ParamKey] = &join::<_, { count(NUMBERS_OF_DB_P
 const NUMBERS_OF_DB_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     eq::NUMBERS_OF_DB,
-    level::NUMBERS_OF_DB,
+    math::NUMBERS_OF_DB,
     // keep-sorted end
 ];
 

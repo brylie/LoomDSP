@@ -49,7 +49,7 @@ Use the Segment envelope when an envelope's shape matters more than its four sta
 
 A gate starts the curve. Put the `hold` marker on a point and the envelope stops there while the gate is high, then plays the rest of the curve when the gate falls, as a sustain and release do. Put `loop_start` and `loop_end` on two points instead and it cycles between them while the gate is high; a loop wins over a hold. With no marker, one gate plays the whole curve once. A new gate, or a release before the hold point, starts from where the level is, so it never clicks. End fires one pulse when the curve reaches its last point, which can start another envelope or step a counter.
 
-A new module holds a familiar shape: a rise to 1, a fall to 0.6 where it holds, and a fall to 0. Drawing the curve on the panel comes with the curve editor. See [Envelopes](../learn/envelopes.md) for envelopes in general.
+A new module holds a familiar shape: a rise to 1, a fall to 0.6 where it holds, and a fall to 0. Draw your own on the tile: click an empty place to add a point, drag a point to move it, and drag a line up or down to bend it. Right-click a point to move a marker to it, or to turn it **Smooth**. The two ends are pinned at 0, so the envelope always starts and ends in silence. To move them, right-click one and pick **Unpin ends**. See [Envelopes](../learn/envelopes.md) for envelopes in general.
 
 ## Example patch
 

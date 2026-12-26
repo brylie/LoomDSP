@@ -40,6 +40,9 @@ pub fn shown_item(descriptor: &ModuleDescriptor, widget: &Widget) -> Option<Item
     match widget.kind {
         WidgetKind::Light | WidgetKind::Readout { .. } => Some(ItemRef::display(widget.bind())),
         WidgetKind::Meter if descriptor.meter_display(widget).is_some() => Some(ItemRef::display(widget.bind())),
+        // Audio Out's meter is on its input, which a surface cannot show
+        // (module-faces.md, The meter in a port row).
+        WidgetKind::Meter if descriptor.output_index(widget.bind()).is_none() => None,
         WidgetKind::Meter | WidgetKind::Scope => Some(ItemRef::output(widget.bind())),
         // A contour face stands for its module's level display, which it
         // shows as its dots, and a bar face for the display its cells show:

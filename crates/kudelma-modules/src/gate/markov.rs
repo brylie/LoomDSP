@@ -165,22 +165,6 @@ const MODES: [&str; 4] = ["Minor", "Major", "Minor, moves set aside", "Major, mo
 /// The styles' names, in the order of the select list.
 const STYLE_NAMES: [&str; 5] = ["Folk", "Hymn", "Song", "Wide", "Even"];
 
-/// A pitch's name, by its nearest semitone, with cents only when it is more
-/// than 5 cents off: "G4", "G4 +12¢".
-fn note_name(pitch: f32) -> String {
-    const NAMES: [&str; 12] = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
-    let cents = (f64::from(pitch) * CENTS_PER_UNIT).round() as i64;
-    let semitones = (cents as f64 / SEMITONE).round() as i64;
-    let off = cents - semitones * 100;
-    let name = NAMES[semitones.rem_euclid(12) as usize];
-    let octave = 4 + semitones.div_euclid(12);
-    if off.abs() > 5 {
-        format!("{name}{octave} {off:+}¢")
-    } else {
-        format!("{name}{octave}")
-    }
-}
-
 /// The readout: the style, the scale's colour, the degree and note playing,
 /// and what it learned.
 fn degree_text(read: &kudelma_core::PanelRead<'_>) -> String {
@@ -195,7 +179,10 @@ fn degree_text(read: &kudelma_core::PanelRead<'_>) -> String {
         format!("{style}, {}", if mode & 1 == 1 { "major" } else { "minor" })
     };
     if degree > 0 {
-        text.push_str(&format!(" · degree {degree}, {}", note_name(display(1))));
+        text.push_str(&format!(
+            " · degree {degree}, {}",
+            kudelma_core::near_note_text(display(1))
+        ));
     }
     let moves = display(2).round().max(0.0) as u32;
     if moves > 0 {

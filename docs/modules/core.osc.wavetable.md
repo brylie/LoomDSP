@@ -32,12 +32,13 @@ Plays a wavetable from its list at the pitch, clean on high notes, with Position
 |---|---|---|---|
 | **Tune** (`tune`) | -48 to 48 st | 0 st | Shifts the pitch in semitones. Ignored while a phase cable is connected. |
 | **Octave** (`octave`) | -10 to 10 oct, whole numbers | 0 oct | Shifts the pitch in octaves. Ignored while a phase cable is connected. |
-| **Position** (`position`) | 0 to 1 | 0 | Which frame of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed. |
+| **Position** (`position`) | 0 to 1 | 0 | Which wave of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed. |
 
 ## Panel
 
-10 by 3 grid units.
+11 by 10 grid units.
 
+- Waveform face, with handles on **Position** (`position`)
 - Knob: **Tune** (`tune`)
 - Number: **Octave** (`octave`)
 - Knob: **Position** (`position`)
@@ -48,7 +49,7 @@ Plays a wavetable from its list at the pitch, clean on high notes, with Position
 
 Use Wavetable for tones that change their colour over time: pads that open slowly, basses that move from soft to bright, or leads that sweep through their harmonics.
 
-Choose a table in its Table list. Basic holds four simple waves, from a sine to a square. Harmonics adds one harmonic at a time across 64 frames. Pulse width narrows a pulse across 64 frames. Position chooses the frame, and between two frames it mixes the neighbours, so a slow LFO or an envelope on Position sweeps the tone smoothly. High notes stay clean, because each frame has a softer copy for higher pitches.
+Choose a table in its Table list. Basic holds four simple waves, from a sine to a square. Harmonics adds one harmonic at a time across 64 frames. Pulse width narrows a pulse across 64 frames. The face shows the table's waves one behind another, with the one you hear in white. Drag the bar on the rail through them, or turn Position: it chooses the wave, and between two it mixes the neighbours. So a slow LFO or an envelope on Position sweeps the tone smoothly. High notes stay clean, because each frame has a softer copy for higher pitches.
 
 Patch a pitch into it and it plays, at middle C with nothing connected. Tune and Octave shift the pitch. A cable into Phase replaces its own phase, as on the other oscillators, and Phase mod moves where the wave is read, for FM tones.
 

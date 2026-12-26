@@ -719,6 +719,8 @@ static FACE: FaceSpec = FaceSpec {
         range_db: [-48.0, 24.0],
         every_response: false,
         peaks: None,
+        turns: None,
+        whole: None,
         line: None,
     },
 };
@@ -864,6 +866,8 @@ fn the_registry_refuses_each_bad_face() {
             range_db: [-48.0, 24.0],
             every_response: false,
             peaks: None,
+            turns: None,
+            whole: None,
             line: None,
         },
         ..FACE
@@ -882,6 +886,8 @@ fn the_registry_refuses_each_bad_face() {
             range_db: [-48.0, 24.0],
             every_response: false,
             peaks: None,
+            turns: None,
+            whole: None,
             line: None,
         },
         ..FACE
@@ -971,65 +977,6 @@ fn a_faces_handle_on_a_whole_number_needs_its_twin() {
         error.contains("steps") && error.contains("needs a knob twin"),
         "{error}"
     );
-}
-
-/// The registry refuses a number line that draws an input or an output the
-/// module does not have, or has a handle with two axes (module-faces.md,
-/// The registry checks it).
-#[test]
-fn the_registry_refuses_each_bad_number_line() {
-    let refused = |widgets: &'static [Widget], expected: &str| {
-        let module = ModuleDescriptor {
-            params: &[GAIN, CUTOFF],
-            panel: Panel::new(15, 7, widgets),
-            displays: &[],
-            ..NAMED
-        };
-        let error = module.check_panel().unwrap_err();
-        assert!(error.contains("panel widget `face` (number line)"), "{error}");
-        assert!(error.contains(expected), "expected {expected:?} in {error}");
-    };
-    static NO_INPUT: FaceSpec = FaceSpec {
-        kind: FaceKind::NumberLine,
-        handles: &[],
-        reads: &[],
-        mode: None,
-        draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Remap {
-                input: "nothing",
-                output: "low",
-            },
-        },
-    };
-    static NO_INPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_INPUT)];
-    refused(&NO_INPUT_PANEL, "input `nothing`: no such input");
-    static NO_OUTPUT: FaceSpec = FaceSpec {
-        draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Remap {
-                input: "in",
-                output: "nothing",
-            },
-        },
-        ..NO_INPUT
-    };
-    static NO_OUTPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_OUTPUT)];
-    refused(&NO_OUTPUT_PANEL, "output `nothing`: no such output");
-    static ACROSS: FaceSpec = FaceSpec {
-        handles: &[Handle::both("gain", "cutoff")],
-        draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Remap {
-                input: "in",
-                output: "low",
-            },
-        },
-        ..NO_INPUT
-    };
-    static ACROSS_PANEL: [Widget; 3] = [
-        Widget::face(0, 0, 8, 4, &ACROSS),
-        Widget::knob(0, 4, "cutoff"),
-        Widget::knob(3, 4, "gain"),
-    ];
-    refused(&ACROSS_PANEL, "a number line's handles have one axis");
 }
 
 /// The registry refuses a phase ring that names an output or a running gate
@@ -1130,6 +1077,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             | WidgetKind::GridShow
             | WidgetKind::ChordField { .. }
             | WidgetKind::Button { .. }
+            | WidgetKind::Cases
             | WidgetKind::Keys { .. } => false,
         }
     }
@@ -1167,6 +1115,7 @@ fn every_widget_kind_says_whether_it_takes_modulation() {
             empty: None,
             status: None,
             strip: false,
+            lines: 0,
         },
         WidgetKind::Meter,
         WidgetKind::Scope,
@@ -1417,7 +1366,9 @@ fn a_body_glows_with_a_parameter_it_has() {
                 rings: "rings",
                 rattle: None,
                 moves: None,
+                hardness: None,
                 words: |_| crate::BodyWords::Time("Rings"),
+                tones: None,
             },
             ..FACE
         }
@@ -1440,6 +1391,75 @@ fn a_body_glows_with_a_parameter_it_has() {
     let error = check(&LACKS_PANEL).unwrap_err();
     assert!(error.contains("glows with `nothing`: no such parameter"), "{error}");
     assert!(HAS.draws == HAS.draws && HAS.draws != LACKS.draws);
+}
+
+/// A body face has one handle at most, along the body or a level, and never
+/// one with a second axis.
+#[test]
+fn a_body_has_one_handle_on_one_axis() {
+    static READS: [DisplaySpec; 2] = [
+        DisplaySpec {
+            name: "swing",
+            label: "Swing",
+            description: "How it moves.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+        DisplaySpec {
+            name: "rings",
+            label: "Rings",
+            description: "How long it rings.",
+            kind: DisplayKind::Level,
+            range: DisplayRange::UNIT,
+            text: None,
+        },
+    ];
+    const fn body(handles: &'static [Handle]) -> FaceSpec {
+        FaceSpec {
+            kind: FaceKind::Body,
+            handles,
+            reads: &["swing", "rings"],
+            draws: FaceDraw::Body {
+                shape: |_| crate::BodyShape::String,
+                place: |_| 0.5,
+                glow: None,
+                swing: "swing",
+                rings: "rings",
+                rattle: None,
+                moves: None,
+                hardness: None,
+                words: |_| crate::BodyWords::Time("Rings"),
+                tones: None,
+            },
+            ..FACE
+        }
+    }
+    static ALONG: FaceSpec = body(&[Handle::along("gain")]);
+    static LEVEL: FaceSpec = body(&[Handle::level("gain")]);
+    static BOTH: FaceSpec = body(&[Handle::both("gain", "cutoff")]);
+    static TWO: FaceSpec = body(&[Handle::along("gain"), Handle::level("cutoff")]);
+    static GAINS: [ParamSpec; 2] = [GAIN, CUTOFF];
+    let check = |face: &'static FaceSpec| {
+        let widgets: &'static [Widget] = Box::leak(Box::new([
+            Widget::face(0, 0, 8, 4, face),
+            Widget::knob(0, 4, "gain"),
+            Widget::knob(4, 4, "cutoff"),
+        ]));
+        ModuleDescriptor {
+            params: &GAINS,
+            panel: Panel::new(15, 7, widgets),
+            displays: &READS,
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&ALONG), Ok(()));
+    assert_eq!(check(&LEVEL), Ok(()));
+    for refused in [&BOTH, &TWO] {
+        let error = check(refused).unwrap_err();
+        assert!(error.contains("one handle at most, on one axis"), "{error}");
+    }
 }
 
 /// An empty contour, for the title band tests.
@@ -1608,4 +1628,11 @@ fn a_joined_box_needs_its_partner_beside_it() {
     }
 }
 
+mod band_reads;
+mod cases;
+mod line_faces;
+mod shared_axis;
+mod slopes_faces;
+mod split_faces;
+mod sweep_faces;
 mod taps_faces;

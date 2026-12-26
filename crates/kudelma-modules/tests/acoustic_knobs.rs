@@ -74,7 +74,8 @@ fn turned(descriptor: &'static ModuleDescriptor, index: usize, from: f32, to: f3
 fn a_modulated_knob_makes_no_click() {
     let mut seen = 0;
     for descriptor in [
-        &acoustic::BARS_AND_BELLS,
+        &acoustic::BARS,
+        &acoustic::BELLS,
         &acoustic::PLUCKED_STRING,
         &acoustic::DRUM,
         &acoustic::BOWED_STRING,

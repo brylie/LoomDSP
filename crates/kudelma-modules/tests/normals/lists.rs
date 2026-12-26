@@ -14,6 +14,7 @@ mod gate;
 mod lfo;
 mod logic;
 mod note;
+mod pitch;
 mod rand;
 mod route;
 mod seq;
@@ -38,6 +39,7 @@ const SWITCHED_PARTS: &[&[(InputKey, &str)]] = &[
     lfo::SWITCHED,
     logic::SWITCHED,
     note::SWITCHED,
+    pitch::SWITCHED,
     rand::SWITCHED,
     route::SWITCHED,
     seq::SWITCHED,

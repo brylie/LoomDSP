@@ -2,12 +2,18 @@
 //! taps face): each module's own time, picture, and words, from the code
 //! its `process` runs.
 
-use super::{ALLPASS, DELAY};
+use super::{ALLPASS, DELAY, note_time};
+use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
+use crate::fx::time_text::{note_words, time_text};
 use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, TapsPicture, Tempo, param_index};
 use kudelma_dsp::delay::{Allpass, DelayLine};
 
 /// The Simple Delay's Time parameter.
 const LINE_TIME: usize = param_index!(DELAY, "time");
+/// The Simple Delay's Time mode parameter.
+const LINE_MODE: usize = param_index!(DELAY, "time_mode");
+/// The Simple Delay's Note length parameter.
+const LINE_NOTE: usize = param_index!(DELAY, "note");
 /// The Diffuser's Time parameter.
 const PASS_TIME: usize = param_index!(ALLPASS, "time");
 /// The Diffuser's Feedback parameter.
@@ -26,17 +32,40 @@ fn held_time(seconds: f32, rate: f64, most: f32, read: fn(f64, usize) -> f64) ->
     (samples / rate, samples != raw)
 }
 
-/// The Simple Delay's time: its knob, held at its 1-sample floor where the
-/// sample rate puts the knob under it (delay.md, Simple Delay).
-pub(super) fn line_time(params: &[f32], _: Tempo, rate: f64) -> (f64, bool) {
-    let most = DELAY.params[LINE_TIME].max;
-    held_time(params[LINE_TIME], rate, most, DelayLine::tick_samples_for)
+/// True while the Simple Delay's time is a note.
+fn line_in_notes(params: &[f32]) -> bool {
+    params[LINE_MODE] >= 0.5
 }
 
-/// The Simple Delay's picture: one stem at its time, at full level, and the
-/// Time handle at the knob's value, at height 1.
+/// The Simple Delay's time: its knob in Seconds, held at its 1-sample floor
+/// where the sample rate puts the knob under it, or its note at the tempo
+/// in Notes, held at the longest time (delay.md, Simple Delay).
+pub(super) fn line_time(params: &[f32], tempo: Tempo, rate: f64) -> (f64, bool) {
+    let (seconds, held) = if line_in_notes(params) {
+        note_time(params[LINE_NOTE], tempo)
+    } else {
+        (params[LINE_TIME], false)
+    };
+    let (time, floored) = held_time(seconds, rate, DELAY.params[LINE_TIME].max, DelayLine::tick_samples_for);
+    (time, held || floored)
+}
+
+/// Where Note length's choice `index` sits: the note's own length at the
+/// tempo, before the 2 s hold, so two notes held there keep their own
+/// places (module-faces.md, The handles).
+pub(super) fn note_place(_: &[f32], tempo: Tempo, index: usize) -> f64 {
+    let index = index.min(NOTE_LENGTHS.len() - 1);
+    rate_seconds(index, tempo.bpm, tempo.quarters_per_bar)
+}
+
+/// The Simple Delay's picture: one stem at its time, at full level, the Time
+/// handle at the knob's value, and the Note handle at the note's own
+/// length, both at height 1. The one its mode shows sits on the stem while
+/// the time is not held.
 pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture {
     let (time, held) = line_time(params, tempo, rate);
+    let note = note_place(params, tempo, rate_index(params[LINE_NOTE]));
+    let on_stem = (!held).then_some(0);
     TapsPicture {
         time,
         held,
@@ -46,8 +75,12 @@ pub(super) fn line_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPicture
             faded: false,
         }],
         tail: None,
-        handles: vec![[params[LINE_TIME], 1.0]],
-        handle_stems: vec![(!held).then_some(0)],
+        handles: vec![[params[LINE_TIME], 1.0], [note as f32, 1.0]],
+        handle_stems: if line_in_notes(params) {
+            vec![None, on_stem]
+        } else {
+            vec![on_stem, None]
+        },
         hollow: None,
     }
 }
@@ -68,16 +101,30 @@ fn time_words(read: &PanelRead<'_>, param: usize, default: f32) -> String {
 }
 
 /// The Simple Delay's words: "Simple Delay. 200 ms.", with "held at" where a
-/// floor holds its time (module-faces.md, The taps face, by module).
+/// floor holds its time, and in Notes "Simple Delay. 375 ms, a dotted
+/// eighth.", in the Delay's words (module-faces.md, The taps face, by
+/// module).
 pub(super) fn line_words(read: &PanelRead<'_>) -> String {
+    if line_in_notes(read.params) {
+        let tempo = Tempo {
+            bpm: read.tempo,
+            quarters_per_bar: read.quarters_per_bar,
+        };
+        let (seconds, held) = note_time(read.params[LINE_NOTE], tempo);
+        let time = time_text(read.displays.first().copied().unwrap_or(seconds));
+        let time = if held { format!("Held at {time}") } else { time };
+        let note = note_words(NOTE_LENGTHS[rate_index(read.params[LINE_NOTE])]);
+        return format!("Simple Delay. {time}, {note}.");
+    }
     let time = time_words(read, LINE_TIME, DELAY.params[LINE_TIME].default);
     format!("Simple Delay. {time}.")
 }
 
-/// The Simple Delay's face: one stem on 0.1 ms to 2 s, the Time handle on it.
+/// The Simple Delay's face: one stem on 0.1 ms to 2 s, with the Time handle
+/// on it, or the Note handle in Notes.
 pub(super) static LINE_FACE: FaceSpec = FaceSpec {
     kind: FaceKind::Taps,
-    handles: &[Handle::along("time")],
+    handles: &[Handle::along("time"), Handle::along("note")],
     reads: &["time_now"],
     mode: None,
     draws: FaceDraw::Taps {
@@ -85,9 +132,10 @@ pub(super) static LINE_FACE: FaceSpec = FaceSpec {
         stems: line_stems,
         line: line_words,
         axis: [DELAY.params[LINE_TIME].min, DELAY.params[LINE_TIME].max],
+        follows_tempo: true,
         beats: false,
         signed: false,
-        choice_place: None,
+        choice_place: Some(note_place),
         band: 0,
         edge: None,
     },
@@ -180,6 +228,7 @@ pub(super) static PASS_FACE: FaceSpec = FaceSpec {
         stems: pass_stems,
         line: pass_words,
         axis: [ALLPASS.params[PASS_TIME].min, ALLPASS.params[PASS_TIME].max],
+        follows_tempo: false,
         beats: false,
         signed: true,
         choice_place: None,

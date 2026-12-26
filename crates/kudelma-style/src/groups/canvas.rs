@@ -303,6 +303,8 @@ crate::group! {
         cap_shadow: (Shadow),
         /// A button's height: the box height of the shared measures.
         button_height: Size,
+        /// The height of a number's box in a port row.
+        row_box_height: Size,
         /// The room in a select list before its text, and the room its text
         /// leaves to the box's far edge for the mark.
         box_text: [Spacing; 2],
@@ -334,6 +336,9 @@ crate::group! {
         modulation_dot: Size,
         /// From a number's sides, and from its foot, to its reach bar.
         reach_inset: [Spacing; 2],
+        /// How far the reach bar passes the foot of a box in a port row,
+        /// which has no room for it under its text.
+        row_reach_below: Spacing,
         /// The height of a number's reach bar.
         reach_bar: Size,
         /// The line at a modulated number's value now, across and high.
@@ -501,6 +506,19 @@ crate::group! {
         /// The gap of the tile's colour between two keys of the Keys
         /// widget (panel-widgets.md, Keys).
         key_gap: Spacing,
+        /// The side of a rule square (panel-widgets.md, Rule squares).
+        case_square: Size,
+        /// The side of one cell of a case, over its square.
+        case_cell: Size,
+        /// Between two cells of a case.
+        case_cell_gap: Spacing,
+        /// Between a case's cells and its square.
+        case_gap: Spacing,
+        /// Under a square, to the widget's edge.
+        case_foot: Spacing,
+        /// The room at each side of the rule squares, which lines their
+        /// cases up with the rows under them.
+        case_side: Spacing,
         /// A black key's width and height: a 24 px target.
         key_black: [Size; 2],
         /// The corner radius of a key.

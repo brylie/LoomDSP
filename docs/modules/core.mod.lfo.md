@@ -42,7 +42,7 @@ A slow wave, from 50 a second to one in 7 days, or a note length at the tempo, o
 | **Shape** (`shape`) | Sine, Triangle, Ramp up, Ramp down, Square, or Wavetable | Sine | The wave: sine, triangle, ramp up, ramp down, square, or the table, read at Position. |
 | **Amount** (`amount`) | -1 to 1 | 1 | How much of the wave the four wave outputs give. Below 0 turns it upside down; 0 leaves a flat line at Offset. |
 | **Offset** (`offset`) | -1 to 1 | 0 | Added to the four wave outputs after Amount. Amount 0.5 and Offset 0.5 give a wave from 0 to 1. Nothing is clipped. |
-| **Position** (`position`) | 0 to 1 | 0 | Which frame of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed. |
+| **Position** (`position`) | 0 to 1 | 0 | Which wave of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed. |
 | **Skew** (`skew`) | -1 to 1 (shown as −100% to 100%) | 0% | Where the peak falls in the cycle. 0 is even; below 0 the wave rises faster and falls slower, above 0 the reverse. A triangle becomes a ramp at the ends, and a square becomes a pulse of another width. At fast rates the ends are held back a little, so the steep side stays a slope. |
 
 ## Panel

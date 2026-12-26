@@ -192,12 +192,11 @@ fn each_number_line_says_its_line() {
     );
 }
 
-/// Remap's rulers run between its own ends, the input's above and the
-/// output's below, so an input and its image sit at the same place along
-/// them; crossed ends draw a ruler backwards, and it has no handles
+/// Remap's two rulers share one scale, with a band on each between its own
+/// ends and a handle at each of the four ends; crossed ends flip a band
 /// (module-faces.md, G26).
 #[test]
-fn remaps_rulers_are_its_own_range_ends() {
+fn remaps_bands_run_between_its_own_ends() {
     let mut c = controller();
     let id = add(
         &mut c,
@@ -211,18 +210,29 @@ fn remaps_rulers_are_its_own_range_ends() {
     );
     let node = c.graph().node(id).unwrap();
     let form = form_of(&c, id);
-    let rulers = rulers(&form, node);
-    assert_eq!(rulers.len(), 2);
-    assert_eq!(rulers[0].range, [-0.5, 0.5]);
-    assert_eq!(rulers[1].range, [1.0, 0.0], "crossed ends draw the ruler backwards");
-    let input = 0.25;
-    // Out low, 1, plus the input's share of the input range, 0.75, times
-    // the output range's span, which is minus 1.
-    let (share, span) = (0.75, -1.0);
-    let output = 1.0 + share * span;
-    assert_eq!(place(&rulers[0], input).0, place(&rulers[1], output).0);
-    let (_, handles) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
-    assert!(handles.is_empty());
+    let both = rulers(&form, node);
+    assert_eq!([both[0].range, both[1].range], [[-1.0, 1.0]; 2]);
+    let (picture, handles) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
+    assert_eq!(picture.bands, [[0.25, 0.75], [1.0, 0.5]], "crossed ends flip the band");
+    assert_eq!(picture.names, ["In", "Out"]);
+    let places: Vec<f32> = handles.iter().map(|handle| handle.x).collect();
+    assert_eq!(places, [0.25, 0.75, 1.0, 0.5], "a handle on each end");
+    assert!(handles[0].y > handles[2].y && handles[0].y == handles[1].y && handles[2].y == handles[3].y);
+}
+
+/// Remap's scale is wide enough for every end's chosen range, and a new value
+/// of an end does not change it, so the picture holds still in a drag.
+#[test]
+fn remaps_scale_holds_still_while_an_end_moves() {
+    let mut c = controller();
+    let id = add(&mut c, &level::REMAP, &[]);
+    let range = |c: &Controller| rulers(&form_of(c, id), c.graph().node(id).unwrap())[0].range;
+    assert_eq!(range(&c), [-1.0, 1.0]);
+    c.set(id, param!(level::REMAP, "out_high"), -0.7).unwrap();
+    assert_eq!(range(&c), [-1.0, 1.0]);
+    let wide = kudelma_core::ParamRange::new(-10.0, 10.0);
+    c.set_range(id, param!(level::REMAP, "out_high").index(), wide).unwrap();
+    assert_eq!(range(&c), [-10.0, 10.0]);
 }
 
 /// Scale's two rulers follow the offset's chosen range, so an offset on its
@@ -247,7 +257,7 @@ fn scales_rulers_follow_the_offsets_chosen_range() {
     let node = c.graph().node(id).unwrap();
     let form = form_of(&c, id);
     let (picture, _) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
-    assert!(picture.shared);
+    assert_eq!(picture.levels, kudelma_canvas::Levels::Shared);
     assert!(picture.rulers[0].ticks.iter().all(|tick| tick.label.is_empty()));
     assert!(picture.rulers[1].ticks.iter().any(|tick| !tick.label.is_empty()));
     c.set_range(id, offset, ParamRange::new(-1.0, 1.0)).unwrap();

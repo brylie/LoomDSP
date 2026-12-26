@@ -62,6 +62,48 @@ impl CanvasModel<'_> {
         }
     }
 
+    /// A body face's live marks: its shell and tones as they move, held at
+    /// the middle while a drag holds the shell, or a bell's tones at rest
+    /// before it has run (module-faces.md, The body form).
+    fn body_marks(
+        &self,
+        state: &CanvasInput,
+        values: &PanelValues,
+        (module, widget): (u32, usize),
+        (layout, value): (&crate::face::FaceLayout, &crate::face::FaceValue),
+        picture: &crate::face::body::BodyPicture,
+        full: bool,
+    ) -> Vec<Shape> {
+        let mut shapes = Vec::new();
+        if let Some(live) = state
+            .faces
+            .body((module, widget))
+            .or_else(|| values.body_live(module, widget))
+        {
+            // A dragged shell holds at the middle, so its edge stays
+            // under the pointer (module-faces.md, The body form).
+            let dragged = matches!(
+                state.interaction,
+                Interaction::Handle { module: m, widget: w, .. } if (m, w) == (module, widget)
+            );
+            let held;
+            let live = if dragged && live.moves.is_some() {
+                held = crate::BodyLive {
+                    moves: None,
+                    ..live.clone()
+                };
+                &held
+            } else {
+                live
+            };
+            shapes.extend(crate::face::body::marks(layout, value, live, full, self.style));
+        } else if let Some(bells) = &picture.bells {
+            // A bell's tones show before it has run, at rest.
+            shapes.extend(crate::face::bells::stems(layout, bells, 0.0, self.style));
+        }
+        shapes
+    }
+
     /// A face's live marks for this frame: what the frame budget let it
     /// draw, or with nothing held, as at the Reduced step or with reduced
     /// motion, the newest. None for a face that draws none (module-faces.md,
@@ -77,8 +119,6 @@ impl CanvasModel<'_> {
         let mut shapes = Vec::new();
         // A number line's dots and arrows: at the Reduced step,
         // only the output's dot (rule 7).
-        // What the frame budget let it draw, or with nothing held,
-        // as at the Reduced step or with reduced motion, the newest.
         match (&value.picture, self.values) {
             (crate::face::FacePicture::NumberLine(picture), Some(values)) => {
                 let held = state.faces.line((module, widget));
@@ -103,14 +143,8 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
-            (crate::face::FacePicture::Body(_), Some(values)) => {
-                if let Some(live) = state
-                    .faces
-                    .body((module, widget))
-                    .or_else(|| values.body_live(module, widget))
-                {
-                    shapes.extend(crate::face::body::marks(layout, value, live, full, self.style));
-                }
+            (crate::face::FacePicture::Body(picture), Some(values)) => {
+                shapes.extend(self.body_marks(state, values, (module, widget), (layout, value), picture, full));
             }
             (crate::face::FacePicture::Bar(picture), Some(values)) => {
                 if let Some(live) = state
@@ -122,6 +156,12 @@ impl CanvasModel<'_> {
                 }
                 if full {
                     shapes.extend(crate::face::handle_discs(layout, value, self.style));
+                }
+            }
+            (crate::face::FacePicture::Rows(picture), Some(values)) => {
+                let live = state.faces.bar((module, widget));
+                if let Some(live) = live.or_else(|| values.bar_live(module, widget)) {
+                    shapes.extend(crate::face::rows::mark(layout, picture, live.step, self.style));
                 }
             }
             (crate::face::FacePicture::Lamps(picture), Some(values)) => {
@@ -142,8 +182,22 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::fork::marks(layout, picture, live, self.style));
                 }
             }
-            // A waveform's dot is a contour's one dot, drawn the same way.
-            (crate::face::FacePicture::Contour(_) | crate::face::FacePicture::Wave(_), Some(values)) => {
+            (crate::face::FacePicture::Voices(picture), Some(values)) => {
+                if let Some(live) = state
+                    .faces
+                    .voices((module, widget))
+                    .or_else(|| values.voices_live(module, widget))
+                {
+                    shapes.extend(crate::face::voices::marks(layout, picture, live, self.style));
+                }
+            }
+            // A waveform's dot, and a sweep's, is a contour's one dot, drawn the same way.
+            (
+                crate::face::FacePicture::Contour(_)
+                | crate::face::FacePicture::Wave(_)
+                | crate::face::FacePicture::Sweep(_),
+                Some(values),
+            ) => {
                 if let Some(live) = state
                     .faces
                     .contour((module, widget))
@@ -152,6 +206,12 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::contour::marks(layout, live, self.style));
                 }
             }
+            // The live path is drawn over the still picture, so the handles
+            // are drawn again over the path. The Reduced step has neither.
+            (crate::face::FacePicture::StateSpace(_), _) if full => {
+                shapes.extend(crate::face::handle_marks(layout, value, self.style));
+            }
+            (crate::face::FacePicture::StateSpace(_), _) => {}
             (crate::face::FacePicture::Taps(picture), Some(values)) => {
                 if let Some(live) = state
                     .faces
@@ -168,12 +228,27 @@ impl CanvasModel<'_> {
                     .or_else(|| values.transfer_live(module, widget))
                 {
                     shapes.extend(crate::face::transfer::marks(layout, live, self.style));
+                    if let Some(ends) = live.reach {
+                        shapes.extend(crate::face::transfer::reach_marks(
+                            layout,
+                            value,
+                            ends,
+                            full,
+                            self.style,
+                        ));
+                    }
                 }
             }
             (
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
-                | crate::face::FacePicture::Chain(_),
+                | crate::face::FacePicture::Split(_)
+                | crate::face::FacePicture::Slopes(_)
+                | crate::face::FacePicture::Notes(_)
+                | crate::face::FacePicture::Fan(_)
+                | crate::face::FacePicture::Splits(_)
+                | crate::face::FacePicture::Chain(_)
+                | crate::face::FacePicture::ChordKeys(_),
                 _,
             )
             | (
@@ -182,11 +257,14 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Body(_)
                 | crate::face::FacePicture::Contour(_)
                 | crate::face::FacePicture::Bar(_)
+                | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Lamps(_)
                 | crate::face::FacePicture::Fork(_)
+                | crate::face::FacePicture::Voices(_)
                 | crate::face::FacePicture::Taps(_)
                 | crate::face::FacePicture::Transfer(_)
-                | crate::face::FacePicture::Wave(_),
+                | crate::face::FacePicture::Wave(_)
+                | crate::face::FacePicture::Sweep(_),
                 None,
             ) => {}
         }
@@ -264,6 +342,15 @@ impl CanvasModel<'_> {
                     overlay
                         .shapes
                         .extend(self.handle_glow(state, (module.id, widget), &layout, value, handle));
+                }
+                // A state space's point now, over its handle in every state.
+                if matches!(value.picture, crate::face::FacePicture::StateSpace(_)) {
+                    let trace = self.traces.and_then(|traces| {
+                        crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest)
+                    });
+                    overlay
+                        .shapes
+                        .extend(crate::face::state_space::point_over(&layout, value, trace, self.style));
                 }
                 if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
                     continue;
@@ -458,9 +545,7 @@ impl CanvasModel<'_> {
         self.playing_marks(state, px, &mut overlay);
         // The level each bar of a bars grid sounds at.
         self.sounding_marks(state, &mut overlay);
-        // Each curve's live position.
         self.snap_marks(state, &mut overlay);
-        self.position_marks(state, &mut overlay);
         // The cell a grid's chord lists edit.
         self.selected_marks(state, px, &mut overlay);
         // The grip under the pointer, where a press would take it, takes
@@ -676,6 +761,7 @@ impl CanvasModel<'_> {
                     p.canvas.part_focus_ring,
                 ));
             }
+            overlay.shapes.extend(self.case_ring(state, (module, widget), rect, px));
             // The focused key: a ring inset inside it, against its fill,
             // and a bar in the focus colour on the tile under it. At the
             // middle zoom step only the widget's ring shows
@@ -731,6 +817,10 @@ impl CanvasModel<'_> {
         {
             overlay.shapes.extend(self.curve_part_mark(module, widget, part, px));
         }
+        self.bend_marks(state, &mut overlay);
+        // Each curve's live position, over the handle and the selected section,
+        // so its ring stays whole.
+        self.position_marks(state, &mut overlay);
         match &state.interaction {
             Interaction::Wiring { from, pulled } => {
                 // A control that would take this output as an assignment is
