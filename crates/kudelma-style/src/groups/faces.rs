@@ -274,6 +274,10 @@ crate::group! {
         /// upper ruler keeps no label row, so a three-row face holds both
         /// and its labels inside the focus ring.
         levels_shared: [Ratio; 2],
+        /// The heights of two rulers with a band on each (Remap): layout.
+        /// The lower is high enough for the output's ring to keep clear of
+        /// a handle that hangs under it.
+        levels_bands: [Ratio; 2],
     }
 }
 

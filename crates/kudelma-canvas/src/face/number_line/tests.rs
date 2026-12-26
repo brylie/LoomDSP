@@ -173,7 +173,7 @@ fn scale(to: f32) -> LinePicture {
     LinePicture {
         rulers: vec![ruler([""; 3]), ruler(["\u{2212}1", "0", "1"])],
         offset: Some((1, [0.5, to])),
-        shared: true,
+        levels: Levels::Shared,
         ..LinePicture::default()
     }
 }
@@ -185,7 +185,7 @@ fn scale(to: f32) -> LinePicture {
 fn scales_handle_hangs_clear_at_its_true_place() {
     let (layout, handle) = (layout(), &DARK.faces.handle);
     for at in [0.0, 0.25, 0.5, 0.75, 1.0] {
-        let place = handle_place(at, 1, 2, true);
+        let place = handle_place(at, 1, 2, Levels::Shared);
         let (point, centre) = (layout.handle_point(place), layout.handle_centre(place));
         assert_eq!(centre.x, point.x, "at its true place across");
         let ring = LINE.output_dot * 0.5;
@@ -254,7 +254,7 @@ fn an_end_arrow_keeps_clear_of_the_handle() {
                 ruler: 1,
                 ..dot(at, true)
             };
-            let handle = layout.handle_centre(handle_place(to, 1, 2, true)).x;
+            let handle = layout.handle_centre(handle_place(to, 1, 2, Levels::Shared)).x;
             let room = DARK.faces.handle.size * 0.5 + DARK.faces.handle.gap;
             let shapes = marks(&layout, &scale(to), &[past], true, &DARK);
             for arm in shapes.iter().filter(|shape| shape.angle() != 0.0) {
@@ -288,7 +288,7 @@ fn the_voice_label_keeps_clear_of_the_handle() {
                 continue;
             };
             drawn += 1;
-            let handle = layout.handle_centre(handle_place(to, 1, 2, true)).x;
+            let handle = layout.handle_centre(handle_place(to, 1, 2, Levels::Shared)).x;
             let apart = (label.x - handle).abs() - half - DARK.faces.handle.size * 0.5;
             assert!(apart > 0.0, "output {out}, handle {to}: {apart}");
         }
@@ -489,7 +489,7 @@ fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
     build(
         &layout(),
         &with_offset,
-        &[handle_place(0.8, 0, 1, false)],
+        &[handle_place(0.8, 0, 1, Levels::Two)],
         true,
         style,
         &mut shapes,
@@ -660,10 +660,10 @@ fn scales_shared_labels_stay_inside_the_focus_ring() {
             })
             .collect(),
     };
-    let bottom = |shared: bool| {
+    let bottom = |levels: Levels| {
         let picture = LinePicture {
             rulers: vec![ruler(false), ruler(true)],
-            shared,
+            levels,
             ..LinePicture::default()
         };
         let labels: Vec<_> = tick_labels(&layout, &picture).collect();
@@ -671,8 +671,12 @@ fn scales_shared_labels_stay_inside_the_focus_ring() {
         labels.iter().map(|(_, at)| at.y + half).fold(f32::MIN, f32::max)
     };
     let floor = inner.y + inner.height;
-    assert!(bottom(true) <= floor + 1e-4, "{} under {floor}", bottom(true));
-    assert!(bottom(false) > floor, "the unshared heights would cross the ring");
+    assert!(
+        bottom(Levels::Shared) <= floor + 1e-4,
+        "{} under {floor}",
+        bottom(Levels::Shared)
+    );
+    assert!(bottom(Levels::Two) > floor, "the unshared heights would cross the ring");
 }
 
 /// Wrap and Fold draw different marks at the zone's ends, over the axis for
@@ -829,11 +833,8 @@ fn a_threshold_keeps_clear_of_the_ticks() {
     assert_eq!(shown(0.5 + near), 0);
 }
 
-/// Two named rulers with a band on each, on Remap's 17 by 5 face: the names
-/// stand left of the plot, level with their rulers, clear of the output's ring
-/// at a low end, and the labels stay inside the face's focus ring.
-#[test]
-fn band_names_and_labels_stay_clear() {
+/// Remap's 17 by 5 face: two named rulers with a band on each.
+fn band_layout() -> FaceLayout {
     let grid = DARK.canvas.tile.grid;
     let view = crate::face::FaceView {
         bars_below: 0,
@@ -848,7 +849,16 @@ fn band_names_and_labels_stay_clear() {
         name: "Remap number line".to_string(),
     };
     let area = Rect::new(Point::new(0.0, 0.0), Size::new(17.0 * grid, 5.0 * grid));
-    let layout = FaceLayout::new(area, &view);
+    FaceLayout::new(area, &view)
+}
+
+/// Two named rulers with a band on each: the names
+/// stand left of the plot, level with their rulers, clear of the output's ring
+/// at a low end, and the labels stay inside the face's focus ring.
+#[test]
+fn band_names_and_labels_stay_clear() {
+    let layout = band_layout();
+    let area = layout.area;
     let tick = |at: f32, label: &str| Tick {
         at,
         label: label.to_string(),
@@ -860,6 +870,7 @@ fn band_names_and_labels_stay_clear() {
                 ticks: vec![tick(0.0, "-1"), tick(0.5, "0"), tick(1.0, "1")],
             },
         ],
+        levels: Levels::Bands,
         bands: vec![[0.0, 1.0], [1.0, 0.0]],
         names: vec!["In", "Out"],
         ..LinePicture::default()
@@ -933,5 +944,38 @@ fn a_bands_handles_hide_the_numbers_they_cover() {
                 "output {out}"
             );
         }
+    }
+}
+
+/// With the input at an end of its band the output is on an Out handle's
+/// point. The output's ring stands clear of the handle that hangs there, by
+/// the handle's own gap.
+#[test]
+fn the_outputs_ring_keeps_clear_of_a_handle_under_it() {
+    let layout = band_layout();
+    let handle = &DARK.faces.handle;
+    for at in [0.0, 0.5, 1.0] {
+        let place = handle_place(at, 1, 2, Levels::Bands);
+        let (ring, dot) = (layout.at(at, place.y), layout.handle_centre(place));
+        assert_eq!(ring.x, dot.x);
+        let between = dot.y - ring.y - (LINE.output_dot + handle.size) * 0.5;
+        assert!(between >= handle.gap - 1e-3, "at {at}: {between}");
+        let upper = layout.handle_centre(handle_place(at, 0, 2, Levels::Bands));
+        assert!(
+            upper.y + handle.size * 0.5 < ring.y - LINE.output_dot * 0.5,
+            "over the ring"
+        );
+    }
+}
+
+/// A focused handle at the high end keeps its whole ring inside the well.
+#[test]
+fn a_focused_handle_at_the_high_end_stays_in_the_well() {
+    let (layout, well) = (band_layout(), band_layout().well());
+    let reach = DARK.faces.handle.size * 0.5 + DARK.chrome.focus.gap + DARK.chrome.focus.width;
+    for ruler in [0, 1] {
+        let centre = layout.handle_centre(handle_place(1.0, ruler, 2, Levels::Bands));
+        assert!(centre.x + reach <= well.x + well.width, "ruler {ruler}");
+        assert!(centre.y + reach <= well.y + well.height, "ruler {ruler}");
     }
 }

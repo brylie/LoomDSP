@@ -680,12 +680,8 @@ impl FaceLayout {
                 ),
             );
         }
-        // Named rulers keep a column left of the plot for their names, so a
-        // handle at a low end covers no word.
         if let Archetype::NumberLine { named: true } = face.archetype {
-            let column = number_line::name_column().min(layout.plot.width);
-            layout.plot.x += column;
-            layout.plot.width -= column;
+            layout.plot = number_line::band_plot(layout.plot, layout.well());
         }
         // A split face keeps a row over its plot too, for the tone's name.
         if matches!(face.archetype, Archetype::Split) {

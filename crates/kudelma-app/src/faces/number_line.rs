@@ -20,7 +20,7 @@
 )]
 
 use kudelma_canvas::{
-    End, FaceValue, HandlePlace, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds, number_line,
+    End, FaceValue, HandlePlace, Levels, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds, number_line,
 };
 use kudelma_core::{FaceSpec, LineForm, ModuleDescriptor, Node, ParamKey, PortSpec, Ruler, RulerUnit, param};
 use kudelma_modules::{level, math, phase};
@@ -411,7 +411,11 @@ pub(crate) fn picture(
         dot_is_handle: matches!(form, LineForm::Constant { .. }),
         // Remap's taller face has room for the lower ruler's labels at the
         // plain heights.
-        shared: matches!(form, LineForm::Scale { .. }),
+        levels: match form {
+            LineForm::Scale { .. } => Levels::Shared,
+            LineForm::Remap { .. } => Levels::Bands,
+            _ => Levels::Two,
+        },
         octave: None,
         bands: match form {
             LineForm::Remap { .. } => (REMAP_ENDS.chunks(2).zip(&rulers))
@@ -446,7 +450,7 @@ pub(crate) fn picture(
                 // A constant's handle is the output's dot, so nothing can
                 // hide it, and it stays on the line.
                 lifted: (!picture.dot_is_handle).then_some(Lift::Below),
-                ..number_line::handle_place(at, ruler, count, picture.shared)
+                ..number_line::handle_place(at, ruler, count, picture.levels)
             }
         })
         .collect();

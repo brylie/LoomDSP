@@ -257,7 +257,7 @@ fn scales_rulers_follow_the_offsets_chosen_range() {
     let node = c.graph().node(id).unwrap();
     let form = form_of(&c, id);
     let (picture, _) = picture(node.descriptor, node.descriptor.face().unwrap().1, &form, node);
-    assert!(picture.shared);
+    assert_eq!(picture.levels, kudelma_canvas::Levels::Shared);
     assert!(picture.rulers[0].ticks.iter().all(|tick| tick.label.is_empty()));
     assert!(picture.rulers[1].ticks.iter().any(|tick| !tick.label.is_empty()));
     c.set_range(id, offset, ParamRange::new(-1.0, 1.0)).unwrap();

@@ -77,6 +77,7 @@ pub(crate) const FACES: Faces = Faces {
         level_one: 0.6,
         levels_two: [0.85, 0.2],
         levels_shared: [1.0, 0.58],
+        levels_bands: [0.9, 0.25],
     },
     ring: FaceRing {
         input_width: 5.25,

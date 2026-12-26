@@ -11,7 +11,7 @@
 //! value past an end sits at that end with an arrow pointing out (G23).
 
 use super::handle::Outline;
-use super::{FaceLayout, HANDLE_SIZE, HandlePlace, Lift};
+use super::{FaceLayout, HANDLE_MARGIN, HANDLE_SIZE, HandlePlace, Lift};
 use kudelma_style::{DARK, FaceLine, SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -24,6 +24,8 @@ pub const LEVELS_TWO: [f32; 2] = DARK.faces.line.levels_two;
 /// The heights of two rulers on one scale, labelled once under the lower
 /// (Scale, G26).
 pub const LEVELS_SHARED: [f32; 2] = DARK.faces.line.levels_shared;
+/// The heights of two rulers with a band on each.
+pub const LEVELS_BANDS: [f32; 2] = DARK.faces.line.levels_bands;
 /// A tick's length below its ruler: layout, since its label sits under it.
 pub const TICK: f32 = DARK.faces.line.tick;
 /// How far over its ruler a raised dot sits: the lane of a second input's
@@ -39,6 +41,19 @@ const LINE: FaceLine = DARK.faces.line;
 /// shows voice 1 only until displays carry each voice (module-faces.md,
 /// One voice).
 pub const VOICE_ONE: &str = "voice 1";
+
+/// How high two rulers stand in the plot.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Levels {
+    /// Each with its own scale and labels: [`LEVELS_TWO`].
+    #[default]
+    Two,
+    /// On one scale that only the lower labels (Scale, G26):
+    /// [`LEVELS_SHARED`].
+    Shared,
+    /// With a band on each (Remap): [`LEVELS_BANDS`].
+    Bands,
+}
 
 /// The still part of a number line, from the parameters and the patch:
 /// built on change, never per frame.
@@ -61,9 +76,8 @@ pub struct LinePicture {
     /// ruler, with the handle at its head: the ruler, and the two places
     /// (module-faces.md, the number line's handles table; Add and Scale).
     pub offset: Option<(u8, [f32; 2])>,
-    /// True when the two rulers share one scale and only the lower labels
-    /// its ticks (Scale, G26): they sit at [`LEVELS_SHARED`].
-    pub shared: bool,
+    /// How high its rulers stand.
+    pub levels: Levels,
     /// The octave of the C in the middle of a pitch line's axis, counted
     /// from middle C's, which the next refresh starts from.
     pub octave: Option<i32>,
@@ -78,6 +92,22 @@ pub struct LinePicture {
 /// The width of the column for the rulers' names, "Out" the widest.
 pub(crate) fn name_column() -> f32 {
     crate::scene::text_width("Out", crate::tile_text::LABEL_SIZE) + DARK.canvas.tile.grid
+}
+
+/// The plot of two named rulers with a handle on each band end, from the
+/// face's `plot` and the `well` it is drawn in:
+///
+/// - It keeps a column at its left for the names, so a handle at a low end
+///   covers no word.
+/// - It ends a handle's margin inside the well, so a focused handle at the
+///   high end keeps its whole ring in it.
+pub(crate) fn band_plot(plot: Rect, well: Rect) -> Rect {
+    let left = plot.x + name_column().min(plot.width);
+    let right = (plot.x + plot.width).min(well.x + well.width - HANDLE_MARGIN);
+    Rect::new(
+        Point::new(left, plot.y),
+        Size::new((right - left).max(0.0), plot.height),
+    )
 }
 
 /// Each ruler's name and where it starts: at the face's left, level with its
@@ -207,25 +237,29 @@ pub fn place(value: f32, [low, high]: [f32; 2]) -> (f32, Option<End>) {
 }
 
 /// The height of ruler `ruler` of `rulers` in the plot, from its bottom (0)
-/// to its top (1): where a handle on it sits. `shared` is
-/// [`LinePicture::shared`].
-pub fn level(ruler: usize, rulers: usize, shared: bool) -> f32 {
+/// to its top (1): where a handle on it sits. `levels` is
+/// [`LinePicture::levels`].
+pub fn level(ruler: usize, rulers: usize, levels: Levels) -> f32 {
     if rulers > 1 {
-        let levels = if shared { LEVELS_SHARED } else { LEVELS_TWO };
-        levels[ruler.min(1)]
+        let heights = match levels {
+            Levels::Two => LEVELS_TWO,
+            Levels::Shared => LEVELS_SHARED,
+            Levels::Bands => LEVELS_BANDS,
+        };
+        heights[ruler.min(1)]
     } else {
         LEVEL_ONE
     }
 }
 
 /// A handle's place on ruler `ruler` of `rulers`, at `at` along it, with
-/// `shared` as [`LinePicture::shared`]. It hangs under its point, in the
+/// `levels` as [`LinePicture::levels`]. It hangs under its point, in the
 /// row of the tick labels, so it stays in view under the output's dot and at
 /// its true place across (module-faces.md, The number line).
-pub fn handle_place(at: f32, ruler: usize, rulers: usize, shared: bool) -> HandlePlace {
+pub fn handle_place(at: f32, ruler: usize, rulers: usize, levels: Levels) -> HandlePlace {
     HandlePlace {
         x: at,
-        y: level(ruler, rulers, shared),
+        y: level(ruler, rulers, levels),
         shown: true,
         lifted: Some(Lift::Below),
     }
@@ -233,7 +267,7 @@ pub fn handle_place(at: f32, ruler: usize, rulers: usize, shared: bool) -> Handl
 
 /// The world point at `at` along ruler `ruler`.
 fn point(layout: &FaceLayout, picture: &LinePicture, ruler: usize, at: f32) -> Point {
-    layout.at(at, level(ruler, picture.rulers.len().max(1), picture.shared))
+    layout.at(at, level(ruler, picture.rulers.len().max(1), picture.levels))
 }
 
 /// A line from `from` to `to`, `width` wide, as one turned capsule.
