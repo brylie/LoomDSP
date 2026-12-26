@@ -36,7 +36,7 @@ pub fn cells(layout: &FaceLayout, style: &Style) -> Vec<Rect> {
     cells_in(layout.area, style)
 }
 
-/// [`cells`] in the face's `area`, the rows beside its parts' outputs.
+/// The cells' places in the face's `area`, the rows beside its parts' outputs.
 pub fn cells_in(area: Rect, style: &Style) -> Vec<Rect> {
     let span = area.height / MAX_PART_CELLS as f32;
     let high = style.faces.parts.height.min(span).max(0.0);
