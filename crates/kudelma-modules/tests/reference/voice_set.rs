@@ -107,6 +107,34 @@ fn voice_split() {
         .check(reference!("voice_split"));
 }
 
+/// Chord Parts on four voices that cross: voice 1 sweeps up through the
+/// others, so it passes from Bass to Part 4, and voice 3's gate drops at
+/// 0.03 s, so the parts above it move down and Part 4 holds its last pitch.
+#[test]
+fn chord_parts() {
+    Harness::new(&voice::PARTS)
+        .seconds(0.06)
+        .bundle_input(
+            input!(voice::PARTS, "pitch"),
+            vec![
+                Signal::from_fn(|frame| frame as f32 / 2_880.0 * 0.12 - 0.01),
+                Signal::constant(0.04 / 1.2),
+                Signal::constant(0.07 / 1.2),
+                Signal::constant(0.1 / 1.2),
+            ],
+        )
+        .bundle_input(
+            input!(voice::PARTS, "gate"),
+            vec![
+                Signal::constant(1.0),
+                Signal::constant(1.0),
+                Signal::from_fn(|frame| if frame < 1_440 { 1.0 } else { 0.0 }),
+                Signal::constant(0.7),
+            ],
+        )
+        .check(reference!("chord_parts"));
+}
+
 /// Voice spread as voice 3 of 8, so every mode has an offset that is not 0:
 /// Even, then Series, then Random with seed 7, on a slow sine. The amount
 /// glides from 0.05 to 0.1 in Series, and the mode switches on the sample.

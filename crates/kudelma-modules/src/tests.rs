@@ -251,6 +251,7 @@ const WHOLE_SHORT_WORDS: &[&str] = &[
     "band",
     "bar",
     "bars",
+    "bass",
     "beat",
     "bend",
     "bias",
