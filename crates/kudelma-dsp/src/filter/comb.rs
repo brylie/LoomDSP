@@ -243,7 +243,7 @@ pub fn turns(
     // The phase the delayed path turns by at `omega`. It only rises, because
     // the line is longer than the damping filter's phase ever falls by.
     let turned = move |omega: f64| omega * s.line_samples + damper_delay(pole, omega) * omega;
-    let mut from = 0.0;
+    let (mut from, mut delay) = (0.0, 0.0);
     (1_u32..)
         .map(move |half_cycles| {
             let target = f64::from(half_cycles) * PI;
@@ -252,6 +252,19 @@ pub fn turns(
             let (mut low, mut high) = (from, target / s.line_samples);
             if pole == 0.0 {
                 low = high;
+            }
+            // The damping's delay hardly changes from one place to the next,
+            // so a few steps from the last delay nearly always find it. The
+            // halving below finds the rest.
+            let mut near = target / (s.line_samples + delay);
+            for _ in 0..4 {
+                delay = damper_delay(pole, near);
+                let next = target / (s.line_samples + delay);
+                if (next - near).abs() <= 1e-9 * next {
+                    (low, high) = (next, next);
+                    break;
+                }
+                near = next;
             }
             while high - low > 1e-6 * high {
                 let middle = 0.5 * (low + high);

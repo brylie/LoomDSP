@@ -56,13 +56,13 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
     ),
     behaviour(
         "crates/kudelma-app/src/module_sheet.rs",
-        "DEPTH",
-        "how deep a module sheet's test assignments go: a signal",
-    ),
-    behaviour(
-        "crates/kudelma-app/src/module_sheet.rs",
         "HEADER_SHARE",
         "how far below the Reduced step a module sheet looks: the camera",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/module_sheet/cases.rs",
+        "E5",
+        "the note a filter's sheet holds, to show Key track: a signal",
     ),
     behaviour(
         "crates/kudelma-app/src/module_view.rs",
@@ -388,6 +388,31 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "SEEN",
         "how far a live shape must be from the knobs' shape to be drawn: a number tolerance",
     ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/phase_axis.rs",
+        "ASCENT",
+        "how far a label's letters reach over their row's middle, for their text size: a measure of the font",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/phase_axis.rs",
+        "DESCENT",
+        "how far a label's letters reach under their row's middle, for their text size: a measure of the font",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/live_curve.rs",
+        "MOVED_DB",
+        "how far in dB a live curve must be from the solid one to be drawn: a level, not a size",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/live_curve.rs",
+        "MOVED_CYCLES",
+        "how far in cycles a live phase must be from the solid one to be drawn: a phase, not a size",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/live_curve.rs",
+        "MARK_APART",
+        "how far a live mark must be from the knob's place to be drawn: when it shows, not a size",
+    ),
     // #76: arranging a panel.
     behaviour(
         "crates/kudelma-canvas/src/input/panel_edit/marks.rs",
@@ -496,6 +521,17 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "the share of a note picture that its velocity columns take: a layout share",
     ),
     // #951: the taps face.
+    // #1350: the faces of the frequency axis group.
+    behaviour(
+        "crates/kudelma-app/src/faces/split.rs",
+        "TREMOLO_HZ",
+        "the frequency under which two tones are heard as tremolo: a signal threshold",
+    ),
+    behaviour(
+        "crates/kudelma-app/src/faces/sweep.rs",
+        "APART",
+        "how far apart a sweep's ends must be to say where it is: a number tolerance",
+    ),
     behaviour(
         "crates/kudelma-app/src/faces/taps.rs",
         "THIN",
@@ -554,6 +590,12 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/input/face_input.rs",
         "SAME",
         "how far apart two places on a control's range are the same whole number: a rounding, not a look",
+    ),
+    // #1350: the split picture.
+    behaviour(
+        "crates/kudelma-app/src/faces/splits.rs",
+        "SAME",
+        "how near the live line stands to the set one before it is the same: a rounding, not a look",
     ),
     // #951: gate lamps.
     behaviour(

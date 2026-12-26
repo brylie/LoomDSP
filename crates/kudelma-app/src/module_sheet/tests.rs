@@ -252,7 +252,9 @@ fn each_cell_holds_what_its_label_says() {
         kudelma_canvas::READABLE_ZOOM,
         0.75 * kudelma_canvas::READABLE_ZOOM,
     );
-    let plain: &[f32] = &[1_000.0, 0.2];
+    // Cutoff, Resonance, Key track, and its amount.
+    let plain: &[f32] = &[1_000.0, 0.2, 0.0, 1.0];
+    let tracking: &[f32] = &[1_000.0, 0.2, 1.0, 1.0];
     holds(
         &sheet(filter::SVF.id, SHORT),
         &[
@@ -263,17 +265,26 @@ fn each_cell_holds_what_its_label_says() {
             ("Header and jacks, 40%", header, Normal, plain),
             ("Cutoff hover text", 1.0, Normal, plain),
             // The first of the longest texts, where every letter is as wide.
-            ("Cutoff focused, widest text 10.2 kHz", 1.0, Normal, &[10_187.4, 0.2]),
+            (
+                "Cutoff focused, widest text 10.2 kHz",
+                1.0,
+                Normal,
+                &[10_187.4, 0.2, 0.0, 1.0],
+            ),
             ("Face handle focused", 1.0, Normal, plain),
             ("Pointer on face handle", 1.0, Normal, plain),
             // 40 px right of a 200 px throw is a fifth of the cutoff's three
             // decades, about 3.98 times; 20 px up adds 0.1 to the resonance.
-            ("Face handle dragged", 1.0, Normal, &[3_981.07, 0.3]),
+            ("Face handle dragged", 1.0, Normal, &[3_981.07, 0.3, 0.0, 1.0]),
             ("In port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
-            ("Every control at minimum", 1.0, Normal, &[20.0, 0.0]),
-            ("Every control at maximum", 1.0, Normal, &[20_000.0, 1.0]),
+            ("Every control at minimum", 1.0, Normal, &[20.0, 0.0, 0.0, 0.0]),
+            ("Every control at maximum", 1.0, Normal, &[20_000.0, 1.0, 1.0, 2.0]),
             ("Every control modulated", 1.0, Normal, plain),
+            ("Key track off, E5 in Pitch, 100%", 1.0, Normal, plain),
+            ("Key track on, E5 in Pitch, 100%", 1.0, Normal, tracking),
+            ("Key track off, 82%", 0.82, Normal, plain),
+            ("Key track on, E5 in Pitch, 82%", 0.82, Normal, tracking),
             ("Driven", 1.0, Normal, plain),
             ("Driven, with reduced motion", 1.0, Normal, plain),
             ("Driven, with increased contrast", 1.0, Normal, plain),
@@ -707,7 +718,8 @@ fn a_held_button_is_never_set() {
     }
 }
 
-/// An LFO reaches every parameter that takes one.
+/// An LFO reaches every parameter that takes one, at the depth a dropped
+/// cable gets, so a list of three choices reaches its next one.
 #[test]
 fn every_control_is_modulated() {
     let svf = module_view::find(filter::SVF.id, false).unwrap();
@@ -717,7 +729,15 @@ fn every_control_is_modulated() {
         targets.contains("cutoff") && targets.contains("resonance"),
         "{targets:?}"
     );
-    assert!(patch.modulation.iter().all(|m| m.enabled && m.depth == DEPTH));
+    assert!(patch.modulation.iter().all(|m| m.enabled));
+    let depth = |patch: &Patch, name: &str| {
+        let found = patch.modulation.iter().find(|m| m.target.1 == name);
+        found.expect("an assignment").depth
+    };
+    assert_eq!(depth(&patch, "cutoff"), crate::modulation::DEFAULT_DEPTH);
+    let noise = module_view::find(kudelma_modules::osc::NOISE.id, false).unwrap();
+    let patch = modulated(noise).expect("Noise takes modulation");
+    assert_eq!(depth(&patch, "colour"), 0.5, "one step of three choices");
 }
 
 /// The header has the ID with its version, the scale, the commit when there
@@ -1008,7 +1028,7 @@ fn each_case_holds_what_it_names() {
     let module = delay.module;
     let notes = cell(
         &delay,
-        "Notes, 1 bar dotted at 30 BPM: held at 8.0 s, the band from an LFO on Note",
+        "Notes, 2 bars dotted at 30 BPM: held at 16.0 s, the band from an LFO on Note",
     );
     let held = params(&delay, &notes);
     let spec = |name| &module.params[module.param_index(name).unwrap()];
@@ -1018,7 +1038,7 @@ fn each_case_holds_what_it_names() {
     );
     assert_eq!(
         param::format(spec("note"), held[param!(fx::delay::DELAY, "note").index()]),
-        "1 bar dotted"
+        "2 bars dotted"
     );
     let graph = delay.patches[notes.patch].session.controller.graph();
     let transport = graph
@@ -1040,11 +1060,13 @@ fn each_case_holds_what_it_names() {
         armed: None,
         hover: None,
         held: None,
+        playing: None,
         swept: None,
         zoom: None,
         companions: &[],
         driven: false,
         voices: None,
+        played: false,
         in_major: false,
         level_db: None,
         chord: None,
@@ -1084,6 +1106,44 @@ fn each_case_holds_what_it_names() {
         })
         .contains("no input")
     );
+    assert!(
+        bogus(cases::Case {
+            playing: Some(("nothing", [1.0; 2])),
+            ..none
+        })
+        .contains("no input")
+    );
+}
+
+/// Audio Out's cases play into it, each side at its own level, so its meter
+/// shows on the sheet: the right bar as the left one or lower, and the light
+/// on past 0 dB only (module-faces.md, The meter in a port row).
+#[test]
+fn audio_outs_cases_move_its_meter() {
+    let sheet = sheet(kudelma_modules::io::AUDIO_OUT.id, 24_000);
+    let shown = |label: &str| {
+        let cell = cell(&sheet, label);
+        let value = sheet.patches[cell.patch].session.values.get(module_view::MODULE, 0);
+        let value = value.expect("the meter's value");
+        (
+            value.position,
+            value.right.map(|(rms, _)| rms),
+            value.clip,
+            value.text.clone(),
+        )
+    };
+    let (left, right, clip, text) = shown("Playing at \u{2212}12 dB");
+    assert!(
+        left > 0.0 && right.is_none_or(|right| right == left),
+        "{left} {right:?}"
+    );
+    assert!(!clip);
+    assert_eq!(text, "Peak \u{2212}12.0 dB.");
+    let (left, right, clip, _) = shown("Louder on the left");
+    assert!(right.expect("a right side") < left);
+    assert!(!clip);
+    let (_, _, clip, text) = shown("Past 0 dB: the light is on");
+    assert!(clip, "{text}");
 }
 
 /// A held input reaches the module as its value, even past the Constant's
@@ -1103,11 +1163,13 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             armed: None,
             hover: None,
             held: Some(("in", value)),
+            playing: None,
             swept: None,
             zoom: None,
             companions: &[],
             driven: false,
             voices: None,
+            played: false,
             in_major: false,
             level_db: None,
             chord: None,
@@ -1157,4 +1219,19 @@ fn the_link_cases_show_their_states() {
     assert_eq!(state(send, "Joined"), Some(LinkState::Send { receives: 2 }));
     assert_eq!(state(send, "Another Send"), Some(LinkState::SendTaken));
     assert_eq!(state(receive, "Joined"), Some(LinkState::Joined));
+}
+
+/// A sheet draws the waves of the table that an empty slot plays, Basic's
+/// four, as the app does: its levels are built before the first block
+/// (`docs/design/wavetables.md`, rule 15).
+#[test]
+fn a_wavetable_sheet_shows_the_tables_waves() {
+    let patch = with_values(&kudelma_modules::osc::WAVETABLE, &[]);
+    let app = open(patch, ReducedMotion::Off).expect("the Wavetable opens");
+    let (index, _) = kudelma_modules::osc::WAVETABLE.face().expect("a face");
+    let face = app.session.values.get(1, index).and_then(|value| value.face.as_ref());
+    let kudelma_canvas::FacePicture::Wave(picture) = &face.expect("a value").picture else {
+        panic!("a wave picture");
+    };
+    assert_eq!(picture.stack.as_ref().map(|stack| stack.waves.len()), Some(4));
 }

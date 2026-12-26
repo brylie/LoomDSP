@@ -5,13 +5,19 @@
 //! face as a panel widget.
 
 mod contour;
+mod draw_eq;
 mod fan;
 mod fork;
 mod lamps;
 mod notes;
 mod parts;
 mod pitch_line;
+mod response;
+mod slopes;
+mod split;
+mod splits;
 mod state;
+mod sweep;
 mod trace;
 mod voices;
 pub use contour::{Contour, ContourAxis, ContourPart, ContourStage};
@@ -21,7 +27,14 @@ pub use lamps::{LampCells, LampLit, LampWords, LampsDraw};
 pub use notes::{NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput};
 pub use parts::{MAX_PARTS, PartCells, PartsDraw};
 pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
+pub use response::{
+    HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, StandAt,
+};
+pub use slopes::{Slope, SlopesDraw};
+pub use split::SplitDraw;
+pub use splits::{SplitDots, SplitsDraw};
 pub use state::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
+pub use sweep::SweepDraw;
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
     TraceRange, no_marks,
@@ -90,6 +103,15 @@ pub enum FaceKind {
     /// The last seconds of what goes in and what comes out: inputs faint,
     /// outputs bright, thresholds dashed (module-faces.md, The time trace).
     TimeTrace,
+    /// An example tone and the difference and the sum it splits into, on a
+    /// linear frequency axis (module-faces.md, The split face).
+    Split,
+    /// A line for each choice of a list, from low frequencies to high
+    /// (module-faces.md, The slopes face).
+    Slopes,
+    /// A frequency that moves from a start to an end, time across
+    /// (module-faces.md, The sweep face).
+    Sweep,
     /// The Voice lanes archetype in its note picture form: the notes that go
     /// in and the notes that come out, on one picture (module-faces.md, The
     /// note picture).
@@ -98,6 +120,10 @@ pub enum FaceKind {
     /// system moves on, the last stretch of its path, and where it is now
     /// (module-faces.md, The shape form).
     StateSpace,
+    /// The State space archetype as a split picture: the values a system
+    /// settles on, at every setting of one control (module-faces.md, The
+    /// split picture).
+    Splits,
 }
 
 impl FaceKind {
@@ -122,8 +148,12 @@ impl FaceKind {
             Self::Transfer => "transfer curve",
             Self::Waveform => "waveform",
             Self::TimeTrace => "time trace",
+            Self::Split => "sum and difference",
+            Self::Slopes => "spectrum slope",
+            Self::Sweep => "frequency path",
             Self::Notes => "note picture",
             Self::StateSpace => "state space",
+            Self::Splits => "split picture",
         }
     }
 }
@@ -214,29 +244,6 @@ impl Handle {
         std::iter::once(self.along).chain(self.across).chain(self.instead)
     }
 }
-
-/// The magnitude of one response of a module, in dB: the module's parameter
-/// values, the response's index in [`FaceDraw::ResponseCurve::responses`], a
-/// frequency in Hz, and the sample rate. It runs on the control thread when
-/// a parameter changes, never on the audio thread. NaN means the response is
-/// not there in the module's mode, as Crossover's mid band with two bands,
-/// so the face does not draw it.
-pub type Magnitude = fn(&[f32], usize, f32, f32) -> f32;
-
-/// Where a response curve has a peak narrower than its even points, in Hz:
-/// the module's parameter values and the sample rate. The face puts a point
-/// on each, so the peak is drawn to its full height, as Formant's are
-/// (module-faces.md, The curve's points). It runs on the control thread,
-/// with the magnitude.
-pub type ResponsePeaks = fn(&[f32], f32) -> Vec<f32>;
-
-/// Where a response curve turns, in Hz, low to high: every peak and every
-/// floor, by turns, of a curve that may have more of them than it has points,
-/// as the Comb Filter's teeth. The module's parameter values and the sample
-/// rate. The face draws each tooth that has room, and the line of the peaks
-/// over a fill where they crowd (module-faces.md, A curve with many teeth).
-/// It runs on the control thread, with the magnitude.
-pub type ResponseTurns = fn(&[f32], f32) -> Vec<f32>;
 
 /// What a ruler of a number line reads in, for its tick labels and its
 /// spacing.
@@ -615,12 +622,12 @@ pub enum FaceDraw {
     ResponseCurve {
         /// The outputs that have a response, in output order.
         responses: &'static [&'static str],
-        /// The magnitude of each response.
+        /// Each response's value at a frequency, in the unit of `axis`.
         magnitude: Magnitude,
-        /// The axis's dB range, bottom and top: what the picture means, so
+        /// What the axis up reads, and its ends: what the picture means, so
         /// part of the face, not a token. A line outside it is cut at the
         /// edge (module-faces.md, Past the axis).
-        range_db: [f32; 2],
+        axis: ResponseAxis,
         /// True to draw every response the mode has, as Crossover draws each
         /// band; false to draw each patched output's, and the first when
         /// none is patched, as Multimode Filter does (module-faces.md, Multimode Filter's responses).
@@ -631,6 +638,18 @@ pub enum FaceDraw {
         /// Every place the curve turns, for a curve with many teeth; `None`
         /// for the rest.
         turns: Option<ResponseTurns>,
+        /// The same levels as `magnitude`, for many places at once, for a
+        /// module that works out one thing for the whole curve, as Formant's
+        /// trim; `None` asks `magnitude` for each place.
+        whole: Option<ResponseLevels>,
+        /// True when `peaks` and `whole` read the patch's scale, as the
+        /// Filter Bank's: the picture is then drawn again when the tuning or
+        /// the scale in force changes. The registry refuses it without
+        /// `whole`, since `magnitude` is given no scale.
+        follows_scale: bool,
+        /// The one handle whose parameter is no frequency, and where it
+        /// stands; `None` for a face whose handles all run along a frequency.
+        stand: Option<HandleStand>,
         /// Its own words after its name, through the panel's spoken path,
         /// as Formant lists its peaks; `None` speaks the handle settings
         /// (module-faces.md, A face on a tile).
@@ -667,13 +686,14 @@ pub enum FaceDraw {
         /// The time axis's ends in seconds, logarithmic: what the picture
         /// means, so part of the face, not a token.
         axis: [f32; 2],
-        /// True for a face whose picture follows the tempo, the Delay's. It
-        /// does two jobs: it draws beat ticks at the tempo, and it puts the
-        /// tempo and the quarter notes in a bar in the picture's cache key,
-        /// which also picks the faces a tempo ramp fills again on the live
-        /// frames. A module whose time follows the tempo but draws no ticks
-        /// needs a flag of its own, or its picture would not follow a ramp
-        /// (module-faces.md, The taps face, Drawing).
+        /// True for a face whose picture follows the tempo, the Delay's and
+        /// the Simple Delay's. It puts the tempo and the quarter notes in a
+        /// bar in the picture's cache key, which also picks the faces a
+        /// tempo ramp fills again on the live frames (module-faces.md, The
+        /// taps face, Drawing).
+        follows_tempo: bool,
+        /// True for a face that draws beat ticks at the tempo, the Delay's.
+        /// It follows the tempo too, or its ticks would not follow a ramp.
         beats: bool,
         /// True when its stems can hang below the axis, as the Diffuser's
         /// do: its axis sits at the plot's middle at every setting, so the
@@ -784,6 +804,15 @@ pub enum FaceDraw {
     /// One cycle of the module's output, its handles, and a dot at the
     /// phase now (module-faces.md, The Waveform face).
     Waveform(WaveformDraw),
+    /// An example tone and the difference and the sum it splits into
+    /// (module-faces.md, The split face).
+    Split(SplitDraw),
+    /// A line for each choice of a list, from low frequencies to high
+    /// (module-faces.md, The slopes face).
+    Slopes(SlopesDraw),
+    /// A frequency that moves from a start to an end, time across
+    /// (module-faces.md, The sweep face).
+    Sweep(SweepDraw),
     /// The notes that go in and the notes that come out, for an example
     /// (module-faces.md, The note picture).
     Notes(NotesDraw),
@@ -791,6 +820,9 @@ pub enum FaceDraw {
     /// where it is now (module-faces.md, The shape form). The path comes
     /// from a paired probe on two of its outputs.
     StateSpace(StateDraw),
+    /// The values a system settles on, at every setting of one control
+    /// (module-faces.md, The split picture).
+    Splits(SplitsDraw),
 }
 
 /// What a transfer face needs from its module: a level's curve in dB, or a
@@ -897,14 +929,37 @@ pub struct LevelForm {
     pub gain: fn(&[f32]) -> bool,
 }
 
+/// Where a waveform face's cycle comes from.
+#[derive(Debug, Clone, Copy)]
+pub enum WaveCycle {
+    /// The parameters and the module's data, as the LFO's table: the output's
+    /// value at a place from 0 to 1 across the cycle, in time. NaN past a
+    /// place ends the line there.
+    Params(fn(&[f32], &[crate::SlotData], f32) -> f32),
+    /// The parameters and what the player drew, as the Additive's levels.
+    Drawn(DrawnCycle),
+}
+
+/// A cycle made from a pattern the player draws (module-faces.md, The
+/// Waveform face, The Additive's picture).
+#[derive(Debug, Clone, Copy)]
+pub struct DrawnCycle {
+    /// The pattern slot it reads. A slot at its default gives that default.
+    pub slot: &'static str,
+    /// How many even steps the cycle is drawn in: enough for its highest
+    /// partial.
+    pub steps: usize,
+    /// The cycle, by the module's parameters, the pattern, and the steps:
+    /// its value at each step and at the end, so one more than the steps.
+    pub cycle: fn(&[f32], &crate::Pattern, usize) -> Vec<f32>,
+}
+
 /// What a waveform face needs from its module (module-faces.md, The
 /// Waveform face).
 #[derive(Debug, Clone, Copy)]
 pub struct WaveformDraw {
-    /// One cycle of the output, by the module's parameters and its data, as
-    /// the LFO's table: its value at a place from 0 to 1 across the cycle,
-    /// in time.
-    pub wave: fn(&[f32], &[crate::SlotData], f32) -> f32,
+    /// One cycle of the output.
+    pub wave: WaveCycle,
     /// Where handle `n` stands, by the module's parameters: its place
     /// across the cycle, from 0 to 1, and its height in the output's units.
     pub handle: fn(&[f32], usize) -> [f32; 2],
@@ -936,6 +991,20 @@ pub struct WaveformDraw {
     /// its Wavetable shape reads; `None` for none, and an empty string says
     /// nothing.
     pub words: Option<super::PanelText>,
+    /// Whether `words` stand at the left of the row, as a module's readout
+    /// does, and not at its right.
+    pub words_left: bool,
+    /// A second wave, drawn thin and faint under the first on the same axis:
+    /// what goes in, as the input of the Subharmonic. `None` for none. As in
+    /// `wave`, NaN past a place ends the line there.
+    pub under: Option<fn(&[f32], f32) -> f32>,
+    /// A place across the face, from 0 to 1, marked by a short tick on its
+    /// floor, by the module's parameters; `None` for none.
+    pub tick: Option<fn(&[f32]) -> f32>,
+    /// One sentence on how the picture is drawn, for one that differs from
+    /// the sound on purpose, as the Bit Reducer's: its hover text and its
+    /// spoken description say it. `None` for none.
+    pub note: Option<&'static str>,
     /// Where the cycle is now, in words at the left of the row and in the
     /// whole line, for a cycle too slow to see move, as the LFO's in
     /// Time: "1 h 12 min into 3 h". It reads the phase from the displays.
@@ -947,6 +1016,21 @@ pub struct WaveformDraw {
     /// phase, which the parameters cannot say; `None` draws from the
     /// parameters always.
     pub capture: Option<WaveCapture>,
+    /// A table's waves, standing one behind another, in place of the one
+    /// cycle `wave` gives: the parameters cannot say what a table holds, so
+    /// the face reads it as the module does. `None` for every other face.
+    pub stack: Option<WaveStack>,
+}
+
+/// What a waveform face draws as a stack of waves (module-faces.md, A
+/// table's waves).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaveStack {
+    /// The data slot of the wavetable.
+    pub table: &'static str,
+    /// The parameter, from 0 to 1, that picks the wave: 0 the first, 1 the
+    /// last. The face's one handle moves it.
+    pub position: &'static str,
 }
 
 /// Where a waveform face captures its cycle from: a pair probe on the
@@ -1150,129 +1234,6 @@ impl Default for ChainState {
     }
 }
 
-impl PartialEq for FaceDraw {
-    /// Compares the visible form. Function addresses are not stable
-    /// identities across codegen units, as for a shape's sampler.
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (
-                Self::ResponseCurve {
-                    responses: a,
-                    range_db: ar,
-                    every_response: ae,
-                    ..
-                },
-                Self::ResponseCurve {
-                    responses: b,
-                    range_db: br,
-                    every_response: be,
-                    ..
-                },
-            ) => a == b && ar == br && ae == be,
-            (Self::Measured { output: a }, Self::Measured { output: b }) => a == b,
-            (Self::PhaseRing { form: a }, Self::PhaseRing { form: b }) => {
-                std::mem::discriminant(a) == std::mem::discriminant(b)
-                    && a.input() == b.input()
-                    && a.outputs() == b.outputs()
-                    && a.reads() == b.reads()
-            }
-            (Self::NumberLine { form: a }, Self::NumberLine { form: b }) => {
-                std::mem::discriminant(a) == std::mem::discriminant(b)
-                    && a.inputs() == b.inputs()
-                    && a.output() == b.output()
-            }
-            (
-                Self::Taps {
-                    axis: a,
-                    beats: ab,
-                    signed: sa,
-                    choice_place: ac,
-                    band: an,
-                    edge: ae,
-                    ..
-                },
-                Self::Taps {
-                    axis: b,
-                    beats: bb,
-                    signed: sb,
-                    choice_place: bc,
-                    band: bn,
-                    edge: be,
-                    ..
-                },
-            ) => a == b && ab == bb && sa == sb && ac.is_some() == bc.is_some() && an == bn && ae == be,
-            (Self::Chain { words: a, .. }, Self::Chain { words: b, .. }) => a == b,
-            (Self::ChordKeys { words: a, .. }, Self::ChordKeys { words: b, .. }) => a == b,
-            (
-                Self::Body {
-                    glow: ag,
-                    swing: a,
-                    rings: ar,
-                    rattle: at,
-                    moves: am,
-                    ..
-                },
-                Self::Body {
-                    glow: bg,
-                    swing: b,
-                    rings: br,
-                    rattle: bt,
-                    moves: bm,
-                    ..
-                },
-            ) => ag == bg && a == b && ar == br && at == bt && am == bm,
-            (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
-            (Self::Bar(a), Self::Bar(b)) => a == b,
-            (Self::Lamps(a), Self::Lamps(b)) => a == b,
-            (Self::Fork(a), Self::Fork(b)) => a == b,
-            (Self::Voices(a), Self::Voices(b)) => a.words == b.words,
-            (Self::Parts(a), Self::Parts(b)) => a.words == b.words && a.first == b.first,
-            (Self::Fan(a), Self::Fan(b)) => a.amount == b.amount,
-            (Self::Transfer(a), Self::Transfer(b)) => {
-                a.range == b.range && a.form.reads() == b.form.reads() && a.band == b.band
-            }
-            (Self::Waveform(a), Self::Waveform(b)) => {
-                a.range == b.range
-                    && a.phase == b.phase
-                    && a.notes == b.notes
-                    && a.capture.map(|c| (c.input, c.phase, c.out)) == b.capture.map(|c| (c.input, c.phase, c.out))
-            }
-            (Self::TimeTrace(a), Self::TimeTrace(b)) => a == b,
-            (Self::StateSpace(a), Self::StateSpace(b)) => a == b,
-            (Self::Notes(a), Self::Notes(b)) => {
-                a.choice_place.is_some() == b.choice_place.is_some() && a.own_scale == b.own_scale && a.rows == b.rows
-            }
-            // Every variant named, so a new one fails to build here until
-            // it says how it compares.
-            (
-                Self::ResponseCurve { .. }
-                | Self::Measured { .. }
-                | Self::NumberLine { .. }
-                | Self::PhaseRing { .. }
-                | Self::Taps { .. }
-                | Self::Chain { .. }
-                | Self::ChordKeys { .. }
-                | Self::Body { .. }
-                | Self::Contour(_)
-                | Self::Bar(_)
-                | Self::Lamps(_)
-                | Self::Fork(_)
-                | Self::Voices(_)
-                | Self::Parts(_)
-                | Self::Fan(_)
-                | Self::Transfer(_)
-                | Self::Waveform(_)
-                | Self::TimeTrace(_)
-                | Self::Notes(_)
-                | Self::StateSpace(_),
-                _,
-            ) => false,
-        }
-    }
-}
-
-impl Eq for FaceDraw {}
-
 impl FaceDraw {
     /// The face's title band, in grid units from its top: the only place a
     /// control may stand on a face, and its plot starts below it. 0 for a
@@ -1297,8 +1258,12 @@ impl FaceDraw {
             | Self::Fan(_)
             | Self::Waveform(_)
             | Self::TimeTrace(_)
+            | Self::Split(_)
+            | Self::Slopes(_)
+            | Self::Sweep(_)
             | Self::Notes(_)
-            | Self::StateSpace(_) => 0,
+            | Self::StateSpace(_)
+            | Self::Splits(_) => 0,
         }
     }
 }
@@ -1325,8 +1290,12 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
+            | FaceDraw::Split(_)
+            | FaceDraw::Slopes(_)
+            | FaceDraw::Sweep(_)
             | FaceDraw::Notes(_)
-            | FaceDraw::StateSpace(_) => None,
+            | FaceDraw::StateSpace(_)
+            | FaceDraw::Splits(_) => None,
         }
     }
 
@@ -1375,8 +1344,12 @@ impl FaceSpec {
             | FaceDraw::Transfer(_)
             | FaceDraw::Waveform(_)
             | FaceDraw::TimeTrace(_)
-            | FaceDraw::StateSpace(_) => &[],
-            FaceDraw::Notes(_) => &[],
+            | FaceDraw::StateSpace(_)
+            | FaceDraw::Splits(_)
+            | FaceDraw::Split(_)
+            | FaceDraw::Slopes(_)
+            | FaceDraw::Sweep(_)
+            | FaceDraw::Notes(_) => &[],
         }
     }
 
@@ -1389,6 +1362,26 @@ impl FaceSpec {
             FaceDraw::Notes(draw) => draw.choice_place,
             _ => None,
         }
+    }
+
+    /// The handle of a response curve whose parameter is no frequency, and
+    /// where it stands.
+    pub fn stand(&self) -> Option<HandleStand> {
+        match self.draws {
+            FaceDraw::ResponseCurve { stand, .. } => stand,
+            _ => None,
+        }
+    }
+
+    /// The handles whose place is their own `along` parameter: all of them
+    /// but the one of [`FaceSpec::stand`]. Only these have a band, a live
+    /// mark, or a line through them.
+    pub fn placed_handles(&self) -> impl Iterator<Item = &'static Handle> + use<> {
+        let handles: &'static [Handle] = self.handles;
+        let stand = self.stand();
+        handles
+            .iter()
+            .filter(move |handle| stand.is_none_or(|stand| stand.param != handle.along))
     }
 
     /// Every parameter a handle edits, in handle order.

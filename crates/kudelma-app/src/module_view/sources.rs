@@ -10,7 +10,7 @@ use kudelma_modules::{
     clock::{CLOCK, START_RESET},
     display, gate,
     lfo::LFO,
-    math, midi,
+    math, midi, mix,
     note::CHORD_SEQUENCER,
     osc, phys,
     pitch::SCALE,
@@ -148,6 +148,34 @@ pub(crate) fn hold(patch: &mut Patch, input: &str, value: f32) {
     bench.join(from, (MODULE, input));
 }
 
+/// Plays a sine of this peak on each side, left then right, into the
+/// module's input `input`: for a sheet only, which plays no sound, so an
+/// audio output's meter can be seen at work.
+pub(crate) fn play(patch: &mut Patch, input: &str, peaks: [f32; 2]) {
+    let next = patch.modules.iter().map(|module| module.id + 1).max();
+    let mut bench = Bench {
+        patch,
+        next: next.unwrap_or(FIRST).max(FIRST),
+        left: 0,
+        right: 0,
+    };
+    let sine = bench.add(&osc::OSCILLATOR, Side::Left, &[]);
+    let join = bench.add(&mix::JOIN, Side::Left, &[]);
+    for (side, peak) in mix::JOIN.inputs.iter().zip(peaks) {
+        let level = bench.add(&math::CONSTANT, Side::Left, &[("value", 1.0)]);
+        // A Constant ends at 1, so a louder side is two of them, added.
+        let sum = bench.add(&math::ADD, Side::Left, &[]);
+        let over = bench.add(&math::CONSTANT, Side::Left, &[("value", peak - 1.0)]);
+        let multiply = bench.add(&math::MUL, Side::Left, &[]);
+        bench.join((level, "out"), (sum, math::ADD.inputs[0].name));
+        bench.join((over, "out"), (sum, math::ADD.inputs[1].name));
+        bench.join((sine, "out"), (multiply, math::MUL.inputs[0].name));
+        bench.join((sum, "out"), (multiply, math::MUL.inputs[1].name));
+        bench.join((multiply, "out"), (join, side.name));
+    }
+    bench.join((join, "out"), (MODULE, input));
+}
+
 /// The MIDI messages a driven module hears, none if it reads no MIDI. Note
 /// Monitor hears a note and a controller, so both of its rows show a value.
 pub(crate) fn midi(descriptor: &ModuleDescriptor) -> Vec<MidiEvent> {
@@ -271,7 +299,7 @@ impl Bench<'_> {
         match signal {
             // A driven view never plays a sound nobody asked for: noise at
             // full scale here would go straight to the speakers.
-            _ if matches!(descriptor.role, ModuleRole::AudioOutput) => {
+            _ if matches!(descriptor.role, ModuleRole::AudioOutput(_)) => {
                 (self.add(&math::CONSTANT, Side::Left, &[("value", 0.0)]), "out")
             }
             SignalType::Audio if [display::SCOPE.id, display::XY.id].contains(&descriptor.id) => {

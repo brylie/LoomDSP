@@ -94,11 +94,15 @@ pub use face::notes::{LEVELS, NoteMark, NotesPicture, StepMarks};
 pub use face::number_line::{End, LineLive, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds};
 pub use face::parts::{MAX_PART_CELLS, PART_ROWS, PartsLive, PartsPicture, cells_in as part_cells};
 pub use face::phase_ring::{RingLive, RingPicture, RingRoom};
+pub use face::slopes::SlopesPicture;
+pub use face::split::SplitPicture;
+pub use face::splits::SplitsPicture;
 pub use face::state_space::StatePicture;
+pub use face::sweep::SweepPicture;
 pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
-pub use face::wave::{WaveMark, WavePicture};
+pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};
 pub use face::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, Archetype, AxisView, FaceCurve, FaceLayout, FacePicture, FaceValue, FaceView,
     HandlePlace, HandleStop, HandleView, LEGEND_COLUMNS, LegendSlot, Lift, axis_hz, axis_position, log_position,

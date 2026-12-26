@@ -322,5 +322,27 @@ impl ChaoticSource {
     }
 }
 
+/// Fills `out` with the values the map `system` settles on at `chaos`: its
+/// first coordinate at each step, in the outputs' span, after `warm_up`
+/// steps from its start. These are the steps [`ChaoticSource::tick`] plays,
+/// by the same function, so a picture of them cannot differ from the sound.
+/// A cycle of 2 fills it with 2 values in turn, and chaos with many. False,
+/// with `out` left alone, for a system that is no map.
+#[inline]
+pub fn settled(system: System, chaos: f64, warm_up: usize, out: &mut [f32]) -> bool {
+    if !matches!(system, System::Logistic | System::Henon) {
+        return false;
+    }
+    // The rate sets only the filters, which these values come before.
+    let mut source = ChaoticSource::new(0, 48_000.0);
+    for _ in 0..warm_up {
+        source.step_map(system, chaos);
+    }
+    for value in out {
+        *value = source.step_map(system, chaos)[0] as f32;
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests;

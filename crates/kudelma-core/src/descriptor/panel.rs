@@ -18,6 +18,7 @@ mod face_draws;
 mod gates;
 mod grid;
 mod half;
+mod kind_eq;
 mod text;
 mod twins;
 pub use closing::{PanelSpan, closed_lines};
@@ -232,9 +233,9 @@ pub struct Widget {
     /// (panel-widgets.md, Joined boxes). The box to its right shows no
     /// caption of its own. Set with [`Widget::joined`].
     pub joined: Option<&'static str>,
-    /// The output whose jack this light stands beside, drawn as a lamp
-    /// cell in place of its own grid place (module-faces.md, The lamp
-    /// column, A lamp beside one jack). Set with [`Widget::beside`].
+    /// The port whose row this widget stands on, in place of its own grid
+    /// place: a number (panels.md, Beside an input), a lamp, or a meter
+    /// (module-faces.md). Set with [`Widget::beside`] or [`Widget::port_meter`].
     pub beside: Option<&'static str>,
     /// The input that decides over this toggle while a cable is in it, and
     /// the display value of the state it sets. Set with
@@ -309,6 +310,10 @@ impl Widget {
     /// keeps a light's rules and can still be exposed. The registry
     /// refuses it on another kind, beside a port that is not an output, or
     /// beside one a lamp column covers (module-faces.md, The lamp column).
+    ///
+    /// Or this number, in the port row of input `port`, on the outputs'
+    /// side, with its name to its left. The registry refuses it in a row
+    /// that has an output (panels.md, Beside an input).
     pub const fn beside(mut self, port: &'static str) -> Self {
         self.beside = Some(port);
         self
@@ -1005,6 +1010,17 @@ impl Widget {
         }
     }
 
+    /// A small stereo meter in the empty half of port `port`'s row, so it
+    /// takes no room on the panel (module-faces.md, The meter in a port
+    /// row). On an output it shows that output's level, and on the input of
+    /// an audio output module the level the module plays. The registry
+    /// refuses it where the other half holds a port, and on any other input.
+    pub const fn port_meter(port: &'static str) -> Self {
+        let mut meter = Self::meter(0, 0, port);
+        meter.beside = Some(port);
+        meter
+    }
+
     /// A scope on output `output`: the signal over time, from a port probe
     /// (`docs/design/panels.md`, Drawing the scope trace).
     pub const fn scope(x: u8, y: u8, output: &'static str) -> Self {
@@ -1539,140 +1555,6 @@ impl WidgetKind {
     }
 }
 
-/// Written by hand, not derived: a Shape holds its sampler, a function
-/// whose address is no stable identity, and a Readout compares only its
-/// width, so each kind compares what it shows.
-impl PartialEq for WidgetKind {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (
-                Self::Fader {
-                    vertical: a,
-                    meters: am,
-                },
-                Self::Fader {
-                    vertical: b,
-                    meters: bm,
-                },
-            ) => a == b && am == bm,
-            (Self::XyPad { y: a, corners: ac }, Self::XyPad { y: b, corners: bc }) => a == b && ac == bc,
-            (Self::Range { high: a, vertical: av }, Self::Range { high: b, vertical: bv }) => a == b && av == bv,
-            (
-                Self::Readout {
-                    width: a,
-                    height: ah,
-                    status: sa,
-                    strip: xa,
-                    lines: la,
-                    ..
-                },
-                Self::Readout {
-                    width: b,
-                    height: bh,
-                    status: sb,
-                    strip: xb,
-                    lines: lb,
-                    ..
-                },
-            ) => a == b && ah == bh && sa.is_some() == sb.is_some() && xa == xb && la == lb,
-            (Self::Number { symbol: a }, Self::Number { symbol: b }) => a == b,
-            (Self::Ring { steps: a }, Self::Ring { steps: b }) => a == b,
-            (Self::Knob, Self::Knob)
-            | (Self::Toggle, Self::Toggle)
-            | (Self::Select, Self::Select)
-            | (Self::TwoWay, Self::TwoWay)
-            | (Self::Light, Self::Light)
-            | (Self::Meter, Self::Meter)
-            | (Self::Scope, Self::Scope)
-            | (Self::LevelHistory, Self::LevelHistory)
-            | (Self::Spectrum, Self::Spectrum) => true,
-            (
-                Self::XyScope {
-                    y: a,
-                    trail: ta,
-                    unipolar: ua,
-                    dots: da,
-                    state: sa,
-                },
-                Self::XyScope {
-                    y: b,
-                    trail: tb,
-                    unipolar: ub,
-                    dots: db,
-                    state: sb,
-                },
-            ) => a == b && ta == tb && ua == ub && da == db && sa == sb,
-            // Kinds compare their visible form. Function addresses are not
-            // stable identities for a shape sampler across codegen units.
-            (
-                Self::Shape {
-                    width: a,
-                    label: al,
-                    decorative: ad,
-                    ..
-                },
-                Self::Shape {
-                    width: b,
-                    label: bl,
-                    decorative: bd,
-                    ..
-                },
-            ) => a == b && al == bl && ad == bd,
-            (Self::Button { mode: am, hold: ah }, Self::Button { mode: bm, hold: bh }) => am == bm && ah == bh,
-            (
-                Self::Face {
-                    face: a,
-                    width: aw,
-                    height: ah,
-                },
-                Self::Face {
-                    face: b,
-                    width: bw,
-                    height: bh,
-                },
-            ) => a == b && aw == bw && ah == bh,
-            (Self::Grid { spec: a }, Self::Grid { spec: b }) => a == b,
-            (Self::Crossings { spec: a }, Self::Crossings { spec: b }) => a == b,
-            (Self::Curve { spec: a }, Self::Curve { spec: b }) => a == b,
-            (Self::GridShow, Self::GridShow) => true,
-            (Self::Keys { octave: a }, Self::Keys { octave: b }) => a == b,
-            (Self::ChordField { field: a }, Self::ChordField { field: b }) => a == b,
-            // Every kind is named here, not matched by `_`, so a new kind
-            // does not build until it has an arm above.
-            (
-                Self::Knob
-                | Self::Fader { .. }
-                | Self::Number { .. }
-                | Self::Toggle
-                | Self::Select
-                | Self::TwoWay
-                | Self::Light
-                | Self::Ring { .. }
-                | Self::Readout { .. }
-                | Self::Meter
-                | Self::Scope
-                | Self::LevelHistory
-                | Self::Spectrum
-                | Self::XyScope { .. }
-                | Self::Shape { .. }
-                | Self::XyPad { .. }
-                | Self::Range { .. }
-                | Self::Face { .. }
-                | Self::Button { .. }
-                | Self::Keys { .. }
-                | Self::Grid { .. }
-                | Self::Crossings { .. }
-                | Self::Curve { .. }
-                | Self::GridShow
-                | Self::ChordField { .. },
-                _,
-            ) => false,
-        }
-    }
-}
-
-impl Eq for WidgetKind {}
-
 /// How a [`WidgetKind::Button`] answers a gesture.
 ///
 /// The canvas reports a press, a release, or an arrow. The editor uses this
@@ -1782,7 +1664,8 @@ impl ModuleDescriptor {
 
     /// Width and height of `widget` in grid units ([`WidgetKind::size`]).
     pub fn widget_size(&self, widget: &Widget) -> (u8, u8) {
-        // A lamp beside a jack takes no grid place (panel-widgets.md, Light).
+        // A lamp beside a jack takes no grid place (panel-widgets.md, Light),
+        // and neither does a number (panels.md) or a meter in a port row.
         if widget.beside.is_some() {
             return (0, 0);
         }
@@ -2177,7 +2060,7 @@ impl ModuleDescriptor {
                 _ => format!("panel widget `{}` ({:?}): {problem}", widget.bind, widget.kind),
             };
             if let Some(port) = widget.beside {
-                self.check_port_lamp(widget, port).map_err(|problem| name(&problem))?;
+                self.check_beside(widget, port).map_err(|problem| name(&problem))?;
             }
             if let Some(driven) = widget.driven {
                 self.check_driven(widget, driven).map_err(|problem| name(&problem))?;
@@ -2370,6 +2253,8 @@ impl ModuleDescriptor {
                 }
             } else if self.meter_display(widget).is_some() {
                 // A meter on a display value (panel-widgets.md).
+            } else if widget.kind == WidgetKind::Meter && widget.beside.is_some() {
+                // `check_port_meter` has checked its port.
             } else if let WidgetKind::XyScope {
                 state: true, y, trail, ..
             } = widget.kind
@@ -2481,8 +2366,9 @@ impl ModuleDescriptor {
             if x + w > 2 * u16::from(panel.width) || y + h > u16::from(panel.height) {
                 return Err(name("outside the panel"));
             }
-            // A light beside a jack takes no room on the panel, so it
-            // overlaps nothing (module-faces.md, A lamp beside one jack).
+            // A widget beside a port takes no room on the panel, so it
+            // overlaps nothing (module-faces.md, A lamp beside one jack, The
+            // meter in a port row).
             for other in panel.widgets[..i]
                 .iter()
                 .filter(|other| widget.beside.is_none() && other.beside.is_none())
@@ -2641,8 +2527,24 @@ impl ModuleDescriptor {
         }
         self.check_face_draws(face)?;
         self.check_band_reads(face)?;
+        if let FaceDraw::ResponseCurve {
+            follows_scale: true,
+            whole: None,
+            ..
+        } = face.draws
+        {
+            return Err("a response curve that follows the scale needs `whole`, which is given the scale".to_string());
+        }
+        if let Some(stand) = face.stand()
+            && !face.handles.contains(&crate::Handle::along(stand.param))
+        {
+            return Err(format!(
+                "`{}` stands on the curve, but no handle runs along it alone",
+                stand.param
+            ));
+        }
         if face.kind == FaceKind::ResponseCurve {
-            for handle in face.handles {
+            for handle in face.placed_handles() {
                 let hz = self
                     .param_index(handle.along)
                     .is_some_and(|i| self.params[i].unit == "Hz");
@@ -2662,7 +2564,7 @@ impl ModuleDescriptor {
         let in_band = |w: &Widget| u16::from(w.y) >= u16::from(face_widget.y) && u16::from(w.y) < band;
         if let Some(above) = widgets
             .iter()
-            .find(|w| w.is_control() && u16::from(w.y) < bottom && !in_band(w))
+            .find(|w| w.is_control() && w.beside.is_none() && u16::from(w.y) < bottom && !in_band(w))
         {
             return Err(format!(
                 "control `{}` sits above or beside the face; a tile reads header, ports, face, controls",

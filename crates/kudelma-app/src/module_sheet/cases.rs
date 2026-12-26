@@ -2,7 +2,8 @@
 //! generic cells cannot reach, because they set every control at once or
 //! one mode at a time (visual-system.md, One module at a time, rule 15).
 //! Each case can also set the tempo, put an LFO on one parameter, and put
-//! the keys or the pointer on one face handle.
+//! the keys or the pointer on one face handle. A case of an audio output can
+//! play a sine into it, since its driven cell plays silence.
 //!
 //! They live here, with the sheet, and not in the module's descriptor:
 //! they are pictures for people to check, not part of the module.
@@ -53,6 +54,9 @@ pub(super) struct Case {
     pub(super) hover: Option<&'static str>,
     /// An input held at a value by a Constant, so a readout shows it.
     pub(super) held: Option<(&'static str, f32)>,
+    /// An input that a sine plays into, with its peak on the left and the
+    /// right side. The case is played for the whole run.
+    pub(super) playing: Option<(&'static str, [f32; 2])>,
     /// An input an LFO is cabled into. The cell is played, so the input
     /// moves away from where it began.
     pub(super) swept: Option<&'static str>,
@@ -67,6 +71,9 @@ pub(super) struct Case {
     /// source of so many gates, some held, some let go, and some not
     /// started yet, and is played.
     pub(super) voices: Option<f32>,
+    /// True to play the case with only what it holds cabled in, so a live
+    /// picture of one held value shows.
+    pub(super) played: bool,
     /// True to put a Scale and Tuning module playing C major in the
     /// patch, and play the cell close up, for a module that follows the
     /// patch scale.
@@ -94,11 +101,13 @@ impl Case {
             armed: None,
             hover: None,
             held: None,
+            playing: None,
             swept: None,
             zoom: None,
             companions: &[],
             driven: false,
             voices: None,
+            played: false,
             in_major: false,
             level_db: None,
             chord: None,
@@ -120,6 +129,12 @@ impl Case {
     /// The case played as the Driven cell is, its sources cabled in.
     const fn driven(mut self) -> Self {
         self.driven = true;
+        self
+    }
+
+    /// The case played with only what it holds cabled in.
+    const fn played(mut self) -> Self {
+        self.played = true;
         self
     }
 
@@ -146,6 +161,13 @@ impl Case {
     /// The case with `input` held at `value`.
     const fn holding(mut self, input: &'static str, value: f32) -> Self {
         self.held = Some((input, value));
+        self
+    }
+
+    /// The case with a sine of these peaks, left and right, playing into
+    /// `input`.
+    const fn playing(mut self, input: &'static str, peaks: [f32; 2]) -> Self {
+        self.playing = Some((input, peaks));
         self
     }
 
@@ -210,8 +232,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc, phase,
-    pitch, rand, route, seq, time, transport, voice,
+    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, mix, note,
+    osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -226,11 +248,16 @@ const DELAY: &[Case] = &[
         &[("taps", Number(4.0)), ("feedback", Number(0.25))],
     ),
     Case::of(
-        "Notes, 1 bar dotted at 30 BPM: held at 8.0 s, the band from an LFO on Note",
-        &[("time_mode", Choice("Notes")), ("note", Choice("1 bar dotted"))],
+        "Notes, 2 bars dotted at 30 BPM: held at 16.0 s, the band from an LFO on Note",
+        &[("time_mode", Choice("Notes")), ("note", Choice("2 bars dotted"))],
     )
     .at(30.0)
     .assigned("note"),
+    Case::of(
+        "Notes, 4 bars at 60 BPM: 16.0 s, past the end of the axis",
+        &[("time_mode", Choice("Notes")), ("note", Choice("4 bars"))],
+    )
+    .at(60.0),
     Case::of(
         "1 ms, feedback 99%",
         &[("time", Number(0.001)), ("feedback", Number(0.99))],
@@ -322,11 +349,26 @@ const ARPEGGIATOR: &[Case] = &[
     Case::of("Down, an LFO on Gate length", &[("pattern", Choice("Down"))]).assigned("gate_length"),
 ];
 
-/// The Simple Delay's cases: the ends of its time and the middle.
+/// The Simple Delay's cases: the ends of its time and the middle, a note at
+/// the tempo, a note held at 2 s, and the longest words.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
     Case::of("Time 200 ms", &[("time", Number(0.2))]),
     Case::of("Time 2.0 s", &[("time", Number(2.0))]),
+    Case::of("Notes, 1/8 dotted", &[("time_mode", Choice("Notes"))]),
+    Case::of(
+        "Notes, 1/16 triplet at High quality",
+        &[
+            ("time_mode", Choice("Notes")),
+            ("note", Choice("1/16 triplet")),
+            ("quality", Choice("High")),
+        ],
+    ),
+    Case::of(
+        "Notes, 4 bars triplet at 40 BPM: held at 2.0 s",
+        &[("time_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
+    )
+    .at(40.0),
 ];
 
 /// The Diffuser's cases: its feedback near both ends, at half each way, and
@@ -349,6 +391,38 @@ const FORMANT: &[Case] = &[Case::of(
     "Peaks 3, Depth 0 dB",
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
+
+/// The Filter Bank's cases: narrow bands with room between them, narrow
+/// bands so close that they fill the face, and a harmonic bank whose top
+/// bands are silent (filters.md, rules 37 and 40).
+const BANK: &[Case] = &[
+    Case::of("Resonance 80%", &[("resonance", Number(0.8))]),
+    Case::of(
+        "Close and narrow: 16 bands, 0.05 oct",
+        &[
+            ("bands", Number(16.0)),
+            ("spacing", Number(0.05)),
+            ("resonance", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "So close that Spacing is lifted: 4 bands, 0.05 oct",
+        &[
+            ("bands", Number(4.0)),
+            ("spacing", Number(0.05)),
+            ("resonance", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "Harmonic, 3 kHz, 16 bands, 7 sound",
+        &[
+            ("tuning", Choice("Harmonic")),
+            ("frequency", Number(3_000.0)),
+            ("bands", Number(16.0)),
+            ("resonance", Number(0.8)),
+        ],
+    ),
+];
 
 /// The Comb Filter's cases: teeth so close that the face fills them, the
 /// same with damping, and the peaks an octave down that a negative Feedback
@@ -450,6 +524,20 @@ const LFO: &[Case] = &[
     Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
 ];
 
+/// The Chaotic Source's cases: Logistic where its tone has split into four,
+/// and in noise with the keys on the handle; Chaos modulated on Hénon; and
+/// Lorenz, whose scope stands alone. The sheet draws each system by itself.
+const CHAOTIC_SOURCE: &[Case] = &[
+    Case::of("Logistic, four values", &[("chaos", Number(0.45))]).driven(),
+    Case::of("Logistic, noise, the handle focused", &[("chaos", Number(0.62))]).focused("chaos"),
+    Case::of(
+        "Hénon, Chaos modulated",
+        &[("system", Choice("Hénon")), ("chaos", Number(0.5))],
+    )
+    .assigned("chaos"),
+    Case::of("Lorenz, no picture beside it", &[("system", Choice("Lorenz"))]).driven(),
+];
+
 /// The Oscillator's cases: Pulse with Width moved, and at its end; and the
 /// icons of its shapes (ADR-0110), in the open list, beside its longest word
 /// at the default zoom, and with an LFO on Shape, where they stay at the set
@@ -468,6 +556,14 @@ const OSCILLATOR: &[Case] = &[
     Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
         .zoomed(kudelma_canvas::DEFAULT_ZOOM),
     Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
+];
+
+/// Wavetable's cases: Position between two waves, at the last one with the
+/// keys on its handle, and moved by an LFO, whose wave now is dashed.
+const WAVETABLE: &[Case] = &[
+    Case::of("Position 0.5, between two waves", &[("position", Number(0.5))]),
+    Case::of("Position 1, focused", &[("position", Number(1.0))]).focused("position"),
+    Case::of("Position moved by an LFO", &[("position", Number(0.5))]).assigned("position"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
@@ -608,6 +704,44 @@ const CHANCE: &[Case] = &[
     Case::of("70%, the knob focused", &[("chance", Number(0.7))]).control("chance"),
 ];
 
+/// The Subharmonic at the divisions that draw its longest wave and an odd
+/// one (module-faces.md, The Waveform face, The Subharmonic).
+const SUBHARMONIC: &[Case] = &[
+    Case::of("Division 3", &[("division", Number(3.0))]),
+    Case::of("Division 8, driven", &[("division", Number(8.0))]).driven(),
+];
+
+/// The Bit Reducer at the ends of what its picture draws, and with each
+/// switch that changes it (module-faces.md, The Waveform face, The Bit
+/// Reducer).
+const REDUCER: &[Case] = &[
+    Case::of("1 bit", &[("bits", Number(1.0))]),
+    Case::of("2 bits, 20 Hz", &[("bits", Number(2.0)), ("rate", Number(20.0))]),
+    Case::of("24 bits, 96 kHz", &[("bits", Number(24.0)), ("rate", Number(96_000.0))]),
+    Case::of("Jitter 100%", &[("jitter", Number(1.0))]),
+    Case::of("Smooth on", &[("smooth", Choice("On"))]),
+];
+
+/// The All-Pass Stage's cases: both orders, a steep turn, and the places
+/// where its axis's labels must move out of the curve's way.
+const ALL_PASS_STAGE: &[Case] = &[
+    Case::of("Second, Resonance 0.2", &[("order", Choice("Second"))]),
+    Case::of(
+        "Second, Resonance 90%, 300 Hz",
+        &[
+            ("order", Choice("Second")),
+            ("resonance", Number(0.9)),
+            ("frequency", Number(300.0)),
+        ],
+    ),
+    Case::of("First at 20 Hz", &[("frequency", Number(20.0))]),
+    Case::of("First at 20 kHz", &[("frequency", Number(20_000.0))]),
+    Case::of(
+        "Second at 40 Hz",
+        &[("order", Choice("Second")), ("frequency", Number(40.0))],
+    ),
+];
+
 /// Pitch Quantiser's cases: a pitch past each end of the line. In On
 /// trigger mode the held output is left behind by its input, and an input
 /// past the furthest axis is held at its end (module-faces.md, The pitch
@@ -631,18 +765,23 @@ const LOGIC: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 50] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 64] = [
+    (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
+    (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
     (&route::MUTE, MUTE),
     (&logic::COMPARE, COMPARE),
     (&env::ENVELOPE, ENVELOPE),
+    (&chaos::CHAOTIC_SOURCE, CHAOTIC_SOURCE),
     (&clock::CLOCK, NOTE_LENGTH),
     (&note::HOLD, HOLD),
     (&note::REPEAT, NOTE_REPEAT),
     (&note::VARIATION, NOTE_VARIATION),
     (&note::ARPEGGIATOR, ARPEGGIATOR),
     (&distort::drive::DRIVE, DRIVE),
+    (&distort::reducer::REDUCER, REDUCER),
+    (&fx::subharmonic::SUBHARMONIC, SUBHARMONIC),
     (&distort::shaper::SHAPER, SHAPER),
     (&dynamics::DYNAMICS, DYNAMICS),
     (&acoustic::BARS_AND_BELLS, BARS_AND_BELLS),
@@ -657,12 +796,17 @@ const OWN: [(&ModuleDescriptor, &[Case]); 50] = [
     (&logic::DIVIDE, DIVIDE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
+    (&fx::ring::RING, RING_MODULATOR),
+    (&osc::NOISE, NOISE),
+    (&osc::SWEEP, SWEPT_SINE),
     (&time::DELAY, DELAY_LINE),
     (&time::ALLPASS, ALL_PASS),
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
+    (&filter::bank::BANK, BANK),
     (&lfo::LFO, LFO),
     (&osc::OSCILLATOR, OSCILLATOR),
+    (&osc::WAVETABLE, WAVETABLE),
     (&phase::PHASE, PHASE),
     (&phase::SCALE, PHASE_SCALE),
     (&phase::SPLIT, PHASE_SPLIT),
@@ -677,6 +821,10 @@ const OWN: [(&ModuleDescriptor, &[Case]); 50] = [
     (&transport::TRANSPORT, TRANSPORT),
     (&rand::CHANCE, CHANCE),
     (&voice::PARTS, PARTS),
+    (&filter::SVF, KEY_TRACK),
+    (&filter::LADDER, KEY_TRACK),
+    (&filter::ONEPOLE, KEY_TRACK),
+    (&filter::slope::SLOPE, KEY_TRACK),
     (&filter::comb::COMB, COMB),
     (&logic::LOGIC, LOGIC),
     (&voice::MERGE, VOICE_MERGE),
@@ -962,6 +1110,17 @@ const DRIVE: &[Case] = &[
     Case::of("Driven at \u{2212}12 dBFS", &[]).driven_at(-12.0),
 ];
 
+/// Audio Out's cases: its meter at work, since its driven cell plays silence
+/// (module-faces.md, The meter in a port row).
+const AUDIO_OUT: &[Case] = &[
+    Case::of("Playing at \u{2212}12 dB", &[]).playing("in", [0.25, 0.25]),
+    Case::of("Louder on the left", &[]).playing("in", [0.7, 0.05]),
+    Case::of("Past 0 dB: the light is on", &[]).playing("in", [1.4, 1.0]),
+    Case::of("Louder on the left, close", &[])
+        .playing("in", [0.7, 0.05])
+        .zoomed(2.0),
+];
+
 /// Scale's cases: its handle near 0 and at both ends, then with an
 /// output past the end, whose arrow keeps clear of the handle, and off it
 /// (module-faces.md, The number line's handles).
@@ -977,6 +1136,88 @@ const SCALE: &[Case] = &[
     Case::of("Offset 0.3, input 0.5", &[("offset", Number(0.3))]).holding("in", 0.5),
     Case::of("Depth 0.1, input \u{2212}0.9", &[("depth", Number(0.1))]).holding("in", -0.9),
     Case::of("Depth 0.1, input 0.9", &[("depth", Number(0.1))]).holding("in", 0.9),
+];
+
+/// Noise's cases: each colour, and a modulated one (module-faces.md, The
+/// slopes face).
+const NOISE: &[Case] = &[
+    Case::of("White", &[("colour", Choice("White"))]),
+    Case::of("Pink", &[("colour", Choice("Pink"))]),
+    Case::of("Brown", &[("colour", Choice("Brown"))]),
+    Case::of("Pink at the default zoom", &[("colour", Choice("Pink"))]).zoomed(kudelma_canvas::DEFAULT_ZOOM),
+    Case::of("Colour modulated, Brown in use", &[("colour", Choice("Pink"))]).assigned("colour"),
+];
+
+/// The Swept Sine's cases: each curve while it plays, a sweep down, the axis's
+/// two ends, two ends that are the same, a modulated end, a cable in Phase,
+/// and a handle with the keys (module-faces.md, The sweep face).
+const SWEPT_SINE: &[Case] = &[
+    Case::of(
+        "Exponential, 80 Hz to 6 kHz, playing",
+        &[("start", Number(80.0)), ("end", Number(6_000.0))],
+    )
+    .driven(),
+    Case::of(
+        "Linear, 80 Hz to 6 kHz, playing",
+        &[
+            ("start", Number(80.0)),
+            ("end", Number(6_000.0)),
+            ("curve", Choice("Linear")),
+        ],
+    )
+    .driven(),
+    Case::of("Down", &[("start", Number(5_000.0)), ("end", Number(50.0))]),
+    Case::of("The whole axis", &[("start", Number(1.0))]),
+    Case::of(
+        "Both ends the same, no dot",
+        &[("start", Number(440.0)), ("end", Number(440.0))],
+    )
+    .driven(),
+    Case::of("End modulated", &[("end", Number(2_000.0))]).assigned("end"),
+    Case::of("A cable in Phase", &[]).holding("phase", 0.25),
+    Case::of("Start focused", &[]).focused("start"),
+];
+
+/// The Ring Modulator's cases: each end of Mix and its middle, a spacing
+/// too slow to draw, a folded difference, the two ends of Frequency, a cable
+/// in Modulator, and the handle with the keys (module-faces.md, The split
+/// face).
+const RING_MODULATOR: &[Case] = &[
+    Case::of("Dry", &[("mix", Number(0.0))]),
+    Case::of("AM", &[("mix", Number(0.5))]),
+    Case::of(
+        "70% ring at 250 Hz",
+        &[("mix", Number(0.7)), ("frequency", Number(250.0))],
+    ),
+    Case::of("Tremolo, 5 Hz", &[("mix", Number(0.5)), ("frequency", Number(5.0))]),
+    Case::of("At the tone, 440 Hz", &[("frequency", Number(440.0))]),
+    Case::of("Folded, 700 Hz", &[("frequency", Number(700.0))]),
+    Case::of("Folded, 2 kHz", &[("frequency", Number(2_000.0))]),
+    Case::of("Highest, 20 kHz", &[("frequency", Number(20_000.0))]),
+    Case::of("A cable in Modulator", &[("mix", Number(0.7))]).holding("modulator", 0.5),
+    Case::of("Handle focused", &[("mix", Number(0.7))]).focused("frequency"),
+];
+
+/// The pitch of E5, 16 semitones over middle C.
+const E5: f32 = 16.0 / 120.0;
+
+/// The filters' cases: a note held in Pitch, with Key track off, where
+/// nothing moves, and on, where the live curve shows the cutoff that sounds.
+/// The two zooms are a tile at 100% and the app's usual size, 82%.
+const KEY_TRACK: &[Case] = &[
+    Case::of("Key track off, E5 in Pitch, 100%", &[])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(1.0),
+    Case::of("Key track on, E5 in Pitch, 100%", &[("key_track", Number(1.0))])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(1.0),
+    Case::of("Key track off, 82%", &[]).zoomed(0.82),
+    Case::of("Key track on, E5 in Pitch, 82%", &[("key_track", Number(1.0))])
+        .holding("pitch", E5)
+        .played()
+        .zoomed(0.82),
 ];
 
 /// Mute's cases: a cable in the gate decides, against the button's own value

@@ -1,5 +1,5 @@
 //! The module side of the response curve faces (module-faces.md): the
-//! `cutoff` display value the band reads, and each face's magnitude against
+//! `cutoff` display value the live curve and the band read, and each face's magnitude against
 //! the sound.
 
 use crate::common;
@@ -9,10 +9,12 @@ use kudelma_core::{
     DisplayKey, EngineConfig, EngineParts, FaceDraw, InputKey, ModuleDescriptor, ModuleId, ParamKey, input, output,
     param,
 };
-use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF, comb::COMB, slope::SLOPE};
+use kudelma_modules::filter::{
+    CROSSOVER, LADDER, ONEPOLE, SVF, all_pass_stage::ALL_PASS_STAGE, comb::COMB, slope::SLOPE,
+};
 use kudelma_modules::{
-    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, pitch, rand,
-    time, transport, ui, voice,
+    acoustic, clock, display, distort, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, pitch,
+    rand, time, transport, ui, voice,
 };
 
 /// What [`filter_with_a_ramp`] wires on one filter: its cutoff knob, its
@@ -71,7 +73,7 @@ fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
 }
 
 /// Multimode Filter, Ladder, Gentle Filter, and Slope Filter publish `cutoff`, and Comb Filter
-/// its `frequency`: the cutoff the last sample used, after the cutoff input. With the cutoff moving under a ramp, the
+/// and All-Pass Stage their `frequency`: the cutoff the last sample used, after the cutoff input. With the cutoff moving under a ramp, the
 /// value is the same bits at block sizes 1, 77, and 512, and lies within the
 /// octave around the knob (module-faces.md, The band; hard rule 2).
 #[test]
@@ -82,6 +84,7 @@ fn a_filter_publishes_the_cutoff_it_uses() {
         filter!(ONEPOLE),
         filter!(SLOPE),
         filter!(COMB, "frequency"),
+        filter!(ALL_PASS_STAGE, "frequency"),
     ] {
         let id = filter.cutoff.descriptor().id;
         let mut seen = Vec::new();
@@ -95,6 +98,30 @@ fn a_filter_publishes_the_cutoff_it_uses() {
             seen.push(value.to_bits());
         }
         assert!(seen.windows(2).all(|w| w[0] == w[1]), "{id}: {seen:?}");
+    }
+}
+
+/// Comb Filter publishes the feedback its last sample used, the knob's plus
+/// the input's, held at the ends of its range, at every block size
+/// (module-faces.md, The live curve; hard rule 2).
+#[test]
+fn the_comb_publishes_the_feedback_it_uses() {
+    for (added, used) in [(-1.0, -0.1), (0.05, 0.95), (1.0, 1.0)] {
+        for block in [1, 77, 512] {
+            let mut parts =
+                kudelma_core::create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+            let c = &mut parts.controller;
+            let comb = c.add_module(&COMB).unwrap();
+            let constant = c.add_module(&math::CONSTANT).unwrap();
+            c.set(constant, param!(math::CONSTANT, "value"), added).unwrap();
+            c.connect_ports(constant, output!(math::CONSTANT, "out"), comb, input!(COMB, "feedback"))
+                .unwrap();
+            c.commit().unwrap();
+            let index = display_index(&parts, comb, kudelma_core::display!(COMB, "feedback"));
+            render(&mut parts, 4_001, block, &[]);
+            let value = parts.controller.display(comb, index).expect("a display value");
+            assert!((value - used).abs() < 1e-3, "{added} at block {block}: {value}");
+        }
     }
 }
 
@@ -265,7 +292,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 
 /// The built modules for each face match the archetype each descriptor
 /// names, as the spec's table of built modules lists them: the response
-/// curve on Multimode Filter, Gentle Filter, Ladder, Slope Filter, Comb Filter, EQ, Crossover,
+/// curve on Multimode Filter, Gentle Filter, Ladder, Slope Filter, Comb Filter, All-Pass Stage, EQ, Crossover,
 /// Formant, and Spectrum, and the
 /// number line on Add, Subtract, Divide, Depth and Offset, Remap, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
@@ -283,7 +310,7 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
         Bar, Body, Chain, ChordKeys, Contour, Fan, Fork, Lamps, Notes, NumberLine, Parts, PhaseRing, ResponseCurve,
-        StateSpace, Taps, TimeTrace, Transfer, Voices, Waveform,
+        Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -305,7 +332,9 @@ fn the_built_faces_match_their_archetype() {
         (eq::EQ.id, ResponseCurve),
         (filter::CROSSOVER.id, ResponseCurve),
         (SLOPE.id, ResponseCurve),
+        (ALL_PASS_STAGE.id, ResponseCurve),
         (COMB.id, ResponseCurve),
+        (filter::bank::BANK.id, ResponseCurve),
         (display::SPECTRUM.id, ResponseCurve),
         (math::ADD.id, NumberLine),
         (math::SUB.id, NumberLine),
@@ -350,17 +379,24 @@ fn the_built_faces_match_their_archetype() {
         (kudelma_modules::distort::shaper::SHAPER.id, Transfer),
         (lfo::LFO.id, Waveform),
         (osc::OSCILLATOR.id, Waveform),
+        (fx::subharmonic::SUBHARMONIC.id, Waveform),
+        (distort::reducer::REDUCER.id, Waveform),
+        (osc::ADDITIVE.id, Waveform),
+        (osc::WAVETABLE.id, Waveform),
         (logic::COMPARE.id, TimeTrace),
         (level::SLEW.id, TimeTrace),
         (rand::RANDOM.id, TimeTrace),
         (rand::SAMPLE_HOLD.id, TimeTrace),
-        (fx::ring::RING.id, TimeTrace),
+        (fx::ring::RING.id, Split),
+        (osc::NOISE.id, Slopes),
+        (osc::SWEEP.id, Sweep),
         (math::MUL.id, TimeTrace),
         (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
         (voice::MERGE.id, Voices),
         (voice::PARTS.id, Parts),
         (voice::SPLIT.id, Lamps),
         (voice::SPREAD.id, Fan),
+        (kudelma_modules::chaos::CHAOTIC_SOURCE.id, Splits),
     ];
     let registry = kudelma_modules::registry();
     let mut found = Vec::new();

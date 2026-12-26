@@ -154,6 +154,8 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(osc::SWEEP, "end"),
             param!(osc::SWEEP, "time"),
             param!(osc::MODAL, "octave"),
+            // Beside an input, where a knob has no room.
+            param!(osc::ADDITIVE, "tune"),
             param!(osc::ADDITIVE, "octave"),
             param!(phase::PHASE, "octave"),
             param!(transport::TRANSPORT, "beats"),
@@ -324,6 +326,9 @@ const METERS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&dynamics::DYNAMICS], &["reduction"]),
     (&[&env::ENVELOPE_FOLLOWER], &["out"]),
     (&[&mix::MIXER, &mix::STEREO_MIXER], &["out"]),
+    // In the row of their one port (module-faces.md, The meter in a port row).
+    (&[&crate::io::AUDIO_OUT], &["in"]),
+    (&[&crate::io::AUDIO_IN], &["out"]),
 ];
 
 #[test]

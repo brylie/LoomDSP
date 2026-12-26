@@ -6,7 +6,7 @@
 
 use super::{Archetype, FaceLayout};
 use crate::controls::slot;
-use crate::scene::{ModuleView, ROW, WidgetViewKind};
+use crate::scene::{ModuleView, NameSide, ROW, WidgetViewKind};
 use kudelma_style::Style;
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -356,9 +356,9 @@ impl ModuleView {
     }
 
     /// The bounds of a widget that stands on port rows rather than on the
-    /// panel grid: a lamp column, or a lamp beside one jack. `None` for any
-    /// other widget, which the panel grid places.
-    pub(crate) fn lamp_widget_bounds(&self, kind: &WidgetViewKind) -> Option<Option<Rect>> {
+    /// panel grid: a lamp column, a lamp beside one jack, or a number in a
+    /// port row. `None` for any other widget, which the panel grid places.
+    pub(crate) fn port_widget_bounds(&self, kind: &WidgetViewKind) -> Option<Option<Rect>> {
         match kind {
             WidgetViewKind::Face(face)
                 if matches!(face.archetype, Archetype::Lamps { .. } | Archetype::Parts { .. }) =>
@@ -367,7 +367,10 @@ impl ModuleView {
             }
             WidgetViewKind::Face(face) if matches!(face.archetype, Archetype::Fork { .. }) => Some(self.fork_bounds()),
             WidgetViewKind::Light { beside: Some(port), .. } => Some(Some(self.port_lamp_bounds(*port))),
-            _ => None,
+            _ => match kind.name_side() {
+                NameSide::InPortRow(row) => Some(Some(self.row_room(row))),
+                _ => None,
+            },
         }
     }
 

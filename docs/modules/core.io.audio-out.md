@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Sends a mono or stereo signal to the audio output.
+Sends a mono or stereo signal to the audio output, at the level you set.
 
 | | |
 |---|---|
@@ -23,7 +23,13 @@ None.
 
 ## Parameters
 
-None.
+| Parameter | Range | Default | Description |
+|---|---|---|---|
+| **Level** (`level`) | 0 to 2 (shown as −∞ to +6.0 dB) | 0.0 dB | How loud this module plays, before output safety. At 0 dB the sound is unchanged. |
+
+## Panel
+
+- Level meter: **In** (`in`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
@@ -31,7 +37,7 @@ None.
 
 Every patch you want to hear ends in Audio Out. It sends its input to the selected audio output.
 
-A mono cable plays on both sides. A stereo cable keeps its two sides. The output stage protects your speakers before the sound leaves the app (see the output safety settings in Preferences).
+A mono cable plays on both sides. A stereo cable keeps its two sides. To make the whole patch louder or quieter, set Level in the inspector. At 0 dB the sound is unchanged. The meter on the tile shows the level after it. The output stage protects your speakers before the sound leaves the app (see the output safety settings in Preferences).
 
 ## Example patch
 

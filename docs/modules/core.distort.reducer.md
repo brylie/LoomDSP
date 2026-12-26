@@ -33,19 +33,20 @@ Lowers the bit depth and the sample rate for digital grit, like a bit crusher.
 | **Jitter** (`jitter`) | 0 to 1 (shown as 0% to 100%) | 0% | Moves the length of each hold at random, around the rate. |
 | **Dither** (`dither`) | Off or On | Off | Adds a little noise before rounding. The grit sounds smoother and less buzzy. Silent input then gives hiss. |
 | **Smooth** (`smooth`) | Off or On | Off | Softens the steps of the hold. |
-| **Mix** (`mix`) | 0 to 1 | 1 | 0 is the input alone, and 1 is the reduced signal alone. |
+| **Mix** (`mix`) | 0 to 1 (shown as 0% to 100%) | 100% | 0% is the input alone, and 100% is the reduced signal alone. |
 | **Output** (`output`) | 0 to 3.981072 (shown as −∞ to +12.0 dB) | 0.0 dB | The level after everything else. |
 
 ## Panel
 
-21 by 3 grid units.
+12 by 11 grid units.
 
-- Knob: **Bits** (`bits`)
-- Toggle: **Dither** (`dither`)
+- Waveform face, with handles on **Rate** (`rate`), **Bits** (`bits`)
 - Knob: **Rate** (`rate`)
 - Knob: **Jitter** (`jitter`)
-- Toggle: **Smooth** (`smooth`)
+- Knob: **Bits** (`bits`)
 - Knob: **Mix** (`mix`)
+- Toggle: **Smooth** (`smooth`)
+- Toggle: **Dither** (`dither`)
 - Knob: **Output** (`output`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -60,12 +61,13 @@ A low rate folds the high part of the sound back down as tones that are no harmo
 
 ## Controls
 
+- **The picture.** It shows what Rate and Bits do to a wave. At high Bits its steps are drawn coarser than they sound, so you can see them.
 - **Rate.** How often a sample is taken, in hertz, from 20 Hz to 96 kHz. Between takes the sample is held, so the wave becomes steps. At or above the sample rate every sample is taken, and Rate changes nothing.
 - **Jitter.** Makes each hold longer or shorter at random, by up to half its length at 100%, so the takes drift off an even beat. The folded tones smear into noise. On a stereo signal the two sides jitter apart, which widens the image.
 - **Bits.** How many bits each sample keeps, from 1 to 24. Fewer bits give coarser steps and more grit. The knob moves smoothly between whole bits, so it can sweep without clicks; it shows the nearest whole bit, and the value field shows tenths.
 - **Dither.** Adds a little noise before rounding, so the rounding no longer follows the signal: a quiet tail turns to a steady hiss instead of a buzz. With Dither on, silence comes out as hiss. It switches at once.
 - **Smooth.** A low-pass after the hold, at a little under half the rate, never below 20 Hz and never above a little under half the sample rate. It softens the steps for a duller, older sound, like an early sampler's output filter. It fades in and out over 10 ms.
-- **Mix.** 0 is the input alone, and 1 the reduced signal alone.
+- **Mix.** 0% is the input alone, and 100% the reduced signal alone.
 - **Output.** The level after everything else.
 
 ## The 1-bit rule

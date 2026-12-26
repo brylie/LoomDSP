@@ -5,7 +5,7 @@ use super::cycle::{CycleStart, FIRED, fired_light, trigger_port};
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec,
-    ProcessContext, SignalType, WaveformDraw, Widget, input_index, param_index,
+    ProcessContext, SignalType, WaveCycle, WaveformDraw, Widget, input_index, param_index,
 };
 use kudelma_dsp::phase::{warp, wrap};
 use kudelma_rt::Smoothed;
@@ -294,7 +294,7 @@ static MIRROR_FACE: FaceSpec = FaceSpec {
     reads: &["phase_now", "output_now"],
     mode: None,
     draws: FaceDraw::Waveform(WaveformDraw {
-        wave: |params, _, x| warp::turn(x, turn_at(params)),
+        wave: WaveCycle::Params(|params, _, x| warp::turn(x, turn_at(params))),
         handle: |params, _| [turn_at(params), 1.0],
         start: |_| 0.0,
         range: [0.0, 1.0],
@@ -303,9 +303,14 @@ static MIRROR_FACE: FaceSpec = FaceSpec {
         notes: None,
         row: |_| false,
         words: None,
+        words_left: false,
+        under: None,
+        tick: None,
+        note: None,
         place: None,
         said: &["turn"],
         capture: None,
+        stack: None,
     }),
 };
 

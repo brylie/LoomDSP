@@ -553,13 +553,26 @@ impl CanvasModel<'_> {
                 }
                 // A taps face's end and decade labels under its axis, then
                 // its readouts, as a response curve's, and a transfer face's
-                // ends (module-faces.md, The taps face, The level form).
-                crate::face::FacePicture::Taps(_) | crate::face::FacePicture::Transfer(_) => {
-                    for (text, anchor, side) in crate::face::axis_labels(&layout, &value.picture) {
+                // ends and a phase axis's parts of a cycle (module-faces.md,
+                // The taps face, The level form, The phase axis).
+                crate::face::FacePicture::Phase
+                | crate::face::FacePicture::Taps(_)
+                | crate::face::FacePicture::Transfer(_)
+                | crate::face::FacePicture::Split(_)
+                | crate::face::FacePicture::Slopes(_)
+                | crate::face::FacePicture::Sweep(_) => {
+                    for (text, anchor, side) in crate::face::axis_labels(&layout, value) {
                         let align = match side {
                             crate::face::taps::Side::Start => Align::Left,
                             crate::face::taps::Side::Centre => Align::Center,
                             crate::face::taps::Side::End => Align::Right,
+                        };
+                        // A slopes face's middle words are about the chosen
+                        // line, and its ends are the scale.
+                        let chosen = matches!(value.picture, crate::face::FacePicture::Slopes(_));
+                        let colour = match side {
+                            crate::face::taps::Side::Centre if chosen => self.style.surfaces.text,
+                            _ => self.style.surfaces.text_dim,
                         };
                         painter.text(&one_line(
                             text,
@@ -567,7 +580,7 @@ impl CanvasModel<'_> {
                             inner.width * zoom,
                             align,
                             to_screen(anchor),
-                            self.style.surfaces.text_dim,
+                            colour,
                             clip,
                         ));
                     }
@@ -589,7 +602,13 @@ impl CanvasModel<'_> {
                 // stand at its ends (module-faces.md, The contour form,
                 // The dots).
                 crate::face::FacePicture::Wave(picture) => {
-                    self.paint_wave_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
+                    self.paint_wave_words(
+                        (picture, face.bars_below > 0),
+                        &layout,
+                        (label_px, zoom, clip),
+                        to_screen,
+                        painter,
+                    );
                 }
                 crate::face::FacePicture::Notes(picture) => {
                     self.paint_note_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
@@ -653,6 +672,7 @@ impl CanvasModel<'_> {
                 crate::face::FacePicture::Response
                 | crate::face::FacePicture::TimeTrace
                 | crate::face::FacePicture::StateSpace(_)
+                | crate::face::FacePicture::Splits(_)
                 | crate::face::FacePicture::Fork(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
@@ -1549,6 +1569,7 @@ impl CanvasModel<'_> {
         let at = match self.crossing_hover_place(state, target, bounds) {
             Some((anchor, true)) => crate::hover::place_below(size, anchor, bounds, self.style),
             Some((grid, false)) => crate::hover::place(size, grid, bounds, self.style),
+            None if self.shows_wave_above(target) => crate::hover::place_below(size, anchor, bounds, self.style),
             None => crate::hover::place(size, anchor, bounds, self.style),
         };
         // The pointer keeps the text by where it is drawn.

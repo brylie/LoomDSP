@@ -16,7 +16,12 @@ fn every_setting_measures_as_its_butterworth() {
             for hz in [250.0, 1_000.0, 4_000.0] {
                 let mut module = slope(&[(Slope::RESPONSE, response as f32), (Slope::SLOPE, slope_choice as f32)]);
                 let input = sine(hz, 0.5, 0.3);
-                let out = process(&mut module, &[&input, &vec![0.0; input.len()]], 1, 512);
+                let out = process(
+                    &mut module,
+                    &[&input, &vec![0.0; input.len()], &vec![0.0; input.len()]],
+                    1,
+                    512,
+                );
                 let measured = 20.0 * (amplitude_at(&out[0], hz) / 0.5).log10();
                 let wanted = magnitude_db(response_of(response as f32), order, 1_000.0, hz as f32, RATE);
                 if wanted > -80.0 {
@@ -36,7 +41,12 @@ fn every_setting_measures_as_its_butterworth() {
 fn the_cutoff_input_adds_an_octave_per_tenth() {
     let mut module = slope(&[(Slope::CUTOFF, 500.0)]);
     let input = sine(1_000.0, 0.5, 0.3);
-    let out = process(&mut module, &[&input, &vec![0.1; input.len()]], 1, 512);
+    let out = process(
+        &mut module,
+        &[&input, &vec![0.1; input.len()], &vec![0.0; input.len()]],
+        1,
+        512,
+    );
     let db = 20.0 * (amplitude_at(&out[0], 1_000.0) / 0.5).log10();
     assert!((db + 3.01).abs() < 0.05, "{db}");
 }
@@ -49,9 +59,19 @@ fn block_size_does_not_change_the_output() {
     let sweep: Vec<f32> = (0..input.len()).map(|n| 0.2 * (n as f32 * 0.001).sin()).collect();
     let render = |block: usize| {
         let mut module = slope(&[]);
-        let first = process(&mut module, &[&input[..4_800], &sweep[..4_800]], 1, block);
+        let first = process(
+            &mut module,
+            &[&input[..4_800], &sweep[..4_800], &vec![0.0; 4_800]],
+            1,
+            block,
+        );
         module.set_param(Slope::SLOPE, 5.0);
-        let second = process(&mut module, &[&input[4_800..], &sweep[4_800..]], 1, block);
+        let second = process(
+            &mut module,
+            &[&input[4_800..], &sweep[4_800..], &vec![0.0; 4_800]],
+            1,
+            block,
+        );
         [first[0].clone(), second[0].clone()].concat()
     };
     let reference = render(512);
@@ -67,10 +87,20 @@ fn a_change_of_slope_crossfades() {
     let input = sine(300.0, 0.5, 0.2);
     let zeros = vec![0.0; input.len()];
     let mut module = slope(&[]);
-    let before = process(&mut module, &[&input[..4_800], &zeros[..4_800]], 1, 64);
+    let before = process(
+        &mut module,
+        &[&input[..4_800], &zeros[..4_800], &vec![0.0; 4_800]],
+        1,
+        64,
+    );
     module.set_param(Slope::SLOPE, 0.0);
     module.set_param(Slope::RESPONSE, 1.0);
-    let after = process(&mut module, &[&input[4_800..], &zeros[4_800..]], 1, 64);
+    let after = process(
+        &mut module,
+        &[&input[4_800..], &zeros[4_800..], &vec![0.0; 4_800]],
+        1,
+        64,
+    );
     let joined = [before[0].clone(), after[0].clone()].concat();
     let largest = |s: &[f32]| s.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0_f32, f32::max);
     let steady = largest(&joined[2_000..4_800]);
@@ -85,7 +115,7 @@ fn silence_gives_exact_zeros() {
         for slope_choice in 0..ORDERS.len() {
             let mut module = slope(&[(Slope::RESPONSE, response as f32), (Slope::SLOPE, slope_choice as f32)]);
             let zeros = vec![0.0; 1_000];
-            let out = process(&mut module, &[&zeros, &zeros], 1, 100);
+            let out = process(&mut module, &[&zeros, &zeros, &zeros], 1, 100);
             assert!(out[0].iter().all(|&y| y == 0.0));
         }
     }
@@ -96,7 +126,8 @@ fn silence_gives_exact_zeros() {
 fn the_all_pass_keeps_the_level() {
     let mut module = slope(&[(Slope::RESPONSE, 2.0), (Slope::SLOPE, 5.0)]);
     let input = sine(700.0, 0.5, 0.3);
-    let out = process(&mut module, &[&input, &vec![0.0; input.len()]], 1, 512);
+    let zeros = vec![0.0; input.len()];
+    let out = process(&mut module, &[&input, &zeros, &zeros], 1, 512);
     let ratio = rms(&out[0][4_800..]) / rms(&input[4_800..]);
     assert!((ratio - 1.0).abs() < 1e-3, "{ratio}");
 }

@@ -134,6 +134,17 @@ impl Controller {
         is_wavetable(spec).then(|| TableKey::of(data, spec))
     }
 
+    /// The table that wavetable slot `index` of `module` plays now, with its
+    /// levels: while a new table's levels wait, the one before it (rule 14).
+    /// A picture of it reads what the sound reads. `None` for any other
+    /// slot, and for one that plays nothing yet.
+    pub fn playing_table(&self, module: ModuleId, index: usize) -> Option<&Wavetable> {
+        match &self.tables.get(&(module, index))?.value {
+            SlotData::Wavetable(table) => Some(table),
+            _ => None,
+        }
+    }
+
     /// The tables that some wavetable slot holds and does not play yet, each
     /// once. A place is listed until the engine has its levels, so a build
     /// whose levels never reached it, as when the command queue was full, is

@@ -65,18 +65,25 @@ impl CanvasModel<'_> {
     }
 
     /// True when handle `handle` of the face at `widget` has an axis shown:
-    /// a handle's axis shows exactly while its knob twin does
-    /// (module-faces.md, Its place on a tile).
+    /// a handle's axis shows exactly while its knob twin does, on a face
+    /// that shows (module-faces.md, Its place on a tile). A handle whose
+    /// value says it has nowhere to stand is not shown either, as the Filter
+    /// Bank's Spacing with one band.
     pub(crate) fn handle_shown(&self, module: u32, widget: usize, handle: usize) -> bool {
         let Some(tile) = self.scene.module(module) else {
             return false;
         };
-        let Some(face) = tile.panel.widgets.get(widget).and_then(WidgetView::face) else {
+        let shown = tile.panel.widgets.get(widget).filter(|view| !view.hidden);
+        let Some(face) = shown.and_then(WidgetView::face) else {
             return false;
         };
-        face.handles
-            .get(handle)
-            .is_some_and(|view| view.axes.iter().any(|axis| self.twin_shown(module, axis.twin)))
+        let stands = self
+            .face_parts(module, widget)
+            .and_then(|(_, _, value)| value.handles.get(handle))
+            .is_none_or(|place| place.shown);
+        let twin = (face.handles.get(handle))
+            .is_some_and(|view| view.axes.iter().any(|axis| self.twin_shown(module, axis.twin)));
+        stands && twin
     }
 
     /// Whether widget `twin` on tile `module` shows now: a face handle's
@@ -180,7 +187,18 @@ impl CanvasModel<'_> {
             Axis::Along => view.axes.first(),
             Axis::Across => self.across(module, view),
         }?;
+        // An axis that sets nothing now does not move, as Frequency with a
+        // cable in Modulator (module-faces.md, The split face).
+        if matches!(axis, Axis::Along) && self.is_still(module, widget, handle) {
+            return None;
+        }
         self.twin_shown(module, pick.twin).then_some(pick.twin)
+    }
+
+    /// True while handle `handle`'s axis across the face sets nothing.
+    fn is_still(&self, module: u32, widget: usize, handle: usize) -> bool {
+        let value = self.values.and_then(|values| values.get(module, widget)?.face.as_ref());
+        value.is_some_and(|face| face.still.contains(&handle))
     }
 
     /// Moves a handle's axis as an arrow on its knob twin does: the twin's

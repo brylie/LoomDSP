@@ -17,6 +17,9 @@ pub(super) fn build(
     picture: &mut Picture<'_>,
 ) {
     let Picture { shapes, lines, over } = picture;
+    if full && value.picture == FacePicture::Phase {
+        shapes.extend(phase_axis::lines(layout, style));
+    }
     let plot = layout.plot;
     for x in grid_lines(face).into_iter().filter(|_| full) {
         let at = layout.at(x, 0.0);
@@ -31,7 +34,7 @@ pub(super) fn build(
     }
     if full {
         band_shapes(layout, bands, style, shapes);
-        shapes.extend(tick_shapes(layout, &value.ticks, style));
+        shapes.extend(ticks::shapes(layout, &value.ticks, style));
     }
     let audio = style.signal(kudelma_style::SignalRole::Audio);
     let (width, min_px) = (style.faces.curve.width, style.canvas.trace.min_px);

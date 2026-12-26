@@ -37,6 +37,7 @@ None.
 - Light: **Active** (`active`): Lit when the selected input pair carries sound.
 - Knob: **Gain** (`gain`)
 - Toggle: **Mute** (`mute`)
+- Level meter: **Out** (`out`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 

@@ -3,6 +3,19 @@
 
 use super::*;
 
+/// The value of `face` of module `id` from its settings, its cables, and the
+/// scale in force, with no live reading.
+fn settled(
+    controller: &kudelma_core::Controller,
+    (id, node, face): (ModuleId, &Node, &FaceSpec),
+    tempo: kudelma_core::Tempo,
+) -> FaceValue {
+    let d = node.descriptor;
+    let tables = scale_in_force(controller, face);
+    let patched = cabled(controller.graph(), id, d);
+    value(d, face, node, context(controller, &tables), tempo, &patched)
+}
+
 impl crate::App {
     /// What the number lines read now: each probed output's last sample,
     /// from the meter levels, and each Divide's counts since its reset.
@@ -22,7 +35,7 @@ impl crate::App {
             .filter_map(|(id, _)| Some((id.0, self.divide_counts(id)?)))
             .collect();
         let bar = live
-            .transport_probe(kudelma_core::ProbeTarget::BarPhase)
+            .other_probe(kudelma_core::ProbeTarget::BarPhase)
             .and_then(|probe| self.session.meter_levels.get(&probe))
             .map(|level| level.last);
         let reads = self
@@ -44,6 +57,7 @@ impl crate::App {
             ramped_from: None,
             held_axes: self.session.gestures.held_axes().clone(),
             captures: self.session.wave_captures.clone(),
+            newest: self.newest_pattern(),
             reduced: self.motion_reduced(),
             voices: self.session.voice_cells.clone(),
             parts: self.session.part_cells.clone(),
@@ -86,21 +100,30 @@ impl crate::App {
         }
     }
 
-    /// Holds the time axis of each contour face and note picture of tile
-    /// `module` where it is now, for the rest of the drag, so a handle stays
-    /// under the pointer (module-faces.md, The contour form, The note picture). The first edit of the drag
-    /// holds it, before it moves anything.
-    pub(crate) fn hold_time_axes(&mut self, module: ModuleId) {
+    /// Holds the axis of each contour face, split face, and note picture of tile
+    /// `module`, and the mark of a response curve's handle on `param`, the one
+    /// dragged, where they are now for the rest of the drag, so a handle stays
+    /// under the pointer (module-faces.md, The contour form, The note picture,
+    /// A handle on a distance). The first edit of the drag holds them, before
+    /// it moves anything.
+    pub(crate) fn hold_face_axes(&mut self, module: ModuleId, param: usize) {
         let Some(node) = self.session.controller.graph().node(module) else {
             return;
         };
         for (widget, w) in node.descriptor.panel.widgets.iter().enumerate() {
             let seconds = match w.face_spec().map(|face| face.draws) {
                 Some(FaceDraw::Contour(draw)) => (draw.contour)(&node.params).seconds(),
+                Some(FaceDraw::Split(draw)) => split::axis_end(node, draw),
                 Some(FaceDraw::Notes(draw)) => {
                     let controller = &self.session.controller;
                     let around = notes::Around::now(controller, crate::scene::tempo_now(controller));
                     notes::seconds(&draw, node, &around)
+                }
+                Some(FaceDraw::ResponseCurve { stand: Some(_), .. }) => {
+                    let face = w.face_spec();
+                    let mark = face.and_then(|face| stand::mark(&self.session.controller, face, node, param));
+                    let Some(mark) = mark else { continue };
+                    mark as f32
                 }
                 _ => continue,
             };
@@ -153,8 +176,8 @@ impl crate::App {
             .collect()
     }
 
-    /// Holds each upright handle on the faces of `tile` on the side it stands
-    /// on now, for the rest of the drag (module-faces.md, The look of a
+    /// Holds each handle on the faces of `tile` as it stands now, on its point
+    /// or off it, for the rest of the drag (module-faces.md, The look of a
     /// handle). The first edit of the drag holds it, before it moves anything.
     pub(crate) fn hold_handle_sides(&mut self, tile: u32) {
         let Some(module) = self.session.scene.module(tile) else {
@@ -165,11 +188,7 @@ impl crate::App {
             let (Some(face), Some(value), Some(bounds)) = (view.face(), shown, module.widget_bounds(widget)) else {
                 continue;
             };
-            if value
-                .handles
-                .iter()
-                .any(|place| place.lifted == Some(kudelma_canvas::Lift::Upright))
-            {
+            if !value.handles.is_empty() {
                 let layout = kudelma_canvas::FaceLayout::new(bounds, face);
                 let sides = value.handles.iter().map(|place| layout.handle_side(*place)).collect();
                 self.session.values.hold_sides(tile, widget, sides);
@@ -230,7 +249,7 @@ impl crate::App {
     ) -> std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs> {
         let live = &self.session.engine.live;
         let beat = live
-            .transport_probe(kudelma_core::ProbeTarget::BeatPhase)
+            .other_probe(kudelma_core::ProbeTarget::BeatPhase)
             .and_then(|probe| self.session.meter_levels.get(&probe))
             .map(|level| level.last);
         let controller = &self.session.controller;
@@ -297,13 +316,17 @@ impl crate::App {
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }
                 | FaceDraw::Chain { .. }
+                | FaceDraw::Split(_)
+                | FaceDraw::Slopes(_)
+                | FaceDraw::Sweep(_)
                 | FaceDraw::ChordKeys { .. }
                 | FaceDraw::TimeTrace(_)
                 | FaceDraw::Notes(_)
                 | FaceDraw::Voices(_)
                 | FaceDraw::Parts(_)
                 | FaceDraw::Fan(_)
-                | FaceDraw::StateSpace(_) => false,
+                | FaceDraw::StateSpace(_)
+                | FaceDraw::Splits(_) => false,
             })
     }
 
@@ -431,9 +454,8 @@ impl crate::App {
         let node = graph.node(id)?;
         let d = node.descriptor;
         let face = d.panel.widgets.get(widget)?.face_spec()?;
-        let patched = cabled(graph, id, d);
         let tempo = crate::scene::tempo_now(controller);
-        let value = value(d, face, node, controller.config().sample_rate, tempo, &patched);
+        let value = settled(controller, (id, node, face), tempo);
         let mut line = value.parts;
         match face.draws {
             FaceDraw::Notes(_) => {
@@ -509,15 +531,7 @@ impl crate::App {
                 return Some(line.join(" "));
             }
             FaceDraw::Waveform(_) => {
-                let readings = self.face_readings();
-                let words = wave::words(controller, (id, node, widget, face), &readings);
-                let mut line = vec![wave::value(d, face, node, (&words, ""), None).line];
-                let place = wave::place(controller, (id, node, widget, face), &readings);
-                if !place.is_empty() {
-                    line.push(format!("{place}."));
-                }
-                line.extend(wave::now_words(id, widget, face, &readings));
-                return Some(line.join(" "));
+                return Some(wave::line(controller, (id, node, widget, face), &self.face_readings()));
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());
@@ -550,6 +564,23 @@ impl crate::App {
                 }
                 return Some(line.join(" "));
             }
+            FaceDraw::Splits(_) => return Some(line.join(" ")),
+            // With a cable its words name no Frequency.
+            FaceDraw::Split(_) => {
+                return Some(split::value(d, face, node, split::cabled(graph, id, d, face), None).line);
+            }
+            FaceDraw::Sweep(draw) => {
+                return Some(sweep::whole_line(
+                    controller,
+                    (id, node),
+                    face,
+                    draw,
+                    &self.face_readings(),
+                ));
+            }
+            FaceDraw::Slopes(draw) => {
+                return Some(slopes::whole_line(controller, (id, node), face, draw));
+            }
             FaceDraw::ResponseCurve { .. } | FaceDraw::Taps { .. } => {}
         }
         line.extend(self.handle_sentences((id, node), widget, face, tempo));
@@ -570,7 +601,7 @@ impl crate::App {
         let mut words = Vec::new();
         let reading = self.session.lights.get(&(id.0, widget, 0)).copied();
         let rate = controller.config().sample_rate;
-        for handle in face.handles {
+        for handle in face.placed_handles() {
             let Some(along) = d.param_index(handle.along) else {
                 continue;
             };

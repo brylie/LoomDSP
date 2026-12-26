@@ -12,7 +12,7 @@ use kudelma_core::{
     ParamSpec, PortDefault, PortIo, PortRange, PortSpec, ProcessContext, SignalType, Widget, input_index, param_index,
     roles,
 };
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, TraceDraw, TraceLine};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, SplitDraw};
 use kudelma_dsp::blend::{Law, MemberFade};
 use kudelma_dsp::oscillator::sine;
 use kudelma_dsp::phase::Phasor;
@@ -98,15 +98,15 @@ pub static RING: ModuleDescriptor = ModuleDescriptor {
         .sets_unplugged("modulator", &["plays its own sine"], "replaces the own sine", &[]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Ring::new(config))),
-    // The time trace across the tile, the two knobs centred under it
-    // (module-faces.md, The time trace).
+    // The split face across the tile, the two knobs centred under it
+    // (module-faces.md, The split face).
     panel: Panel::new(
-        11,
-        8,
+        13,
+        10,
         &[
-            Widget::face(0, 0, 11, 5, &RING_FACE),
-            Widget::knob(2, 5, "frequency"),
-            Widget::knob(6, 5, "mix"),
+            Widget::face(0, 0, 13, 7, &RING_FACE),
+            Widget::knob(3, 7, "frequency"),
+            Widget::knob(6, 7, "mix").wide(5),
         ],
     )
     .spoken(spoken_line),
@@ -115,22 +115,31 @@ pub static RING: ModuleDescriptor = ModuleDescriptor {
     roles: &[FillsRole::of(&roles::EFFECT)],
 };
 
-/// Ring Modulator's time trace: the input faint and the output bright. At
-/// audio rate over two seconds each is the band it fills, so the face shows
-/// the level over time: what Mix and the modulator do to it. Its own sine
-/// is left out, as at this scale it is one more solid band; its frequency
-/// is in the knob (module-faces.md, The time trace).
+/// Ring Modulator's picture: an example tone at 440 Hz, and the difference
+/// and the sum it splits into, Frequency away on each side. The handle is on
+/// the sum: along for Frequency, up for Mix (module-faces.md, The split
+/// face).
 static RING_FACE: FaceSpec = FaceSpec {
-    kind: FaceKind::TimeTrace,
-    handles: &[],
+    kind: FaceKind::Split,
+    handles: &[Handle::both("frequency", "mix")],
     reads: &[],
     mode: None,
-    draws: FaceDraw::TimeTrace(TraceDraw {
-        lines: &[TraceLine::input("in"), TraceLine::output("out")],
-        range: None,
-        marks: kudelma_core::no_marks,
+    draws: FaceDraw::Split(SplitDraw {
+        tone: 440.0,
+        spacing: "frequency",
+        levels,
+        replaced_by: "modulator",
     }),
 };
+
+/// The levels of a tone's three parts at the output, linear: what is left
+/// of it, and each of the difference and the sum. `sin a × sin b` is half
+/// the difference less half the sum, so from `in × (1 - mix + mix × m)` the
+/// tone keeps `1 - mix` and each side takes `mix / 2` (shapers.md, rule 27).
+fn levels(params: &[f32]) -> [f32; 2] {
+    let mix = params[Ring::MIX];
+    [1.0 - mix, mix * 0.5]
+}
 
 /// A frequency as the spoken line says it, in the knob's steps with no
 /// trailing zeros: "0.25 Hz" below 10 Hz, "100 Hz" below 1 kHz, and

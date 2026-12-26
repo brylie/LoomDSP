@@ -8,17 +8,30 @@ use kudelma_ui_core::{Point, Rect};
 
 impl CanvasModel<'_> {
     /// A waveform face's words, dim, in the row under the picture: where a
-    /// slow cycle is now at the left, and its voices' notes or its table at
-    /// the right (module-faces.md, The Waveform face, The row of words).
+    /// slow cycle is now or the module's own readout at the left, and its
+    /// voices' notes or its table at the right (module-faces.md, The Waveform face, The row of words).
+    /// Over bars its own words stand at the left of the band between the
+    /// two, where neither runs (The Additive's picture).
     pub(super) fn paint_wave_words(
         &self,
-        picture: &crate::face::wave::WavePicture,
+        (picture, over_bars): (&crate::face::wave::WavePicture, bool),
         layout: &crate::face::FaceLayout,
         (label_px, zoom, clip): (f32, f32, Rect),
         to_screen: &dyn Fn(Point) -> Point,
         painter: &mut dyn TextPainter,
     ) {
-        let Some(row) = layout.readouts else { return };
+        if let Some(stack) = &picture.stack {
+            self.paint_stack_words(stack, layout, (label_px, zoom, clip), to_screen, painter);
+            return;
+        }
+        let band = || {
+            let plot = layout.plot;
+            let size = kudelma_ui_core::Size::new(plot.width, self.style.faces.levels.words);
+            Rect::new(Point::new(plot.x, plot.y + plot.height), size)
+        };
+        let Some(row) = layout.readouts.or_else(|| over_bars.then(band)) else {
+            return;
+        };
         let mut run = |text: &str, align: Align| {
             let x = if align == Align::Right {
                 row.x + row.width
@@ -39,7 +52,38 @@ impl CanvasModel<'_> {
             run(&picture.place, Align::Left);
         }
         if !picture.notes.is_empty() {
-            run(&picture.notes, Align::Right);
+            let left = picture.words_left || layout.readouts.is_none();
+            let align = if left { Align::Left } else { Align::Right };
+            run(&picture.notes, align);
+        }
+    }
+
+    /// The words of a table's waves, in the row under them: which wave plays
+    /// at the left, and the table's name at the right (module-faces.md, A
+    /// table's waves).
+    fn paint_stack_words(
+        &self,
+        stack: &crate::face::wave::stack::StackPicture,
+        layout: &crate::face::FaceLayout,
+        (label_px, zoom, clip): (f32, f32, Rect),
+        to_screen: &dyn Fn(Point) -> Point,
+        painter: &mut dyn TextPainter,
+    ) {
+        let Some([left, right]) = crate::face::wave::stack::words_at(layout) else {
+            return;
+        };
+        let width = right.x - left.x;
+        let lines = [(&stack.words, Align::Left, left), (&stack.name, Align::Right, right)];
+        for (text, align, at) in lines.into_iter().filter(|(text, ..)| !text.is_empty()) {
+            painter.text(&one_line(
+                text,
+                label_px,
+                width * zoom,
+                align,
+                to_screen(at),
+                self.style.surfaces.text_dim,
+                clip,
+            ));
         }
     }
 

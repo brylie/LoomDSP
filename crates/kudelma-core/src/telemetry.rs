@@ -15,7 +15,7 @@
 //! [`Controller::add_probe`]: crate::Controller::add_probe
 //! [`Controller::commit`]: crate::Controller::commit
 
-use crate::graph::{InputRef, OutputRef};
+use crate::graph::{InputRef, ModuleId, OutputRef};
 use rtrb::{Consumer, Producer};
 use std::fmt;
 
@@ -37,8 +37,9 @@ impl fmt::Display for ProbeId {
     }
 }
 
-/// What a probe watches: an output port, or one of the transport's two
-/// phases, which no output carries but every unpatched phase input reads
+/// What a probe watches: an output port, what an Audio Out module plays, or
+/// one of the transport's two phases, which no output carries but every
+/// unpatched phase input reads
 /// (telemetry.md, How it works, step 3; module-faces.md, A probe on the
 /// transport's phases). While a probe names a transport phase, the compiler
 /// keeps that phase's buffer, so the engine fills it.
@@ -50,6 +51,10 @@ pub enum ProbeTarget {
     BarPhase,
     /// The transport's beat phase: 0 to 1 once per beat, the note value of the time signature's bottom number.
     BeatPhase,
+    /// What an audio output module plays: on each side, the sum of every voice
+    /// in its cable, before the output safety stage. A meter only
+    /// (telemetry.md, How it works, step 3).
+    Played(ModuleId),
 }
 
 impl ProbeTarget {
@@ -57,6 +62,16 @@ impl ProbeTarget {
     pub fn output(self) -> Option<OutputRef> {
         match self {
             Self::Output(output) => Some(output),
+            Self::BarPhase | Self::BeatPhase | Self::Played(_) => None,
+        }
+    }
+
+    /// The module it watches, if it watches one. Removing the module removes
+    /// the probe.
+    pub fn module(self) -> Option<ModuleId> {
+        match self {
+            Self::Output(output) => Some(output.module),
+            Self::Played(module) => Some(module),
             Self::BarPhase | Self::BeatPhase => None,
         }
     }
@@ -258,18 +273,43 @@ pub(crate) struct TelemetrySender {
 
 /// Peak and RMS of a block. Runs on the audio thread.
 pub(crate) fn measure(samples: &[f32]) -> (f32, f32) {
-    let mut peak = 0.0f32;
-    let mut sum = 0.0f32;
+    let mut level = Level::default();
     for &x in samples {
-        peak = peak.max(x.abs());
-        sum += x * x;
+        level.add(x);
     }
-    let rms = if samples.is_empty() {
-        0.0
-    } else {
-        (sum / samples.len() as f32).sqrt()
-    };
-    (peak, rms)
+    level.peak_and_rms()
+}
+
+/// The peak and RMS of samples that come one at a time, so a level can be
+/// measured with no buffer to hold them.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct Level {
+    peak: f32,
+    sum: f32,
+    count: usize,
+}
+
+impl Level {
+    /// Takes one sample. One that is not a number leaves the peak as it was
+    /// and makes the RMS not a number, which lights the clip light
+    /// (panels.md, Meter widget).
+    #[inline]
+    pub(crate) fn add(&mut self, x: f32) {
+        self.peak = self.peak.max(x.abs());
+        self.sum += x * x;
+        self.count += 1;
+    }
+
+    /// The peak and the RMS so far, both 0 with no samples.
+    #[inline]
+    pub(crate) fn peak_and_rms(self) -> (f32, f32) {
+        let rms = if self.count == 0 {
+            0.0
+        } else {
+            (self.sum / self.count as f32).sqrt()
+        };
+        (self.peak, rms)
+    }
 }
 
 #[cfg(test)]

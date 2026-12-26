@@ -1561,7 +1561,7 @@ impl App {
     /// meter on an output, whose clip light **Reset clip** clears.
     fn resets_clip(&self, owner: ModuleId) -> bool {
         let session = &self.session;
-        !crate::scene::meter_outputs(&session.controller, &session.hierarchy, &[owner.0]).is_empty()
+        !crate::scene::meter_targets(&session.controller, &session.hierarchy, &[owner.0]).is_empty()
     }
 
     /// The inspector's content for the current selection, with the tile's

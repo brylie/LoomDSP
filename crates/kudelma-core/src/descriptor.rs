@@ -32,14 +32,16 @@ pub use data::{
 pub use display::{DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, MAX_DISPLAYS, MAX_VOICE_VALUES};
 pub use face::{
     BarDraw, BodyShape, BodyWords, CHAIN_NOTES, ChainState, ChoicePlace, ChordKeysState, Contour, ContourAxis,
-    ContourDraw, ContourPart, ContourStage, FaceDraw, FaceKind, FaceSpec, FanDraw, Followed, ForkDraw, Handle,
-    LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue, MAX_PARTS, MAX_TRACE_LINES, Magnitude,
-    MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords, NotesDraw, NotesInput,
-    PartCells, PartOf, PartsDraw, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, RUNNERS, ResponsePeaks,
-    ResponseTurns, RingForm, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, StateDraw, StatePlace,
-    StateShape, StateView, Stem, StepPattern, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw,
-    TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell,
-    VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveformDraw, no_marks,
+    ContourDraw, ContourPart, ContourStage, DrawnCycle, FaceDraw, FaceKind, FaceSpec, FanDraw, Followed, ForkDraw,
+    Handle, HandleStand, LampCells, LampLit, LampWords, LampsDraw, LevelForm, LineForm, LineValue, MAX_PARTS,
+    MAX_TRACE_LINES, Magnitude, MarkLook, NOTE_SPANS, NoteBar, NotePicture, NotePlace, NoteRun, NoteSteps, NoteWords,
+    NotesDraw, NotesInput, PartCells, PartOf, PartsDraw, PitchJoin, PitchLine, PitchLineDraw, PitchLineInput, RUNNERS,
+    ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, RingForm, Ruler, RulerUnit,
+    STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, Slope, SlopesDraw, SplitDots, SplitDraw, SplitsDraw, StandAt,
+    StateDraw, StatePlace, StateShape, StateView, Stem, StepPattern, SweepDraw, TRACE_SECONDS, Tail, TapsPicture,
+    TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange,
+    TransferDraw, TransferForm, VoiceCell, VoiceCells, VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack,
+    WaveformDraw, no_marks,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,
@@ -107,9 +109,12 @@ pub enum ModuleRole {
     /// takes no parameters, display values, or data slots.
     UnitDelay,
     /// Sends its two inputs (left, right) to the engine output.
-    /// It has one stereo input and no outputs, and like the unit delay
-    /// no parameters, display values, or data slots.
-    AudioOutput,
+    /// It has one stereo input and no outputs. The engine adds its input to
+    /// the output, times the level its instance works out
+    /// ([`Module::output_level`](crate::Module::output_level)), before the
+    /// output safety stage. With no factory it plays at full level, and like
+    /// the unit delay has no parameters, display values, or data slots.
+    AudioOutput(Option<ModuleFactory>),
     /// One end of a named link, a Send or a Receive (ADR-0083). The control
     /// thread joins the two ends as a cable before it compiles the graph, so
     /// neither runs while joined. An unjoined Receive runs, and outputs 0.
@@ -140,7 +145,8 @@ impl ModuleRole {
             | Self::Transport { create, .. }
             | Self::Scale { create, .. }
             | Self::Link { create, .. } => Some(create),
-            Self::UnitDelay | Self::AudioOutput => None,
+            Self::AudioOutput(create) => create,
+            Self::UnitDelay => None,
         }
     }
 
@@ -187,7 +193,7 @@ impl std::fmt::Debug for ModuleRole {
             ModuleRole::Transport { .. } => f.write_str("Transport"),
             ModuleRole::Scale { .. } => f.write_str("Scale"),
             ModuleRole::UnitDelay => f.write_str("UnitDelay"),
-            ModuleRole::AudioOutput => f.write_str("AudioOutput"),
+            ModuleRole::AudioOutput(_) => f.write_str("AudioOutput"),
             ModuleRole::Link { end, .. } => write!(f, "Link({end:?})"),
         }
     }

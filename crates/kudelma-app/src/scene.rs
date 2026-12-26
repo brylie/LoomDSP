@@ -14,7 +14,7 @@ use kudelma_canvas::{
 use kudelma_core::ModuleNames;
 use kudelma_core::{
     Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, PanelSpan, ParamKey,
-    ParamSpec, PortDefault, PortSpec, SignalType, WidgetKind, closed_lines, param,
+    ParamSpec, PortDefault, PortSpec, ProbeTarget, SignalType, WidgetKind, closed_lines, param,
 };
 use kudelma_modules::{display, structure};
 use kudelma_patch::subpatch::{INPUT_OUT, OUTPUT_IN};
@@ -25,16 +25,19 @@ use std::collections::{BTreeMap, BTreeSet};
 
 mod driven;
 mod face_fill;
+mod live_curves;
 mod live_positions;
 mod live_shape;
 mod port_view;
 mod second_value;
 mod sounding;
 use driven::{driven_run, driven_tiles};
+pub(crate) use face_fill::update_drawn_waves;
 use face_fill::{fill_any_face, fill_face};
 use port_view::{output_indexes, port_view};
 
 pub(crate) use driven::{driven_ports, driven_toggle};
+pub(crate) use live_curves::update_live_curves;
 pub(crate) use live_positions::{HeldPositions, LiveSource};
 pub(crate) use sounding::update_sounding;
 
@@ -273,6 +276,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     name: NameSide::Above,
                     parts: Box::new([part_text(d, w.bind()), part_text(d, high)]),
                 },
+                WidgetKind::Meter if w.beside.is_some() => port_meter_view(d, w),
                 WidgetKind::Meter => WidgetViewKind::Meter {
                     zero: d.meter_display(w).map_or(0.0, |display| display.range.zero()),
                     clips: d.meter_display(w).is_none(),
@@ -313,7 +317,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     },
                 },
                 WidgetKind::Face { face, width, height } => {
-                    WidgetViewKind::Face(Box::new(crate::faces::view(d, face, width, height, values)))
+                    WidgetViewKind::Face(Box::new(crate::faces::tile_view(d, w, (face, width, height), values)))
                 }
                 WidgetKind::Shape { width, decorative, .. } => WidgetViewKind::Shape {
                     width,
@@ -362,7 +366,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 },
                 (kind, _) => kind,
             };
-            let kind = kind.named(if d.in_title_band(w) {
+            let row = w.beside.filter(|_| w.is_control()).and_then(|port| d.input_index(port));
+            let kind = kind.named(if let Some(row) = row {
+                NameSide::InPortRow(row)
+            } else if d.in_title_band(w) {
                 NameSide::OnFace
             } else if d.names_below(w, values) {
                 NameSide::Below
@@ -404,6 +411,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 slot.map_or((caption, HoverText::default()), |s| {
                     (caption, HoverText::new(s.label, s.description, s.name).titled(s.label))
                 })
+            } else if w.kind == WidgetKind::Meter && w.beside.is_some() {
+                // It says what it measures, and its value line the peak
+                // (module-faces.md, The meter in a port row).
+                ("", HoverText::default().titled(port_meter_words(d, w)))
             } else if let Some(port) = w.beside.and_then(|port| d.outputs.iter().find(|p| p.name == port)) {
                 // A lamp beside a jack draws no caption, and its hover text
                 // is its port's, as one output has one name (module-faces.md,
@@ -421,17 +432,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 let about = display.map_or("", |v| v.description);
                 ("", HoverText::new(name, about, w.bind()).titled(name))
             } else if let Some(face) = w.face_spec() {
-                // A face says how to use what only the pointer can do there,
-                // and its keyboard twin: Divide's double-click
-                // (module-faces.md, Divide near zero).
-                let resets = matches!(
-                    face.draws,
-                    kudelma_core::FaceDraw::NumberLine {
-                        form: kudelma_core::LineForm::Quotient { .. },
-                    }
-                );
-                let how = if resets { crate::faces::RESET_COUNTS_HOW } else { "" };
-                ("", HoverText::new("", how, "").titled(d.name))
+                // A face says how to use it where its picture does not show
+                // it (module-faces.md, Divide near zero, The slopes face).
+                let how = crate::faces::hover_how(d, face);
+                ("", HoverText::new("", &how, "").titled(d.name))
             } else if let WidgetKind::XyScope { state: true, .. } = w.kind {
                 // A scope of the module's state has no output to take its
                 // words from, and no caption, as a framed display has none
@@ -1098,13 +1102,15 @@ pub fn live_dots_in(controller: &Controller, hierarchy: &Hierarchy, scope: LiveS
 /// those modules' shape previews, in `scope`. Values that
 /// did not change leave the panel generation alone, so the canvas rebuilds
 /// nothing, and a dot off screen or at the header-and-jacks step asks for no frame.
-/// Live positions come from `source`.
+/// Live positions come from `source`; `newest` is a stroke's data that the
+/// engine does not have yet.
 pub fn update_live_values(
     values: &mut PanelValues,
     controller: &Controller,
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
+    newest: crate::data_widgets::Newest<'_>,
 ) {
     let graph = controller.graph();
     let mut done = BTreeSet::new();
@@ -1146,7 +1152,7 @@ pub fn update_live_values(
             }
         }
     }
-    update_live_shapes(values, controller, hierarchy, scope, source, &done);
+    update_live_shapes(values, controller, hierarchy, scope, source, (&done, newest));
 }
 
 /// Updates the live shape of each shape preview in `scope` whose module has
@@ -1158,7 +1164,7 @@ fn update_live_shapes(
     hierarchy: &Hierarchy,
     scope: LiveScope<'_>,
     source: &mut LiveSource<'_>,
-    moved: &BTreeSet<(ModuleId, usize)>,
+    (moved, newest): (&BTreeSet<(ModuleId, usize)>, crate::data_widgets::Newest<'_>),
 ) {
     // The set is in module order, so a module's parameters are together.
     let moved: Vec<(ModuleId, usize)> = moved.iter().copied().collect();
@@ -1182,7 +1188,7 @@ fn update_live_shapes(
                 let live = live.as_deref().unwrap_or(&node.params);
                 face_fill::live_note_words(values, hierarchy, (id, node, index, face), live);
                 let side = face_fill::fan_side(values, id, index);
-                if let Some(points) = face_fill::modulated(face, node, controller, live, side) {
+                if let Some(points) = face_fill::modulated(face, (id, node), (controller, newest), live, side) {
                     set_contour_live_shape(values, hierarchy, (id, index), points, true);
                 }
                 continue;
@@ -1233,8 +1239,12 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Notes(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Fan(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::Splits(picture)) => &mut picture.live,
         _ => return,
     };
     if *shown == live {
@@ -1352,6 +1362,8 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         for w in d.panel.widgets {
             let (own, inputs) = match w.face_spec().map(|face| face.draws) {
                 Some(kudelma_core::FaceDraw::NumberLine { form }) => (vec![form.output()], form.inputs()),
+                // A sweep's dot reads the module's own pitch output.
+                Some(kudelma_core::FaceDraw::Sweep(draw)) => (vec![draw.now], Vec::new()),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input
                     // unless a cable drives it (ADR-0066).
@@ -1377,8 +1389,11 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Transfer(_)
                     | kudelma_core::FaceDraw::Waveform(_)
                     | kudelma_core::FaceDraw::TimeTrace(_)
+                    | kudelma_core::FaceDraw::Split(_)
+                    | kudelma_core::FaceDraw::Slopes(_)
                     | kudelma_core::FaceDraw::Notes(_)
-                    | kudelma_core::FaceDraw::StateSpace(_),
+                    | kudelma_core::FaceDraw::StateSpace(_)
+                    | kudelma_core::FaceDraw::Splits(_),
                 )
                 | None => {
                     continue;
@@ -1460,7 +1475,7 @@ pub fn update_face_bands(
             hierarchy,
             (id, node, index, face),
             (None, tempo, None),
-            reduced,
+            (reduced, None),
         );
     }
 }
@@ -1474,8 +1489,8 @@ pub type TempoReadings<'a> = (
 );
 
 /// The faces whose picture follows the tempo, by module and widget: those
-/// with `FaceDraw::Taps::beats`, the Delay's, and the note pictures whose
-/// time is a note length.
+/// with `FaceDraw::Taps::follows_tempo`, the Delay's and the Simple Delay's, and
+/// the note pictures whose time is a note length.
 fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, usize)> + '_ {
     graph.nodes().flat_map(|(id, node)| {
         node.descriptor
@@ -1485,8 +1500,13 @@ fn tempo_faces(graph: &kudelma_core::Graph) -> impl Iterator<Item = (ModuleId, u
             .enumerate()
             .filter_map(move |(index, w)| {
                 let face = w.face_spec()?;
-                let follows = matches!(face.draws, kudelma_core::FaceDraw::Taps { beats: true, .. })
-                    || crate::faces::notes::follows_tempo(face, node);
+                let follows = matches!(
+                    face.draws,
+                    kudelma_core::FaceDraw::Taps {
+                        follows_tempo: true,
+                        ..
+                    }
+                ) || crate::faces::notes::follows_tempo(face, node);
                 follows.then_some((id, index))
             })
     })
@@ -1566,7 +1586,7 @@ pub fn update_tempo_faces(
             hierarchy,
             (id, node, index, face),
             (read, tempo, ramped_from),
-            reduced,
+            (reduced, None),
         );
     }
 }
@@ -1814,11 +1834,14 @@ pub fn display_value(
     let position = d
         .meter_display(w)
         .map_or(stored, |display| display.range.position(stored));
-    let reading = meter_reading(d, w, stored, right);
+    // A meter in a port row says its peak in words, not one level.
+    let reading = meter_reading(d, w, stored, right).filter(|_| w.kind != WidgetKind::Meter || w.beside.is_none());
     let mut text = display_text(d, w, stored, right);
     let clips = w.kind == WidgetKind::Meter && d.meter_display(w).is_none();
     let hold = holds.get(display.key);
-    if clips && hold.lit {
+    if clips && w.beside.is_some() {
+        text = port_meter_text(hold);
+    } else if clips && hold.lit {
         text.push_str(". Would clip at the output");
     }
     WidgetValue {
@@ -2077,13 +2100,49 @@ fn display_text(d: &ModuleDescriptor, w: &kudelma_core::Widget, position: f32, r
     }
 }
 
-/// The outputs that meters on these tiles show, with the widget each one
-/// feeds. A meter on a sub-patch's surface reads the inner output, so it and
-/// the inner meter share one probe.
-pub fn meter_outputs(controller: &Controller, hierarchy: &Hierarchy, tiles: &[u32]) -> Vec<((u32, usize), OutputRef)> {
+/// The view of a meter in a port row, with the port whose row it shares.
+fn port_meter_view(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> WidgetViewKind {
+    let output = d.output_index(w.bind());
+    WidgetViewKind::PortMeter {
+        output: output.is_some(),
+        port: output.or_else(|| d.input_index(w.bind())).unwrap_or(0),
+    }
+}
+
+/// What a meter in a port row measures, which titles its hover text and is
+/// its name to a screen reader (module-faces.md, The meter in a port row).
+fn port_meter_words(d: &ModuleDescriptor, w: &kudelma_core::Widget) -> &'static str {
+    if d.output_index(w.bind()).is_none() {
+        "Level before output safety"
+    } else if d.id == kudelma_modules::io::AUDIO_IN.id {
+        "Level after Gain and Mute"
+    } else {
+        "Level"
+    }
+}
+
+/// What a meter in a port row says: its highest peak since the last reset,
+/// with none before any signal, and that it reached 0 dB once its light is
+/// on. It never says that the sound clipped, which only the output safety
+/// stage knows.
+fn port_meter_text(hold: crate::clip::Hold) -> String {
+    let peak = (hold.peak > 0.0).then(|| format!("Peak {}.", hold.text()));
+    let reached = hold.lit.then(|| "Reached 0 dB.".to_string());
+    [peak, reached].into_iter().flatten().collect::<Vec<_>>().join(" ")
+}
+
+/// What the meters on these tiles read, with the widget each one feeds: an
+/// output, or what an audio output module plays. A meter on a sub-patch's
+/// surface reads the inner output, so it and the inner meter share one
+/// probe.
+pub fn meter_targets(
+    controller: &Controller,
+    hierarchy: &Hierarchy,
+    tiles: &[u32],
+) -> Vec<((u32, usize), ProbeTarget)> {
     crate::surface::tile_displays(controller.graph(), hierarchy, tiles)
         .filter(|display| display.widget.kind == WidgetKind::Meter)
-        .filter_map(|display| Some((display.key, display.output()?)))
+        .filter_map(|display| Some((display.key, display.metered()?)))
         .collect()
 }
 

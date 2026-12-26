@@ -70,7 +70,7 @@ pub(crate) use order::{partner, partners};
 use order::{reaches_a_root, tarjan};
 pub(crate) use schedule::{
     AssignmentRuntime, AssignmentSettings, DownmixKind, DownmixOp, ModSource, ModuleOp, OutputOp, PairOp, ParamFill,
-    ProbeOp, Read, Schedule, Step, Tap, TransportBuffers, VoiceWatch,
+    PlayedOp, ProbeOp, Read, Schedule, Step, Tap, TransportBuffers, VoiceWatch,
 };
 use steps::{Plan, StepSpec, successors};
 

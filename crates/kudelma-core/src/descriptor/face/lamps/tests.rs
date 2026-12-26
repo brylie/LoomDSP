@@ -225,6 +225,79 @@ fn a_covered_or_doubled_port_has_no_lamp() {
     assert!(check_widgets(&TWICE).is_err_and(|e| e.contains("one lamp")));
 }
 
+/// A module with these ports, role, and one meter in the row of `port`.
+fn check_port_meter(
+    inputs: &'static [PortSpec],
+    outputs: &'static [PortSpec],
+    role: ModuleRole,
+    widgets: &'static [Widget],
+) -> Result<(), String> {
+    ModuleDescriptor {
+        inputs,
+        outputs,
+        role,
+        panel: Panel::new(0, 0, widgets),
+        ..NAMED
+    }
+    .check_panel()
+}
+
+/// A meter stands in the row of an audio output module's input or of an
+/// output, when the other half of the row is empty, and takes no room
+/// (module-faces.md, The meter in a port row).
+#[test]
+fn a_meter_stands_in_a_row_with_an_empty_half() {
+    static ON_INPUT: [Widget; 1] = [Widget::port_meter("cutoff")];
+    static ON_OUTPUT: [Widget; 1] = [Widget::port_meter("high")];
+    let (inputs, outputs) = (NAMED.inputs, NAMED.outputs);
+    assert_eq!(
+        check_port_meter(inputs, &[], ModuleRole::AudioOutput(None), &ON_INPUT),
+        Ok(())
+    );
+    assert_eq!(check_port_meter(&[], outputs, NAMED.role, &ON_OUTPUT), Ok(()));
+    assert_eq!(NAMED.widget_size(&ON_INPUT[0]), (0, 0));
+    let module = ModuleDescriptor {
+        inputs: &[],
+        panel: Panel::new(0, 0, &ON_OUTPUT),
+        ..NAMED
+    };
+    assert!(!module.is_growable(&[]), "it keeps its size");
+    assert!(!module.has_port_lamp(&[]), "it is no lamp");
+}
+
+/// The registry refuses the meter where the other half of the row holds a
+/// port, on a port the module does not have, on the input of a module that
+/// is no audio output, and twice in one row.
+#[test]
+fn a_port_meter_needs_its_port_and_its_room() {
+    static ON_INPUT: [Widget; 1] = [Widget::port_meter("cutoff")];
+    static ON_OUTPUT: [Widget; 1] = [Widget::port_meter("high")];
+    static MISSING: [Widget; 1] = [Widget::port_meter("nowhere")];
+    static TWICE: [Widget; 2] = [Widget::port_meter("high"), Widget::port_meter("high")];
+    let (inputs, outputs) = (NAMED.inputs, NAMED.outputs);
+    let refused = |result: Result<(), String>, why: &str| {
+        let error = result.expect_err(why);
+        assert!(error.contains(why), "{error}");
+    };
+    refused(
+        check_port_meter(inputs, outputs, NAMED.role, &ON_OUTPUT),
+        "the other half",
+    );
+    refused(
+        check_port_meter(inputs, outputs, ModuleRole::AudioOutput(None), &ON_INPUT),
+        "the other half",
+    );
+    refused(check_port_meter(&[], outputs, NAMED.role, &MISSING), "is no port");
+    refused(
+        check_port_meter(inputs, &[], NAMED.role, &ON_INPUT),
+        "only an audio output",
+    );
+    refused(
+        check_port_meter(&[], outputs, NAMED.role, &TWICE),
+        "one widget in the row",
+    );
+}
+
 /// A mask of the two outputs' gates, and one of a single gate.
 static GATES: [DisplaySpec; 2] = [
     DisplaySpec {
@@ -251,6 +324,19 @@ fn check_gates(displays: &'static [DisplaySpec], widgets: &'static [Widget]) -> 
         displays,
         params: &[],
         panel: Panel::new(4, 4, widgets),
+        ..NAMED
+    }
+    .check_panel()
+}
+
+/// Checks a panel of `widgets` on a module with four inputs and `outputs`.
+fn check_rows(widgets: &'static [Widget], outputs: &'static [PortSpec]) -> Result<(), String> {
+    static INPUTS: [PortSpec; 4] = [port("a"), port("b"), port("c"), port("d")];
+    ModuleDescriptor {
+        inputs: &INPUTS,
+        outputs,
+        params: &TWO,
+        panel: Panel::new(5, 3, widgets),
         ..NAMED
     }
     .check_panel()
@@ -382,4 +468,36 @@ fn a_column_of_voices_is_voices_throughout() {
     })
     .unwrap_err();
     assert!(error.contains("a port for each cell"), "{error}");
+}
+
+/// A number stands in the port row of an input with no output across from
+/// it, and takes no room on the panel (panels.md, Beside an input).
+#[test]
+fn a_number_stands_in_an_empty_port_row() {
+    static WIDGETS: [Widget; 1] = [Widget::number(0, 0, "count").beside("b")];
+    static ONE: [PortSpec; 1] = [port("out")];
+    assert_eq!(check_rows(&WIDGETS, &ONE), Ok(()));
+    let size = NAMED.widget_size(&WIDGETS[0]);
+    assert_eq!(size, (0, 0));
+}
+
+/// A number is refused beside an output, a missing port, a jack across from
+/// it, with no output on the tile, and as the second in its row.
+#[test]
+fn a_number_is_refused_in_a_row_it_cannot_have() {
+    static B: [Widget; 1] = [Widget::number(0, 0, "count").beside("b")];
+    static OUTPUT: [Widget; 1] = [Widget::number(0, 0, "count").beside("out")];
+    static TWICE: [Widget; 2] = [
+        Widget::number(0, 0, "count").beside("b"),
+        Widget::number(0, 0, "count").beside("b"),
+    ];
+    static ONE: [PortSpec; 1] = [port("out")];
+    static BOTH: [PortSpec; 2] = [port("out"), port("more")];
+    let refused = |result: Result<(), String>, why: &str| {
+        assert!(result.as_ref().is_err_and(|e| e.contains(why)), "{why}: {result:?}");
+    };
+    refused(check_rows(&OUTPUT, &ONE), "is not one");
+    refused(check_rows(&B, &BOTH), "has an output");
+    refused(check_rows(&B, &[]), "needs an output");
+    refused(check_rows(&TWICE, &ONE), "one number");
 }

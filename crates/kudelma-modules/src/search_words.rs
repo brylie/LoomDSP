@@ -83,7 +83,7 @@ pub(crate) static WORDS: &[Row] = &[
     (&crate::gate::REPEATER, &["ratchet", "ratcheting", "roll", "retrigger"]),
     (&crate::gate::SHAPER, &["gate delay", "trigger delay", "gate length", "pulse width", "trigger to gate", "gate to trigger"]),
     (&crate::io::AUDIO_IN, &["microphone", "input", "line in", "external"]),
-    (&crate::io::AUDIO_OUT, &["speaker", "master", "main out", "headphones"]),
+    (&crate::io::AUDIO_OUT, &["speaker", "master", "main out", "headphones", "volume", "master volume"]),
     (&crate::io::UNIT_DELAY, &["feedback", "unit delay"]),
     (&crate::level::AMP, &["vca", "volume", "gain", "loudness", "velocity"]),
     (&crate::level::CLAMP, &["clip", "limit"]),

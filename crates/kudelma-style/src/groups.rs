@@ -25,8 +25,8 @@ pub use chrome::{
 };
 pub use faces::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
-    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FaceRing, FaceState,
-    FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FacePortMeter, FaceRing,
+    FaceSplits, FaceStack, FaceState, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 pub use icons::Icons;
 pub use picture::Picture;

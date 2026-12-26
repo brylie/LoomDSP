@@ -335,7 +335,7 @@ The Envelope, `core.mod.envelope`, has its own specification: [Envelope](envelop
 
 ## Filters (MT-FILTER-02, MT-FILTER-03)
 
-Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing.
+Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch units added to the `cutoff` parameter (so the cable and a knob combine), cutoff in Hz, logarithmic, smoothed over 10 ms. The ladder spans 20 to 20000 Hz. The one-pole goes down to 1 Hz, for smoothing. All three have a `pitch` input, a `key_track` switch, and a `key_track_amount` ([Key track](filters.md#key-track)).
 
 ### Multimode Filter resonance `core.filter.multimode`
 
@@ -362,7 +362,7 @@ Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 | Input | `in`, `cutoff` (pitch, default 0) |
 | Output | `out` |
 | Parameters | `cutoff`: 20 to 20000 Hz, logarithmic, default 1000. `resonance`: 0 to 1, default 0.2. `drive`: 0 to 1, default 0. `slope`: a choice, 0 12 dB, 1 18 dB, 2 24 dB (default) |
-| Panel | A response curve face, a select list for `slope`, knobs for the rest |
+| Panel | A response curve face, a select list for `slope`, a switch for `key_track`, knobs for the rest |
 
 - **One module with a slope setting, not several modules.** The slope picks how many one-pole stages sit in the loop: 2, 3, or 4. *Why:* a player who wants a gentler filter should not have to swap modules, and the stages are the same code. The 6 dB slope is the [one-pole filter](#gentle-filter-corefiltergentle), which has no resonance.
 - Cascaded one-pole low-pass stages with feedback from the last stage of the chosen length back to the input. `out` is that last stage.

@@ -12,7 +12,7 @@ use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    PortRange, PortSpec, ProcessContext, ResponseAxis, ResponseContext, SignalType, Widget, param_index,
 };
 use kudelma_dsp::filter::eq::{Coefficients, Section, Shape};
 use kudelma_rt::Smoothed;
@@ -184,10 +184,13 @@ static FACE: FaceSpec = FaceSpec {
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude,
-        range_db: RANGE_DB,
+        axis: ResponseAxis::Level(RANGE_DB),
         every_response: false,
         peaks: Some(peak_places),
         turns: None,
+        whole: Some(levels),
+        follows_scale: false,
+        stand: None,
         line: Some(spoken_line),
     },
 };
@@ -394,6 +397,18 @@ fn magnitude(params: &[f32], response: usize, at_hz: f32, sample_rate: f32) -> f
     sum + trim
 }
 
+/// [`magnitude`] at every place in `at_hz`, with the peaks and the trim, which
+/// take most of the work, found once.
+fn levels(params: &[f32], response: usize, at_hz: &[f32], context: &ResponseContext<'_>) -> Vec<f32> {
+    let sample_rate = context.sample_rate;
+    if response != 0 {
+        return vec![f32::NAN; at_hz.len()];
+    }
+    let (shapes, trim) = settled(params, sample_rate);
+    let sum = |&hz: &f32| -> f32 { shapes.iter().map(|shape| shape.gain_db(hz, sample_rate)).sum() };
+    at_hz.iter().map(|hz| sum(hz) + trim).collect()
+}
+
 /// The peaks and the trim at the knobs' values, with every fade settled:
 /// the peaks in the count and below `0.45 f_s` sound, the rest do not.
 pub(crate) fn settled(params: &[f32], sample_rate: f32) -> ([Shape; MOST], f32) {
@@ -417,9 +432,9 @@ pub(crate) fn settled(params: &[f32], sample_rate: f32) -> ([Shape; MOST], f32) 
 /// curve's points). A peak at or above `0.45 f_s` is left out, because it
 /// cannot sound. At Depth 0 the peaks keep their places, so the ticks show
 /// where they will rise.
-fn peak_places(params: &[f32], sample_rate: f32) -> Vec<f32> {
+fn peak_places(params: &[f32], context: &ResponseContext<'_>) -> Vec<f32> {
     let (settings, count) = Settings::from_params(params);
-    let placed = place(&settings, &[1.0; MOST], sample_rate);
+    let placed = place(&settings, &[1.0; MOST], context.sample_rate);
     (placed.shapes.iter().zip(placed.above).take(count))
         .filter_map(|(shape, above)| match *shape {
             Shape::Bell { hz, .. } if !above => Some(hz),
@@ -442,7 +457,7 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     let resonance = format!("{:.2}", held(resonance, r.default, r.min, r.max));
     // The face reads at 48 kHz when it has no rate: only the top peak's
     // place depends on it.
-    let places = peak_places(params, 48_000.0);
+    let places = peak_places(params, &48_000.0.into());
     let (settings, count) = Settings::from_params(params);
     if settings.depth_db == 0.0 {
         return format!("Formant. Depth 0 dB: the sound passes unchanged. Resonance {resonance}.");

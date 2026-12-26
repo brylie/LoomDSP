@@ -234,6 +234,7 @@ pub(crate) fn value(
         travel: Vec::new(),
         falls: Vec::new(),
         yields: Vec::new(),
+        unlined: Vec::new(),
         curves: Vec::new(),
         handles,
         line: parts.join(" "),
@@ -249,6 +250,7 @@ pub(crate) fn value(
         stops: Vec::new(),
         // A level handle's height is a repeat's level, which its value
         // alone does not say (module-faces.md, The taps face, The handles).
+        still: Vec::new(),
         handle_meanings: face
             .handles
             .iter()

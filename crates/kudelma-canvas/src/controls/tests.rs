@@ -1550,6 +1550,7 @@ fn a_cut_does_not_move_with_the_zoom() {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "Response curve".into(),
     };
     let scene = scene_with(vec![(WidgetViewKind::Face(Box::new(face.clone())), 0)]);

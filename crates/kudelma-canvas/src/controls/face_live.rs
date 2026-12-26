@@ -205,7 +205,9 @@ impl PanelValues {
             FacePicture::NumberLine(_) => self.line_live.get(&key).map(Newest::Line),
             FacePicture::PhaseRing(_) => self.ring_live.get(&key).map(Newest::Ring),
             FacePicture::Body(_) => self.body_live.get(&key).map(Newest::Body),
-            FacePicture::Contour(_) | FacePicture::Wave(_) => self.contour_live.get(&key).map(Newest::Contour),
+            FacePicture::Contour(_) | FacePicture::Wave(_) | FacePicture::Sweep(_) => {
+                self.contour_live.get(&key).map(Newest::Contour)
+            }
             FacePicture::Bar(_) => self.bar_live.get(&key).map(Newest::Bar),
             // A fork's two ways light as two lamps do.
             FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
@@ -214,12 +216,16 @@ impl PanelValues {
             FacePicture::Taps(_) => self.taps_live.get(&key).filter(|live| live.shows()).map(Newest::Taps),
             FacePicture::Transfer(_) => self.transfer_live.get(&key).map(Newest::Transfer),
             FacePicture::Response
+            | FacePicture::Phase
             | FacePicture::TimeTrace
             | FacePicture::Chain(_)
+            | FacePicture::Split(_)
+            | FacePicture::Slopes(_)
             | FacePicture::ChordKeys(_)
             | FacePicture::Notes(_)
             | FacePicture::Fan(_)
-            | FacePicture::StateSpace(_) => {
+            | FacePicture::StateSpace(_)
+            | FacePicture::Splits(_) => {
                 return None;
             }
         })

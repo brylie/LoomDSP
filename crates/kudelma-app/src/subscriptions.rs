@@ -169,8 +169,12 @@ fn face_lights(
         | kudelma_core::FaceDraw::Fan(_)
         | kudelma_core::FaceDraw::Transfer(_)
         | kudelma_core::FaceDraw::Waveform(_)
+        | kudelma_core::FaceDraw::Split(_)
+        | kudelma_core::FaceDraw::Slopes(_)
+        | kudelma_core::FaceDraw::Sweep(_)
         | kudelma_core::FaceDraw::TimeTrace(_)
-        | kudelma_core::FaceDraw::StateSpace(_) => false,
+        | kudelma_core::FaceDraw::StateSpace(_)
+        | kudelma_core::FaceDraw::Splits(_) => false,
     };
     // A gate mask is read one gate at a time, never whole: a whole read
     // would take every gate's latch (telemetry.md, Gate values, rule 5).
@@ -186,8 +190,12 @@ fn face_lights(
             // A trigger fades and holds as a trigger light does.
             let spec = &d.displays[display];
             let swings = swings(face.draws, name);
-            // A taps face's band is its time; its edge is no band.
-            let band = band && !swings;
+            // A taps face's band is its time; its edge
+            // is no band. A response curve's bands are its handles' along
+            // the axis, so Comb Filter's feedback is none.
+            let on_axis = !matches!(face.draws, kudelma_core::FaceDraw::ResponseCurve { .. })
+                || face.placed_handles().any(|handle| handle.along == *name);
+            let band = band && !swings && on_axis;
             let readout = (!spec.kind.latches() && !swings).then_some(spec.range);
             let range = in_own_range(face.draws).then_some(spec.range);
             Some(((id, index, read), (module, display), range, readout, band))
@@ -293,7 +301,7 @@ impl App {
                     // step).
                     if let kudelma_core::WidgetKind::Grid { spec } = w.kind {
                         // One that draws one lane at a time reads which.
-                        // The same entry as `chord_scale_light`'s.
+                        // The same entry as `scale_light`'s.
                         if let Some(choice) = spec.one_of {
                             return (d.display_index(choice.display))
                                 .map(|display| {
@@ -365,7 +373,7 @@ impl App {
                     .filter(|(_, node)| node.descriptor.panel.spoken.is_some())
                     .flat_map(|(id, node)| text_lights(id.0, node.descriptor)),
             )
-            .chain(self.chord_scale_light())
+            .chain(self.scale_light())
             .filter_map(|(light, (module, display), range, readout, face)| {
                 let source = self.session.controller.display_source(module, display)?;
                 // A lamp column's gate lights read one gate each, and a
@@ -410,21 +418,23 @@ impl App {
     }
 
     /// The patch's Scale module's `active` display, watched wherever its
-    /// tile is while any Chord has chord lists, or any note picture counts
-    /// steps along it: the Root list offers the active scale's steps, so a
-    /// scale switched by a cable reaches the lists and the pictures even with the Scale module off screen and nothing else moving
-    /// (p2-modules.md, The chord picker). On screen, it is the same light
+    /// tile is while any Chord has chord lists, any note picture counts steps
+    /// along it, or a response curve follows it: the Root list offers the
+    /// active scale's steps, and the Filter Bank's face draws its bands on
+    /// them, so a scale switched by a cable reaches them all even with the
+    /// Scale module off screen and nothing else moving (p2-modules.md, The
+    /// chord picker; module-faces.md, The curve's points). On screen, it is
+    /// the same light
     /// as its grid's own, so it is watched once.
-    fn chord_scale_light(&self) -> Option<Wanted> {
+    fn scale_light(&self) -> Option<Wanted> {
         let graph = self.session.controller.graph();
         // A note picture that moves notes along the scale draws the active
         // one too (module-faces.md, The note picture).
+        let counts = |face: &kudelma_core::FaceSpec| matches!(face.draws, kudelma_core::FaceDraw::Notes(draw) if draw.own_scale.is_some());
         let follows = |w: &kudelma_core::Widget| {
             w.picks_chord().is_some()
-                || matches!(
-                    w.face_spec().map(|face| face.draws),
-                    Some(kudelma_core::FaceDraw::Notes(draw)) if draw.own_scale.is_some()
-                )
+                || w.face_spec()
+                    .is_some_and(|face| counts(face) || crate::faces::follows_scale(face))
         };
         if !graph
             .nodes()
@@ -484,7 +494,7 @@ impl App {
             let Some(face) = d.panel.widgets.get(*widget).and_then(|w| w.face_spec()) else {
                 continue;
             };
-            for along in face.handles.iter().filter_map(|handle| d.param_index(handle.along)) {
+            for along in face.placed_handles().filter_map(|handle| d.param_index(handle.along)) {
                 self.session.face_ranges.insert((*module, *widget, along), *range);
             }
         }
@@ -540,6 +550,7 @@ impl App {
             &session.hierarchy,
             scope,
             &mut source,
+            session.grid.newest_any(),
         );
         crate::scene::update_sounding(
             &mut session.values,
@@ -548,6 +559,14 @@ impl App {
             scope,
             session.data_widgets.views(),
             &mut source,
+        );
+        crate::scene::update_live_curves(
+            &mut session.values,
+            (&session.controller, &session.hierarchy),
+            scope,
+            &session.lights,
+            &mut source,
+            (&mut session.held_curves, now, reduced),
         );
         // The faces' tempo steps here too: a ramp in Seconds mode moves
         // the Delay's beat ticks while no light changes (module-faces.md,
@@ -583,6 +602,25 @@ impl App {
         );
     }
 
+    /// Works out every response curve's live curve after a refresh, which may
+    /// have brought a new solid curve or a module's reading (module-faces.md,
+    /// The live curve).
+    pub(crate) fn refresh_live_curves(&mut self) {
+        let (reduced, now) = (self.motion_reduced(), self.clock.now());
+        let session = &mut self.session;
+        let mut source = session
+            .held_positions
+            .source(&session.controller, reduced, self.generation, now);
+        crate::scene::update_live_curves(
+            &mut session.values,
+            (&session.controller, &session.hierarchy),
+            crate::scene::LiveScope::All,
+            &session.lights,
+            &mut source,
+            (&mut session.held_curves, now, reduced),
+        );
+    }
+
     /// Moves every control's live dot, on screen or not, for a script that
     /// samples one by name.
     pub(crate) fn update_every_live_dot(&mut self, now: std::time::Instant) {
@@ -597,6 +635,7 @@ impl App {
             &session.hierarchy,
             crate::scene::LiveScope::All,
             &mut source,
+            session.grid.newest_any(),
         );
     }
 

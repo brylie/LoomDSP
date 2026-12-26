@@ -486,6 +486,7 @@ fn grid_of(names: &[&str]) -> ModuleView {
         names: crate::data_view::LABEL_UNITS,
         scrolls: false,
         picker: false,
+        under_face: false,
     };
     let mut module = module();
     module.panel = PanelView {

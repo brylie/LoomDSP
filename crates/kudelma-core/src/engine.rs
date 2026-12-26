@@ -7,7 +7,9 @@
 //! through its own queues and is dropped when they are full (NFR-RT-07).
 
 use crate::cable_fade::InputFade;
-use crate::compile::{AssignmentRuntime, DownmixOp, ModSource, ModuleOp, ParamFill, Schedule, Step, partner, partners};
+use crate::compile::{
+    AssignmentRuntime, DownmixOp, ModSource, ModuleOp, OutputOp, ParamFill, Schedule, Step, partner, partners,
+};
 use crate::descriptor::{MAX_DISPLAYS, MAX_VOICE_VALUES, Polarity};
 use crate::display::DisplayTable;
 use crate::graph::AssignmentId;
@@ -19,10 +21,7 @@ use crate::midi_map::{
 use crate::module::{Module, PortIo, ProcessContext};
 use crate::panic::{PanicState, PanicTrigger, TriggerWatch};
 use crate::safety::{OutputSafety, SafetyStage};
-use crate::state_probe::StateSink;
-use crate::telemetry::{
-    MeterReading, PAIR_CHUNK, PairChunk, PairKind, SCOPE_CHUNK, ScopeChunk, TelemetrySender, measure,
-};
+use crate::telemetry::TelemetrySender;
 use crate::transport::{
     MidiClock, TRANSPORT_GRID, TimeSignature, Transport, TransportRequest, TransportSettings, clamp_tempo,
 };
@@ -1068,165 +1067,6 @@ impl Engine {
         }
     }
 
-    /// Reads the probed buffers after a block of `frames` frames and queues
-    /// meter readings and scope chunks. Drops what does not fit.
-    fn send_telemetry(&mut self, frames: usize) {
-        for probe in &self.schedule.probes {
-            // SAFETY: a probe buffer is one of the schedule's buffers: an
-            // output port's, or the default buffer that holds the
-            // transport's bar or beat phase. Every one is `max_block`
-            // floats long, and `frames <= max_block`. `run_block` has
-            // returned: it writes the phases at its start, modules only read
-            // them, and no module is running, so nothing writes to them now.
-            let samples = unsafe { std::slice::from_raw_parts(probe.buffer, frames) };
-            // SAFETY: the optional right buffer, only ever an output port's,
-            // has the same length and lifetime as the buffer above.
-            let right = probe
-                .right
-                .map(|ptr| unsafe { std::slice::from_raw_parts(ptr, frames) });
-            // Skip the work for a queue that is already full. The push below
-            // still counts a drop if the queue fills in between.
-            if probe.kind.meter() && self.telemetry.meters.is_full() {
-                self.stats.dropped_meters.fetch_add(1, Ordering::Relaxed);
-            } else if probe.kind.meter() {
-                let (peak, rms) = measure(samples);
-                let reading = MeterReading {
-                    probe: probe.id,
-                    frame: self.frame,
-                    frames: frames as u32,
-                    peak,
-                    rms,
-                    right: right.map(measure),
-                    // One sample copied from the buffer: no allocation.
-                    last: samples.last().copied().unwrap_or(0.0),
-                };
-                if self.telemetry.meters.push(reading).is_err() {
-                    self.stats.dropped_meters.fetch_add(1, Ordering::Relaxed);
-                }
-            }
-            if probe.kind.scope() {
-                for (i, part) in samples.chunks(SCOPE_CHUNK).enumerate() {
-                    if self.telemetry.scope.is_full() {
-                        self.stats.dropped_scope.fetch_add(1, Ordering::Relaxed);
-                        continue;
-                    }
-                    let mut chunk = ScopeChunk {
-                        probe: probe.id,
-                        frame: self.frame + (i * SCOPE_CHUNK) as u64,
-                        len: part.len() as u32,
-                        samples: [0.0; SCOPE_CHUNK],
-                    };
-                    if let Some(right) = right {
-                        let start = i * SCOPE_CHUNK;
-                        for (out, (&left, &right)) in chunk.samples.iter_mut().zip(part.iter().zip(&right[start..])) {
-                            *out = (left + right) * 0.5;
-                        }
-                    } else {
-                        chunk.samples[..part.len()].copy_from_slice(part);
-                    }
-                    if self.telemetry.scope.push(chunk).is_err() {
-                        self.stats.dropped_scope.fetch_add(1, Ordering::Relaxed);
-                    }
-                }
-            }
-        }
-        for pair in &self.schedule.pairs {
-            // SAFETY: as for the probes above: these are output buffers of
-            // the schedule, `max_block` floats long, `frames <= max_block`, and
-            // no module is running, so nothing writes to them now.
-            let read = |ptr: *const f32| unsafe { std::slice::from_raw_parts(ptr, frames) };
-            let (x, y) = (read(pair.x), read(pair.y));
-            let (x_right, y_right) = (pair.x_right.map(read), pair.y_right.map(read));
-            for start in (0..frames).step_by(PAIR_CHUNK) {
-                if self.telemetry.pairs.is_full() {
-                    self.stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
-                    continue;
-                }
-                let len = PAIR_CHUNK.min(frames - start);
-                let mut chunk = PairChunk {
-                    probe: pair.id,
-                    frame: self.frame + start as u64,
-                    kind: PairKind::Ports,
-                    len: len as u32,
-                    values: [0.0; PAIR_CHUNK * 2],
-                };
-                let side = |left: &[f32], right: Option<&[f32]>, i: usize| match right {
-                    Some(right) => (left[i] + right[i]) * 0.5,
-                    None => left[i],
-                };
-                for (i, out) in chunk.values[..len * 2].as_chunks_mut::<2>().0.iter_mut().enumerate() {
-                    out[0] = side(x, x_right, start + i);
-                    out[1] = side(y, y_right, start + i);
-                }
-                if self.telemetry.pairs.push(chunk).is_err() {
-                    self.stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
-                }
-            }
-        }
-        self.send_states();
-    }
-
-    /// Asks each module a state probe watches for its new points, and sends
-    /// them in pair chunks of kind [`PairKind::State`]. A chunk the queue
-    /// has no room for is dropped and counted, and its points are still
-    /// numbered, so the reader sees the gap (`docs/design/telemetry.md`, State
-    /// probes).
-    fn send_states(&mut self) {
-        let frame = self.frame;
-        for state in &mut self.schedule.states {
-            let Some(module) = self.slots[state.slot as usize].as_mut() else {
-                continue;
-            };
-            let id = state.id;
-            let mut chunk = PairChunk {
-                probe: id,
-                frame,
-                kind: PairKind::State { first: state.next },
-                len: 0,
-                values: [0.0; PAIR_CHUNK * 2],
-            };
-            let telemetry = &mut self.telemetry;
-            let stats = &self.stats;
-            let next = &mut state.next;
-            let mut send = |chunk: &mut PairChunk| {
-                if chunk.len == 0 {
-                    return;
-                }
-                if telemetry.pairs.push(*chunk).is_err() {
-                    stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
-                }
-                chunk.len = 0;
-            };
-            let (trailing, lost) = {
-                let mut point = |p: [f32; 2], skipped: u64| {
-                    if skipped > 0 {
-                        // A gap: what came before it goes in its own chunk.
-                        send(&mut chunk);
-                        *next += skipped;
-                        chunk.kind = PairKind::State { first: *next };
-                    }
-                    let len = chunk.len as usize;
-                    chunk.values[len * 2] = p[0];
-                    chunk.values[len * 2 + 1] = p[1];
-                    chunk.len += 1;
-                    *next += 1;
-                    if chunk.len as usize == PAIR_CHUNK {
-                        send(&mut chunk);
-                        chunk.kind = PairKind::State { first: *next };
-                    }
-                };
-                let mut sink = StateSink::new(&mut point);
-                module.state_points(&mut sink);
-                (sink.trailing_lost(), sink.lost_count())
-            };
-            *next += trailing;
-            send(&mut chunk);
-            if lost > 0 {
-                stats.dropped_pairs.fetch_add(1, Ordering::Relaxed);
-            }
-        }
-    }
-
     fn collect_midi(&mut self, frames: usize) {
         self.midi.clear();
         // No module can hear an event until there is a frame to play it on.
@@ -1611,11 +1451,11 @@ impl Engine {
                     std::slice::from_raw_parts(output.right, frames),
                 )
             };
-            for (out, value) in left.iter_mut().zip(l) {
-                *out += value;
-            }
-            for (out, value) in right.iter_mut().zip(r) {
-                *out += value;
+            let level = output_level(slots, output);
+            for (i, (left, right)) in left.iter_mut().zip(right.iter_mut()).enumerate().take(frames) {
+                let level = level.get(i).copied().unwrap_or(1.0);
+                *left += l[i] * level;
+                *right += r[i] * level;
             }
         }
         let counts = self.safety.process(left, right);
@@ -1629,6 +1469,13 @@ impl Engine {
 
         self.transport.end_block();
     }
+}
+
+/// The level of each frame that `output`'s module worked out in the last
+/// block. Empty for one that plays at full level.
+fn output_level<'a>(slots: &'a [Option<Box<dyn Module>>], output: &OutputOp) -> &'a [f32] {
+    let module = output.slot.and_then(|slot| slots[slot as usize].as_ref());
+    module.map_or(&[], |module| module.output_level())
 }
 
 /// Sets the base value of a mapped parameter and of every parameter that
@@ -1783,6 +1630,7 @@ fn fill_param(fill: &mut ParamFill, assignments: &[AssignmentRuntime], offset: u
 }
 
 mod input_notes;
+mod telemetry;
 
 #[cfg(test)]
 mod tests;

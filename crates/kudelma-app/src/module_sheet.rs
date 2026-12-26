@@ -23,11 +23,10 @@ use kudelma_modules::transport;
 use kudelma_patch::{NoLibrary, Patch, PatchCable, PatchModulation, PatchModule};
 use kudelma_style::measure::Vision;
 use kudelma_ui_core::{Event, Point, PointerButton, PointerEvent, Rect, Size, TextMeasure, Vector};
+use patches::{handle_point, modulated, with_case};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-
-use patches::{handle_point, modulated, with_case};
 
 mod cases;
 mod draw;
@@ -48,8 +47,6 @@ const RUN: usize = 52_800;
 /// With no run at all, nothing is measured, so a ring has no hand and a face
 /// says no reading, which the running app never shows.
 const STILL: usize = 12_000;
-/// How deep each assignment of the Modulated cell goes.
-const DEPTH: f32 = 0.25;
 /// How far below the Reduced step's edge the Header and jacks cell is.
 const HEADER_SHARE: f32 = 0.75;
 /// How many even steps each parameter's text is tried at.
@@ -939,13 +936,14 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
+            let played = case.played || case.swept.is_some() || case.playing.is_some();
             let patch = if case.voices.is_some() {
                 let patch = self.add_played(patch, frames)?;
                 // A short second run, so a note that starts in it shows as
                 // new.
                 self.patches[patch].run_engine(NEW_NOTE_FRAMES);
                 patch
-            } else if case.assigned.is_some() || case.swept.is_some() || case.driven || case.in_major {
+            } else if case.assigned.is_some() || played || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -1036,8 +1034,11 @@ pub(crate) fn open(patch: Patch, motion: ReducedMotion) -> Result<App, String> {
     let config = EngineConfig::with_sample_rate(SAMPLE_RATE);
     // The caller has checked that the module may be drawn, so the test
     // modules can load.
-    let loaded = Loaded::read_now(config, true, Source::Recovered(Box::new(patch)), &NoLibrary)?;
+    let mut loaded = Loaded::read_now(config, true, Source::Recovered(Box::new(patch)), &NoLibrary)?;
     loaded.log();
+    // A sheet does not run in real time, so its tables are ready before the
+    // first block (wavetables.md, rule 15), and a face can draw their waves.
+    crate::audio_data::load_now(&mut loaded);
     let mut rig = settings::Rig::empty();
     let mut preferences = rig.store.saved().clone();
     preferences.reduced_motion = motion;

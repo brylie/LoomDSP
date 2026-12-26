@@ -153,6 +153,9 @@ pub(crate) struct PatchSession {
     /// and Crossover's. A face that reads a display value keeps its ring on
     /// the light thread (`lights.rs`).
     pub(crate) band_rings: std::collections::HashMap<(u32, usize, usize), crate::faces::BandRing>,
+    /// When each response curve's live curve was last apart from the solid
+    /// one (module-faces.md, The live curve).
+    pub(crate) held_curves: crate::faces::HeldCurves,
     /// The live positions taken at the last 250 ms boundary, while motion is
     /// reduced (module-faces.md, Reduced motion). Empty in full motion.
     pub(crate) held_positions: scene::HeldPositions,
@@ -409,6 +412,7 @@ impl PatchSession {
             voice_cells: BTreeMap::new(),
             part_cells: BTreeMap::new(),
             band_rings: std::collections::HashMap::new(),
+            held_curves: Default::default(),
             held_positions: scene::HeldPositions::default(),
             wave_captures: BTreeMap::new(),
             meter_levels: std::collections::HashMap::new(),

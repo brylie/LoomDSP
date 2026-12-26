@@ -66,6 +66,7 @@ mod input_watch;
 mod inspector;
 #[cfg(test)]
 mod key_order_tests;
+mod key_track;
 mod larger;
 mod layers;
 mod layout;
@@ -1482,7 +1483,7 @@ impl App {
                 .session
                 .engine
                 .live
-                .transport_probe(kudelma_core::ProbeTarget::BeatPhase)
+                .other_probe(kudelma_core::ProbeTarget::BeatPhase)
                 .is_some();
             if wanted != has {
                 self.sync_probes();
@@ -1586,12 +1587,12 @@ impl App {
             .map(|(&(module, widget, _), &level)| ((module, widget), (level, 0.0, None)))
             .collect();
         let tiles = self.display_tiles();
-        for (widget, output) in scene::meter_outputs(&self.session.controller, &self.session.hierarchy, &tiles) {
+        for (widget, target) in scene::meter_targets(&self.session.controller, &self.session.hierarchy, &tiles) {
             let level = self
                 .session
                 .engine
                 .live
-                .probe(output)
+                .meter_probe(target)
                 .and_then(|probe| self.session.meter_levels.get(&probe))
                 .copied()
                 .unwrap_or_default();
@@ -1671,6 +1672,7 @@ impl App {
             &self.session.lights,
         );
         self.refresh_sounding();
+        self.refresh_live_curves();
         self.follow_larger_list();
         self.session.data_widgets.fill_pickers(
             &mut self.session.values,
@@ -1804,13 +1806,13 @@ impl App {
     /// The outputs of the meters and level histories on screen: each needs a
     /// meter probe.
     fn metered_outputs(&self) -> BTreeSet<OutputRef> {
-        scene::meter_outputs(
+        scene::meter_targets(
             &self.session.controller,
             &self.session.hierarchy,
             &self.visible_owners(),
         )
         .into_iter()
-        .map(|(_, output)| output)
+        .filter_map(|(_, target)| target.output())
         .chain(
             scene::history_outputs(&self.session.controller, &self.visible_owners())
                 .into_iter()
@@ -1857,19 +1859,29 @@ impl App {
         let wanted = self.metered_outputs();
         self.session.engine.live.sync(&mut self.session.controller, &wanted);
         self.sync_voice_watch();
-        let mut phases = BTreeSet::new();
+        // What no output carries: an audio output module's level, while its
+        // meter is on screen, and the transport's phases.
+        let mut others: BTreeSet<_> = scene::meter_targets(
+            &self.session.controller,
+            &self.session.hierarchy,
+            &self.visible_owners(),
+        )
+        .into_iter()
+        .map(|(_, target)| target)
+        .filter(|target| target.output().is_none())
+        .collect();
         if scene::rings_read_the_bar(&self.session.controller, &self.visible_owners()) {
-            phases.insert(kudelma_core::ProbeTarget::BarPhase);
+            others.insert(kudelma_core::ProbeTarget::BarPhase);
         }
         // The beat phase steps the rings the transport drives, only while
         // motion is reduced (module-faces.md, Reduced motion).
         if self.motion_reduced() && self.a_driven_ring_is_shown() {
-            phases.insert(kudelma_core::ProbeTarget::BeatPhase);
+            others.insert(kudelma_core::ProbeTarget::BeatPhase);
         }
         self.session
             .engine
             .live
-            .sync_transport(&mut self.session.controller, &phases);
+            .sync_others(&mut self.session.controller, &others);
         let scopes: BTreeSet<OutputRef> = scene::scope_outputs(
             &self.session.controller,
             &self.session.hierarchy,
@@ -1912,7 +1924,7 @@ impl App {
             .metered_outputs()
             .into_iter()
             .filter_map(|output| self.session.engine.live.probe(output))
-            .chain(self.session.engine.live.transport_probes())
+            .chain(self.session.engine.live.other_probes())
             .collect();
         let rate = self.session.engine.monitor.sample_rate();
         let mut scopes = std::collections::HashMap::<ProbeId, monitor::ScopeWant>::new();
@@ -1989,7 +2001,7 @@ impl App {
         let lasts = scene::line_outputs(&self.session.controller, &self.visible_owners())
             .into_iter()
             .filter_map(|output| self.session.engine.live.probe(output))
-            .chain(self.session.engine.live.transport_probes())
+            .chain(self.session.engine.live.other_probes())
             .collect();
         let list = monitor::WatchList {
             meters,
@@ -2901,7 +2913,7 @@ impl App {
             }
             Message::ResetClip(id) => {
                 let id = surface::part_tile(&self.session.hierarchy, id);
-                let meters = scene::meter_outputs(&self.session.controller, &self.session.hierarchy, &[id]);
+                let meters = scene::meter_targets(&self.session.controller, &self.session.hierarchy, &[id]);
                 for (meter, _) in meters {
                     self.reset_clip(meter, true);
                 }

@@ -326,7 +326,7 @@ impl From<kudelma_ui_core::Point> for Point {
 }
 
 /// A rectangle in world units, from its top-left corner.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Default, Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Rect {
     pub x: f32,
     pub y: f32,
@@ -523,6 +523,10 @@ pub struct Widget {
     /// drives). Left out otherwise.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub driven: Option<String>,
+    /// What a Key track switch follows while it is on, as "follows MIDI
+    /// Note: Pitch" (filters.md, Key track). Left out otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub follows: Option<String>,
     /// True for a control of a mixer strip with no cable in, drawn under
     /// the veil (module-faces.md, The Levels face). Left out otherwise.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
@@ -567,7 +571,8 @@ pub struct Widget {
     pub age: Option<String>,
     /// A face's handles: each one's target, the square that takes a press,
     /// in world units, in the face's handle order. A screen reader's slider
-    /// for a handle's axis is there. Empty for other widgets.
+    /// for a handle's axis is there. A handle that does not show has no
+    /// size, and no slider. Empty for other widgets.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub handles: Vec<Rect>,
     /// A face's readouts, each its label and its words, as the face shows
@@ -582,6 +587,10 @@ pub struct Widget {
     /// face, The handles).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub handle_meanings: Vec<String>,
+    /// A face's handles whose axis across sets nothing now, by index
+    /// (module-faces.md, The split face).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub still_handles: Vec<usize>,
     /// For a control with nothing behind it, such as one bound to an empty
     /// slot, why it does nothing: `Filter has no part.`. Left out for every
     /// other widget (sub-patches.md, Empty slots).
@@ -721,7 +730,7 @@ fn kind_name(kind: &WidgetViewKind) -> &'static str {
         WidgetViewKind::Ring { .. } => "ring",
         WidgetViewKind::Readout { .. } => "readout",
         WidgetViewKind::Note { .. } => "note",
-        WidgetViewKind::Meter { .. } => "meter",
+        WidgetViewKind::Meter { .. } | WidgetViewKind::PortMeter { .. } => "meter",
         WidgetViewKind::Scope { .. } => "scope",
         WidgetViewKind::LevelHistory => "level_history",
         WidgetViewKind::Spectrum => "spectrum",
@@ -1050,6 +1059,7 @@ impl App {
             clip: value.clip,
             slot: value.slot_meter.map(slot_words),
             driven: value.driven,
+            follows: self.follows_words(m.id, index, &w.kind),
             quiet: value.quiet,
             hold: value.hold,
             status: value.status,
@@ -1082,7 +1092,10 @@ impl App {
                     shown
                         .handles
                         .iter()
-                        .map(|place| Rect::from(layout.handle_target(*place)))
+                        .map(|place| match place.shown {
+                            true => Rect::from(layout.handle_target(*place)),
+                            false => Rect::default(),
+                        })
                         .collect()
                 }
                 _ => Vec::new(),
@@ -1092,6 +1105,7 @@ impl App {
                 .as_ref()
                 .map(|face| face.readouts.clone())
                 .unwrap_or_default(),
+            still_handles: value.face.as_ref().map(|face| face.still.clone()).unwrap_or_default(),
             handle_meanings: value
                 .face
                 .as_ref()

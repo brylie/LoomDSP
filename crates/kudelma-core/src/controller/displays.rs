@@ -134,12 +134,22 @@ impl Controller {
     /// Probes are view state: they are not part of the graph and are not
     /// saved in patches. Removing the module removes its probes.
     ///
-    /// `target` is an output, or the transport's bar or beat phase
-    /// ([`ProbeTarget`]); an [`OutputRef`] converts into one.
+    /// `target` is an output, the transport's bar or beat phase, or what an
+    /// audio output module plays, as a meter only ([`ProbeTarget`]); an
+    /// [`OutputRef`] converts into one.
     pub fn add_probe(&mut self, target: impl Into<ProbeTarget>, kind: ProbeKind) -> Result<ProbeId, KudelmaError> {
         let target = target.into();
-        if let ProbeTarget::Output(output) = target {
-            self.check_output(output)?;
+        match target {
+            ProbeTarget::Output(output) => self.check_output(output)?,
+            ProbeTarget::Played(module) => {
+                if !matches!(self.node(module)?.descriptor.role, crate::ModuleRole::AudioOutput(_)) {
+                    return Err(KudelmaError::NotAnAudioOutput(module));
+                }
+                if kind.scope() {
+                    return Err(KudelmaError::PlayedIsMeterOnly(module));
+                }
+            }
+            ProbeTarget::BarPhase | ProbeTarget::BeatPhase => {}
         }
         let id = self.probes.add(target, kind);
         self.mark_dirty();
@@ -269,10 +279,9 @@ impl Probes {
         &self.pairs
     }
 
-    /// Stops every probe on a module's outputs, for a removed module.
+    /// Stops every probe on a module, for a removed module.
     pub(super) fn remove_on(&mut self, module: ModuleId) {
-        self.watched
-            .retain(|_, (target, _)| target.output().is_none_or(|from| from.module != module));
+        self.watched.retain(|_, (target, _)| target.module() != Some(module));
         self.pairs.retain(|_, pair| pair.modules().all(|m| m != module));
     }
 

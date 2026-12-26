@@ -17,13 +17,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 pub(crate) mod dashes;
 mod face_live;
+mod live_curves;
 mod meter;
+mod port_meter;
 mod range_cell;
+mod readout;
 mod sounding;
 mod xy;
 
-pub(crate) use meter::meter_fill;
+pub(crate) use meter::{meter_fill, meter_hold_centre};
 pub(crate) use range_cell::{range_cell, range_part};
+pub(crate) use readout::readout_box;
+use readout::readout_shapes;
+#[cfg(test)]
+use readout::{readout_strip, readout_track};
 use xy::xy_bar;
 pub use xy::{xy_area, xy_edge_point};
 pub(crate) use xy::{xy_bar_at, xy_edge_ring, xy_nearest_edge, xy_point, xy_position, xy_throw};
@@ -365,7 +372,7 @@ type Band = (String, [f32; 2]);
 #[derive(Debug, Clone, Default)]
 pub struct PanelValues {
     values: HashMap<(u32, usize), WidgetValue>,
-    /// The side each upright handle of a face stands on while a drag holds it
+    /// How each handle of a face stands off its point while a drag holds it
     /// ([`PanelValues::hold_sides`]).
     held_sides: HashMap<(u32, usize), Vec<Option<crate::Lift>>>,
     /// Each face's bands, keyed by (module, widget, read): the read is the
@@ -373,6 +380,12 @@ pub struct PanelValues {
     /// the knob's value to the value the module uses, as places on the
     /// face's axis (module-faces.md, The band). A live value.
     bands: HashMap<(u32, usize), Vec<Band>>,
+    /// Each response curve's live curves, the values in use now, as places on
+    /// its graph (module-faces.md, The live curve).
+    live_curves: HashMap<(u32, usize), Vec<Vec<[f32; 2]>>>,
+    /// Each response curve's live marks: the frequencies in use now, as places
+    /// across its graph, on a face that draws several outputs.
+    live_marks: HashMap<(u32, usize), Vec<f32>>,
     /// Each face's description: its settings and live values, which move
     /// while audio plays, so a live value apart from the face's picture
     /// (module-faces.md, rule 2).
@@ -459,6 +472,8 @@ impl PanelValues {
             values: HashMap::new(),
             held_sides: HashMap::new(),
             bands: HashMap::new(),
+            live_curves: HashMap::new(),
+            live_marks: HashMap::new(),
             face_texts: HashMap::new(),
             spoken: HashMap::new(),
             line_live: HashMap::new(),
@@ -494,13 +509,19 @@ impl PanelValues {
         }
     }
 
-    /// Holds the handles of a face on `sides`, in the face's order, until
-    /// [`PanelValues::release_sides`]: an upright one then keeps its side when
-    /// its point moves up or down, so it cannot jump while a drag holds it
+    /// Holds the handles of a face as `sides` says, in the face's order, until
+    /// [`PanelValues::release_sides`]: each then keeps its lift, or its place
+    /// on its point, as the points move, so none can jump while a drag holds it
     /// (module-faces.md, The look of a handle). A face held already stays as
     /// it was at first.
     pub fn hold_sides(&mut self, module: u32, widget: usize, sides: Vec<Option<crate::Lift>>) {
         self.held_sides.entry((module, widget)).or_insert(sides);
+    }
+
+    /// True while a drag holds the handles of a face as they stood
+    /// ([`PanelValues::hold_sides`]).
+    pub fn holds_sides(&self, module: u32, widget: usize) -> bool {
+        self.held_sides.contains_key(&(module, widget))
     }
 
     /// Lets every held side go, from the next time a face is set. True if any
@@ -509,15 +530,13 @@ impl PanelValues {
         !std::mem::take(&mut self.held_sides).is_empty()
     }
 
-    /// Puts each upright handle of a face on the side it is held on.
+    /// Stands each handle of a face as it is held.
     fn keep_sides(&self, key: (u32, usize), value: &mut WidgetValue) {
         let (Some(sides), Some(face)) = (self.held_sides.get(&key), value.face.as_mut()) else {
             return;
         };
         for (place, side) in face.handles.iter_mut().zip(sides) {
-            if place.lifted == Some(crate::Lift::Upright) {
-                place.lifted = side.or(place.lifted);
-            }
+            place.lifted = *side;
         }
     }
 
@@ -1285,31 +1304,9 @@ impl ControlGeometry {
                     WidgetViewKind::Meter { clips, strip, .. } => {
                         let track = meter_track(rect, *clips && !*strip, style);
                         if *clips && !*strip {
-                            // A ring when off and a filled square when on, so
-                            // shape says it as well as colour (NFR-UX-03).
                             let centre = Point::new(rect.center_x(), rect.y + CLIP_ROW * 0.5);
-                            if values.get(module.id, index).is_some_and(|value| value.clip) {
-                                let side = style.canvas.controls.clip_lit;
-                                let lit = Rect::new(
-                                    Point::new(centre.x - side / 2.0, centre.y - side / 2.0),
-                                    Size::new(side, side),
-                                );
-                                shapes.push(Shape::new(
-                                    lit,
-                                    style.canvas.controls.clip_radius,
-                                    style.roles.warning,
-                                    Color::TRANSPARENT,
-                                    0.0,
-                                ));
-                            } else {
-                                shapes.push(circle(
-                                    centre,
-                                    style.canvas.controls.clip_ring,
-                                    Color::TRANSPARENT,
-                                    style.surfaces.tile_edge,
-                                    style.canvas.controls.clip_ring_edge,
-                                ));
-                            }
+                            let lit = value.is_some_and(|value| value.clip);
+                            shapes.push(meter::clip_light(centre, lit, style));
                         }
                         let right = values.get(module.id, index).and_then(|value| value.right);
                         // Two channels sit either side of the mono bar's
@@ -1375,6 +1372,7 @@ impl ControlGeometry {
                             }
                         }
                     }
+                    WidgetViewKind::PortMeter { .. } => shapes.extend(port_meter::shapes(rect, value, style)),
                     WidgetViewKind::Shape { signal, .. } => {
                         // The signal colour of the output it describes, as a
                         // face's curve takes; dim text with none bound.
@@ -1414,6 +1412,7 @@ impl ControlGeometry {
                         };
                         let layout = crate::face::FaceLayout::drawn(rect, face, full, aged);
                         crate::face::build(&layout, face, value, &bands, full, style, &mut picture);
+                        lines.extend(crate::face::live_lines(&layout, values, (module.id, index), style));
                     }
                 }
                 if let Some(beyond) = values.get(module.id, index).and_then(|v| v.beyond) {
@@ -1757,6 +1756,7 @@ fn modulation_dot(kind: &WidgetViewKind, rect: Rect, mark: ModulationMark, style
             | WidgetViewKind::Ring { .. }
             | WidgetViewKind::Readout { .. }
             | WidgetViewKind::Meter { .. }
+            | WidgetViewKind::PortMeter { .. }
             | WidgetViewKind::Scope { .. }
             | WidgetViewKind::LevelHistory
             | WidgetViewKind::Spectrum
@@ -1789,15 +1789,19 @@ fn light(rect: Rect, name: NameSide, beside: bool, position: f32, style: &Style)
 }
 
 /// Where a number shows how far its modulation reaches: a thin line inside
-/// the foot of its box, or under a symbol's value. Its left end is the
-/// parameter's lowest setting and its right end the highest.
+/// the foot of its box, on the foot itself in a port row, or under a
+/// symbol's value. Its left end is the parameter's lowest setting and its
+/// right end the highest.
 fn reach_track(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
     let boxed = match kind {
         WidgetViewKind::Number { symbol: None, name, .. } => control_box(rect, *name, style),
         _ => rect,
     };
-    let [side, foot] = controls.reach_inset;
+    let [side, mut foot] = controls.reach_inset;
+    if let NameSide::InPortRow(_) = kind.name_side() {
+        foot = -controls.row_reach_below;
+    }
     let height = controls.reach_bar;
     Rect::new(
         Point::new(boxed.x + side, boxed.y + boxed.height - foot - height),
@@ -1947,6 +1951,7 @@ fn named_centre(rect: Rect, name: NameSide, style: &Style) -> f32 {
         // Level with a step grid's row, or with a strip above it, the box is
         // alone in its cell.
         _ if rect.height < 2.5 * GRID => rect.center_y(),
+        NameSide::InPortRow(_) => rect.center_y(),
         NameSide::Below => knob_centre(rect, style).y,
         NameSide::Above => rect.y + controls.box_inset[1] + controls.button_height / 2.0,
     }
@@ -1966,11 +1971,6 @@ pub(crate) fn meter_track(rect: Rect, clips: bool, style: &Style) -> Rect {
         Point::new(rect.x + (rect.width - width) * 0.5, rect.y + top + inset),
         Size::new(width, rect.height - top - GRID - 2.0 * inset),
     )
-}
-
-/// Where a meter's peak hold readout is centred: the row below its bar.
-pub(crate) fn meter_hold_centre(rect: Rect) -> Point {
-    Point::new(rect.center_x(), rect.y + rect.height - GRID * 0.5)
 }
 
 /// The height of the row that holds a meter's clip light.
@@ -2121,6 +2121,7 @@ pub fn focus_ring(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (Rect, f3
         | WidgetViewKind::Ring { .. }
         | WidgetViewKind::Readout { .. }
         | WidgetViewKind::Meter { .. }
+        | WidgetViewKind::PortMeter { .. }
         | WidgetViewKind::Scope { .. }
         | WidgetViewKind::LevelHistory
         | WidgetViewKind::Spectrum
@@ -2645,10 +2646,25 @@ pub fn corner_tick(area: Rect, corner: usize, line: f32, style: &Style) -> [Rect
     ]
 }
 
+/// A number's width on the panel's grid.
+const NUMBER_UNITS: u8 = 5;
+
 /// The box of a list or a number, at the box height of the shared measures,
 /// on the side of its name `name` gives.
 pub(crate) fn control_box(rect: Rect, name: NameSide, style: &Style) -> Rect {
     let controls = &style.canvas.controls;
+    // In a port row, as wide as in a cell of its own, and low enough that
+    // the focus ring clears the row under it.
+    if let NameSide::InPortRow(_) = name {
+        let width = f32::from(NUMBER_UNITS) * GRID - 2.0 * controls.box_inset[0];
+        return Rect::new(
+            Point::new(
+                rect.x + rect.width - width,
+                rect.center_y() - controls.row_box_height / 2.0,
+            ),
+            Size::new(width, controls.row_box_height),
+        );
+    }
     let (side, height) = (controls.box_inset[0], controls.button_height);
     // On a face, inset from the well's side as from its top.
     let left = if name == NameSide::OnFace {
@@ -2754,52 +2770,6 @@ pub(crate) fn number_box(rect: Rect, style: &Style) -> Rect {
     select_box(rect, style)
 }
 
-/// The thin track under a readout's text, which its strip fills.
-fn readout_track(rect: Rect, style: &Style) -> Rect {
-    let under = readout_box(rect, false, style);
-    let height = style.canvas.controls.readout_strip;
-    Rect::new(
-        Point::new(under.x, under.y + under.height - height),
-        Size::new(under.width, height),
-    )
-}
-
-/// What a readout draws besides its text: the well behind its lines, or its
-/// strip. Text alone has no box, which would look like a number to drag
-/// (panel-widgets.md, Readout).
-fn readout_shapes(rect: Rect, (strip, lines): (bool, u8), position: f32, style: &Style) -> Vec<Shape> {
-    if lines > 0 {
-        return vec![crate::face::sunk_well(rect, style)];
-    }
-    if !strip {
-        return Vec::new();
-    }
-    let (track, slot) = (readout_track(rect, style), style.surfaces.slot);
-    let mut shapes = vec![Shape::new(track, track.height / 2.0, slot, slot, 0.0)];
-    shapes.extend(readout_strip(rect, position, style));
-    shapes
-}
-
-/// A readout's strip (panel-widgets.md, Readout, Strip): `place`, 0 to 1,
-/// as a bar in the phase colour along the inside of the box's bottom edge,
-/// from the left. At 0 it draws nothing, so a cycle with no place to show
-/// (its module writes 0) shows no bar.
-pub fn readout_strip(rect: Rect, place: f32, style: &Style) -> Option<Shape> {
-    let place = if place.is_finite() { place.clamp(0.0, 1.0) } else { 0.0 };
-    if place <= 0.0 {
-        return None;
-    }
-    let track = readout_track(rect, style);
-    let width = (track.width * place).max(track.height);
-    Some(Shape::new(
-        Rect::new(track.position(), Size::new(width, track.height)),
-        track.height / 2.0,
-        style.roles.phase,
-        Color::TRANSPARENT,
-        0.0,
-    ))
-}
-
 /// A ring widget's marks in `rect` (panel-widgets.md, Ring): the track in
 /// the edge colour, the part of the cycle played in the phase colour, from
 /// the top clockwise, and the hand at the step playing, `step` counted from
@@ -2842,21 +2812,6 @@ pub fn ring_shapes(rect: Rect, steps: u16, step: f32, style: &Style, arcs: &mut 
 /// keeps its text colour, since its text is information.
 pub(crate) fn opens_nothing(widget: &WidgetView) -> bool {
     widget.inert || widget.app_list().is_some_and(|list| list.inert.is_some())
-}
-
-/// A readout's box: as a number box's, under its caption. A status line
-/// takes the row under it (panel-widgets.md, Readout).
-pub(crate) fn readout_box(rect: Rect, status: bool, style: &Style) -> Rect {
-    if status {
-        // The rows between the caption's, if any, and the status line's.
-        let caption = if rect.height < 2.5 * GRID { 0.0 } else { GRID };
-        let rows = Rect::new(
-            Point::new(rect.x, rect.y + caption),
-            Size::new(rect.width, rect.height - caption - GRID),
-        );
-        return control_box(rows, NameSide::Above, style);
-    }
-    number_box(rect, style)
 }
 
 /// A readout's box in its cell.

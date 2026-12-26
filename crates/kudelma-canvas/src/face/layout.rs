@@ -30,10 +30,35 @@ impl FaceLayout {
         let band = match face.archetype {
             Archetype::Taps { .. } => taps::LABEL_BAND,
             Archetype::Transfer { ends: true, .. } => transfer::LABEL_BAND,
+            Archetype::Split => split::LABEL_BAND,
+            Archetype::Slopes => slopes::LABEL_BAND,
             _ if face.frequency_axis() => FREQUENCY_BAND,
             _ => 0.0,
         };
         layout.plot.height = (layout.plot.height - band).max(0.0);
+        // Over bars, the wave has the bars' own edges, and a row under it
+        // for its words.
+        if face.bars_below > 0 {
+            let side = DARK.faces.levels.pad;
+            layout.plot = Rect::new(
+                Point::new(rect.x + side, rect.y + WELL_PADDING),
+                Size::new(
+                    (rect.width - 2.0 * side).max(0.0),
+                    (rect.height - WELL_PADDING - DARK.faces.levels.words).max(0.0),
+                ),
+            );
+        }
+        // A split face keeps a row over its plot too, for the tone's name.
+        if matches!(face.archetype, Archetype::Split) {
+            layout.plot.y += split::TOP_BAND;
+            layout.plot.height = (layout.plot.height - split::TOP_BAND).max(0.0);
+        }
+        // A sweep face keeps a column left of its plot for its axis's labels.
+        if matches!(face.archetype, Archetype::Sweep) {
+            let column = sweep::label_column().min(layout.plot.width);
+            layout.plot.x += column;
+            layout.plot.width -= column;
+        }
         // A plot starts under its face's title band, so no handle sits
         // under the mode or Loop (module-faces.md, The title band).
         // A handle at full level clears the band's controls, which are as
@@ -104,6 +129,7 @@ impl FaceLayout {
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
+            | Archetype::Splits
             | Archetype::PhaseRing(_)
             | Archetype::Taps { .. }
             | Archetype::Chain
@@ -112,6 +138,9 @@ impl FaceLayout {
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform
+            | Archetype::Split
+            | Archetype::Slopes
+            | Archetype::Sweep
             | Archetype::Notes => Self::new(rect, face),
         }
     }
@@ -206,6 +235,7 @@ impl FaceLayout {
             Archetype::PhaseRing(_) => phase_ring::handle_centre(self, place),
             Archetype::Taps { .. } => taps::handle_centre(self, place),
             Archetype::Waveform => wave::handle_centre(self, place),
+            Archetype::Sweep => sweep::handle_centre(self, place),
             Archetype::Notes => notes::handle_point(self, place),
             Archetype::ResponseCurve
             | Archetype::Bar
@@ -216,11 +246,14 @@ impl FaceLayout {
             | Archetype::Fan
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
+            | Archetype::Splits
             | Archetype::NumberLine
             | Archetype::Chain
             | Archetype::ChordKeys
             | Archetype::Body
             | Archetype::Contour { .. }
+            | Archetype::Split
+            | Archetype::Slopes
             | Archetype::Transfer { .. } => self.at(place.x, place.y),
         }
     }

@@ -4,20 +4,29 @@
 
 use super::*;
 
-/// The example patch at 100%, the Full step, where a face's handle takes a
-/// press, with the pointer over Multimode Filter's face.
+/// The example patch at 100%, with the pointer over Multimode Filter's face.
 fn svf_at_full() -> Ui {
-    let mut ui = Ui::open("subtractive.ron");
+    at_full("subtractive.ron", SVF_TILE)
+}
+
+/// `patch` at 100%, the Full step, where a face's handle takes a press,
+/// with the pointer over the face of tile `id`.
+fn at_full(patch: &str, id: u32) -> Ui {
+    let mut ui = Ui::open(patch);
+    zoom_to_full(&mut ui, id);
+    ui
+}
+
+/// Puts the pointer over the face of tile `id` and the zoom at 100%.
+fn zoom_to_full(ui: &mut Ui, id: u32) {
+    ui.centre_on(id);
+    let _ = ui.redraw();
     let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot
-        .tiles
-        .iter()
-        .find(|t| t.id == SVF_TILE)
-        .expect("the Multimode Filter tile");
+    let tile = snapshot.tiles.iter().find(|t| t.id == id).expect("the tile");
     let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("the face");
     let bounds = face.bounds.expect("the face's bounds");
     let centre = on_screen(
-        &mut ui,
+        ui,
         kudelma_ui_core::Point::new(bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0),
     );
     ui.move_to(centre);
@@ -31,21 +40,25 @@ fn svf_at_full() -> Ui {
     // held would expose the handle's parameters (panels.md, Expose by drag).
     ui.hold(Modifiers::NONE);
     assert_eq!(ui.canvas().camera.zoom, 1.0, "at 100%");
-    ui
 }
+
+/// Longer than a double-click, which would reset the handle's control.
+const BETWEEN_DRAGS: std::time::Duration = std::time::Duration::from_millis(450);
 
 /// The Multimode Filter tile's face handle, as its target's centre, and its tile's place.
 fn svf_handle(ui: &mut Ui) -> (kudelma_ui_core::Point, (f32, f32)) {
+    first_handle(ui, SVF_TILE)
+}
+
+/// The first handle of tile `id`'s face, as its target's centre, and the
+/// tile's place.
+fn first_handle(ui: &mut Ui, id: u32) -> (kudelma_ui_core::Point, (f32, f32)) {
     let snapshot = ui.app().ui_snapshot();
-    let tile = snapshot
-        .tiles
-        .iter()
-        .find(|t| t.id == SVF_TILE)
-        .expect("the Multimode Filter tile");
+    let tile = snapshot.tiles.iter().find(|t| t.id == id).expect("the tile");
     let face = tile.widgets.iter().find(|w| !w.handles.is_empty()).expect("the face");
     let target = face.handles[0];
     let centre = kudelma_ui_core::Point::new(target.x + target.width / 2.0, target.y + target.height / 2.0);
-    let place = ui.app().session.positions[&SVF_TILE];
+    let place = ui.app().session.positions[&id];
     (on_screen(ui, centre), place)
 }
 
@@ -88,6 +101,65 @@ fn a_drag_on_svfs_face_away_from_the_handle_moves_the_tile() {
     assert_ne!(ui.app().session.positions[&SVF_TILE], place, "the tile moved");
     let after = &ui.app().session.controller.graph().node(svf).unwrap().params;
     assert_eq!(&before, after, "no parameter moved");
+}
+
+/// The Bit Reducer's one handle moves both ways: right raises Rate and up
+/// raises Bits, and the tile stays (module-faces.md, The Waveform face, The
+/// Bit Reducer).
+#[test]
+fn a_drag_on_the_bit_reducers_handle_moves_rate_and_bits() {
+    /// The Bit Reducer's tile in `crushed-drums.ron`.
+    const REDUCER_TILE: u32 = 18;
+    let mut ui = at_full("crushed-drums.ron", REDUCER_TILE);
+    let param = |ui: &Ui, name: &str| {
+        let node = ui
+            .app()
+            .session
+            .controller
+            .graph()
+            .node(ModuleId(REDUCER_TILE))
+            .unwrap();
+        node.params[node.descriptor.param_index(name).unwrap()]
+    };
+    let (rate, bits) = (param(&ui, "rate"), param(&ui, "bits"));
+    let (handle, place) = first_handle(&mut ui, REDUCER_TILE);
+    ui.drag(handle, kudelma_ui_core::Point::new(handle.x + 40.0, handle.y), 8);
+    assert!(param(&ui, "rate") > rate, "right raises the rate");
+    assert_eq!(param(&ui, "bits"), bits, "and leaves the bits");
+    ui.wait(BETWEEN_DRAGS);
+    let (handle, _) = first_handle(&mut ui, REDUCER_TILE);
+    ui.drag(handle, kudelma_ui_core::Point::new(handle.x, handle.y - 30.0), 8);
+    assert!(param(&ui, "bits") > bits, "up raises the bits");
+    assert_eq!(ui.app().session.positions[&REDUCER_TILE], place, "the tile stays");
+}
+
+/// The Subharmonic's handle snaps to each whole Division's place, under the
+/// pointer to the wave's end and back (module-faces.md, A whole number's
+/// handle).
+#[test]
+fn a_drag_on_the_subharmonics_handle_steps_division() {
+    let mut ui = Ui::open("subtractive.ron");
+    let sub = &kudelma_modules::fx::subharmonic::SUBHARMONIC;
+    let id = ui.app_mut().session.controller.add_module(sub).unwrap().0;
+    ui.app_mut().commit();
+    ui.app_mut().session.selection = [id].into_iter().collect();
+    zoom_to_full(&mut ui, id);
+    let division = |ui: &Ui| ui.app().session.controller.graph().node(ModuleId(id)).unwrap().params[0];
+    assert_eq!(sub.params[0].name, "division");
+    assert_eq!(division(&ui), 2.0);
+    let (start, _) = first_handle(&mut ui, id);
+    ui.drag(start, kudelma_ui_core::Point::new(start.x + 60.0, start.y), 12);
+    let middle = division(&ui);
+    assert!(middle > 2.0 && middle < 8.0 && middle.fract() == 0.0, "{middle}");
+    ui.wait(BETWEEN_DRAGS);
+    let (handle, _) = first_handle(&mut ui, id);
+    assert!((handle.x - start.x - 60.0).abs() <= 10.0, "it stays near the pointer");
+    ui.drag(handle, kudelma_ui_core::Point::new(handle.x + 300.0, handle.y), 12);
+    assert_eq!(division(&ui), 8.0, "past the end is the highest");
+    ui.wait(BETWEEN_DRAGS);
+    let (handle, _) = first_handle(&mut ui, id);
+    ui.drag(handle, kudelma_ui_core::Point::new(handle.x - 300.0, handle.y), 12);
+    assert_eq!(division(&ui), 2.0, "and back");
 }
 
 /// An upright handle keeps the side it had when the drag first moved it, also

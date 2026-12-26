@@ -248,9 +248,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
     // A caption keeps the clear gap from the tile's edge, as from other text.
     let (inner_left, inner_right) = (tile.x + TEXT_GAP, tile.x + tile.width - TEXT_GAP);
     for (index, widget) in module.panel.widgets.iter().enumerate() {
-        // A lamp beside a jack has no caption: its port's label names it
-        // (module-faces.md, A lamp beside one jack).
-        if matches!(widget.kind, WidgetViewKind::Light { beside: Some(_), .. }) {
+        if named_by_its_port(&widget.kind) {
             continue;
         }
         let Some(rect) = module.widget_bounds(index) else {
@@ -273,6 +271,9 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
                 size: LABEL_SIZE,
                 width,
             });
+            continue;
+        }
+        if port_row_texts(index, widget, (rect, y), style, &mut f) {
             continue;
         }
         // A symbol draws no caption. Its place, over the symbol, holds the
@@ -595,6 +596,40 @@ fn room_in_ring(inner: Rect, radius: f32, (top, bottom): (f32, f32)) -> f32 {
     inner.width - 2.0 * corner
 }
 
+/// The texts of a number in a port row: its name to its left, ending at
+/// its box, and its value. False, with nothing drawn, for any other widget.
+fn port_row_texts<'a>(
+    index: usize,
+    widget: &'a crate::WidgetView,
+    (rect, y): (Rect, f32),
+    style: &Style,
+    f: &mut impl FnMut(TextItem<'a>),
+) -> bool {
+    let NameSide::InPortRow(_) = widget.kind.name_side() else {
+        return false;
+    };
+    let (end, width) = row_caption(&widget.kind, rect, style);
+    f(TextItem {
+        kind: TextKind::Caption(index),
+        content: fit_label(&widget.label, width, LABEL_SIZE),
+        anchor: Point::new(end, y),
+        align: Align::Right,
+        size: LABEL_SIZE,
+        width,
+    });
+    if let Some((anchor, align, width)) = value_text_place(&widget.kind, rect, style) {
+        f(TextItem {
+            kind: TextKind::Value(index),
+            content: Cow::Borrowed(VALUE_STAND_IN),
+            anchor,
+            align,
+            size: LABEL_SIZE,
+            width,
+        });
+    }
+    true
+}
+
 /// The texts of a readout besides its value: its lines, a row each, in the
 /// middle of their well, and its status line, centred in the row under its box
 /// (panel-widgets.md, Readout). No other widget has any.
@@ -710,8 +745,10 @@ fn value_text_place(kind: &WidgetViewKind, rect: Rect, style: &Style) -> Option<
         WidgetViewKind::Number { .. } => {
             let controls = &style.canvas.controls;
             let box_rect = control_box(rect, kind.name_side(), style);
-            // A box as narrow as a knob starts its text nearer its side.
-            let before = if rect.width <= 3.0 * GRID {
+            // A box as narrow as a knob, or as low as a port row, starts its
+            // text nearer its side.
+            let in_row = matches!(kind.name_side(), NameSide::InPortRow(_));
+            let before = if in_row || rect.width <= 3.0 * GRID {
                 controls.box_text_narrow
             } else {
                 controls.box_text[0]
@@ -823,12 +860,17 @@ fn panel_boxes(module: &ModuleView, style: &Style) -> Vec<PanelBox> {
             text: false,
             grows: false,
         });
-        let span = caption_span(module, owner, widget, rect);
+        let mut span = caption_span(module, owner, widget, rect);
         let caption = if unnamed(widget, rect) {
             0.0
         } else {
             text_width(&widget.label, LABEL_SIZE)
         };
+        if let NameSide::InPortRow(_) = widget.kind.name_side() {
+            let (end, width) = row_caption(&widget.kind, rect, style);
+            let width = caption.min(width);
+            span = Rect::new(Point::new(end - width, rect.y), Size::new(width, rect.height));
+        }
         boxes.push(PanelBox {
             owner,
             bounds: line_box(
@@ -862,6 +904,7 @@ const EVEN_SHIFT: f32 = DARK.chrome.space.tight;
 /// cell, and a box in a cell that holds the box alone.
 fn unnamed(widget: &crate::WidgetView, rect: Rect) -> bool {
     match widget.kind {
+        _ if matches!(widget.kind.name_side(), NameSide::InPortRow(_)) => false,
         WidgetViewKind::Shape { .. } | WidgetViewKind::Curve(_) | WidgetViewKind::XyPad { .. } => true,
         // Its own lines of text say what it is.
         WidgetViewKind::Readout { lines: 1.., .. } => true,
@@ -900,6 +943,23 @@ fn joiner_place<'a>(
     Some((mark, Point::new(x, left.center_y())))
 }
 
+/// Whether a widget has no caption because its port's label names it: a lamp
+/// beside a jack or a meter in a port row (module-faces.md, A lamp beside one
+/// jack; The meter in a port row).
+fn named_by_its_port(kind: &WidgetViewKind) -> bool {
+    matches!(
+        kind,
+        WidgetViewKind::Light { beside: Some(_), .. } | WidgetViewKind::PortMeter { .. }
+    )
+}
+
+/// Where the name of a number in a port row ends, a word gap before its
+/// box, and the room it has from the tile's middle.
+fn row_caption(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (f32, f32) {
+    let end = control_box(rect, kind.name_side(), style).x - style.chrome.space.gap;
+    (end, (end - rect.x).max(0.0))
+}
+
 /// Where a widget's caption sits, as the vertical centre of its text.
 fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
     match kind {
@@ -907,6 +967,8 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         _ if kind.name_side() == NameSide::OnFace => {
             rect.y + style.chrome.space.row + style.canvas.controls.button_height / 2.0
         }
+        // Level with the names of the ports.
+        _ if matches!(kind.name_side(), NameSide::InPortRow(_)) => rect.center_y(),
         WidgetViewKind::Knob { .. } => rect.y + style.canvas.knob.caption,
         // A symbol has no caption: its name, at the focus, stands where it is.
         WidgetViewKind::Number { symbol: Some(_), .. } => crate::controls::symbol_area(rect, style).center_y(),
@@ -952,7 +1014,8 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         WidgetViewKind::Crossings(_) => rect.center_y(),
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
-        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) => rect.center_y(),
+        // A meter in a port row has no caption either.
+        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) | WidgetViewKind::PortMeter { .. } => rect.center_y(),
         // No caption: the name on the C key says where the keys are
         // (panel-widgets.md, Keys).
         WidgetViewKind::Keys => rect.y + rect.height - GRID * 0.5,

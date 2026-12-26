@@ -36,8 +36,9 @@ Many band-pass filters in parallel, spaced evenly, on a harmonic series, or on t
 
 ## Panel
 
-15 by 6 grid units.
+15 by 12 grid units.
 
+- Response curve face, with handles on **Frequency** (`frequency`), **Spacing** (`spacing`)
 - Select: **Tuning** (`tuning`)
 - Knob: **Frequency** (`frequency`)
 - Knob: **Spacing** (`spacing`)

@@ -110,3 +110,29 @@ fn a_damped_line_follows_its_peaks() {
     assert!(line.windows(2).all(|pair| pair[0][1] >= pair[1][1]), "falling");
     assert!(spans.iter().all(|span| span[3] <= along(&points, span[0]) + 1e-6));
 }
+
+/// The line without its fill is the same line: through every turn with
+/// room, and where the teeth crowd, on the line of their peaks, with few
+/// points and few heights worked out.
+#[test]
+fn the_line_alone_follows_the_same_peaks() {
+    for width in [0.4, 1.0, 2.7, 3.9, 7.3] {
+        let (turns, height) = even(width);
+        let falling = |x: f32| height(x) * (1.0 - 0.5 * x);
+        let (points, _) = teeth(&turns, falling);
+        let asked = std::cell::Cell::new(0);
+        let alone = tops(&turns, |x| {
+            asked.set(asked.get() + 1);
+            falling(x)
+        });
+        assert!(
+            alone.windows(2).all(|pair| pair[0][0] < pair[1][0]),
+            "{width}: left to right"
+        );
+        assert_eq!(alone.last().unwrap()[0], 1.0, "{width}: to the edge");
+        for &[x, y] in alone.iter().filter(|point| point[0] >= turns[0]) {
+            assert!((along(&points, x) - y).abs() < 0.01, "{width}: at {x}");
+        }
+        assert!(asked.get() < 400, "{width}: {} heights", asked.get());
+    }
+}

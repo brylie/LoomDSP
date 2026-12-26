@@ -1583,6 +1583,16 @@
           }
         }
       },
+      "row_box_height": {
+        "$type": "dimension",
+        "$value": { "value": 20, "unit": "px" },
+        "$description": "The height of a number's box in a port row.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "box_text": {
         "$description": "The room in a select list before its text, and the room its text leaves to the box's far edge for the mark.",
         "0": {
@@ -1786,6 +1796,16 @@
             "org.kudelma": {
               "kind": "spacing"
             }
+          }
+        }
+      },
+      "row_reach_below": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "How far the reach bar passes the foot of a box in a port row, which has no room for it under its text.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
           }
         }
       },
@@ -7734,6 +7754,16 @@
         }
       }
     },
+    "phase_label_clear": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$description": "The least room between a label's letters, tails included, and a line or a curve on the phase axis.",
+      "$extensions": {
+        "org.kudelma": {
+          "kind": "spacing"
+        }
+      }
+    },
     "curve": {
       "$description": "A response curve's line.",
       "width": {
@@ -9079,6 +9109,16 @@
           }
         }
       },
+      "words": {
+        "$type": "dimension",
+        "$value": { "value": 16, "unit": "px" },
+        "$description": "The band between a wave and the bars under it, for the wave's words.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
       "mark": {
         "$type": "dimension",
         "$value": { "value": 1.75, "unit": "px" },
@@ -9156,6 +9196,102 @@
         "$type": "dimension",
         "$value": { "value": 50, "unit": "px" },
         "$description": "A cell's height: two port rows less the room between two cells.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "port_meter": {
+      "$description": "The meter in a port row (module-faces.md, The meter in a port row).",
+      "well": {
+        "$description": "The well's size.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 79, "unit": "px" },
+          "$description": "The well's size.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 14, "unit": "px" },
+          "$description": "The well's size.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The well's corner radius.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "bar": {
+        "$type": "dimension",
+        "$value": { "value": 4, "unit": "px" },
+        "$description": "A bar's height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "bar_radius": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "A bar's corner radius.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "inset": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "From the well's edge to its bars.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Between the two bars.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "light_gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "From the well to the clip light.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "From the tile's edge to the meter.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -9650,6 +9786,104 @@
         }
       }
     },
+    "stack": {
+      "$description": "A table's waves, one behind another (module-faces.md, A table's waves).",
+      "faint": {
+        "$type": "number",
+        "$value": 0.45,
+        "$description": "How much of the colour the waves that do not play keep: the least that stays a mark on the well.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "faint_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The line width of the waves that do not play.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "left": {
+        "$type": "number",
+        "$value": 0.16,
+        "$description": "Where the last wave starts, as a share of the plot's width. The rail stands left of it.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "wave": {
+        "$type": "number",
+        "$value": 0.44,
+        "$description": "A wave's width, as a share of the plot's.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "height": {
+        "$type": "number",
+        "$value": 0.21,
+        "$description": "A wave's height above or below its middle, at a level of 1, as a share of the plot's height.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "rail": {
+        "$type": "dimension",
+        "$value": { "value": 5, "unit": "px" },
+        "$description": "The width of the rail that the handle moves on.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      }
+    },
+    "splits": {
+      "$description": "A split picture's dots and its upright line (module-faces.md, The split picture).",
+      "dot": {
+        "$type": "dimension",
+        "$value": { "value": 1.2, "unit": "px" },
+        "$description": "A dot's width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "shade": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "How much of the signal's colour a dot keeps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "line": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of the upright line at the control's value.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      }
+    },
     "min": {
       "$description": "Each face kind's smallest size at 100% zoom, under which it shows its spoken line as text (module-faces.md, A face on a tile).",
       "response_curve": {
@@ -10047,6 +10281,29 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "splits": {
+        "$description": "A split picture: width and height. The strip of an XY scope six grid units high.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 120, "unit": "px" },
+          "$description": "A split picture: width and height. The strip of an XY scope six grid units high.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 90, "unit": "px" },
+          "$description": "A split picture: width and height. The strip of an XY scope six grid units high.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
           }
         }
       }

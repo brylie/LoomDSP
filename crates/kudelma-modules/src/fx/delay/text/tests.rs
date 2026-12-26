@@ -45,6 +45,8 @@ fn notes_are_said_in_words() {
     assert_eq!(note_words("1 bar"), "1 bar");
     assert_eq!(note_words("1 bar dotted"), "a dotted bar");
     assert_eq!(note_words("1 bar triplet"), "a bar triplet");
+    assert_eq!(note_words("4 bars"), "4 bars");
+    assert_eq!(note_words("2 bars dotted"), "2 bars dotted");
     // Every note in the list has words.
     for name in NOTE_NAMES {
         assert!(!note_words(name).is_empty(), "{name}");

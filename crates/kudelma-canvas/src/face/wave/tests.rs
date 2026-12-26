@@ -30,3 +30,69 @@ fn a_wave_that_leaves_the_plot_draws_two_runs() {
         vec![vec![[0.0, 0.2], [1.0, 0.8]]]
     );
 }
+
+/// An effect's face draws what goes in thin and faint before what comes
+/// out, a tick on the plot's floor, and a round handle for one that moves
+/// both ways (module-faces.md, Waveform, What goes in).
+#[test]
+fn what_goes_in_is_thin_and_under_the_wave() {
+    let view = crate::face::FaceView {
+        bars_below: 0,
+        archetype: crate::face::Archetype::Waveform,
+        width: 11,
+        height: 5,
+        handles: Vec::new(),
+        readout_rows: 1,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: false,
+        name: String::new(),
+    };
+    let layout = FaceLayout::new(Rect::new(Point::new(0.0, 0.0), Size::new(220.0, 100.0)), &view);
+    let style = &kudelma_style::DARK;
+    let value = FaceValue {
+        curves: vec![crate::face::FaceCurve {
+            points: vec![[0.0, 0.5], [0.5, 0.9]],
+            ..Default::default()
+        }],
+        handles: vec![HandlePlace {
+            x: 0.5,
+            y: 0.5,
+            shown: true,
+            ..HandlePlace::default()
+        }],
+        ..FaceValue::default()
+    };
+    let picture = WavePicture {
+        signal: SignalRole::Audio,
+        marks: vec![WaveMark::Both],
+        under: vec![[0.0, 0.5], [0.25, 0.7], [0.5, 0.5]],
+        tick: Some(0.25),
+        ..WavePicture::default()
+    };
+    let value = FaceValue {
+        picture: crate::face::FacePicture::Wave(picture.clone()),
+        ..value
+    };
+    let (mut shapes, mut lines, mut over) = (Vec::new(), Vec::new(), Vec::new());
+    let mut out = Picture {
+        shapes: &mut shapes,
+        lines: &mut lines,
+        over: &mut over,
+    };
+    build(&layout, &value, &picture, true, style, &mut out);
+    let colour = |colour| kudelma_ui::paint::packed(colour);
+    assert_eq!(lines.len(), 3, "two pieces of the input, then one of the wave");
+    assert_eq!(lines[0].colour(), colour(style.trace_faint(SignalRole::Audio)));
+    assert_eq!(lines[1].colour(), lines[0].colour());
+    assert_eq!(lines[2].colour(), colour(style.signal(SignalRole::Audio)));
+    // The zero line, then the tick, which stands on the floor at its place.
+    assert_eq!(shapes.len(), 2);
+    let [x, y, width, height] = shapes[1].rect();
+    let foot = layout.at(0.25, 0.0);
+    assert!((x + width * 0.5 - foot.x).abs() < 1e-3 && (y + height - foot.y).abs() < 1e-3);
+    // The handle is its gap, then its solid part, as wide as it is high.
+    assert_eq!(over.len(), 2);
+    let [_, _, width, height] = over[1].rect();
+    assert_eq!(width, height);
+}

@@ -228,7 +228,7 @@ impl CanvasModel<'_> {
             .and_then(|m| m.panel.widgets.get(widget))
             .is_some_and(|w| {
                 w.is_control()
-                    || matches!(w.kind, WidgetViewKind::Curve(_))
+                    || matches!(w.kind, WidgetViewKind::Curve(_) | WidgetViewKind::PortMeter { .. })
                     || !w.hover.description.is_empty()
                     || (self.reduced_motion && w.is_snapshot())
                     || state.is_simplified(module, widget)
@@ -521,6 +521,16 @@ impl CanvasModel<'_> {
                 Some((data.unit.thumb_hover(), &crate::hover::GRIP_HOVER, None, parts.thumb))
             }
         }
+    }
+
+    /// True for a bar that stands under the wave it makes. Its hover text
+    /// goes below it, so the player sees the wave change (panel-widgets.md,
+    /// The bars layout, Words).
+    pub(super) fn shows_wave_above(&self, target: HoverTarget) -> bool {
+        let HoverTarget::Cell(id, widget, _, _) = target else {
+            return false;
+        };
+        self.grid_parts(id, widget).is_some_and(|(view, _, _)| view.under_face)
     }
 
     /// A step grid cell's hover text: its lane's whole name, and what the

@@ -24,13 +24,20 @@ pub(crate) mod contour;
 pub(crate) mod fan;
 pub(crate) mod fork;
 pub(crate) mod lamps;
+mod live_curve;
 pub(crate) mod notes;
 pub(crate) mod number_line;
 pub(crate) mod parts;
 pub(crate) mod phase_ring;
 pub(crate) mod pitch_line;
 mod ring;
+mod scale;
+pub(crate) mod slopes;
+pub(crate) mod split;
+pub(crate) mod splits;
+pub(crate) mod stand;
 pub(crate) mod state_space;
+pub(crate) mod sweep;
 pub(crate) mod taps;
 mod teeth;
 pub(crate) mod time_trace;
@@ -38,14 +45,16 @@ pub(crate) mod transfer;
 pub(crate) mod voice_cells;
 pub(crate) mod wave;
 pub(crate) use band::{BandSources, band, band_sentence, band_terms, modulated_hz};
+pub(crate) use live_curve::{Held, HeldCurves, live_curves, live_marks};
 pub(crate) use ring::BandRing;
 
 use kudelma_canvas::{
     AXIS_HIGH_HZ, AXIS_LOW_HZ, AxisView, FaceCurve, FaceValue, FaceView, HandlePlace, HandleView, LegendSlot, axis_hz,
     axis_position,
 };
-use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, WidgetKind, param};
+use kudelma_core::{FaceDraw, FaceSpec, Graph, ModuleDescriptor, ModuleId, Node, ResponseContext, WidgetKind, param};
 use kudelma_modules::display;
+pub(crate) use scale::{context, follows_scale, response_picture, scale_in_force};
 
 /// Points sampled across a response curve's axis: smooth at the largest
 /// face's width on screen, and few enough to sample on every change.
@@ -61,6 +70,35 @@ pub(crate) const PRESS_S: &str = "Press S to hear the whole state.";
 /// Divide's face's hover text: both ways to reset its counts
 /// (module-faces.md, Divide near zero).
 pub(crate) const RESET_COUNTS_HOW: &str = "Double-click, or Reset counts in the inspector, to reset the counts.";
+
+/// What the face `face` of `d` says in its hover text about using it: what
+/// only the pointer can do there, with its keyboard twin, as on Divide, or
+/// where its picture is set, as on a slopes face, whose lines take no click.
+/// Empty for the rest.
+pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
+    match face.draws {
+        FaceDraw::NumberLine {
+            form: kudelma_core::LineForm::Quotient { .. },
+        } => RESET_COUNTS_HOW.to_string(),
+        FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
+        FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
+        _ => String::new(),
+    }
+}
+
+/// The view of a face on its tile: [`view`], with the grid units of bars
+/// that stand under it in its well (module-faces.md, The Waveform face).
+pub(crate) fn tile_view(
+    d: &ModuleDescriptor,
+    w: &kudelma_core::Widget,
+    (face, width, height): (&FaceSpec, u8, u8),
+    values: &[f32],
+) -> FaceView {
+    FaceView {
+        bars_below: d.bars_below(w).map_or(0, |(_, units)| units),
+        ..view(d, face, width, height, values)
+    }
+}
 
 /// The face's view for the scene: its size, its handles with their knob
 /// twins, whether it has a row of readouts, and its stable name.
@@ -115,16 +153,16 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         ),
         // One row: the readout sentence (module-faces.md, The chain form).
         FaceDraw::Chain { .. } => (kudelma_canvas::Archetype::Chain, 1),
-        // No readout row: the keys draw their own rows for R and the C
-        // names, and the chord's notes are the screen reader's line
-        // (module-faces.md, The chord keyboard).
-        FaceDraw::ChordKeys { .. } => (kudelma_canvas::Archetype::ChordKeys, 0),
         // One row: what goes to the output (module-faces.md, The voice cells).
         FaceDraw::Voices(_) => (kudelma_canvas::Archetype::Voices, 1),
         FaceDraw::Parts(draw) => (parts::archetype(&draw), 0),
         // One row: how many voices, and the amount (module-faces.md, The voice
         // fan).
         FaceDraw::Fan(_) => (kudelma_canvas::Archetype::Fan, 1),
+        // No readout row: the keys draw their own rows for R and the C
+        // names, and the chord's notes are the screen reader's line
+        // (module-faces.md, The chord keyboard).
+        FaceDraw::ChordKeys { .. } => (kudelma_canvas::Archetype::ChordKeys, 0),
         // One row: where it is struck, on a body that shows a handle for it now
         // (module-faces.md, The body form).
         FaceDraw::Body { .. } => {
@@ -172,6 +210,12 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // No readouts: the knobs under it show every value
         // (module-faces.md, The time trace).
         FaceDraw::TimeTrace(d) => (kudelma_canvas::Archetype::TimeTrace { lane: d.has_lane() }, 0),
+        FaceDraw::Split(_) => (kudelma_canvas::Archetype::Split, readout_rows(d, face, width)),
+        FaceDraw::Slopes(_) => (kudelma_canvas::Archetype::Slopes, 0),
+        FaceDraw::Sweep(_) => (kudelma_canvas::Archetype::Sweep, readout_rows(d, face, width)),
+        // Neither has readouts: the controls under it show every value
+        // (module-faces.md, The shape form, The split picture).
+        FaceDraw::Splits(_) => (kudelma_canvas::Archetype::Splits, 0),
         // No readouts: the controls under it show every value
         // (module-faces.md, The shape form).
         FaceDraw::StateSpace(draw) => (
@@ -194,6 +238,7 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         readout_widths,
         legend: legend(d, face),
         measured: face.is_measured(),
+        bars_below: 0,
         name: name(d, face, values),
     }
 }
@@ -391,6 +436,10 @@ pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Str
     // lamp column, Keys).
     let kind = match face.draws {
         FaceDraw::Lamps(draw) if draw.cells == kudelma_core::LampCells::Keys => "key column",
+        FaceDraw::ResponseCurve {
+            axis: kudelma_core::ResponseAxis::Phase,
+            ..
+        } => "phase",
         _ => face.kind.words(),
     };
     let base = format!("{} {kind}", d.name);
@@ -414,7 +463,12 @@ fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kudelma_core::S
 /// The responses a face draws, by index in its responses: each patched
 /// output's, or the first when none is patched; or every response the mode
 /// has, for a face that draws them all (module-faces.md, Multimode Filter's responses).
-fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(Port<'_>) -> bool) -> Vec<usize> {
+fn drawn(
+    face: &FaceSpec,
+    params: &[f32],
+    context: &ResponseContext<'_>,
+    patched: &dyn Fn(Port<'_>) -> bool,
+) -> Vec<usize> {
     let FaceDraw::ResponseCurve {
         responses,
         magnitude,
@@ -424,7 +478,7 @@ fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(Por
     else {
         return Vec::new();
     };
-    let there = |index: &usize| !magnitude(params, *index, 1_000.0, sample_rate).is_nan();
+    let there = |index: &usize| !magnitude(params, *index, 1_000.0, context.sample_rate).is_nan();
     if every_response {
         return (0..responses.len()).filter(there).collect();
     }
@@ -436,26 +490,34 @@ fn drawn(face: &FaceSpec, params: &[f32], sample_rate: f32, patched: &dyn Fn(Por
 }
 
 /// A face's [`value_key`], with the tempo and the quarter notes in a bar for
-/// a taps face with beat ticks, the Delay's, whose time and ticks follow
-/// them (module-faces.md, The taps face, Drawing). Other faces have no
-/// tempo, so a tempo change leaves their key.
+/// a taps face that follows the tempo, the Delay's and the Simple Delay's,
+/// whose time follows them (module-faces.md, The taps face, Drawing), and
+/// with the tuning and the scale in force for a response curve that follows
+/// the scale. Other faces have neither, so a change of them leaves their key.
 pub(crate) fn face_key(
     d: &ModuleDescriptor,
     face: &FaceSpec,
     node: &Node,
-    sample_rate: f32,
+    context: &ResponseContext<'_>,
     tempo: kudelma_core::Tempo,
     patched: &dyn Fn(Port<'_>) -> bool,
 ) -> u64 {
     use std::hash::{Hash, Hasher};
-    let key = value_key(d, node, sample_rate, patched);
-    if !matches!(face.draws, FaceDraw::Taps { beats: true, .. }) {
-        return key;
-    }
+    let key = value_key(d, node, context.sample_rate, patched);
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     key.hash(&mut hasher);
-    tempo.bpm.to_bits().hash(&mut hasher);
-    tempo.quarters_per_bar.to_bits().hash(&mut hasher);
+    match face.draws {
+        FaceDraw::Taps {
+            follows_tempo: true, ..
+        } => {
+            tempo.bpm.to_bits().hash(&mut hasher);
+            tempo.quarters_per_bar.to_bits().hash(&mut hasher);
+        }
+        _ if follows_scale(face) => {
+            scale::hash(&context.scale, &mut hasher);
+        }
+        _ => return key,
+    }
     hasher.finish()
 }
 
@@ -499,14 +561,16 @@ pub(crate) fn value_key(
 /// line in sentences. `patched` says whether a port has a cable, and
 /// `tempo` is the transport's now, which a taps face's time may follow. It
 /// runs when its key changes ([`value_key`]), on the control thread.
-pub(crate) fn value(
+pub(crate) fn value<'c>(
     d: &ModuleDescriptor,
     face: &FaceSpec,
     node: &Node,
-    sample_rate: f32,
+    context: impl Into<ResponseContext<'c>>,
     tempo: kudelma_core::Tempo,
     patched: &dyn Fn(Port<'_>) -> bool,
 ) -> FaceValue {
+    let context = &context.into();
+    let sample_rate = context.sample_rate;
     match face.draws {
         // With no controller here, it follows a patch with no Scale module
         // and has no pitch; the panel's live fill reads both.
@@ -533,7 +597,7 @@ pub(crate) fn value(
                 node,
                 sample_rate,
                 tempo,
-                face_key(d, face, node, sample_rate, tempo, patched),
+                face_key(d, face, node, context, tempo, patched),
             );
         }
         // What it draws lives in the read-out, which the panel's live fill
@@ -545,26 +609,30 @@ pub(crate) fn value(
                 chain::words(&kudelma_core::ChainState::default(), 1),
             );
         }
-        // With no controller here, the set values' chord, which the
-        // panel's live fill replaces (`scene::fill_chord_keys`).
-        FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),
         // Its voices live in the read-out, as a chain's notes do.
         FaceDraw::Voices(_) => return voice_cells::value(name(d, face, &node.params), 0),
         FaceDraw::Parts(_) => return parts::value(name(d, face, &node.params)),
         // With no controller here, it has no cable; the panel's live fill reads
         // how many voices there are.
         FaceDraw::Fan(_) => return fan::value(d, face, node, 1, None),
+        // With no controller here, the set values' chord, which the
+        // panel's live fill replaces (`scene::fill_chord_keys`).
+        FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),
         FaceDraw::Body { .. } => return body::value(d, face, node),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),
         FaceDraw::Fork(_) => return fork::value(d, face, node),
         FaceDraw::Transfer(_) => return transfer::value(d, face, node),
-        FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None),
+        FaceDraw::Waveform(_) => return wave::value(d, face, node, ("", ""), None, None),
         FaceDraw::TimeTrace(_) => return time_trace::value(d, face, node),
+        FaceDraw::Split(_) => return split::value(d, face, node, false, None),
+        FaceDraw::Slopes(_) => return slopes::value(d, face, node),
+        FaceDraw::Sweep(_) => return sweep::value(d, face, node, false),
         // With no controller here, it follows a patch with no Scale module;
         // the panel's live fill reads the patch (`scene::fill_notes`).
         FaceDraw::Notes(_) => return notes::value(d, face, node, &notes::Around::plain(tempo, sample_rate), None),
+        FaceDraw::Splits(draw) => return splits::value(d, face, &draw, node),
         FaceDraw::StateSpace(draw) => {
             return state_space::value(d, face, &draw, node, value_key(d, node, sample_rate, patched));
         }
@@ -572,21 +640,8 @@ pub(crate) fn value(
     }
     let params = &node.params;
     let mut curves = Vec::new();
-    if let FaceDraw::ResponseCurve {
-        responses,
-        magnitude,
-        range_db,
-        ..
-    } = face.draws
-    {
-        let places = curve_places(d, face, params, sample_rate);
-        let turns = curve_turns(face, params, sample_rate);
-        for index in drawn(face, params, sample_rate, patched) {
-            let level = |x: f32| height(magnitude(params, index, place_hz(x), sample_rate), range_db);
-            let (points, columns) = match &turns {
-                Some(turns) => teeth::teeth(turns, level),
-                None => (places.iter().map(|&x| [x, level(x)]).collect(), Vec::new()),
-            };
+    if let FaceDraw::ResponseCurve { responses, .. } = face.draws {
+        for Line { index, points, columns } in curve_lines(d, face, params, context, patched, false) {
             // A module with one output needs no name on its one curve.
             let name = if d.outputs.len() > 1 {
                 d.outputs
@@ -609,25 +664,82 @@ pub(crate) fn value(
     let handles = handle_places(d, face, node, &curves);
     let parts = spoken(d, face, node, &curves);
     let readouts = handle_readouts(d, face, node);
-    FaceValue {
+    let mut value = FaceValue {
         travel: Vec::new(),
         readouts,
-        key: value_key(d, node, sample_rate, patched),
+        key: face_key(d, face, node, context, tempo, patched),
         curves,
         handles,
         line: parts.join(" "),
         parts,
-        picture: kudelma_canvas::FacePicture::Response,
+        picture: response_picture(face),
         choices: Vec::new(),
         stops: Vec::new(),
         handle_meanings: Vec::new(),
         falls: Vec::new(),
         yields: Vec::new(),
-        ticks: peak_ticks(face, params, sample_rate),
-    }
+        still: Vec::new(),
+        unlined: Vec::new(),
+        ticks: peak_ticks(face, params, context),
+    };
+    stand::place(&mut value, d, face, params, context, None);
+    value
 }
 
-/// A level's height on a face whose axis is `range_db`, from 0 at its floor
+/// One response's line on a face, with the fill where its teeth crowd.
+struct Line {
+    /// The response, by its index in the face's `responses`.
+    index: usize,
+    /// The line's points, left to right.
+    points: Vec<[f32; 2]>,
+    /// The fill, a box per column (module-faces.md, A curve with many teeth).
+    columns: Vec<[f32; 4]>,
+}
+
+/// The line of each response a face draws at the parameters `params`: the
+/// knobs' for the solid curves, or with `live` the ones in use now, whose lines
+/// have no fill.
+fn curve_lines(
+    d: &ModuleDescriptor,
+    face: &FaceSpec,
+    params: &[f32],
+    context: &ResponseContext<'_>,
+    patched: &dyn Fn(Port<'_>) -> bool,
+    live: bool,
+) -> Vec<Line> {
+    let FaceDraw::ResponseCurve {
+        magnitude, axis, whole, ..
+    } = face.draws
+    else {
+        return Vec::new();
+    };
+    let range = axis.range();
+    let places = curve_places(d, face, params, context);
+    let turns = curve_turns(face, params, context.sample_rate);
+    let line = |index: usize| {
+        let level = |x: f32| height(magnitude(params, index, place_hz(x), context.sample_rate), range);
+        let (points, columns) = match &turns {
+            Some(turns) if live => (teeth::tops(turns, level), Vec::new()),
+            Some(turns) => teeth::teeth(turns, level),
+            None => {
+                let points = match whole {
+                    Some(whole) => {
+                        let hz: Vec<f32> = places.iter().map(|&x| place_hz(x)).collect();
+                        let levels = whole(params, index, &hz, context);
+                        let pairs = places.iter().zip(levels);
+                        pairs.map(|(&x, db)| [x, height(db, range)]).collect()
+                    }
+                    None => places.iter().map(|&x| [x, level(x)]).collect(),
+                };
+                (points, Vec::new())
+            }
+        };
+        Line { index, points, columns }
+    };
+    drawn(face, params, context, patched).into_iter().map(line).collect()
+}
+
+/// A level's height on a face whose axis is `range`, from 0 at its floor
 /// to 1 at its top. A level past the axis keeps its height, so its line is
 /// cut where it crosses the edge, at its own slope, as far as one graph past
 /// the edge: that keeps an infinite level finite, and its slope is less
@@ -635,30 +747,35 @@ pub(crate) fn value(
 /// draws no line. One NaN among levels would draw a slope down to the floor
 /// on both sides; no response has one, for `drawn` leaves out a response
 /// with no level.
-fn height(db: f32, range_db: [f32; 2]) -> f32 {
+fn height(db: f32, range: [f32; 2]) -> f32 {
     if db.is_nan() {
         return -1.0;
     }
-    ((db - range_db[0]) / (range_db[1] - range_db[0])).clamp(-1.0, 2.0)
+    ((db - range[0]) / (range[1] - range[0])).clamp(-1.0, 2.0)
 }
 
 /// Where a curve's points are across the axis, left to right: evenly
 /// spaced, and one at each shown handle, so that a peak narrower than the
 /// spacing reaches its handle (module-faces.md, The curve's points).
-fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], sample_rate: f32) -> Vec<f32> {
+fn curve_places(d: &ModuleDescriptor, face: &FaceSpec, params: &[f32], context: &ResponseContext<'_>) -> Vec<f32> {
     let last = (CURVE_POINTS - 1) as f32;
-    let handles = face.handles.iter().filter_map(|handle| d.param_index(handle.along));
+    let handles = face.placed_handles().filter_map(|handle| d.param_index(handle.along));
     let handles = handles.filter(|&i| d.is_shown(i, params));
     // The top of each narrow peak the module names, so it is drawn to its
     // full height.
     let peaks = match face.draws {
-        FaceDraw::ResponseCurve { peaks: Some(peaks), .. } => peaks(params, sample_rate),
+        FaceDraw::ResponseCurve { peaks: Some(peaks), .. } => peaks(params, context),
         _ => Vec::new(),
     };
+    // Two peaks with no even point sure to fall between them get one there,
+    // or the dip between them would not be drawn.
+    let peaks: Vec<f32> = on_axis(peaks).collect();
+    let close = peaks.windows(2).filter(|pair| (pair[1] - pair[0]).abs() * last < 2.0);
+    let dips: Vec<f32> = close.map(|pair| (pair[0] + pair[1]) * 0.5).collect();
     let mut places: Vec<f32> = (0..CURVE_POINTS)
         .map(|i| i as f32 / last)
         .chain(handles.map(|i| axis_position(params[i])))
-        .chain(peaks.into_iter().map(axis_position).filter(|x| (0.0..=1.0).contains(x)))
+        .chain(peaks.into_iter().chain(dips))
         .collect();
     places.sort_by(f32::total_cmp);
     places.dedup();
@@ -688,15 +805,21 @@ fn curve_turns(face: &FaceSpec, params: &[f32], sample_rate: f32) -> Option<Vec<
     Some(places.filter(|&x| x >= 0.0).collect())
 }
 
+/// The places of the frequencies in `hz` that lie on the axis. One outside it
+/// has none: [`axis_position`] would hold it at the axis's end.
+fn on_axis(hz: Vec<f32>) -> impl Iterator<Item = f32> {
+    let inside = |hz: &f32| (AXIS_LOW_HZ..=AXIS_HIGH_HZ).contains(hz);
+    hz.into_iter().filter(inside).map(axis_position)
+}
+
 /// Where a face's peaks are along the axis, for their ticks: each place the
 /// module's `peaks` names that lies on the axis (module-faces.md, The
 /// curve's points).
-fn peak_ticks(face: &FaceSpec, params: &[f32], sample_rate: f32) -> Vec<f32> {
+fn peak_ticks(face: &FaceSpec, params: &[f32], context: &ResponseContext<'_>) -> Vec<f32> {
     let FaceDraw::ResponseCurve { peaks: Some(peaks), .. } = face.draws else {
         return Vec::new();
     };
-    let places = peaks(params, sample_rate).into_iter().map(axis_position);
-    places.filter(|x| (0.0..=1.0).contains(x)).collect()
+    on_axis(peaks(params, context)).collect()
 }
 
 /// A curve's height at `x` on the axis, between its points, and on the
@@ -923,13 +1046,16 @@ pub(crate) struct FaceReadings {
     /// screen reader gets its words at most every 250 ms (module-faces.md,
     /// rule 2).
     pub(crate) ramped_from: Option<kudelma_core::Tempo>,
-    /// The span each contour face's axis is held at during a drag, by
-    /// (module, widget) (module-faces.md, The contour form).
+    /// The span each contour face's and split face's axis is held at during
+    /// a drag, by (module, widget) (module-faces.md, The contour form).
     pub(crate) held_axes: std::collections::BTreeMap<(u32, usize), f32>,
     /// Each waveform face's last whole captured cycle, as heights on its
     /// axis, by (module, widget), while it captures (module-faces.md, The
     /// Waveform face, Captured).
     pub(crate) captures: std::collections::BTreeMap<(u32, usize), Vec<[f32; 2]>>,
+    /// The pattern a stroke draws now and the engine does not have yet, with
+    /// its module and slot: a drawn wave shows it at once.
+    pub(crate) newest: Option<(ModuleId, usize, std::sync::Arc<kudelma_core::Pattern>)>,
     /// True while motion is reduced: a bar face then fills its beat whole
     /// (module-faces.md, The bar form).
     pub(crate) reduced: bool,
@@ -939,6 +1065,27 @@ pub(crate) struct FaceReadings {
     /// What each face of part cells shows, by module, as the light thread
     /// last woke it (module-faces.md, The part cells).
     pub(crate) parts: std::collections::BTreeMap<u32, parts::Shown>,
+}
+
+impl FaceReadings {
+    /// The newest pattern of the slot that `face` of module `id` draws, if a
+    /// stroke is under way there.
+    pub(crate) fn newest_of(
+        &self,
+        id: ModuleId,
+        face: &FaceSpec,
+        d: &ModuleDescriptor,
+    ) -> Option<&std::sync::Arc<kudelma_core::Pattern>> {
+        let FaceDraw::Waveform(kudelma_core::WaveformDraw {
+            wave: kudelma_core::WaveCycle::Drawn(drawn),
+            ..
+        }) = face.draws
+        else {
+            return None;
+        };
+        let (module, slot, pattern) = self.newest.as_ref()?;
+        (*module == id && d.data_index(drawn.slot) == Some(*slot)).then_some(pattern)
+    }
 }
 
 /// The tempo the taps faces draw at. An edit of the Transport's tempo or

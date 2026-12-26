@@ -291,11 +291,12 @@ pub fn page(d: &ModuleDescriptor) -> String {
         }
     }
     if !d.panel.widgets.is_empty() {
-        let _ = writeln!(
-            out,
-            "\n## Panel\n\n{} by {} grid units.\n",
-            d.panel.width, d.panel.height
-        );
+        let _ = writeln!(out, "\n## Panel\n");
+        // Audio Out's one widget lies in its port row, so its panel has no
+        // size to give.
+        if d.panel.width > 0 {
+            let _ = writeln!(out, "{} by {} grid units.\n", d.panel.width, d.panel.height);
+        }
         for w in d.panel.widgets {
             let _ = writeln!(out, "- {}", widget(d, w));
         }
@@ -480,9 +481,12 @@ fn widget(d: &ModuleDescriptor, w: &Widget) -> String {
             format!("Meter: {display}")
         }
         WidgetKind::Meter => {
+            // Audio Out's is on its input (module-faces.md, The meter in a
+            // port row).
             let output = d
                 .outputs
                 .iter()
+                .chain(d.inputs)
                 .find(|p| p.name == w.bind())
                 .map_or_else(|| format!("`{}`", w.bind()), port_name);
             format!("Level meter: {output}")

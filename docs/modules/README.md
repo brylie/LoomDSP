@@ -8,7 +8,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 
 | Module | ID | Description |
 |---|---|---|
-| [Additive](core.osc.additive.md) | `core.osc.additive` | A tone made of up to 64 sine partials, shaped by Slope, Balance, Stretch, and Drift. |
+| [Additive](core.osc.additive.md) | `core.osc.additive` | A tone made of up to 64 sine partials. Draw how loud each one is, and shape them all with Slope, Balance, Stretch, and Drift. |
 | [Bars and Bells](core.acoustic.bars-and-bells.md) | `core.acoustic.bars-and-bells` | Struck bars, bells, bowls, and tines, calculated as you play: marimba, vibraphone, tubular bells, kalimba, and more. |
 | [Chaotic Source](core.osc.chaotic.md) | `core.osc.chaotic` | A tone at the pitch from a chaotic system: two maps, Lorenz's flow, or a wandering wave. Chaos takes it from steady, through lower octaves, into noise. |
 | [Cymbal](core.acoustic.cymbal.md) | `core.acoustic.cymbal` | Thin metal plates that are struck, calculated as you play: a hi-hat that a pedal opens and closes. |
@@ -47,7 +47,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Quarter-Cycle Pair](core.filter.quarter-cycle-pair.md) | `core.filter.quarter-cycle-pair` | A Hilbert pair: splits a signal into two outputs with the same level and a phase 90 degrees apart, for frequency shifting and for an envelope that does not ripple. |
 | [Reverb](core.fx.reverb.md) | `core.fx.reverb` | Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a hall whose tail climbs in pitch. |
 | [Ring Modulator](core.fx.ring.md) | `core.fx.ring` | Multiplies the input by a second signal, from tremolo to metallic ring tones. |
-| [Simple Delay](core.fx.simple-delay.md) | `core.fx.simple-delay` | A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob. |
+| [Simple Delay](core.fx.simple-delay.md) | `core.fx.simple-delay` | A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it. |
 | [Slope Filter](core.filter.slope.md) | `core.filter.slope` | A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Stutter](core.fx.stutter.md) | `core.fx.stutter` | A buffer repeat: it loops a slice of the sound while its Repeat gate is high, forwards or backwards, and slows the sound to a halt while its Stop gate is high. |
 | [Subharmonic](core.fx.subharmonic.md) | `core.fx.subharmonic` | Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it. |
@@ -180,7 +180,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Audio In](core.io.audio-in.md) | `core.io.audio-in` | Brings a pair of channels from the selected audio input into the patch. |
-| [Audio Out](core.io.audio-out.md) | `core.io.audio-out` | Sends a mono or stereo signal to the audio output. |
+| [Audio Out](core.io.audio-out.md) | `core.io.audio-out` | Sends a mono or stereo signal to the audio output, at the level you set. |
 | [Button](core.control.button.md) | `core.control.button` | Sends a gate from a large button. Toggle keeps it on; Momentary is high only while held. |
 | [Key State](core.io.key-state.md) | `core.io.key-state` | Reports whether one key is held on the MIDI input, whether any key is, and how many are. |
 | [Keyboard](core.control.keyboard.md) | `core.control.keyboard` | A piano keyboard on the tile. Pressing keys plays notes on its own voices. |

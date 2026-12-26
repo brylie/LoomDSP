@@ -99,7 +99,9 @@ impl<'l, 'a> Builder<'l, 'a> {
         }
         self.schedule.output_downmixes = (start, self.schedule.downmixes.len() as u32);
         let output_fades = self.schedule.cable_fades.len() as u32;
-        self.schedule.outputs = self.outputs();
+        let (outputs, runs) = self.outputs();
+        self.schedule.outputs = outputs;
+        self.schedule.played = played(probes, &runs);
         self.schedule.output_fades = (output_fades, self.schedule.cable_fades.len() as u32);
         self.schedule.probes = self.probes(probes);
         self.schedule.pairs = self.pairs(pairs);
@@ -340,7 +342,13 @@ impl<'l, 'a> Builder<'l, 'a> {
         let in_start = self.schedule.input_ptrs.len() as u32;
         let right_start = self.schedule.right_ptrs.len() as u32;
         let fade_start = self.schedule.cable_fades.len() as u32;
-        let (connected, defaulted) = self.add_inputs(v, channel);
+        // An audio output's instance works out a level only: the engine reads
+        // the cable itself, and its fades with it.
+        let (connected, defaulted) = if matches!(node.descriptor.role, ModuleRole::AudioOutput(_)) {
+            (0, 0)
+        } else {
+            self.add_inputs(v, channel)
+        };
         let fade_end = self.schedule.cable_fades.len() as u32;
         let out_start = self.schedule.output_ptrs.len() as u32;
         self.add_outputs(v, channel);
@@ -707,11 +715,14 @@ impl<'l, 'a> Builder<'l, 'a> {
 
     /// What each audio output module plays, from the cable into it. A
     /// voice or a whole cable that only the last schedule played fades to
-    /// silence (rule 9).
-    fn outputs(&mut self) -> Vec<OutputOp> {
+    /// silence (rule 9). Then each module's own run of them, for a probe on
+    /// what it plays.
+    fn outputs(&mut self) -> (Vec<OutputOp>, BTreeMap<ModuleId, (u32, u32)>) {
         let layout = self.layout;
         let mut outputs = Vec::new();
+        let mut runs = BTreeMap::new();
         for &v in &self.plan.output_nodes.clone() {
+            let start = outputs.len() as u32;
             let input = InputRef {
                 module: layout.ids[v],
                 port: 0,
@@ -740,10 +751,15 @@ impl<'l, 'a> Builder<'l, 'a> {
                 };
                 let left = side(voice * 2);
                 let right = side(voice * 2 + 1);
-                outputs.push(OutputOp { left, right });
+                outputs.push(OutputOp {
+                    left,
+                    right,
+                    slot: layout.nodes[v].slot.map(|slot| slot as u32),
+                });
             }
+            runs.insert(layout.ids[v], (start, outputs.len() as u32));
         }
-        outputs
+        (outputs, runs)
     }
 
     /// The probes on outputs that exist, and on the transport's phases,
@@ -761,6 +777,8 @@ impl<'l, 'a> Builder<'l, 'a> {
                     }
                     ProbeTarget::BarPhase => (*self.inputs.defaults.get(&DefaultKey::BarPhase)?, None),
                     ProbeTarget::BeatPhase => (*self.inputs.defaults.get(&DefaultKey::BeatPhase)?, None),
+                    // `played` makes these: they read many buffers, not one.
+                    ProbeTarget::Played(_) => return None,
                 };
                 Some(ProbeOp {
                     id,
@@ -865,4 +883,19 @@ impl<'l, 'a> Builder<'l, 'a> {
         sources.sort_unstable_by_key(|&(key, _)| key);
         sources
     }
+}
+
+/// The probes on what an audio output module plays, each with its module's
+/// run of the schedule's outputs.
+fn played(
+    probes: &BTreeMap<ProbeId, (ProbeTarget, ProbeKind)>,
+    runs: &BTreeMap<ModuleId, (u32, u32)>,
+) -> Vec<PlayedOp> {
+    probes
+        .iter()
+        .filter_map(|(&id, &(target, _))| match target {
+            ProbeTarget::Played(module) => runs.get(&module).map(|&outputs| PlayedOp { id, outputs }),
+            _ => None,
+        })
+        .collect()
 }

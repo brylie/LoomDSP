@@ -199,7 +199,8 @@ pub struct ParamOptions {
     /// True for a bipolar value, one whose range runs below 0: the screen
     /// shows its sign at 0 and above as well as below, "+0.50", "+0.00",
     /// "−0.50", so a crossing of zero never hides (module-faces.md, rule 8;
-    /// panel-widgets.md, Number). A value that cannot be negative never
+    /// panel-widgets.md, Number). A whole number shows none at 0, "0 oct",
+    /// as it is exactly 0 there. A value that cannot be negative never
     /// shows a plus. Set with [`ParamSpec::signed`].
     pub signed: bool,
 }

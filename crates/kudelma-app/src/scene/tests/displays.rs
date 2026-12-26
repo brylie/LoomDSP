@@ -503,6 +503,26 @@ fn only_the_shown_xy_scope_asks_for_a_probe() {
     assert!(!shown[0].dots, "Lorenz: a line");
 }
 
+/// The Chaotic Source's split picture stands beside a map's scope and goes
+/// with Lorenz's and Stochastic's, and the tile keeps its width, so no
+/// control moves when System does (oscillators.md, rule 42).
+#[test]
+fn the_split_picture_shows_for_the_maps_alone() {
+    use kudelma_modules::chaos::CHAOTIC_SOURCE;
+    let system = CHAOTIC_SOURCE.param_index("system").unwrap();
+    let (face, _) = CHAOTIC_SOURCE.face().expect("a face");
+    let mut values: Vec<f32> = CHAOTIC_SOURCE.params.iter().map(|p| p.default).collect();
+    let mut panel = |choice: f32| {
+        values[system] = choice;
+        crate::scene::panel_for(&CHAOTIC_SOURCE, &values)
+    };
+    for (choice, shown) in [(0.0, true), (1.0, true), (2.0, false), (3.0, false)] {
+        let panel = panel(choice);
+        assert_eq!(!panel.widgets[face].hidden, shown, "system {choice}");
+        assert_eq!(panel.width, 14, "system {choice}");
+    }
+}
+
 /// A mixer slot's bar and its fader's cap share one scale: a full-scale
 /// input at unity gain meets the cap, at three quarters of the travel;
 /// quieter sits below it; from 0 dB the level is over (module-faces.md, The
@@ -600,6 +620,42 @@ fn state_machines_lamps_stand_in_one_line() {
     assert_eq!(
         tile.output_column(),
         f32::from(kudelma_canvas::BESIDE_COLUMNS + 2) * kudelma_canvas::GRID
+    );
+}
+
+/// The Additive's numbers stand in the empty port rows under Out: each
+/// target is its input's row on the outputs' side, and each box is level
+/// with the row and ends where the outputs' labels end (panels.md, Beside
+/// an input).
+#[test]
+fn numbers_stand_in_the_empty_port_rows() {
+    let tile = tile_of(&kudelma_modules::osc::ADDITIVE, &[]);
+    let labels_end = tile.output_position(0).x - tile.label_start(true, 0);
+    for (widget, input) in [(0, 1), (1, 2), (2, 3)] {
+        let (bounds, row) = (tile.widget_bounds(widget).unwrap(), tile.port_row(false, input));
+        assert_eq!((bounds.y, bounds.height), (row.y, row.height), "widget {widget}");
+        assert!(bounds.x >= row.x + row.width, "clear of the input's row");
+        assert!((bounds.x + bounds.width - labels_end).abs() < 0.01, "{bounds:?}");
+    }
+}
+
+/// The Additive's wave and its bars share one well: the face knows how high
+/// the bars under it are, and the bars draw no well of their own.
+#[test]
+fn the_additives_wave_and_bars_share_one_well() {
+    let tile = tile_of(&kudelma_modules::osc::ADDITIVE, &[]);
+    let widgets = &tile.panel.widgets;
+    let face = widgets.iter().position(|w| w.face().is_some()).unwrap();
+    let (over, under) = (tile.widget_bounds(face).unwrap(), tile.widget_bounds(face + 1).unwrap());
+    let WidgetViewKind::Grid(grid) = &widgets[face + 1].kind else {
+        panic!("the bars");
+    };
+    assert!(grid.under_face && !grid.enlarged().under_face);
+    let units = f32::from(widgets[face].face().unwrap().bars_below);
+    assert!(units > 0.0);
+    assert_eq!(
+        (over.x, over.width, over.y + over.height),
+        (under.x, under.width, under.y)
     );
 }
 

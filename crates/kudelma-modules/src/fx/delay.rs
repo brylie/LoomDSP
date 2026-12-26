@@ -83,11 +83,15 @@ const SECONDS: &[u32] = &[0];
 /// Time mode Notes.
 const NOTES: &[u32] = &[1];
 
-/// The longest time, in seconds (delay-effect.md, rule 6).
-const MOST_SECONDS: f64 = 8.0;
+/// The longest time, in seconds, which a note can reach: 4 bars at 60 BPM
+/// (delay-effect.md, rule 6).
+const MOST_SECONDS: f64 = 16.0;
+/// The Time knob's longest time, in seconds, and the end of the face's axis
+/// (rule 6).
+const KNOB_MOST_SECONDS: f64 = 8.0;
 /// Reverse's longest window: a head reads back across up to two of them, and
-/// the buffer holds 8 s (rule 22).
-const REVERSE_MOST_SECONDS: f64 = 4.0;
+/// the buffer holds 16 s (rule 22).
+const REVERSE_MOST_SECONDS: f64 = 8.0;
 /// Reverse's shortest window: below it the splices come so fast that the
 /// echo is a buzz (rule 8).
 const REVERSE_LEAST_SECONDS: f64 = 0.020;
@@ -192,7 +196,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             label: "Time",
             description: "How long until the first echo.",
             min: 0.001,
-            max: 8.0,
+            max: KNOB_MOST_SECONDS as f32,
             default: 0.375,
             unit: "s",
             options: ParamOptions::DEFAULT,
@@ -331,11 +335,11 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             range: DisplayRange {
                 format: kudelma_core::DisplayFormat::Number { decimals: 3 },
                 min: 0.0,
-                max: 8.0,
+                max: MOST_SECONDS as f32,
                 unit: "s",
             },
             // Its words go where the value goes, so a sub-patch surface
-            // that exposes it reads "held at 8.0 s" too.
+            // that exposes it reads "held at 16.0 s" too.
             text: Some(readout_text),
         },
         DisplaySpec {

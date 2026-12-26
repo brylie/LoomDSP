@@ -984,7 +984,7 @@ fn refuses_ignored_input_defaults_on_delay_and_output_roles() {
         }],
         outputs: &[],
         params: &[],
-        role: ModuleRole::AudioOutput,
+        role: ModuleRole::AudioOutput(None),
         panel: crate::Panel::EMPTY,
         displays: &[],
         data: &[],
@@ -1610,7 +1610,7 @@ fn engine_run(
     displays: &'static [crate::DisplaySpec],
 ) -> &'static ModuleDescriptor {
     let (inputs, outputs): (&'static [crate::PortSpec], &'static [crate::PortSpec]) = match role {
-        ModuleRole::AudioOutput => {
+        ModuleRole::AudioOutput(_) => {
             static STEREO_IN: [crate::PortSpec; 1] = [crate::PortSpec {
                 channels: Channels::Stereo,
                 ..port("in", crate::SignalType::Audio)
@@ -1648,7 +1648,7 @@ fn engine_run(
 fn engine_run_roles_take_no_parameters_or_display_values() {
     static GAIN: [crate::ParamSpec; 1] = [param("gain", 0.0, 1.0, 1.0, "")];
     static LEVEL: [crate::DisplaySpec; 1] = [display("level")];
-    for role in [ModuleRole::UnitDelay, ModuleRole::AudioOutput] {
+    for role in [ModuleRole::UnitDelay, ModuleRole::AudioOutput(None)] {
         assert!(Registry::new().register(engine_run(role, &[], &[])).is_ok());
         for (params, displays) in [(&GAIN[..], &[][..]), (&[][..], &LEVEL[..])] {
             let text = Registry::new()

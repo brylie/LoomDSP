@@ -14,6 +14,7 @@ fn area() -> Rect {
 /// Chord's face view: 18 by 5 grid units, with no readout row.
 fn layout() -> FaceLayout {
     let view = FaceView {
+        bars_below: 0,
         archetype: Archetype::ChordKeys,
         width: 18,
         height: 5,

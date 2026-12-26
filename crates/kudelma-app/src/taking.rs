@@ -72,19 +72,19 @@ impl App {
         self.give_traces(traces, &shown);
     }
 
-    /// Each meter on screen with the probe on its output and its own reset
+    /// Each meter on screen with the probe it reads and its own reset
     /// count. Two meters on one output share the probe and keep their own
     /// counts, so a reset of one clears only its news
     /// (`docs/design/panels.md`, Meter widget, Two meters on one output).
     pub(crate) fn peak_resets(&self) -> std::collections::HashMap<clip::MeterWidget, (ProbeId, u64)> {
-        scene::meter_outputs(
+        scene::meter_targets(
             &self.session.controller,
             &self.session.hierarchy,
             &self.visible_owners(),
         )
         .into_iter()
-        .filter_map(|(meter, output)| {
-            let probe = self.session.engine.live.probe(output)?;
+        .filter_map(|(meter, target)| {
+            let probe = self.session.engine.live.meter_probe(target)?;
             Some((meter, (probe, self.session.clip_holds.resets(meter))))
         })
         .collect()

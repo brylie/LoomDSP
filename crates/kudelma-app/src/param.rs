@@ -56,8 +56,8 @@ const MAX_DIGITS: usize = 6;
 /// beside a digit of one width it does not stand apart and read as a dash
 /// ([`with_minus_signs`]).
 ///
-/// A signed parameter shows its sign at 0 and above too, "+0.00"
-/// ([`with_sign`]).
+/// A signed parameter shows its sign at 0 and above too, "+0.00", but a
+/// signed whole number shows none at 0, "0 oct" ([`with_sign`]).
 pub fn format(spec: &ParamSpec, value: f32) -> String {
     with_sign(spec, with_minus_signs(&format_text(spec, value)))
 }
@@ -67,11 +67,15 @@ pub fn format(spec: &ParamSpec, value: f32) -> String {
 /// "−0.50" (module-faces.md, rule 8; `ParamSpec::signed`). Text that starts
 /// with a sign or a word keeps it, and a value that cannot be negative
 /// never shows a plus. A share of a narrower range on a front panel, "10%",
-/// is a place from 0% to 100% and takes no sign. `ParamSpec::read_value_text`
-/// reads the plus back.
+/// is a place from 0% to 100% and takes no sign. A whole number at 0 is
+/// exactly 0, so it hides no crossing and shows no plus: "0 oct", "0 st". A
+/// percent and a level keep theirs. `ParamSpec::read_value_text` reads the
+/// plus back.
 pub(crate) fn with_sign(spec: &ParamSpec, text: String) -> String {
     let signed = spec.options.signed && !spec.options.share_of_range;
-    if signed && text.starts_with(|c: char| c.is_ascii_digit()) {
+    let counted = spec.options.integer && !spec.reads_as_percent() && spec.unit != "dB";
+    let exactly_zero = counted && (text == "0" || text.starts_with("0 "));
+    if signed && !exactly_zero && text.starts_with(|c: char| c.is_ascii_digit()) {
         format!("+{text}")
     } else {
         text

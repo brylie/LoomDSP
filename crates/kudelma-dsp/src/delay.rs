@@ -41,11 +41,41 @@ pub const LAGRANGE6_LOWEST: f64 = 3.0;
 /// A circular buffer. Memory is allocated only in [`DelayLine::new`]. To take
 /// another line's state on the audio thread, use [`DelayLine::copy_from`]:
 /// `clone` and `clone_from` allocate.
-#[derive(Debug, Clone, PartialEq)]
+///
+/// It keeps count of the samples written since it was made or reset, and a
+/// read of an older one gives 0. So [`DelayLine::reset`] takes the same short
+/// time at every length, and is safe on the audio thread, where clearing a
+/// long buffer would take longer than a block.
+#[derive(Debug, Clone)]
 pub struct DelayLine {
     samples: Box<[f32]>,
     write: usize,
+    /// The samples written since the last reset, at most the buffer's
+    /// length. What the slots older than these hold is never read.
+    written: usize,
     max_samples: usize,
+}
+
+/// Two lines are equal when they read the same: what a slot not written
+/// since the reset still holds does not count.
+impl PartialEq for DelayLine {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.max_samples == other.max_samples
+            && self.samples.len() == other.samples.len()
+            && self.write == other.write
+            && self.written == other.written
+            && (1..=self.written).all(|age| self.at(age) == other.at(age))
+    }
+}
+
+/// `length` zeros, each written here. An allocation of zeros alone may leave
+/// its memory to be mapped at the first write, which would be on the audio
+/// thread.
+fn zeros(length: usize) -> Box<[f32]> {
+    let mut samples = vec![0.0; length].into_boxed_slice();
+    core::hint::black_box(&mut samples).fill(0.0);
+    samples
 }
 
 impl DelayLine {
@@ -57,8 +87,9 @@ impl DelayLine {
         // Four extra frames so `k + 2` at `k == max_samples` stays in bounds
         // without overlapping the current write slot.
         Self {
-            samples: vec![0.0; max_samples + 4].into_boxed_slice(),
+            samples: zeros(max_samples + 4),
             write: 0,
+            written: 0,
             max_samples,
         }
     }
@@ -70,30 +101,42 @@ impl DelayLine {
     pub fn with_samples(max_samples: usize) -> Self {
         let max_samples = max_samples.max(2);
         Self {
-            samples: vec![0.0; max_samples + 4].into_boxed_slice(),
+            samples: zeros(max_samples + 4),
             write: 0,
+            written: 0,
             max_samples,
         }
     }
 
-    /// Copies `other` into this buffer, with no allocation. False when the
-    /// two have different lengths.
+    /// Copies `other` into this buffer, with no allocation: only the samples
+    /// written since its reset, so a copy of a line that has just started is
+    /// short. False when the two have different lengths.
     #[inline]
     pub fn copy_from(&mut self, other: &Self) -> bool {
-        if self.samples.len() != other.samples.len() {
+        let length = self.samples.len();
+        if length != other.samples.len() {
             return false;
         }
-        self.samples.copy_from_slice(&other.samples);
+        // The slots written last end at `write`, and may start before the
+        // buffer's end and wrap.
+        let recent = other.written.min(other.write);
+        let start = other.write - recent;
+        self.samples[start..other.write].copy_from_slice(&other.samples[start..other.write]);
+        let wrapped = length - (other.written - recent);
+        self.samples[wrapped..].copy_from_slice(&other.samples[wrapped..]);
         self.write = other.write;
+        self.written = other.written;
         self.max_samples = other.max_samples;
         true
     }
 
-    /// Zeroes all buffered samples and resets the write index.
+    /// Forgets all buffered samples, so every read gives 0 until new ones
+    /// are written, and resets the write index. It writes no sample, so it
+    /// takes the same time at every length.
     #[inline]
     pub fn reset(&mut self) {
-        self.samples.fill(0.0);
         self.write = 0;
+        self.written = 0;
     }
 
     /// Clamps `raw_samples` to `[min_samples, max_samples]`, mapping `NaN` to
@@ -117,8 +160,17 @@ impl DelayLine {
 
     /// Sample `age` frames behind `self.write`. `age == 0` is the current
     /// write slot; `age == 1` is the sample written on the previous frame.
+    /// A sample older than the last reset reads as 0.
     #[inline]
     fn at(&self, age: usize) -> f32 {
+        if age > self.written { 0.0 } else { self.slot(age) }
+    }
+
+    /// What the slot `age` frames behind `self.write` holds. Only for an
+    /// `age` of at most `self.written`: an older slot may hold sound from
+    /// before the last reset.
+    #[inline]
+    fn slot(&self, age: usize) -> f32 {
         let index = if self.write >= age {
             self.write - age
         } else {
@@ -127,13 +179,26 @@ impl DelayLine {
         self.samples[index]
     }
 
+    /// The `N` samples at the ages `newest`, `newest + 1` and on. One test
+    /// covers them all once the line has filled past them, which keeps the
+    /// read of a filled line cheap.
+    #[inline]
+    fn stencil<const N: usize>(&self, newest: usize) -> [f32; N] {
+        if newest + N - 1 <= self.written {
+            core::array::from_fn(|i| self.slot(newest + i))
+        } else {
+            core::array::from_fn(|i| self.at(newest + i))
+        }
+    }
+
     /// 4-point Catmull-Rom (cubic Hermite) read at `delay_samples` behind
     /// `self.write`. Caller guarantees `1.0 <= delay_samples <= max_samples`.
     #[inline]
     fn read_catmull_rom(&self, delay_samples: f64) -> f32 {
         let k = delay_samples.floor() as usize;
         let t = (delay_samples - k as f64) as f32;
-        crate::interpolate::catmull_rom(self.at(k - 1), self.at(k), self.at(k + 1), self.at(k + 2), t)
+        let [a, b, c, d] = self.stencil(k - 1);
+        crate::interpolate::catmull_rom(a, b, c, d, t)
     }
 
     /// Reads at `delay_samples` behind `self.write` with `how`. Caller
@@ -151,14 +216,7 @@ impl DelayLine {
                 }
                 let k = delay_samples.floor() as usize;
                 let t = (delay_samples - k as f64) as f32;
-                let y = [
-                    self.at(k - 2),
-                    self.at(k - 1),
-                    self.at(k),
-                    self.at(k + 1),
-                    self.at(k + 2),
-                    self.at(k + 3),
-                ];
+                let y: [f32; 6] = self.stencil(k - 2);
                 let lagrange = crate::interpolate::lagrange6(&y, t);
                 // Over the one sample above the lowest delay, blend from the
                 // cubic to the Lagrange read by the distance, so a sweep
@@ -201,6 +259,7 @@ impl DelayLine {
         if self.write == self.samples.len() {
             self.write = 0;
         }
+        self.written = (self.written + 1).min(self.samples.len());
     }
 
     /// The longest delay a read can take, in samples.

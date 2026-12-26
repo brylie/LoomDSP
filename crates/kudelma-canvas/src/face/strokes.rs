@@ -1,9 +1,12 @@
 //! A face's strokes: the line style of each output, a line cut into marks
-//! and spaces, and where a piece crosses the plot's floor and top
-//! (module-faces.md, H2).
+//! and spaces, where a piece crosses the plot's floor and top
+//! (module-faces.md, H2), the thicker line of a focused curve, and the
+//! dashed line through a handle.
 
+use super::{FaceCurve, FaceLayout, FacePicture, FaceValue, HandlePlace, WELL_PADDING, contour, curve_pieces};
 use kudelma_style::Style;
-use kudelma_ui_core::Point;
+use kudelma_ui::paint::Shape;
+use kudelma_ui_core::{Color, Point, Rect, Size};
 
 /// The line style of output `output`'s curve, by its place in the module's
 /// output list: the marks and spaces along it, empty for a solid line (H2).
@@ -95,4 +98,75 @@ pub(super) fn crossings(y0: f32, y1: f32) -> [f32; 2] {
     };
     let (floor, top) = (at(0.0), at(1.0));
     [floor.min(top), floor.max(top)]
+}
+
+/// The thicker line over a curve while its face has focus and it is the
+/// response the handles sit on, or while its output's row has focus or the
+/// pointer (G13), in its line style (H2): one turned capsule per piece, for
+/// the overlay.
+pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
+    let width = style.faces.curve.focus_width;
+    // A contour's line keeps its own signal colour when it thickens.
+    let audio = match &value.picture {
+        FacePicture::Contour(picture) => style.signal(picture.signal),
+        FacePicture::Wave(picture) => picture.colour(style),
+        _ => style.signal(kudelma_style::SignalRole::Audio),
+    };
+    // A contour's line past the plot's edge is cut there, as its picture
+    // is (module-faces.md, The contour form).
+    let cut;
+    let curve = if let FacePicture::Contour(_) = &value.picture {
+        cut = FaceCurve {
+            points: contour::cut_at(&curve.points, contour::emphasis_limit(layout, &curve.points, style)),
+            ..curve.clone()
+        };
+        &cut
+    } else {
+        curve
+    };
+    curve_pieces(layout, curve, width, style)
+        .into_iter()
+        .map(|(from, to)| capsule(from, to, width, audio))
+        .collect()
+}
+
+/// A line from `from` to `to` as a shape, for the overlay: a turned capsule
+/// `width` wide, whose round ends reach half its width past them.
+pub(super) fn capsule(from: Point, to: Point, width: f32, colour: Color) -> Shape {
+    let delta = to - from;
+    let length = delta.x.hypot(delta.y) + width;
+    let centre = Point::new((from.x + to.x) * 0.5, (from.y + to.y) * 0.5);
+    Shape::new(
+        Rect::new(
+            Point::new(centre.x - length * 0.5, centre.y - width * 0.5),
+            Size::new(length, width),
+        ),
+        width * 0.5,
+        colour,
+        Color::TRANSPARENT,
+        0.0,
+    )
+    .turned(delta.y.atan2(delta.x))
+}
+
+/// The orange dashed line through a handle, the face's height, at its
+/// frequency (G9). It ties the handle to its frequency when the handle sits
+/// off the curve.
+pub(super) fn cutoff_line(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
+    let x = layout.at(place.x, 0.0).x;
+    let [dash, gap] = style.faces.cutoff_line.dash;
+    let width = style.faces.cutoff_line.width;
+    let (top, bottom) = (layout.area.y + WELL_PADDING, layout.plot.y + layout.plot.height);
+    let mut y = top;
+    while y < bottom && dash > 0.0 {
+        let length = dash.min(bottom - y);
+        shapes.push(Shape::new(
+            Rect::new(Point::new(x - width * 0.5, y), Size::new(width, length)),
+            0.0,
+            style.roles.value,
+            Color::TRANSPARENT,
+            0.0,
+        ));
+        y += dash + gap;
+    }
 }

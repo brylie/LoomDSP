@@ -8,9 +8,9 @@
 
 use crate::own_phase::{self, OWN_OCTAVE, OWN_TUNE, OwnPhasePorts, PHASE_PORT, PITCH_PORT, PM_PORT, PitchedPhase};
 use kudelma_core::{
-    BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, Module,
-    ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext,
-    SignalType, Widget, data_index, param_index,
+    BufferSpec, Channels, DataDefault, DataKind, DataSlotSpec, DisplayKind, DisplayRange, DisplaySpec, FaceDraw,
+    FaceKind, FaceSpec, Handle, Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamSpec, PortDefault,
+    PortIo, PortSpec, ProcessContext, SignalType, WaveCycle, WaveStack, WaveformDraw, Widget, data_index, param_index,
 };
 use kudelma_core::{FillsRole, roles};
 use kudelma_dsp::wavetable::reader::Reader;
@@ -40,7 +40,7 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "position",
             label: "Position",
-            description: "Which frame of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed.",
+            description: "Which wave of the table plays: 0 is the first, 1 the last, and between them two neighbours are mixed.",
             min: 0.0,
             max: 1.0,
             default: 0.0,
@@ -61,10 +61,13 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
             read: 0.0,
         })
     }),
-    panel: Panel::new(10, 3, &[
-            Widget::knob(0, 0, "tune"),
-            Widget::number(3, 0, "octave").wide(4),
-            Widget::knob(7, 0, "position"),
+    // The face stands 7 units high with its row of words, then the knobs, as
+    // on the Oscillator (module-faces.md, A table's waves).
+    panel: Panel::new(11, 10, &[
+            Widget::face(0, 0, 11, 7, &WAVETABLE_FACE),
+            Widget::knob(0, 7, "tune"),
+            Widget::number(3, 7, "octave").wide(4),
+            Widget::knob(8, 7, "position"),
         ]),
     displays: &[DisplaySpec {
         name: "position",
@@ -95,6 +98,40 @@ pub static WAVETABLE: ModuleDescriptor = ModuleDescriptor {
         shown_when: None,
     }],
     roles: &[FillsRole::of(&roles::SOURCE)],
+};
+
+/// The face: the table's waves one behind another, the one that plays
+/// bright, and Position as a bar on a rail through them (module-faces.md, A
+/// table's waves).
+static WAVETABLE_FACE: FaceSpec = FaceSpec {
+    kind: FaceKind::Waveform,
+    handles: &[Handle::level("position")],
+    reads: &[],
+    mode: None,
+    draws: FaceDraw::Waveform(WaveformDraw {
+        // The parameters cannot say a table's wave: the face reads the table.
+        wave: WaveCycle::Params(|_, _, _| f32::NAN),
+        handle: |_, _| [0.0, 0.0],
+        start: |_| 0.0,
+        range: [-1.0, 1.0],
+        phase: None,
+        out: None,
+        notes: None,
+        // The row says which wave plays, and the table.
+        row: |_| true,
+        words: None,
+        words_left: false,
+        under: None,
+        tick: None,
+        note: None,
+        place: None,
+        said: &["position"],
+        capture: None,
+        stack: Some(WaveStack {
+            table: "table",
+            position: "position",
+        }),
+    }),
 };
 
 /// State for `core.osc.wavetable`.

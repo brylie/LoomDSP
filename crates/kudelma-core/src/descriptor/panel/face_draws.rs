@@ -4,7 +4,7 @@
 //! widget). `check_face` makes the checks every face shares.
 
 use super::*;
-use crate::BarDraw;
+use crate::{BarDraw, DataKind, WaveCycle};
 
 impl ModuleDescriptor {
     /// Checks what `face`'s kind of drawing needs of this module, and
@@ -16,7 +16,11 @@ impl ModuleDescriptor {
             FaceDraw::Lamps(_) => self.check_lamps_draw(face)?,
             FaceDraw::Fork(_) => self.check_fork_draw(face)?,
             FaceDraw::TimeTrace(draw) => draw.check(self, face)?,
+            FaceDraw::Split(draw) => draw.check(self, face)?,
+            FaceDraw::Slopes(draw) => draw.check(self, face)?,
+            FaceDraw::Sweep(draw) => draw.check(self, face)?,
             FaceDraw::StateSpace(draw) => draw.check(self, face)?,
+            FaceDraw::Splits(draw) => draw.check(self, face)?,
             FaceDraw::Waveform(_) => self.check_waveform_draw(face)?,
             FaceDraw::Contour(_) => self.check_contour_draw(face)?,
             FaceDraw::Notes(_) => self.check_notes_draw(face)?,
@@ -173,11 +177,21 @@ impl ModuleDescriptor {
 
     /// Checks a taps face: its time axis, the displays it reads, and its handles.
     fn check_taps_draw(&self, face: &FaceSpec) -> Result<(), String> {
-        let FaceDraw::Taps { axis, edge, .. } = face.draws else {
+        let FaceDraw::Taps {
+            axis,
+            follows_tempo,
+            beats,
+            edge,
+            ..
+        } = face.draws
+        else {
             return Ok(());
         };
         if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
             return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
+        }
+        if beats && !follows_tempo {
+            return Err("draws beat ticks, but does not follow the tempo".to_string());
         }
         if let Some(edge) = edge
             && !face.reads.contains(&edge)
@@ -369,8 +383,8 @@ impl ModuleDescriptor {
     }
 
     /// A waveform face reads its phase, writes a voices display, captures
-    /// from ports the module has, has an axis that runs up, and moves each
-    /// handle along one axis (module-faces.md, The Waveform face).
+    /// from ports the module has, has an axis that runs up, and fills its
+    /// row from one source (module-faces.md, The Waveform face).
     fn check_waveform_draw(&self, face: &FaceSpec) -> Result<(), String> {
         let FaceDraw::Waveform(draw) = face.draws else {
             return Ok(());
@@ -398,17 +412,56 @@ impl ModuleDescriptor {
         {
             return Err("a waveform face captures from ports the module has".to_string());
         }
+        if let WaveCycle::Drawn(drawn) = draw.wave {
+            let is_pattern = self
+                .data_index(drawn.slot)
+                .is_some_and(|slot| matches!(self.data[slot].kind, DataKind::Pattern(_)));
+            if !is_pattern || drawn.steps == 0 || draw.phase.is_some() {
+                return Err(format!(
+                    "a waveform face draws `{}`, which must be a pattern slot, in at least one step and with no dot",
+                    drawn.slot
+                ));
+            }
+        }
         let [low, high] = draw.range;
         if !(low.is_finite() && high.is_finite() && low < high) {
             return Err("a waveform face's axis is finite and runs up".to_string());
         }
-        if let Some(handle) = face.handles.iter().find(|h| h.across.is_some()) {
+        if draw.words_left && (draw.words.is_none() || draw.notes.is_some() || draw.place.is_some()) {
+            return Err("a waveform face's row starts with one text: its own words, which it must have".to_string());
+        }
+        self.check_wave_stack(face, draw.stack)
+    }
+
+    /// Checks a waveform face's stack of waves: its table is a wavetable
+    /// slot, and its one handle is a level one on its position, which runs
+    /// from 0 to 1.
+    fn check_wave_stack(&self, face: &FaceSpec, stack: Option<crate::WaveStack>) -> Result<(), String> {
+        let Some(stack) = stack else {
+            return Ok(());
+        };
+        if !self.data.iter().any(|slot| {
+            slot.name == stack.table && matches!(slot.kind, crate::DataKind::Buffer(limits) if limits.wavetable)
+        }) {
             return Err(format!(
-                "handle on `{}`: a waveform's handle moves along one axis",
-                handle.along
+                "a stack of waves reads `{}`: no such wavetable slot",
+                stack.table
             ));
         }
-        Ok(())
+        if !self
+            .params
+            .iter()
+            .any(|p| p.name == stack.position && p.min == 0.0 && p.max == 1.0)
+        {
+            return Err(format!(
+                "a stack of waves is placed by `{}`: no such parameter from 0 to 1",
+                stack.position
+            ));
+        }
+        match face.handles {
+            [handle] if handle.level && handle.along == stack.position => Ok(()),
+            _ => Err("a stack of waves has one level handle, on its position".to_string()),
+        }
     }
 }
 

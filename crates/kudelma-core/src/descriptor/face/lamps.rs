@@ -2,7 +2,7 @@
 //! column): which ports it stands beside, how many are in use, which are
 //! lit, and how it says so.
 
-use crate::descriptor::{DisplayKind, FaceDraw, FaceSpec, ModuleDescriptor, Widget, WidgetKind};
+use crate::descriptor::{DisplayKind, FaceDraw, FaceSpec, ModuleDescriptor, ModuleRole, Widget, WidgetKind};
 
 /// Which cells a lamp column lights, from one display value.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -140,12 +140,43 @@ impl LampsDraw {
 }
 
 impl ModuleDescriptor {
+    /// Checks a widget that stands at `port`: a number in an input's port
+    /// row, a meter that shares the row, or a lamp beside an output's jack.
+    pub(crate) fn check_beside(&self, widget: &Widget, port: &str) -> Result<(), String> {
+        match widget.kind {
+            WidgetKind::Number { .. } => self.check_row_number(port),
+            WidgetKind::Meter => self.check_port_meter(widget, port),
+            _ => self.check_port_lamp(widget, port),
+        }
+    }
+
+    /// Checks a number in the port row of `port`: an input whose row has no
+    /// output, under one that has, and the only number there (panels.md,
+    /// Beside an input).
+    fn check_row_number(&self, port: &str) -> Result<(), String> {
+        let Some(row) = self.input_index(port) else {
+            return Err(format!("a number stands beside an input: `{port}` is not one"));
+        };
+        if self.outputs.is_empty() {
+            return Err("a number in a port row needs an output above it".to_string());
+        }
+        if row < self.outputs.len() {
+            return Err(format!("the row of `{port}` has an output, so no number stands in it"));
+        }
+        if self.panel.widgets.iter().filter(|w| w.beside == Some(port)).count() > 1 {
+            return Err(format!("one number beside `{port}`"));
+        }
+        Ok(())
+    }
+
     /// Checks a light beside output `port`: it is a light, `port` is an
     /// output, no lamp column covers it, and no other lamp stands there
     /// (module-faces.md, The lamp column, A lamp beside one jack).
-    pub(crate) fn check_port_lamp(&self, widget: &Widget, port: &str) -> Result<(), String> {
+    fn check_port_lamp(&self, widget: &Widget, port: &str) -> Result<(), String> {
         if widget.kind != WidgetKind::Light {
-            return Err(format!("only a light stands beside a jack, not beside `{port}`"));
+            return Err(format!(
+                "only a light or a number stands beside a port, not beside `{port}`"
+            ));
         }
         let Some(index) = self.output_index(port) else {
             return Err(format!("a light stands beside an output: `{port}` is not one"));
@@ -161,6 +192,38 @@ impl ModuleDescriptor {
             if rows.contains(&index) {
                 return Err(format!("a lamp column covers `{port}`, so no light stands beside it"));
             }
+        }
+        Ok(())
+    }
+
+    /// Checks a meter in port `port`'s row: it meters that port, which is an
+    /// output, or an input of the audio output module, and it stands alone
+    /// in the other half of the row (module-faces.md, The meter in a port
+    /// row).
+    fn check_port_meter(&self, widget: &Widget, port: &str) -> Result<(), String> {
+        if widget.bind() != port {
+            return Err(format!("a meter in the row of `{port}` meters that port"));
+        }
+        let (across, index) = if let Some(index) = self.output_index(port) {
+            (self.inputs.len(), index)
+        } else if let Some(index) = self.input_index(port) {
+            if !matches!(self.role, ModuleRole::AudioOutput(_)) {
+                return Err(format!(
+                    "`{port}` is an input, and only an audio output module meters its input"
+                ));
+            }
+            (self.outputs.len(), index)
+        } else {
+            return Err(format!("a meter stands in a port's row: `{port}` is no port"));
+        };
+        if index < across {
+            return Err(format!("the other half of the row of `{port}` holds a port"));
+        }
+        if self.panel.beside_ports {
+            return Err("a panel beside the ports leaves no room for a meter in a port row".to_string());
+        }
+        if self.panel.widgets.iter().filter(|w| w.beside == Some(port)).count() > 1 {
+            return Err(format!("one widget in the row of `{port}`"));
         }
         Ok(())
     }

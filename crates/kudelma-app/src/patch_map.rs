@@ -2,6 +2,7 @@
 
 use kudelma_canvas::{PortRef, Scene};
 use kudelma_core::{AssignmentId, Controller, Graph, ModuleId, ModuleNames, ModuleRole, OutputRef, SignalType};
+use kudelma_patch::hierarchy::End;
 use kudelma_patch::{Direction, Hierarchy, ModulePath, Tile};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -116,7 +117,7 @@ fn heard_modules(graph: &Graph) -> BTreeSet<ModuleId> {
     }
     let mut pending: Vec<_> = graph
         .nodes()
-        .filter_map(|(id, node)| matches!(node.descriptor.role, ModuleRole::AudioOutput).then_some(id))
+        .filter_map(|(id, node)| matches!(node.descriptor.role, ModuleRole::AudioOutput(_)).then_some(id))
         .collect();
     let mut heard = BTreeSet::new();
     while let Some(id) = pending.pop() {
@@ -127,12 +128,24 @@ fn heard_modules(graph: &Graph) -> BTreeSet<ModuleId> {
     heard
 }
 
+/// The output `name` of `module`, a name as a cable of the patch has it.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "edge: reads the port names a patch saves (ADR-0080)"
+)]
+pub(crate) fn output_named(graph: &Graph, module: ModuleId, name: &str) -> Option<OutputRef> {
+    let port = graph.node(module)?.output_index(name)?;
+    Some(OutputRef { module, port })
+}
+
+/// The module output behind `end` of `level`, through any sub-patch.
+pub(crate) fn output_behind(graph: &Graph, hierarchy: &Hierarchy, level: &ModulePath, end: &End) -> Option<OutputRef> {
+    let (module, name) = hierarchy.source_behind(graph, level, end)?;
+    output_named(graph, module, &name)
+}
+
 impl PatchMap {
     /// Builds the shared structure for the level and orders its units.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "edge: reads the port names a patch saves (ADR-0080)"
-    )]
     pub(crate) fn new(controller: &Controller, hierarchy: &Hierarchy, level: &ModulePath, scene: &Scene) -> Self {
         let graph = controller.graph();
         let report = controller.last_report();
@@ -147,7 +160,7 @@ impl PatchMap {
             let node = graph.node(id);
             let kind = hierarchy.tile(graph, id);
             let instance = matches!(kind, Some(Tile::Instance(_)));
-            let output = node.is_some_and(|n| matches!(n.descriptor.role, ModuleRole::AudioOutput))
+            let output = node.is_some_and(|n| matches!(n.descriptor.role, ModuleRole::AudioOutput(_)))
                 || matches!(kind, Some(Tile::Port(Direction::Output, _)));
             if let Some(Tile::Port(direction, _)) = kind {
                 let end = (hierarchy.path_of(id).last(), direction.own_port().to_string());
@@ -238,14 +251,8 @@ impl PatchMap {
                         port: from.index,
                     })
                 } else {
-                    crate::targets::port_name(graph, hierarchy, from).and_then(|name| {
-                        let (module, name) =
-                            hierarchy.source_behind(graph, level, &(hierarchy.path_of(id).last(), name))?;
-                        Some(OutputRef {
-                            module,
-                            port: graph.node(module)?.output_index(&name)?,
-                        })
-                    })
+                    crate::targets::port_name(graph, hierarchy, from)
+                        .and_then(|name| output_behind(graph, hierarchy, level, &(hierarchy.path_of(id).last(), name)))
                 };
                 let stereo = source.is_some_and(|source| report.width(source).sides == 2);
                 let signal = source

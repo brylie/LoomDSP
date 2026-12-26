@@ -49,8 +49,10 @@ const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     chaos::INSPECTOR_ONLY,
     display::INSPECTOR_ONLY,
     field::INSPECTOR_ONLY,
+    filter::INSPECTOR_ONLY,
     fx::INSPECTOR_ONLY,
     gate::INSPECTOR_ONLY,
+    io::INSPECTOR_ONLY,
     lfo::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
     midi::INSPECTOR_ONLY,
@@ -158,6 +160,7 @@ pub(super) const SWITCHES: &[ParamKey] = &join::<_, { count(SWITCHES_PARTS) }>(S
 const SWITCHES_PARTS: &[&[ParamKey]] = &[
     // keep-sorted start
     display::SWITCHES,
+    filter::SWITCHES,
     io::SWITCHES,
     logic::SWITCHES,
     mix::SWITCHES,

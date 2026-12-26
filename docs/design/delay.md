@@ -26,9 +26,9 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 
 - **Name:** `Simple Delay`
 - **Category:** `Effect`
-- **Description:** `"Interpolated delay line. The time input adds seconds to the time knob."`
-- **Panel:** `11 × 11` grid units: the taps face, `11 × 5`, at `(0, 0)`, the select list for `quality` at `(2, 5)`, right under it, and the knob for `time` at `(4, 8)`, centred.
-- **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 2 s: one stem at the time, with the Time handle at height 1, clamped one handle radius below the plot's top, and a "Time 200 ms" readout, and a band to the time it uses while a cable or an assignment moves the time ([module faces, The taps face](module-faces.md#the-taps-face)).
+- **Description:** `"A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it."`
+- **Panel:** `13 × 11` grid units: the taps face, `13 × 5`, at `(0, 0)`, right under it the select lists for `time_mode` at `(0, 5)` and `quality` at `(7, 5)`, each 6 wide, and centred under them the knob for `time` at `(5, 8)` or, in its place in Notes, the select list for `note` at `(3, 8)`, 7 wide. *Why 13 wide:* it is the narrowest panel where "Seconds" and "Standard" both show whole and the time stays centred.
+- **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 2 s: one stem at the time, with the Time handle at height 1, clamped one handle radius below the plot's top, and a "Time 200 ms" readout, or in Notes the Note handle and "1/8 dotted, 375 ms", and a band to the time it uses while a cable or an assignment moves the time ([module faces, The taps face](module-faces.md#the-taps-face)).
 - **Display value:** `time_now`, labelled `Time now`: the time in seconds it reads at on the last frame of each block, after the Time input and after the clamp to its shortest time, 1 sample, and its longest, the buffer's length. Its range is 0 to 2 s, and a readout says it in the one format for seconds. The face's stem and band read it. Like every display value, it keeps the module scheduled ([module faces, open point 13](module-faces.md#open-points)).
 
 | Port | Direction | Label | Signal type | Polarity | Channels | Default | Description |
@@ -39,15 +39,17 @@ Two time-domain building blocks (`MT-DELAY-02` and `MT-DELAY-03`) for echoes, ch
 
 | Parameter | Label | Range | Default | Unit | Mapping | Smoothing | Description |
 |---|---|---|---|---|---|---|---|
-| `time` | `Time` | `0.0001` to `2.0` | `0.2` | `"s"` | Logarithmic | `0.01` s | `"How long the signal is delayed."` |
+| `time_mode` | `Time mode` | `Seconds`, `Notes` | `Seconds` | | Choices | None | `"Whether the time is set in seconds or as a note at the tempo."` |
+| `time` | `Time` | `0.0001` to `2.0` | `0.2` | `"s"` | Logarithmic | `0.01` s | `"How long the signal is delayed."` Shown in Seconds |
+| `note` | `Note length` | the shared note lengths, `4 bars` to `1/32 triplet` | `1/8 dotted` | | Choices | As `time` (rule 14) | `"How long the signal is delayed, as a note at the tempo, up to 2 seconds."` Shown in Notes |
 | `quality` | `Quality` | `Standard`, `High` | `Standard` | | Choices, no modulation | 5 ms crossfade | `"How finely the delay reads between samples. Standard suits a fixed delay or a feedback comb. High keeps more treble on a sweeping delay, such as a chorus, flanger, or vibrato, and costs more CPU."` |
 
 ### Diffuser (`core.fx.diffuser`, `MT-DELAY-03`)
 
-- **Name:** `All-Pass`
+- **Name:** `Diffuser`
 - **Category:** `Filter`
 - **Description:** `"Delay-line all-pass filter. Passes all frequencies at equal steady-state level while smearing phase, for reverbs and diffusers."`
-- **Panel:** `11 × 11` grid units: the taps face, `11 × 5`, at `(0, 0)`, the select list for `quality` at `(2, 5)`, right under the face as on the Simple Delay, and the knobs for `time` at `(2, 8)` and `gain` at `(6, 8)`. The face is signed: each half of the plot has half the height. At 100 px high, the stem at gain 0 stays visible under its handle.
+- **Panel:** `11 × 11` grid units: the taps face, `11 × 5`, at `(0, 0)`, the select list for `quality` at `(2, 5)`, in the same row as on the Simple Delay, and the knobs for `time` at `(2, 8)` and `gain` at `(6, 8)`. The face is signed: each half of the plot has half the height. At 100 px high, the stem at gain 0 stays visible under its handle.
 - **Face** (Implemented with #951): the taps face, on a fixed logarithmic axis from 0.1 ms to 200 ms, with the axis at the plot's middle: its impulse response as stems, the stem at 0 at the axis start, a negative stem below the axis and hollow, close stems merged into a dashed falling line, with the Time handle at the height of its first echo, `1 - gain²`, and a "Time 10.0 ms" readout, and a band while a cable or an assignment moves the time. Gain stays a knob ([module faces, The taps face](module-faces.md#the-taps-face)).
 - **Display value:** `time_now`, as the Simple Delay's, after the clamp to its 2-sample floor and its longest time. Its range is 0 to 0.2 s.
 
@@ -167,6 +169,12 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 
 12. **The Diffuser holds its audio input to ±1000 (+60 dB) as it enters,** after the shared input guard, which holds a finite input at 300 dB. Below that it is exactly linear. The cable is untouched (ADR-0007), as for the long-ringing filters ([filters, rule 5](filters.md#rules)). *Why:* the loop loses only $-20 \log_{10}|g|$ dB per period, 2.2 dB a second at 95% and 200 ms, so the time a peak takes to ring down grows with its size. From +60 dB the output is back within 1 dB of a clean render in about 28 s at that setting, and in 0.14 s at the defaults; from 300 dB it would take over two minutes ([#587 measurements](../research/2026-12-12-spike-recovery-and-bell.md#587-recovery-after-a-huge-spike)). The Simple Delay has no feedback, so a huge peak leaves it after one delay time and it needs no hold.
 
+13. **In Notes, the Simple Delay's time is a note at the tempo now.** It is the Clock's note length ([clock](clock.md)) at the tempo and the time signature of the frame, so it also works while the transport is stopped. The list and the words are the Delay's ([delay-effect, rule 5](delay-effect.md#time)). A note longer than 2 s is held at 2 s, which is 1 bar at 120 BPM, and the readout says so: "1 bar, held at 2.0 s". *Why not a longer buffer:* patches use many Simple Delays at once, inside voices, and 8 s would cost each of them four times the memory. *Why Seconds is the default:* the Simple Delay is a building block, and its short times inside loops, such as a string's, are not notes. The All-Pass has no Notes: its time spaces a diffuser, and is not an echo.
+
+14. **A new tempo, note, or mode moves the time as a turn of the Time knob does** (rule 8): the read head glides there over 10 ms. In Notes, `time` keeps its value, and its assignments do nothing until Seconds plays again. *Limit:* while an assignment moves `time`, a change of mode starts from the knob's value and not from the assigned one, so the read head jumps by the difference. After a reset the line starts at its note's time with no glide.
+
+15. **The Time input adds seconds in both modes**, to the held time in Notes. *Why:* a jack keeps one meaning, so a small swing around a dotted eighth is patched as a swing around 200 ms is.
+
 ## Acceptance criteria
 
 - [x] Both modules register in `kudelma_modules::ALL`, pass `panels_follow_the_spec` and `parameters_in_hz_and_seconds_are_logarithmic`, and build for `wasm32-unknown-unknown`. (test)
@@ -184,15 +192,20 @@ Ignoring the filter, a string tuned to A3 ($f_0 = 220\text{ Hz}$) at $f_s = 48\,
 - [x] Each read is exact on polynomials up to its degree (Catmull-Rom 2, Lagrange 5), exact on whole samples, matches the levels of rule 11 at $t = 0.5$ within 0.01 dB, and never gains on a grid of $t$ and frequency (`each_reader_is_exact_up_to_its_degree`, `each_reader_keeps_its_treble_halfway_between_samples`, `neither_reader_amplifies`). (unit test)
 - [x] Below 3 samples High reads Catmull-Rom; it crosses 3 and 4 samples smoothly; at 3.25 and 3.75 samples it is a quarter and three quarters of the way from the Catmull-Rom read to the Lagrange read, and at 4.5 the plain Lagrange read; a fine scan from 2 to 6 samples finds no step; a High read at the longest delay, and half a sample under it, reads the six samples it should from the buffer; and the Diffuser at `gain = 0` equals the Simple Delay at both levels (`below_its_fallback_a_high_read_is_catmull_rom`, `a_high_read_crosses_its_fallback_smoothly`, `the_fallback_threshold_and_blend_are_pinned`, `a_high_read_has_no_step_from_2_to_6_samples`, `a_high_read_at_the_longest_delay_stays_inside_the_buffer`, `allpass_with_no_gain_is_a_delay_at_both_levels`). (unit test)
 - [x] A Quality change on white noise crossfades over 5 ms with linear gains, at block sizes 1, 77, and 512, with no step larger than either level takes there; a change back turns the fade round; at the shortest delay a change does nothing; setting the same Quality again changes nothing; after a reset a line plays its Quality with no fade; a copy taken mid-fade plays as the original; a MIDI-mapped change plays the same as a screen change (`a_quality_change_crossfades_the_delay_lines_reads`, `a_quality_change_crossfades_the_allpass`, `a_quality_change_back_turns_the_fade_round`, `at_the_shortest_delay_quality_changes_nothing`, `a_repeated_quality_value_changes_nothing`, `a_reset_line_plays_its_quality_with_no_fade`, `a_copy_taken_mid_fade_plays_as_the_original`, `a_mapped_control_change_fades_quality_as_a_screen_edit_does`). (unit and engine tests)
-- [x] Quality is a select list in the same place on both panels, Standard by default, and a modulation assignment to it is refused, also one a stack's spread generates, before the sync changes anything (`quality_is_the_same_setting_on_both_lines`, `an_unmodulated_choice_takes_no_modulation_but_takes_midi`, `a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything`). Every reference render of the Simple Delay, the Diffuser, the Delay, and the Reverb is unchanged, and `delay_high` pins the Simple Delay at High. (test)
+- [x] Quality is a select list in the same row on both panels, Standard by default, and a modulation assignment to it is refused, also one a stack's spread generates, before the sync changes anything (`quality_is_the_same_setting_on_both_lines`, `an_unmodulated_choice_takes_no_modulation_but_takes_midi`, `a_spread_on_an_unmodulated_choice_is_refused_before_the_sync_changes_anything`). Every reference render of the Simple Delay, the Diffuser, the Delay, and the Reverb is unchanged, and `delay_high` pins the Simple Delay at High. (test)
 - [x] `patch-library/patches/plucked-string.ron` passes `kudelma-cli check` with no compiler-inserted delays and renders a plucked note with `kudelma-cli render`. (CLI check)
 - [x] After a spike held at 300 dB, the Diffuser is back within 1 dB of a clean render in under 0.25 s at its defaults and under 2 s at 95% feedback (`all_pass_rings_down_from_the_input_hold`), and below +60 dB its output is unchanged (`all_pass_is_unchanged_below_the_input_hold`). (test)
+- [x] In Notes at 120 BPM, `1/8 dotted` is 0.375 s and `1/4 triplet` is 0.333 s, also with the transport stopped, and nothing sounds before the note's time (`a_note_is_its_length_at_the_tempo`).
+- [x] At 40 BPM, `1 bar` is held at 2 s, `time_now` is 2, and the Time input still adds its seconds (`a_long_note_is_held_at_two_seconds`).
+- [x] A change of tempo, note, or mode gives the same output, bit for bit, as the same turn of the Time knob (`a_change_in_notes_is_a_turn_of_the_knob`).
+- [x] Notes plays the same at block sizes 1, 77, and 512 through a tempo change (`notes_play_the_same_at_every_block_size`), and a copy taken during a glide plays on as the original (`a_copy_in_notes_plays_as_the_original`).
+- [x] In Seconds the output is as it was without Notes: the reference renders `delay` and `delay_high` do not change. (reference test)
 
 ## Out of scope
 
 - **A frequency-based all-pass filter (`MT-FILTER-12`)** tuned by pitch for building phasers (`MT-FX-02`). Added to the module catalogue as a separate M3 entry.
 - **A pitch input (`SignalType::Pitch`) for tuned delay lines.** Planned for string models and comb filters (`MT-FILTER-05`, `MT-SRC-10`).
-- **Multi-tap, feedback, filtering, ping-pong, tempo sync, and time-change modes (`MT-DELAY-04`).** In the finished [Delay](delay-effect.md).
+- **Multi-tap, feedback, filtering, ping-pong, and time-change modes (`MT-DELAY-04`).** In the finished [Delay](delay-effect.md).
 - **Patch-wide memory limits (`NFR-SEC-02`).** A per-module cap does not stop a patch from adding many delays; a patch-level memory budget belongs in its own specification and issue.
 - **`Module::copy_state_from` (`ADR-0022`, [#229](https://github.com/brylie/LoomDSP/issues/229)).** Tracked in #229 and #23 alongside stereo copies.
 

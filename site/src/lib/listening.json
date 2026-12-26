@@ -108,7 +108,7 @@
   "core.note.repeat": "Listen to the rising flurry after each note. Move [Ratio] from 0.75 toward 1 to turn the accelerating bounce into evenly spaced repeats.",
   "core.note.strum": "Bring [Time] down to zero so the chord lands all at once. Raise it slowly until you can hear the strum alternate directions.",
   "core.note.variation": "Set [Chance] to 100% and tap along. Lower it to hear notes drop out, then increase [Delay] to hear the remaining notes fall behind the beat.",
-  "core.osc.additive": "Lower [Slope] to bring out the higher harmonics. Raise it again and listen for a rounder, simpler tone.",
+  "core.osc.additive": "Raise [Slope] to bring out the higher harmonics. Lower it again and listen for a rounder, simpler tone.",
   "core.osc.chaotic": "Lower [Chaos] until you hear a steady pitch. Bring it up slowly and listen for lower tones to appear before the bass breaks into noise.",
   "core.acoustic.resonant-body": "Shorten [Decay] for a dry tap. Stretch it out until you hear the ringing from one strike overlap the next.",
   "core.osc.noise": "Listen for a soft whistle inside each gust. The filter brings out a narrow band of the pink noise each time the sound swells.",

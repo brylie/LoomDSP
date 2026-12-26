@@ -106,6 +106,7 @@ pub(super) static REVERB_FACE: FaceSpec = FaceSpec {
         stems: reverb_stems,
         line: face_line,
         axis: AXIS,
+        follows_tempo: false,
         beats: false,
         signed: false,
         choice_place: None,

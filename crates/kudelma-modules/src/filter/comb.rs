@@ -8,7 +8,7 @@ use kudelma_core::signal::pitch;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, Module,
     ModuleConfig, ModuleDescriptor, ModuleRole, Panel, PanelRead, ParamOptions, ParamSpec, PortDefault, PortIo,
-    PortRange, PortSpec, ProcessContext, SignalType, Widget, param_index,
+    PortRange, PortSpec, ProcessContext, ResponseAxis, SignalType, Widget, param_index,
 };
 use kudelma_dsp::blend::{Law, MemberFade};
 use kudelma_dsp::filter::comb::{self, Comb as CombLine, Form, Settings};
@@ -163,6 +163,19 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
             format: DisplayFormat::Number { decimals: 0 },
         },
         text: None,
+    },
+    DisplaySpec {
+        name: "feedback",
+        label: "Feedback",
+        description: "The feedback the comb uses now, from -1 to 1, after its feedback input and assignments.",
+        kind: DisplayKind::Level,
+        range: DisplayRange {
+            min: -1.0,
+            max: 1.0,
+            unit: "",
+            format: DisplayFormat::Number { decimals: 2 },
+        },
+        text: None,
     }],
     data: &[],
     roles: &[],
@@ -173,15 +186,18 @@ pub static COMB: ModuleDescriptor = ModuleDescriptor {
 static FACE: FaceSpec = FaceSpec {
     kind: FaceKind::ResponseCurve,
     handles: &[Handle::either("frequency", "feedback", "depth")],
-    reads: &["frequency"],
+    reads: &["frequency", "feedback"],
     mode: Some("form"),
     draws: FaceDraw::ResponseCurve {
         responses: &["out"],
         magnitude,
-        range_db: FILTER_RANGE_DB,
+        axis: ResponseAxis::Level(FILTER_RANGE_DB),
         every_response: false,
         peaks: None,
         turns: Some(turns),
+        whole: None,
+        follows_scale: false,
+        stand: None,
         line: Some(spoken_line),
     },
 };
@@ -269,6 +285,8 @@ struct Comb {
     /// The frequency the last sample used, in Hz: the `frequency` display
     /// value.
     used_hz: f32,
+    /// The feedback the last sample used: the `feedback` display value.
+    used_feedback: f32,
     feedback: Smoothed,
     depth: Smoothed,
     damping: Smoothed,
@@ -293,6 +311,7 @@ impl Comb {
             fade: MemberFade::new((GLIDE_SECONDS * rate).round() as u32, usize::from(is_notches(form))),
             frequency: Smoothed::new(pitch::from_hz(params[Self::FREQUENCY].default), rate, GLIDE_SECONDS),
             used_hz: params[Self::FREQUENCY].default,
+            used_feedback: params[Self::FEEDBACK].default,
             feedback: smoothed(Self::FEEDBACK),
             depth: smoothed(Self::DEPTH),
             damping: smoothed(Self::DAMPING),
@@ -326,6 +345,7 @@ impl Module for Comb {
         self.fade = other.fade;
         self.frequency = other.frequency;
         self.used_hz = other.used_hz;
+        self.used_feedback = other.used_feedback;
         self.feedback = other.feedback;
         self.depth = other.depth;
         self.damping = other.damping;
@@ -355,6 +375,7 @@ impl Module for Comb {
                 1.0,
                 0.0,
             );
+            self.used_feedback = feedback;
             let depth = share(depth_p.at_or(i, self.depth.tick()), 0.0, 1.0, 0.0);
             let damping = share(damping_p.at_or(i, self.damping.tick()), 0.0, 1.0, 0.0);
             let target = usize::from(is_notches(form_p.at_or(i, self.form)));
@@ -387,9 +408,11 @@ impl Module for Comb {
         }
     }
 
-    /// The frequency the last sample used (module-faces.md, The band).
+    /// The frequency and the feedback the last sample used (module-faces.md,
+    /// The live curve).
     fn displays(&self, values: &mut [f32]) {
         values[0] = self.used_hz;
+        values[1] = self.used_feedback;
     }
 
     fn param_glide(&self, index: usize) -> Option<f32> {

@@ -9,6 +9,7 @@ use kudelma_ui::paint::packed;
 /// A note picture's layout, 270 px wide and `height` px high.
 fn layout(height: f32) -> FaceLayout {
     let view = FaceView {
+        bars_below: 0,
         archetype: Archetype::Notes,
         width: 18,
         height: 4,

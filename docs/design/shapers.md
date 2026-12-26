@@ -202,24 +202,26 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 23. **Smooth puts a low-pass after the hold.** A 12 dB/octave Butterworth low-pass (`filter::svf`, Q 0.707) at `0.45 × rate`, held between 20 Hz and `0.45 × f_s`. It follows the nominal rate, not each hold's jittered one, so its settings do not jump at every hold. It runs while Smooth is off, so turning it on fades from a live state. It moves only when the cutoff moves by more than 0.1%. Turning Smooth on or off crossfades the filtered and plain signals over 10 ms. Turning Dither on or off switches at once: the noise it adds or takes away is at most one step. *Why:* it removes the steps of the hold, so the sound is duller and closer to an early sampler's.
 24. **The folded images are the sound,** so no anti-aliasing is used ([rule 7](#aliasing)).
 25. **`reset` sets the phase to 1, so the next frame is taken,** restarts both random streams from their seeds, and clears the filter and the crossfade.
-26. **Spoken line:** "Bit Reducer. 8 bits at 8 kHz, jitter 0%, mix 100%." With Dither or Smooth on, it names them before the mix: "Bit Reducer. 8 bits at 8 kHz, jitter 0%, dither, smooth, mix 100%." The face is "none yet": it takes the Time trace archetype, with the stepped output over the input. The tile's description carries the line after its neighbours.
+26. **Spoken line:** "Bit Reducer. 8 bits at 8 kHz, jitter 0%, mix 100%." With Dither or Smooth on, it names them before the mix: "Bit Reducer. 8 bits at 8 kHz, jitter 0%, dither, smooth, mix 100%." The tile's description carries the line after its neighbours.
 
 ### Bit Reducer panel
 
-**Sibling: Dynamics**, for its toggle above knobs and its Mix and Output, and the Wave Shaper, for the knob spacing. It has no shape preview: a still picture of a stepped wave would only repeat Bits and Rate, and a module with no useful result has no preview ([panel widgets](panel-widgets.md#read-only-shape-preview)). The panel is **21 × 3**.
+**Sibling: the Wave Shaper,** for its picture above its knobs and the knob spacing. The panel is **12 × 11**.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
-| Smooth | toggle | (2, 0) | 3 × 2 |
-| Dither | toggle | (6, 0) | 3 × 2 |
-| Rate | knob | (0, 2) | 3 × 3 |
-| Jitter | knob | (4, 2) | 3 × 3 |
-| Bits | knob | (8, 2) | 3 × 3 |
-| Mix | knob | (2, 5) | 3 × 3 |
-| Output | knob | (6, 5) | 3 × 3 |
+| Face | [waveform](module-faces.md#the-waveform-face) | (0, 0) | 12 × 5 |
+| Rate | knob | (0, 5) | 3 × 3 |
+| Jitter | knob | (3, 5) | 3 × 3 |
+| Bits | knob | (6, 5) | 3 × 3 |
+| Mix | knob | (9, 5) | 3 × 3 |
+| Smooth | toggle | (0, 8) | 3 × 3 |
+| Dither | toggle | (3, 8) | 3 × 3 |
+| Output | knob | (9, 8) | 3 × 3 |
 
-- **The toggles come first,** where the panel would put its choices ([panel layout](panels.md#panel-layout), rule 2). They sit over the columns of Mix and Output, so the top and bottom rows line up. Smooth, which follows Rate, is on the left, and Dither, which belongs to Bits, on the right, so each is nearer its knob.
-- **The play row** is in the order the sound happens ([panel layout](panels.md#panel-layout), rule 3): a sample is taken (Rate, and Jitter, which moves when), then rounded (Bits).
+- **The picture comes first.** It shows what Rate and Bits do to a wave, and its handle sets both. It is drawn coarser than the sound, and its hover text says so ([the Waveform face](module-faces.md#the-waveform-face), The Bit Reducer).
+- **The first row of knobs** is in the order the sound happens ([panel layout](panels.md#panel-layout), rule 3): a sample is taken (Rate, and Jitter, which moves when), then rounded (Bits), then mixed.
+- **The second row** is set less often. Smooth, which follows Rate, is under it, and Output is under Mix.
 
 ## Ring Modulator (MT-SHAPE-03)
 
@@ -255,20 +257,21 @@ Grid places, as `(x, y)` of the top-left corner in grid units, with each kind's 
 31. **`frequency` stays shown with a cable in `modulator`.** A panel cannot hide a control by a cable's presence (ADR-0030 hides only by a mode). The inspector, the hover, and the spoken line say it is not used.
 32. **Bound:** `|out| ≤ |in| × (|1 - mix| + mix × |m|)`. With the own sine it is at most `|in|`.
 33. **No anti-aliasing.** A product of two signals has the sum of their frequencies. If `f_in + f_mod` passes `f_s / 2`, it folds back. With the own sine at 1 kHz at 48 kHz, only input content above 23 kHz folds. *Why:* the fix is oversampling, which waits for #538 ([rule 1](#rules-for-all-four)).
-34. **Spoken line:** "Ring Modulator, ring mix. Own sine 100 Hz." The words after the name are the mix's value text in lower case, with "AM" kept as a name, then "mix": "AM mix", "ring mix", or "70% ring mix". At mix 0 the line is "Ring Modulator, dry mix.", with no own sine, which is not heard there. With a cable in `modulator`: "Ring Modulator, AM mix. Modulated by a cable. Frequency not used." The line reads the cable from `PanelRead::inputs_cabled`, which the app fills from the graph. Its face is the [time trace](module-faces.md#the-time-trace), as Multiply's: the input faint and the output bright, each the band it fills, with the own sine left out. The face's spoken line follows the time trace's rule; the tile's description carries this line after its neighbours.
+34. **Spoken line:** "Ring Modulator, ring mix. Own sine 100 Hz." The words after the name are the mix's value text in lower case, with "AM" kept as a name, then "mix": "AM mix", "ring mix", or "70% ring mix". At mix 0 the line is "Ring Modulator, dry mix.", with no own sine, which is not heard there. With a cable in `modulator`: "Ring Modulator, AM mix. Modulated by a cable. Frequency not used." The line reads the cable from `PanelRead::inputs_cabled`, which the app fills from the graph. Its face is the [split face](module-faces.md#the-split-face), which has a spoken line of its own; the tile's description carries this line after its neighbours.
 
 ### Ring Modulator panel
 
-**Sibling: Multiply** (`core.math.multiply`), whose job it shares, and Multimode Filter, for two knobs on one row. The panel is **11 × 8**: the [time trace](module-faces.md#the-time-trace) across the top, the two knobs centred under it.
+**Sibling: Multiply** (`core.math.multiply`), whose job it shares, and Multimode Filter, for two knobs on one row. The panel is **13 × 10**: the [split face](module-faces.md#the-split-face) across the top, the two knobs centred under it.
 
 | Widget | Kind | Place | Size |
 |---|---|---|---|
-| Face | time trace | (0, 0) | 11 × 5 |
-| Frequency | knob | (2, 5) | 3 × 3 |
-| Mix | knob | (6, 5) | 3 × 3 |
+| Face | split | (0, 0) | 13 × 7 |
+| Frequency | knob | (3, 7) | 3 × 3 |
+| Mix | knob | (6, 7) | 5 × 3 |
 
 - The ports `in` and `modulator` are on the left edge, in that order, and `out` on the right.
 - **Knobs are 4 units apart,** so "Frequency" fits beside "Mix".
+- **Mix's cell is wider than its knob,** and the knob stays in the middle of it. *Why:* while the face's handle is held, both values stand under their knobs, each in its own cell, and "10% ring" is a little wider than 3 units. A cell of 5 keeps the knob where a cell of 3 had it.
 
 ## Drive (MT-FX-14)
 
@@ -356,10 +359,10 @@ Every filter's frequency, Low cut's included, is held at 0.45 of the sample rate
 The answers to the [checklist for a new module](visual-system.md#checklist-for-a-new-module), for all four:
 
 1. **Anatomy:** header, ports, a face where the module has one, then controls, as each panel table gives them.
-2. **Face:** the Ring Modulator has its [time trace](module-faces.md#the-time-trace). The Wave Shaper and Drive have the [Transfer curve's signal form](module-faces.md#the-signal-form). The Bit Reducer takes the Time trace, not built yet. The archetype table in [module faces](module-faces.md#the-archetypes) lists all four.
+2. **Face:** the Ring Modulator has its [split face](module-faces.md#the-split-face). The Wave Shaper and Drive have the [Transfer curve's signal form](module-faces.md#the-signal-form). The Bit Reducer has a [waveform](module-faces.md#the-waveform-face), the first half of a stepped cycle over the plain one. The archetype table in [module faces](module-faces.md#the-archetypes) lists all four.
 3. **Traits and family:** the catalogue's traits, as the header lists them. The family is Filters and effects, which gives the family icon. The Wave Shaper, the Bit Reducer, and Drive open a new browser category, Distortion; the Ring Modulator joins Effect, with the Delay.
 4. **Spoken line:** written first, in each module's rules, and carried in the tile's description until the face is built.
-5. **Handles:** Drive on the Drive and the Wave Shaper, and Bias on the Wave Shaper. None on the others until their faces are built.
+5. **Handles:** Drive on the Drive and the Wave Shaper, Bias on the Wave Shaper, and Rate and Bits on the Bit Reducer.
 6. **Reduced motion:** the white part of the Drive's and the Wave Shaper's faces steps every 250 ms.
 7. **Tokens:** the audio role's colour for the face's line, as on Dynamics, and the knob, list, and toggle tokens. Two are new, for the band of close turns: `faces.curve.turn_gap` and `faces.curve.turn_alpha` ([The signal form](module-faces.md#the-signal-form)).
 
@@ -389,7 +392,7 @@ The questions raised while this spec was drafted, and what was decided.
 | Harmonic | Drive stays live in Harmonic; the description and the face show why one clean harmonic needs Drive at 0 dB. |
 | Drawn | Not built yet: waits for #281. It is the eighth curve, with its slot. #281 is asked for a bend whose integral has a closed form. |
 | Bit Reducer | Smooth is an on and off toggle; the output is not clipped; jitter and dither seeds mix in the channel and the voice. |
-| Faces | None yet; the archetypes of [the checklist](#the-new-module-checklist). |
+| Faces | The Bit Reducer has a waveform and the Ring Modulator a time trace. The Wave Shaper and Drive have none yet; the archetypes of [the checklist](#the-new-module-checklist). |
 | Ring Modulator | `modulator` is switched, with its own fade and words; the control is `mix`, filling the Effect role; no `phase` input. |
 | The words for `modulator` | Frequency says them, with `ParamSpec::sets_unplugged`, not a new field on `PortSpec` (ADR-0078). |
 | Names and category | The names of this spec; a new category, Distortion, for the Wave Shaper, the Bit Reducer, and Drive; the Ring Modulator in Effect. IDs follow the category: `core.distort.wave-shaper`, `core.distort.reducer`, `core.distort.drive`, and `core.fx.ring`. |
@@ -397,7 +400,7 @@ The questions raised while this spec was drafted, and what was decided.
 | Drive's value text | One span in dB per mode, resolved from the saved Mode wherever the value is shown ([rule 41](#drive-rules)). |
 | The fade between settings | One linear fade, shared by the Wave Shaper and Drive. |
 | Docs | Two explainers, and the simulation as a dated research snapshot with its script. |
-| Panels | The grids and siblings of each panel table; no preview on the Bit Reducer; an 8-wide Curve list. |
+| Panels | The grids and siblings of each panel table; a stepped wave on the Bit Reducer, drawn coarser than the sound (Brylie, 2026-12-24); an 8-wide Curve list. |
 
 ## Acceptance criteria
 
@@ -439,6 +442,7 @@ The questions raised while this spec was drafted, and what was decided.
 
 **Bit Reducer**
 
+- [x] The face's handle stands on a step the picture draws, a higher Rate always moves it right from 5 bits up, more Bits always move it up, Jitter makes the holds uneven, and Smooth rounds the corners. (tests in kudelma-modules)
 - [x] At 8 bits with dither off, every output is a multiple of 2⁻⁷. At 1 bit, an input of 0.4 gives 0 and 0.6 gives 1. (unit test)
 - [x] At a 1 kHz rate, jitter 0, at 48 kHz, every hold is 48 frames, the first included. With jitter at 100%, every hold is between 23 and 72 frames, and the mean rate over 10 s is within 2% of 1 kHz. (unit test)
 - [x] At 24 bits and a rate of 96 kHz at 48 kHz, the output equals the input within 2⁻²³. (unit test)

@@ -94,6 +94,15 @@ pub trait Module: Send + AsAny {
         let _ = values;
     }
 
+    /// The level of each frame of the last [`Module::process`] call, for the
+    /// instance of an audio output module
+    /// ([`ModuleRole::AudioOutput`](crate::ModuleRole::AudioOutput)). The
+    /// engine multiplies what the module plays by it before the output
+    /// safety stage. Frames it has no level for play at full level.
+    fn output_level(&self) -> &[f32] {
+        &[]
+    }
+
     /// Gives `sink` the points of the module's own state made since the
     /// last call, oldest first, for an XY scope bound to its state
     /// (`docs/design/telemetry.md`, State probes). A module keeps them in a

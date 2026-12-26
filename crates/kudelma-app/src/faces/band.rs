@@ -11,6 +11,8 @@ use super::*;
 pub(crate) struct BandSources {
     /// A cable reaches the input of the parameter's name.
     pub(crate) input: bool,
+    /// Key track moves the cutoff with a note (filters.md, Key track).
+    pub(crate) note: bool,
     /// How many enabled assignments act on the parameter.
     pub(crate) assignments: usize,
 }
@@ -29,12 +31,17 @@ impl BandSources {
             .assignments()
             .filter(|(_, a)| a.target == id && a.param == along && a.enabled)
             .count();
-        Self { input, assignments }
+        let note = name == "cutoff" && crate::key_track::is_tracking(graph, id, node);
+        Self {
+            input,
+            note,
+            assignments,
+        }
     }
 
     /// True when something moves the frequency.
     pub(crate) fn any(self) -> bool {
-        self.input || self.assignments > 0
+        self.input || self.note || self.assignments > 0
     }
 }
 
@@ -43,7 +50,7 @@ impl BandSources {
 /// sample rate, as Ladder keeps 0.45 of it, so a knob above that is
 /// compared at the module's ceiling. A reading at least as high as the
 /// lowest such ceiling, 0.45, is taken as the ceiling.
-fn knob_as_played(knob_hz: f32, used: f32, sample_rate: f32) -> f32 {
+pub(super) fn knob_as_played(knob_hz: f32, used: f32, sample_rate: f32) -> f32 {
     let ceiling = sample_rate * 0.45;
     if knob_hz >= used && used >= ceiling {
         used
@@ -141,7 +148,7 @@ pub(crate) fn band_terms(
         | FaceDraw::PhaseRing { .. } => Some((node.params[along], BandAxis::Hz { sample_rate }, spec)),
         // A chain face has no handle, and a body's place is read at the
         // strike, so neither has a band; a transfer face's handles stand
-        // on its curve.
+        // on its curve, and a split picture has a dashed line of its own.
         FaceDraw::Chain { .. }
         | FaceDraw::ChordKeys { .. }
         | FaceDraw::Body { .. }
@@ -154,9 +161,13 @@ pub(crate) fn band_terms(
         | FaceDraw::Fan(_)
         | FaceDraw::Transfer(_)
         | FaceDraw::Waveform(_)
+        | FaceDraw::Split(_)
+        | FaceDraw::Slopes(_)
+        | FaceDraw::Sweep(_)
         | FaceDraw::TimeTrace(_)
         | FaceDraw::Notes(_)
-        | FaceDraw::StateSpace(_) => None,
+        | FaceDraw::StateSpace(_)
+        | FaceDraw::Splits(_) => None,
     }
 }
 
@@ -201,10 +212,17 @@ pub(crate) fn band_sentence(
     if !sources.any() || high - low <= anchor * 1e-3 {
         return None;
     }
-    let BandSources { input, assignments } = sources;
+    let BandSources {
+        input,
+        note,
+        assignments,
+    } = sources;
     let mut sources = Vec::new();
     if input {
         sources.push(format!("{} input", spec.label));
+    }
+    if note {
+        sources.push("Key track".to_string());
     }
     match assignments {
         0 => {}

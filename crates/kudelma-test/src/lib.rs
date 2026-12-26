@@ -208,13 +208,13 @@ fn transport_at_frame(spans: &[TransportSpan], frame: usize) -> TransportInfo {
 }
 
 impl Harness {
-    /// A harness for a DSP module. Panics for a unit delay or an audio
-    /// output, which the engine runs itself.
+    /// A harness for a DSP module. Panics for a unit delay, which
+    /// the engine runs itself.
     #[track_caller]
     pub fn new(descriptor: &'static ModuleDescriptor) -> Self {
         assert!(
             descriptor.role.factory().is_some(),
-            "{}: the harness tests DSP modules; the engine runs unit delays and audio outputs itself",
+            "{}: the harness tests modules with an instance; the engine runs this one itself",
             descriptor.id
         );
         Self {

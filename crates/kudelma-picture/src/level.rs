@@ -206,7 +206,7 @@ impl Reader<'_> {
                 name,
                 number,
                 icon: TileIcon::of(node),
-                sink: matches!(node.descriptor.role, ModuleRole::AudioOutput),
+                sink: matches!(node.descriptor.role, ModuleRole::AudioOutput(_)),
                 sub_patch: false,
             });
         }

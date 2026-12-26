@@ -53,6 +53,7 @@ fn face_module(handles: Vec<HandleView>) -> ModuleView {
         readout_widths: Vec::new(),
         legend: Vec::new(),
         measured: false,
+        bars_below: 0,
         name: "SVF response curve".into(),
     };
     ModuleView {
@@ -1730,6 +1731,29 @@ fn a_hidden_handle_hands_its_focus_and_grab_to_its_alternate() {
     );
 }
 
+/// A face a mode hides shows no handle, though its twin's knob still shows,
+/// as the Chaotic Source's Chaos does on Lorenz: a focus on the handle goes
+/// (module-faces.md, The split picture).
+#[test]
+fn a_hidden_face_lets_go_of_its_handles_focus() {
+    use super::super::focus::FaceFocus;
+    let selected = BTreeSet::from([1]);
+    let values = values(&[MIDDLE, MIDDLE]);
+    let mut module = face_module(vec![handle(1, None), handle(2, None)]);
+    module.panel.widgets[0].hidden = true;
+    let scene = Scene::new(vec![module], Vec::new());
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    assert!(!canvas.handle_shown(1, 0, 0));
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    state.focus.set_face_handle(Some(FaceFocus { handle: 0, grab: true }));
+    let press = key(Key::Character('q'), Modifiers::NONE, None, false);
+    drive(&canvas, &mut state, &press, Point::ORIGIN, Instant::now());
+    assert_eq!(state.focus.face_handle(), None);
+}
+
 /// A readout row too narrow for "1/8 dotted, 375 ms" first drops what
 /// follows the comma, "Note 1/8 dotted", and only a row too narrow for that
 /// cuts with "…" (module-faces.md, The taps face, The readouts). The text's
@@ -2077,6 +2101,7 @@ fn a_handles_hover_text_says_its_readout() {
 mod handle_look;
 mod level_handles;
 mod shared_axis;
+mod standing;
 mod thicker_curve;
 
 /// Of two handles in one place, the later takes a press, unless it gives
