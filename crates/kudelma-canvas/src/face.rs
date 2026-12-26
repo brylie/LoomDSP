@@ -325,6 +325,15 @@ pub struct FaceView {
 }
 
 impl FaceView {
+    /// True for a face whose picture has a frequency axis: a measured
+    /// response curve, as Spectrum's. Only such a face has the row of
+    /// frequency marks under its plot. A time trace measures too, but its
+    /// axis is time, so it has no such row (module-faces.md, Spectrum's
+    /// face).
+    pub fn frequency_axis(&self) -> bool {
+        self.measured && self.archetype == Archetype::ResponseCurve
+    }
+
     /// True for a face whose picture, or the moving part of it, is a trace
     /// the app sends from a probe: one that measures, and a state space's
     /// path. A path is no snapshot of a measurement, so it never shows an
