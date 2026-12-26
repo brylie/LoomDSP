@@ -10,7 +10,6 @@ mod clock;
 mod env;
 mod gate;
 mod io;
-mod level;
 mod logic;
 mod math;
 mod midi;
@@ -55,7 +54,6 @@ const STEADY_PARTS: &[&[(OutputKey, &str)]] = &[
     // keep-sorted start
     clock::STEADY,
     env::STEADY,
-    level::STEADY,
     midi::STEADY,
     note::STEADY,
     test_modules::STEADY,

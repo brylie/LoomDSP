@@ -6,8 +6,8 @@
 use kudelma_core::signal::hold_finite;
 use kudelma_core::{
     Channels, DisplayFormat, DisplayKind, DisplayRange, DisplaySpec, FaceDraw, FaceKind, FaceSpec, Handle, LineForm,
-    Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault,
-    PortIo, PortSpec, ProcessContext, Ruler, RulerUnit, SignalType, TraceDraw, TraceLine, Widget, param_index,
+    Module, ModuleDescriptor, ModuleRole, Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec,
+    ProcessContext, Ruler, RulerUnit, SignalType, TraceDraw, TraceLine, Widget, param_index,
 };
 
 /// The grid columns a number line face takes: the tile's own minimum, so
@@ -15,8 +15,8 @@ use kudelma_core::{
 pub(crate) const LINE_COLUMNS: u8 = 11;
 /// The grid rows of a number line with one axis.
 pub(crate) const LINE_ROWS: u8 = 3;
-/// Width of the one plain value on Constant, Level Constant, and Pitch
-/// Constant, in grid units: room for the widest, "-60.0 dB" and "-46.50 st".
+/// Width of the one plain value on Constant and Pitch Constant, in grid
+/// units: room for the widest, "-60.0 dB" and "-46.50 st".
 pub(crate) const CONSTANT_COLUMNS: u8 = 6;
 /// A number line face's spec: no mode and no read, by default.
 pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> FaceSpec {
@@ -30,8 +30,10 @@ pub(crate) const fn line_face(handles: &'static [Handle], form: LineForm) -> Fac
 }
 use kudelma_rt::Smoothed;
 
+mod constant;
 mod function;
 
+pub use constant::CONSTANT;
 pub use function::FUNCTION;
 
 /// The control ranges of a value that can reach 10: Constant's `value`,
@@ -443,102 +445,6 @@ impl Module for Div {
     /// Clears the counts, as a new engine starts them.
     fn reset(&mut self) {
         *self = Self::default();
-    }
-}
-
-/// `core.math.constant`: a fixed value, set by a parameter.
-pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
-    id: "core.math.constant",
-    version: 1,
-    name: "Constant",
-    category: "Math",
-    family: kudelma_core::Family::LogicAndMath,
-    description: "Outputs a constant value. Useful for pitch offsets, gates, and testing.",
-    inputs: &[],
-    outputs: &[PortSpec {
-        name: "out",
-        label: "Out",
-        signal: SignalType::Modulation,
-        description: "The value set by the parameter.",
-        default: PortDefault::Value(0.0),
-        range: kudelma_core::PortRange::Signal,
-        channels: Channels::PerChannel,
-    }],
-    params: &[ParamSpec {
-        name: "value",
-        label: "Value",
-        description: "The number the output holds.",
-        min: -10.0,
-        max: 10.0,
-        default: 0.0,
-        unit: "",
-        options: ParamOptions::DEFAULT,
-    }
-    .signed()
-    .smooth(0.005)
-    .ranges(WIDE_RANGES, DEFAULT_RANGE)],
-    role: ModuleRole::Dsp(|config: &ModuleConfig| {
-        Box::new(Constant {
-            value: Smoothed::new(
-                0.0,
-                config.sample_rate,
-                CONSTANT.params[Constant::VALUE].options.smooth_seconds,
-            ),
-        })
-    }),
-    // One plain value beside the output: drag it, click to type, and its
-    // modulation shows as a bar (ADR-0094).
-    panel: Panel::new(
-        CONSTANT_COLUMNS,
-        3,
-        &[Widget::number(0, 0, "value").wide(CONSTANT_COLUMNS)],
-    )
-    .beside_ports(),
-    displays: &[],
-    data: &[],
-    roles: &[],
-};
-
-#[derive(Clone)]
-struct Constant {
-    value: Smoothed,
-}
-
-impl Constant {
-    const VALUE: usize = param_index!(CONSTANT, "value");
-}
-
-impl Module for Constant {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        kudelma_core::copy_state(self, other)
-    }
-
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let param = io.param(Self::VALUE);
-        let ([], [out]) = io.split::<0, 1>();
-        for (i, out) in out.iter_mut().enumerate() {
-            *out = param.at_or(i, self.value.tick());
-        }
-    }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        if index == Self::VALUE {
-            self.value.set_target(value);
-        }
-    }
-
-    fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::VALUE {
-            self.value.gliding()
-        } else {
-            None
-        }
-    }
-
-    fn reset(&mut self) {
-        let target = self.value.target();
-        self.value.reset(target);
     }
 }
 

@@ -144,11 +144,7 @@ fn butterworth_and_comb_never_allocate() {
     assert_no_alloc(|| {
         for i in 0..FRAMES {
             let x = falling_peaks(i) * 0.01;
-            for response in [
-                butterworth::Response::Low,
-                butterworth::Response::High,
-                butterworth::Response::All,
-            ] {
+            for response in [butterworth::Response::Low, butterworth::Response::High] {
                 chain.tick(x, butterworth::Coefficients::new(response, 7, 1_000.0, RATE));
             }
             peaks.tick(x, comb::Settings::new(comb::Form::Peaks, 220.0, 0.9, 0.5, RATE));

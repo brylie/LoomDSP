@@ -164,98 +164,6 @@ impl Module for Amp {
     }
 }
 
-/// `core.level.constant` (MT-LEVEL-01): a fixed level, set in decibels.
-pub static CONSTANT: ModuleDescriptor = ModuleDescriptor {
-    id: "core.level.constant",
-    version: 1,
-    name: "Level Constant",
-    category: "Level",
-    family: kudelma_core::Family::LevelAndRouting,
-    description: "Outputs a fixed level, set in decibels. 0 dB is a factor of 1.",
-    inputs: &[],
-    outputs: &[PortSpec {
-        name: "out",
-        label: "Out",
-        signal: SignalType::Modulation,
-        description: "The level as a factor: 10 to the power of dB over 20.",
-        default: PortDefault::Value(1.0),
-        range: kudelma_core::PortRange::Span(0.0, 1.0),
-        channels: Channels::PerChannel,
-    }],
-    params: &[ParamSpec {
-        name: "level",
-        label: "Level",
-        description: "The level in decibels. 0 dB is 1.0 and -6 dB is about 0.5.",
-        min: -60.0,
-        max: 12.0,
-        default: 0.0,
-        unit: "dB",
-        options: ParamOptions::DEFAULT,
-    }
-    .signed()
-    .smooth(0.005)],
-    role: ModuleRole::Dsp(|config| {
-        Box::new(ConstantLevel {
-            db: Smoothed::new(
-                0.0,
-                config.sample_rate,
-                CONSTANT.params[ConstantLevel::LEVEL].options.smooth_seconds,
-            ),
-        })
-    }),
-    // One plain value beside the output, as on Constant (ADR-0094).
-    panel: Panel::new(
-        crate::math::CONSTANT_COLUMNS,
-        3,
-        &[Widget::number(0, 0, "level").wide(crate::math::CONSTANT_COLUMNS)],
-    )
-    .beside_ports(),
-    displays: &[],
-    data: &[],
-    roles: &[],
-};
-
-#[derive(Clone)]
-struct ConstantLevel {
-    /// The level in dB. Smoothed in dB, so a turn sounds even.
-    db: Smoothed,
-}
-
-impl ConstantLevel {
-    const LEVEL: usize = param_index!(CONSTANT, "level");
-}
-
-impl Module for ConstantLevel {
-    /// Takes the running state of another instance (ADR-0022).
-    fn copy_state_from(&mut self, other: &dyn Module) -> bool {
-        kudelma_core::copy_state(self, other)
-    }
-
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let modulated = io.param(Self::LEVEL);
-        let ([], [out]) = io.split::<0, 1>();
-        for (i, out) in out.iter_mut().enumerate() {
-            let db = modulated.at_or(i, self.db.tick());
-            *out = kudelma_dsp::decibels::db_to_gain(db);
-        }
-    }
-
-    fn set_param(&mut self, index: usize, value: f32) {
-        if index == Self::LEVEL {
-            self.db.set_target(value);
-        }
-    }
-
-    fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::LEVEL { self.db.gliding() } else { None }
-    }
-
-    fn reset(&mut self) {
-        let target = self.db.target();
-        self.db.reset(target);
-    }
-}
-
 /// `core.level.clamp` (MT-LEVEL-05): limits a signal to a range.
 pub static CLAMP: ModuleDescriptor = ModuleDescriptor {
     id: "core.level.clamp",
@@ -924,7 +832,6 @@ impl Module for Slew {
 #[rustfmt::skip]
 pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &AMP,
-    &CONSTANT,
     &CLAMP,
     &SCALE,
     &REMAP,

@@ -1,6 +1,6 @@
-//! A Butterworth filter of order 1 to 8: low-pass, high-pass, or all-pass,
+//! A Butterworth filter of order 1 to 8, low-pass or high-pass,
 //! as a chain of state variable sections and one first-order section, all at
-//! one pre-warped cutoff. Spec: `docs/design/filters.md`, rules 11 and 12.
+//! one pre-warped cutoff. Spec: `docs/design/filters.md`, rule 11.
 //!
 //! The analogue Butterworth of order `N` has its poles on the unit circle at
 //! the angles `θ_k = (2k + 1) π / (2N)` from the imaginary axis. Each pair
@@ -37,9 +37,6 @@ pub enum Response {
     Low,
     /// Passes what is above the cutoff.
     High,
-    /// Passes everything at the same level, with the phase turned by 90
-    /// degrees per order at the cutoff.
-    All,
 }
 
 /// The chain's settings for one sample. [`Coefficients::with_dampings`]
@@ -156,7 +153,6 @@ impl Butterworth {
             x = match response {
                 Response::Low => o.low,
                 Response::High => o.high,
-                Response::All => o.all_pass(),
             };
         }
         for (section, c) in self.sections.iter_mut().zip(sections).take(usize::from(order / 2)) {
@@ -165,7 +161,6 @@ impl Butterworth {
             x = match response {
                 Response::Low => o.low,
                 Response::High => o.high,
-                Response::All => o.all_pass(c),
             };
         }
         x
@@ -175,7 +170,7 @@ impl Butterworth {
 /// The chain's magnitude at `at_hz`, in dB: the analogue Butterworth's
 /// `1 / sqrt(1 + w^2N)` for the low-pass and `w^N / sqrt(1 + w^2N)` for the
 /// high-pass, at the warped frequency `w`, which is exactly the digital
-/// chain's. The all-pass is 0 dB everywhere.
+/// chain's.
 #[inline]
 pub fn magnitude_db(response: Response, order: u8, cutoff_hz: f32, at_hz: f32, sample_rate: f32) -> f32 {
     let w = f64::from(warped(at_hz, prewarp(cutoff_hz, sample_rate), sample_rate));
@@ -183,24 +178,8 @@ pub fn magnitude_db(response: Response, order: u8, cutoff_hz: f32, at_hz: f32, s
     let magnitude = match response {
         Response::Low => 1.0 / (1.0 + power).sqrt(),
         Response::High => (power / (1.0 + power)).sqrt(),
-        Response::All => 1.0,
     };
     to_db(magnitude as f32)
-}
-
-/// The all-pass chain's phase at `at_hz`, in radians, unwrapped: the sum of
-/// its sections' phases, from 0 at DC through `-N π / 2` at the cutoff to
-/// `-N π` at half the sample rate.
-#[inline]
-pub fn all_pass_phase(order: u8, cutoff_hz: f32, at_hz: f32, sample_rate: f32) -> f32 {
-    let mut phase = 0.0;
-    if order % 2 == 1 {
-        phase += one_pole::all_pass_phase(cutoff_hz, at_hz, sample_rate);
-    }
-    for k in 0..order / 2 {
-        phase += svf::all_pass_phase(cutoff_hz, damping(order, k), at_hz, sample_rate);
-    }
-    phase
 }
 
 #[cfg(test)]

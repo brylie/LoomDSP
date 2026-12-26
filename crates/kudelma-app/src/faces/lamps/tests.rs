@@ -395,7 +395,7 @@ fn voice_splits_lamps_say_which_output_carries_what() {
 #[test]
 fn voice_splits_lamps_follow_the_cable_and_first() {
     use kudelma_core::{input, output};
-    use kudelma_modules::level::CONSTANT;
+    use kudelma_modules::math::CONSTANT;
     use kudelma_modules::voice::{ASSIGN, SPLIT};
     let (mut app, id, widget) = with_face(&SPLIT);
     let source = app.session.controller.add_module(&ASSIGN).unwrap();
@@ -437,7 +437,7 @@ fn voice_splits_lamps_follow_the_cable_and_first() {
     // An assignment that adds 2 of First's 15 steps.
     let controller = &mut app.session.controller;
     let level = controller.add_module(&CONSTANT).unwrap();
-    controller.set(level, param!(CONSTANT, "level"), 1.0).unwrap();
+    controller.set(level, param!(CONSTANT, "value"), 1.0).unwrap();
     controller
         .assign(level, output!(CONSTANT, "out"), id, param!(SPLIT, "first"), 2.0 / 15.0)
         .unwrap();

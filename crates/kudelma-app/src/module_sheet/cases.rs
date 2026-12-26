@@ -222,8 +222,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, mix, note,
-    osc, phase, pitch, route, seq, time, transport, voice,
+    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
+    note, osc, phase, pitch, route, seq, time, transport, voice,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -380,6 +380,12 @@ const ALL_PASS: &[Case] = &[
 const FORMANT: &[Case] = &[Case::of(
     "Peaks 3, Depth 0 dB",
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
+)];
+
+/// The Constant's cases: a level at the widest text its box holds.
+const CONSTANT: &[Case] = &[Case::of(
+    "-60 dB",
+    &[("unit", Choice("Decibels")), ("level", Number(-60.0))],
 )];
 
 /// The Comb Filter's cases: teeth so close that the face fills them, the
@@ -715,7 +721,7 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 60] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 61] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
@@ -757,6 +763,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 60] = [
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
+    (&math::CONSTANT, CONSTANT),
     (&osc::OSCILLATOR, OSCILLATOR),
     (&osc::WAVETABLE, WAVETABLE),
     (&phase::PHASE, PHASE),
