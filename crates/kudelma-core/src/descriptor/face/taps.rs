@@ -60,7 +60,7 @@ pub struct Stem {
 /// (module-faces.md, The taps face, The stems).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum StemKind {
-    /// A clean copy: a line with a dot on its top.
+    /// A clean copy: a line.
     #[default]
     Echo,
     /// The sound before any delay, in the dim token.
@@ -72,8 +72,8 @@ pub enum StemKind {
     /// A copy smeared in time: a bar, from a stem's width at 0 to the
     /// widest at 1.
     Smeared(f32),
-    /// A copy that lost its high sounds: its dot is this share of a clean
-    /// one's.
+    /// A copy that lost its high sounds: a thinner line, by this
+    /// share of the way from the thinnest stem to a clean one's.
     Dulled(f32),
 }
 

@@ -47,7 +47,6 @@ pub(super) static FACE: FaceSpec = FaceSpec {
         words: Some(words),
         words_left: true,
         under: Some(plain),
-        tick: None,
         note: Some("The steps are drawn coarser than they sound at high Bits, so you can see them."),
         place: None,
         said: &["jitter", "mix"],

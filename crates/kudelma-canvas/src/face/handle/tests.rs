@@ -3,6 +3,14 @@ use crate::face::contour::ContourPicture;
 use crate::face::{Archetype, FaceView};
 use kudelma_ui::paint::packed;
 
+/// Every shown handle of the face, as it is while a player is on it.
+pub(crate) fn lit_marks(layout: &FaceLayout, value: &FaceValue, style: &Style) -> Vec<Shape> {
+    let handles = value.handles.iter().copied().enumerate();
+    handles
+        .flat_map(|handle| marks(layout, value, handle, true, style))
+        .collect()
+}
+
 /// A contour face's layout, 400 by 160 world units.
 fn layout() -> FaceLayout {
     let view = FaceView {
@@ -37,20 +45,28 @@ fn value(bar: bool, lifted: Option<Lift>) -> FaceValue {
     }
 }
 
-/// A handle is solid in the value colour with no edge, over a gap in the
-/// well's colour that reaches 2 px past it all round; a bar as a dot.
+/// A handle is solid with no edge, over a gap in the well's colour that
+/// reaches 2 px past it all round; a bar as a dot. It is large and in the
+/// value colour while it is lit, and otherwise small and in the colour of the
+/// picture's line.
 #[test]
 fn a_handle_is_solid_with_a_gap_and_no_edge() {
-    let gap = DARK.faces.handle.gap;
-    for (bar, size) in [(false, [DARK.faces.handle.size; 2]), (true, DARK.faces.handle.bar)] {
-        let [under, solid] = marks(&layout(), &value(bar, None), 0, &DARK)[..] else {
-            panic!("a gap and a solid part");
-        };
-        assert_eq!(solid.fill(), packed(DARK.roles.value));
-        assert_eq!(under.fill(), packed(DARK.surfaces.face_well));
-        assert_eq!([solid.border_width(), under.border_width()], [0.0, 0.0], "no edge");
-        assert_eq!(solid.rect()[2..], size);
-        assert_eq!(under.rect()[2..], size.map(|side| side + 2.0 * gap));
+    let handle = &DARK.faces.handle;
+    let line = DARK.signal(ContourPicture::default().signal);
+    for (bar, size) in [(false, [handle.size; 2]), (true, handle.bar)] {
+        for (lit, share, colour) in [(true, 1.0, DARK.roles.value), (false, handle.quiet, line)] {
+            let value = value(bar, None);
+            let [under, solid] = marks(&layout(), &value, (0, value.handles[0]), lit, &DARK)[..] else {
+                panic!("a gap and a solid part");
+            };
+            assert_eq!(solid.fill(), packed(colour));
+            assert_eq!(under.fill(), packed(DARK.surfaces.face_well));
+            assert_eq!([solid.border_width(), under.border_width()], [0.0, 0.0], "no edge");
+            assert_eq!(solid.rect()[2..], size.map(|side| side * share));
+            for (outer, inner) in under.rect()[2..].iter().zip(&solid.rect()[2..]) {
+                assert!((outer - inner - 2.0 * handle.gap).abs() < 1e-4);
+            }
+        }
     }
 }
 
@@ -98,7 +114,7 @@ fn a_lifted_handle_is_tied_to_its_point() {
         assert!(clear > 4.0, "the point shows: {clear}");
         let target = layout.handle_target(place);
         assert_eq!((target.center_x(), target.center_y()), (centre.x, centre.y));
-        let [tie, _, dot] = marks(&layout, &value, 0, &DARK)[..] else {
+        let [tie, _, dot] = lit_marks(&layout, &value, &DARK)[..] else {
             panic!("a tie, a gap, and a dot");
         };
         assert_eq!(tie.fill(), dot.fill());

@@ -56,7 +56,7 @@ pub static SUBHARMONIC: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "division",
             label: "Division",
-            description: "The sub tone is the input's frequency divided by this: 2 is an octave down, 3 an octave and a fifth.",
+            description: "The sub tone is the input's frequency divided by this: 2 is an octave down, 3 an octave and a fifth. On the picture, drag to the left for more.",
             min: 2.0,
             max: 8.0,
             default: 2.0,

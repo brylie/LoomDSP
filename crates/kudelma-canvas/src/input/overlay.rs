@@ -163,11 +163,6 @@ impl CanvasModel<'_> {
                 if let Some(live) = Self::ring_shown(state, values, (module, widget)) {
                     shapes.extend(crate::face::phase_ring::marks(layout, picture, live, full, self.style));
                 }
-                // A handle on the ring stands over the marks; Phase Shift's
-                // is part of its live arc.
-                if full && picture.discs() {
-                    shapes.extend(crate::face::handle_discs(layout, value, self.style));
-                }
             }
             (crate::face::FacePicture::Body(picture), Some(values)) => {
                 shapes.extend(self.body_marks(state, values, (module, widget), (layout, value), picture, full));
@@ -179,9 +174,6 @@ impl CanvasModel<'_> {
                     .or_else(|| values.bar_live(module, widget))
                 {
                     shapes.extend(crate::face::bar::marks(layout, picture, live, self.style));
-                }
-                if full {
-                    shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
             (crate::face::FacePicture::Rows(picture), Some(values)) => {
@@ -218,11 +210,6 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::contour::marks(layout, live, self.style));
                 }
             }
-            // The live path is drawn over the still picture, so the handles
-            // are drawn again over the path. The Reduced step has neither.
-            (crate::face::FacePicture::StateSpace(_), _) if full => {
-                shapes.extend(crate::face::handle_marks(layout, value, self.style));
-            }
             (crate::face::FacePicture::StateSpace(_), _) => {}
             (crate::face::FacePicture::Taps(picture), Some(values)) => {
                 if let Some(live) = state
@@ -231,11 +218,6 @@ impl CanvasModel<'_> {
                     .or_else(|| values.taps_live(module, widget))
                 {
                     shapes.extend(crate::face::taps::marks(layout, picture, live, self.style));
-                    // A sweep's copies pass over the Depth handle, so the
-                    // handles are drawn again over the copies.
-                    if full && picture.sweep.is_some() {
-                        shapes.extend(crate::face::handle_discs(layout, value, self.style));
-                    }
                 }
             }
             (crate::face::FacePicture::Transfer(_), Some(values)) => {
@@ -364,7 +346,6 @@ impl CanvasModel<'_> {
                     continue;
                 }
                 let has_focus = focused == Some((module.id, widget));
-                let mut thicker = false;
                 // As in the picture, the first output's curve on top.
                 for (index, curve) in value.curves.iter().enumerate().rev() {
                     let on_row = ports
@@ -376,34 +357,16 @@ impl CanvasModel<'_> {
                         overlay
                             .shapes
                             .extend(crate::face::emphasis(&layout, value, curve, self.style));
-                        thicker = true;
                     }
-                }
-                // The handle stays over every curve (H3).
-                if thicker {
-                    overlay
-                        .shapes
-                        .extend(crate::face::handle_marks(&layout, value, self.style));
                 }
                 // What happens now goes over the thicker curve too, as it
                 // does over the picture at rest.
                 overlay.shapes.extend(live);
-                // The handle under the pointer, or else the one with the
-                // keys, is drawn again on top of the others (module-faces.md,
-                // Handles that overlap).
-                let hovered = pointed::handle(state, (module.id, widget));
-                let keyed = state.focus.face_handle().filter(|_| has_focus).map(|face| face.handle);
-                if let Some(handle) = hovered.or(keyed) {
-                    overlay
-                        .shapes
-                        .extend(crate::face::top_handle(&layout, value, handle, self.style));
-                }
-                // The glow: the pointer can take this one, or holds it.
-                if let Some(handle) = hovered {
-                    overlay
-                        .shapes
-                        .extend(self.handle_glow(state, (module.id, widget), &layout, value, handle));
-                }
+                // The handles, on top of every curve (H3), while a player is
+                // in the picture (module-faces.md, The look of a handle).
+                overlay
+                    .shapes
+                    .extend(self.face_handles(state, (module.id, widget), (&layout, value)));
                 // A state space's point now, over its handle in every state.
                 if matches!(value.picture, crate::face::FacePicture::StateSpace(_)) {
                     let trace = self.traces.and_then(|traces| {
@@ -870,7 +833,6 @@ impl CanvasModel<'_> {
                 overlay.add(self.cell_focus(module, widget, cell, px).unwrap_or_default());
             }
         }
-        overlay.shapes.extend(self.curve_point_glow(state));
         // The selected part of a curve shows after a click too: it is what
         // Delete and the plus key act on (panel-widgets.md, Curve).
         if let (Some((module, widget)), Some(part)) = (state.focus.control(), state.focus.curve_part())
@@ -878,6 +840,8 @@ impl CanvasModel<'_> {
         {
             overlay.shapes.extend(self.curve_part_mark(module, widget, part, px));
         }
+        // Over the selected section, so the line never cuts a point.
+        overlay.shapes.extend(self.curve_points_marks(state));
         self.bend_marks(state, &mut overlay);
         // Each curve's live position, over the handle and the selected section,
         // so its ring stays whole.

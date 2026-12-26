@@ -204,10 +204,9 @@ fn the_reach_is_cut_on_the_curve() {
     assert!(between(&curve, [0.5, 0.5]).is_empty());
 }
 
-/// The part the sound uses is white, with its span on the floor, and the
-/// handle is drawn over it.
+/// The part the sound uses is white, with its span on the floor.
 #[test]
-fn the_reach_is_white_and_under_the_handle() {
+fn the_reach_is_white() {
     let layout = layout();
     let value = FaceValue {
         curves: vec![crate::face::FaceCurve {
@@ -225,17 +224,8 @@ fn the_reach_is_white_and_under_the_handle() {
     };
     let shapes = reach_marks(&layout, &value, [0.25, 0.75], true, &DARK);
     let white = kudelma_ui::paint::packed(DARK.faces.now);
-    let handle = crate::face::handle_marks(&layout, &value, &DARK);
-    assert_eq!(
-        shapes.len(),
-        3 + handle.len(),
-        "two pieces of curve, the span, and the handle"
-    );
+    assert_eq!(shapes.len(), 3, "two pieces of curve and the span");
     assert!(shapes[..3].iter().all(|shape| shape.fill() == white));
-    assert!(
-        shapes[3..].iter().all(|shape| shape.fill() != white),
-        "the handle is drawn over the white"
-    );
 }
 
 /// The words stand right of the square plot, top-aligned with it, one fact

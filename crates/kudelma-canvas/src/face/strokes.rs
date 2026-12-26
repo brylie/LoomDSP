@@ -102,18 +102,42 @@ pub(super) fn crossings(y0: f32, y1: f32) -> [f32; 2] {
     [floor.min(top), floor.max(top)]
 }
 
+impl FaceValue {
+    /// The colour of the picture's main line, which its curves and its
+    /// handles at rest take (module-faces.md, The look of a handle).
+    pub(super) fn line_colour(&self, style: &Style) -> Color {
+        match &self.picture {
+            FacePicture::Contour(picture) => style.signal(picture.signal),
+            FacePicture::Wave(picture) if picture.stack.is_some() => style.faces.now,
+            FacePicture::Wave(picture) => picture.colour(style),
+            FacePicture::StateSpace(picture) => style.signal(picture.signal),
+            FacePicture::Response
+            | FacePicture::Phase
+            | FacePicture::Transfer(_)
+            | FacePicture::Sweep(_)
+            | FacePicture::Split(_)
+            | FacePicture::Taps(_)
+            | FacePicture::Stems(_)
+            | FacePicture::Slopes(_)
+            | FacePicture::TimeTrace => style.signal(kudelma_style::SignalRole::Audio),
+            _ => style.surfaces.text,
+        }
+    }
+
+    /// Whether the picture keeps its handle at rest: a table's bar, which
+    /// says which of its waves plays (module-faces.md, A table's waves).
+    pub(crate) fn keeps_handle(&self) -> bool {
+        matches!(&self.picture, FacePicture::Wave(picture) if picture.stack.is_some())
+    }
+}
+
 /// The thicker line over a curve while its face has focus and it is the
 /// response the handles sit on, or while its output's row has focus or the
 /// pointer (G13), in its line style (H2): one turned capsule per piece, for
 /// the overlay.
 pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve, style: &Style) -> Vec<Shape> {
     let width = style.faces.curve.focus_width;
-    // A contour's line keeps its own signal colour when it thickens.
-    let audio = match &value.picture {
-        FacePicture::Contour(picture) => style.signal(picture.signal),
-        FacePicture::Wave(picture) => picture.colour(style),
-        _ => style.signal(kudelma_style::SignalRole::Audio),
-    };
+    let colour = value.line_colour(style);
     // A contour's line past the plot's edge is cut there, as its picture
     // is (module-faces.md, The contour form).
     let cut;
@@ -128,7 +152,7 @@ pub(crate) fn emphasis(layout: &FaceLayout, value: &FaceValue, curve: &FaceCurve
     };
     curve_pieces(layout, curve, width, style)
         .into_iter()
-        .map(|(from, to)| capsule(from, to, width, audio))
+        .map(|(from, to)| capsule(from, to, width, colour))
         .collect()
 }
 
@@ -151,10 +175,16 @@ pub(super) fn capsule(from: Point, to: Point, width: f32, colour: Color) -> Shap
     .turned(delta.y.atan2(delta.x))
 }
 
-/// The orange dashed line through a handle, the face's height, at its
+/// The dashed line in `colour` through a handle, the face's height, at its
 /// frequency (G9). It ties the handle to its frequency when the handle sits
 /// off the curve.
-pub(super) fn cutoff_line(layout: &FaceLayout, place: HandlePlace, style: &Style, shapes: &mut Vec<Shape>) {
+pub(super) fn cutoff_line(
+    layout: &FaceLayout,
+    place: HandlePlace,
+    colour: Color,
+    style: &Style,
+    shapes: &mut Vec<Shape>,
+) {
     // A round skin places its handle on its circle.
     let x = if layout.archetype == (Archetype::Body { round: true }) {
         layout.handle_point(place).x
@@ -170,7 +200,7 @@ pub(super) fn cutoff_line(layout: &FaceLayout, place: HandlePlace, style: &Style
         shapes.push(Shape::new(
             Rect::new(Point::new(x - width * 0.5, y), Size::new(width, length)),
             0.0,
-            style.roles.value,
+            colour,
             Color::TRANSPARENT,
             0.0,
         ));

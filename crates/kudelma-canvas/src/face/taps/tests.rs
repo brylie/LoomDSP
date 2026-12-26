@@ -70,7 +70,15 @@ fn drawn(
         lines: &mut lines,
         over: &mut over,
     };
-    build(layout, picture, handles, bands, full, &DARK, &mut out);
+    build(layout, picture, bands, full, &DARK, &mut out);
+    if full {
+        let value = crate::face::FaceValue {
+            handles: handles.to_vec(),
+            picture: crate::face::FacePicture::Taps(picture.clone()),
+            ..Default::default()
+        };
+        over.extend(crate::face::handle::tests::lit_marks(layout, &value, &DARK));
+    }
     (shapes, lines, over)
 }
 
@@ -176,8 +184,8 @@ fn the_stem_stands_on_the_axis_at_its_level() {
     };
     let style = &DARK;
     let (shapes, lines, over) = drawn(&layout, &picture, &[place], &[], true);
-    // Axis, four ticks, and one stem with its dot; the handle over them.
-    assert_eq!(shapes.len(), 1 + 4 + 2);
+    // Axis, four ticks, and one stem; the handle over them.
+    assert_eq!(shapes.len(), 1 + 4 + 1);
     assert_eq!(over.len(), 2, "the handle and its gap");
     assert!(lines.is_empty(), "one stem merges with nothing");
     let audio = kudelma_ui::paint::packed(style.signal(SignalRole::Audio));
@@ -195,7 +203,7 @@ fn the_stem_stands_on_the_axis_at_its_level() {
             .all(|s| s.fill() != white && s.border() != white)
     );
     let (reduced, _, reduced_over) = drawn(&layout, &picture, &[place], &[], false);
-    assert_eq!(reduced.len(), 3, "the axis, the first stem, and its dot");
+    assert_eq!(reduced.len(), 2, "the axis and the first stem");
     assert!(reduced_over.is_empty());
 }
 
@@ -279,7 +287,7 @@ fn a_reduced_all_pass_keeps_its_stem_at_0_and_its_first_echo() {
     assert!(column + width < layout.plot.x, "before the axis");
     assert!((top - axis).abs() < 0.01, "hanging from the axis");
     let solid: Vec<_> = shapes.iter().filter(|s| s.fill() == audio).collect();
-    assert_eq!(solid.len(), 2, "the first echo and its dot, and no later one");
+    assert_eq!(solid.len(), 1, "the first echo, and no later one");
     let [left, top, width, height] = solid[0].rect();
     let at = layout.at(crate::face::log_position(0.01, [0.0001, 0.2]), 0.0).x;
     assert!((left + width * 0.5 - at).abs() < 0.01, "at T, 10 ms");
@@ -446,7 +454,7 @@ fn the_hollow_mark_is_a_ring_over_a_guide_and_a_mark_past_the_end_points_out() {
         shown: true,
         lifted: None,
     };
-    let (_, lines, over) = drawn(&layout, &picture, &[time, feedback], &[], true);
+    let (_, _, over) = drawn(&layout, &picture, &[time, feedback], &[], true);
     let value = kudelma_ui::paint::packed(DARK.roles.value);
     let ring = over
         .iter()
@@ -457,17 +465,18 @@ fn the_hollow_mark_is_a_ring_over_a_guide_and_a_mark_past_the_end_points_out() {
     let centre = layout.handle_centre(feedback);
     assert!((left + width * 0.5 - centre.x).abs() < 0.01);
     let dim = kudelma_ui::paint::packed(DARK.surfaces.text_dim);
-    let guide: Vec<_> = lines.iter().filter(|line| line.colour() == dim).collect();
+    let guide: Vec<_> = over.iter().filter(|dash| dash.fill() == dim).collect();
     assert!(!guide.is_empty(), "the dashed guide");
-    assert!(guide.iter().all(|line| {
-        let (from, to) = line.ends();
-        (from.x - centre.x).abs() < 0.01 && from.y >= top && to.y <= axis_y(&layout) + 0.01
+    assert!(guide.iter().all(|dash| {
+        let dash = box_of(dash);
+        (dash.center_x() - centre.x).abs() < 0.01 && dash.y >= top && dash.y + dash.height <= axis_y(&layout) + 1.0
     }));
+    let marks: Vec<_> = over.iter().filter(|shape| shape.fill() != dim).collect();
     let right = layout.plot.x + layout.plot.width;
     // The Time handle and the ring, each with its gap, then the arrow's
     // two arms.
-    assert_eq!(over.len(), 6);
-    assert!(over[4..].iter().all(|arm| {
+    assert_eq!(marks.len(), 6);
+    assert!(marks[4..].iter().all(|arm| {
         let [left, _, width, _] = arm.rect();
         arm.fill() == value && left + width * 0.5 <= right
     }));
@@ -521,7 +530,7 @@ fn beat_ticks_hang_below_the_axis_at_least_their_gap_apart() {
     };
     assert_eq!(rising(&shapes), rising(&no_beats), "no beat tick rises above the axis");
     let (reduced, _, _) = drawn(&layout, &picture, &[], &[], false);
-    assert_eq!(reduced.len(), 3, "the axis, the first stem, and its dot, no beat ticks");
+    assert_eq!(reduced.len(), 2, "the axis and the first stem, no beat ticks");
     let (none, _, _) = drawn(&layout, &delay_line(), &[], &[], true);
     assert_eq!(
         shapes.len(),
@@ -775,9 +784,9 @@ fn stem_at(layout: &FaceLayout, picture: &EchoPicture, at: f32) -> Vec<Shape> {
     shapes.into_iter().filter(|s| near(s) && above(s)).collect()
 }
 
-/// Each kind of copy has its own shape: a dot on a plain stem, a smaller
-/// one on a dulled stem, a wide bar with none for a smeared one, and a stem
-/// off its even place, with a tick there, for one adrift.
+/// Each kind of copy has its own shape: a plain stem with nothing on
+/// its top, a thinner one for a dulled copy, a wide bar for a smeared one, and
+/// a stem off its even place, with a tick there, for one adrift.
 #[test]
 fn each_kind_of_copy_has_its_own_shape() {
     let layout = FaceLayout::new(delay_line_rect(), &view());
@@ -785,18 +794,15 @@ fn each_kind_of_copy_has_its_own_shape() {
     let x = layout.at(0.4, 0.0).x;
 
     let plain = stem_at(&layout, &copies(EchoKind::Plain), 0.4);
-    assert_eq!(plain.len(), 2, "a line and its dot");
-    assert_eq!(box_of(&plain[1]).width, TAPS.stem_head);
-    assert!(
-        (box_of(&plain[1]).y + TAPS.stem_head * 0.5 - box_of(&plain[0]).y).abs() < 1e-3,
-        "on its top"
-    );
+    assert_eq!(plain.len(), 1, "a line and no dot");
+    assert!((box_of(&plain[0]).width - TAPS.stem_width).abs() < 1e-3);
 
     let dulled = stem_at(&layout, &copies(EchoKind::Dulled(0.5)), 0.4);
-    assert_eq!(box_of(&dulled[1]).width, TAPS.stem_head * 0.5);
+    let half = (TAPS.crowd_width + TAPS.stem_width) * 0.5;
+    assert!((box_of(&dulled[0]).width - half).abs() < 1e-3);
 
     let smeared = stem_at(&layout, &copies(EchoKind::Smeared(1.0)), 0.4);
-    assert_eq!(smeared.len(), 1, "a bar has no dot");
+    assert_eq!(smeared.len(), 1);
     assert!((box_of(&smeared[0]).width - TAPS.smear).abs() < 1e-3);
 
     let picture = copies(EchoKind::Adrift(-1.0));
@@ -807,6 +813,27 @@ fn each_kind_of_copy_has_its_own_shape() {
         .iter()
         .any(|s| box_of(s).y == axis_y(&layout) && (middle(s) - x).abs() < 1e-3);
     assert!(tick, "its even place keeps a tick below the axis");
+}
+
+/// A very quiet copy still shows, at the least height, and a silent one draws
+/// nothing (module-faces.md, The taps face, The stems).
+#[test]
+fn a_very_low_stem_keeps_a_least_height() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let mut picture = copies(EchoKind::Plain);
+    let high = |picture: &EchoPicture| {
+        let (shapes, ..) = drawn(&layout, picture, &[], &[], true);
+        let x = layout.at(0.4, 0.0).x;
+        let mut stems = shapes.iter().map(box_of);
+        stems
+            .find(|at| (at.x + at.width * 0.5 - x).abs() < 1e-3 && at.y < axis_y(&layout) - 0.01)
+            .map_or(0.0, |at| at.height)
+    };
+    let stem = picture.stems.iter().position(|stem| stem.at == 0.4).unwrap();
+    picture.stems[stem].level = 0.001;
+    assert!((high(&picture) - TAPS.stem_least).abs() < 1e-3);
+    picture.stems[stem].level = 0.0;
+    assert_eq!(high(&picture), 0.0);
 }
 
 /// A copy that merged into the falling line keeps no tick at its even
@@ -993,7 +1020,8 @@ fn damping_stops_before_the_arrow_past_the_end() {
         shown: true,
         lifted: None,
     };
-    let arrow = handle_mark(&layout, &picture, 0, place, &DARK)
+    let mark = handle_shape(&layout, &picture, 0, place, &DARK);
+    let arrow = handle_mark(&layout, &picture, (0, place), mark, DARK.roles.value, &DARK)
         .iter()
         .map(|shape| box_of(shape).x)
         .fold(f32::MAX, f32::min);

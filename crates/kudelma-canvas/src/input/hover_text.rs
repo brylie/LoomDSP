@@ -309,7 +309,7 @@ impl CanvasModel<'_> {
         }
         match state.hover {
             Some(Hit::Port(_) | Hit::Badge(_)) => Cursor::Pointer,
-            Some(Hit::Handle { .. }) => Cursor::Crosshair,
+            Some(Hit::Handle { module, widget, handle }) => self.handle_cursor(module, widget, handle),
             // A curve's point moves every way, a segment bends up and down,
             // a marker's flag moves across, and empty space in it moves the
             // tile.

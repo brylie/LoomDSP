@@ -116,19 +116,7 @@ pub(crate) fn build(
                 .map(|(from, to)| Segment::with_width(from, to, colour, layout.area, width, min_px)),
         );
     }
-    if full {
-        // The dashed line from the pivot to where the handle holds the body.
-        if let (Some([x, y]), Some(place)) = (picture.tether, value.handles.first().filter(|place| place.shown)) {
-            let ends = [layout.at(x, y), layout.handle_centre(*place)];
-            let width = style.canvas.controls.live_shape_line;
-            out.lines.extend(
-                crate::controls::live_dashes(&ends, style)
-                    .into_iter()
-                    .map(|(from, to)| Segment::with_width(from, to, style.roles.value, layout.area, width, min_px)),
-            );
-        }
-        out.over.extend(super::handle_marks(layout, value, style));
-    } else if let (Some([x, y]), Some(place)) = (picture.tether, value.handles.first()) {
+    if let (false, Some([x, y]), Some(place)) = (full, picture.tether, value.handles.first()) {
         // The Reduced step has no path and no moving arms, so the body
         // stands in one line where its handle holds it, or the shape would
         // look like an empty picture.

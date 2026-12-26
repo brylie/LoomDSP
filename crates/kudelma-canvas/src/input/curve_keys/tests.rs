@@ -250,8 +250,8 @@ fn the_selected_part_has_a_mark() {
     };
     assert_eq!(
         canvas.curve_part_mark(TILE, CURVE, segment, 1.0).len(),
-        4,
-        "a band, then the line over it, then the points at its ends"
+        2,
+        "a band, then the line over it"
     );
 }
 

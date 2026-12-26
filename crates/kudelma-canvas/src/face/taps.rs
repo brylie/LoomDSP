@@ -102,7 +102,7 @@ pub struct EchoNames {
 /// stems).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub enum EchoKind {
-    /// A clean copy, and the sound at time 0: a line with a dot on top.
+    /// A clean copy, and the sound at time 0: a line.
     #[default]
     Plain,
     /// A copy off its even place by this share, from -1 to 1, of the most
@@ -110,8 +110,8 @@ pub enum EchoKind {
     Adrift(f32),
     /// A smeared copy: a bar, from a stem's width at 0 to the widest at 1.
     Smeared(f32),
-    /// A copy that lost its high sounds: its dot is this share of a plain
-    /// one's.
+    /// A copy that lost its high sounds: a thinner line, by this share of the
+    /// way from the thinnest stem to a plain one.
     Dulled(f32),
 }
 
@@ -299,7 +299,7 @@ pub(crate) fn marks(layout: &FaceLayout, picture: &EchoPicture, live: &TapsLive,
                 let top = layout.at(*at, height(layout, sweep.level));
                 [
                     upright(top.x, axis, top.y, TAPS.stem_width, style.faces.now),
-                    stem_head(layout, top, 1.0, style.faces.now),
+                    stem_head(layout, top, style.faces.now),
                 ]
             })
             .collect();
@@ -432,6 +432,18 @@ fn spot(layout: &FaceLayout, at: f32, level: f32) -> Point {
     Point::new(along(layout, at), layout.at(0.0, height(layout, level)).y)
 }
 
+/// Where a stem at `at` with `level` ends: at least [`FaceTaps::stem_least`]
+/// from the axis, on its level's side, unless it is silent.
+fn stem_top(layout: &FaceLayout, at: f32, level: f32) -> Point {
+    let (axis, top) = (axis_y(layout), spot(layout, at, level));
+    let far = top.y - axis;
+    if level == 0.0 || far.abs() >= TAPS.stem_least {
+        return top;
+    }
+    let side = if level < 0.0 && signed(layout) { 1.0 } else { -1.0 };
+    Point::new(top.x, axis + side * TAPS.stem_least)
+}
+
 /// The room a signed face keeps left of its plot, for the direct sound's
 /// column; none on another.
 pub(super) fn direct_room(layout: &FaceLayout) -> f32 {
@@ -497,10 +509,9 @@ fn upright(x: f32, from: f32, to: f32, width: f32, colour: Color) -> Shape {
     )
 }
 
-/// The dot on a stem's top at `top`, `share` of a plain one's size, kept
-/// inside the plot.
-fn stem_head(layout: &FaceLayout, top: Point, share: f32, colour: Color) -> Shape {
-    let size = TAPS.stem_head * share;
+/// The dot on the top of a white stem at `top`, kept inside the plot.
+fn stem_head(layout: &FaceLayout, top: Point, colour: Color) -> Shape {
+    let size = TAPS.stem_head;
     let y = top.y.max(layout.plot.y + size * 0.5);
     let dot = Outline::centred(Point::new(top.x, y), [size; 2], size * 0.5);
     Shape::new(dot.rect, dot.radius, colour, Color::TRANSPARENT, 0.0)
@@ -519,25 +530,22 @@ fn reach(xs: &[f32], i: usize) -> f32 {
 /// `reach` to each side.
 fn solid_stem(layout: &FaceLayout, stem: &EchoStem, top: Point, reach: f32, colour: Color, shapes: &mut Vec<Shape>) {
     let axis = axis_y(layout);
-    let (offset, width, dot) = match stem.kind {
-        EchoKind::Plain => (0.0, TAPS.stem_width, 1.0),
+    let (offset, width) = match stem.kind {
+        EchoKind::Plain => (0.0, TAPS.stem_width),
         EchoKind::Adrift(share) => {
             let most = TAPS.adrift.min(reach);
-            (share.clamp(-1.0, 1.0) * most, TAPS.stem_width, 1.0)
+            (share.clamp(-1.0, 1.0) * most, TAPS.stem_width)
         }
         EchoKind::Smeared(share) => {
             let wide = TAPS.stem_width + (TAPS.smear - TAPS.stem_width) * share.clamp(0.0, 1.0);
-            // A bar is its own mark: a dot would hide how wide it is.
-            let dot = if share > 0.0 { 0.0 } else { 1.0 };
-            (0.0, wide.min(reach * 2.0).max(TAPS.stem_width), dot)
+            (0.0, wide.min(reach * 2.0).max(TAPS.stem_width))
         }
-        EchoKind::Dulled(share) => (0.0, TAPS.stem_width, share.clamp(0.0, 1.0)),
+        EchoKind::Dulled(share) => {
+            let thin = TAPS.crowd_width;
+            (0.0, thin + (TAPS.stem_width - thin) * share.clamp(0.0, 1.0))
+        }
     };
-    let x = top.x + offset;
-    shapes.push(upright(x, axis, top.y, width, colour));
-    if dot > 0.0 {
-        shapes.push(stem_head(layout, Point::new(x, top.y), dot, colour));
-    }
+    shapes.push(upright(top.x + offset, axis, top.y, width, colour));
 }
 
 /// Which stems are drawn: each holding a handle, and each other whose
@@ -568,7 +576,6 @@ pub fn drawn_stems(layout: &FaceLayout, stems: &[EchoStem]) -> Vec<bool> {
 pub(crate) fn build(
     layout: &FaceLayout,
     picture: &EchoPicture,
-    handles: &[HandlePlace],
     bands: &[[f32; 2]],
     full: bool,
     style: &Style,
@@ -638,7 +645,7 @@ pub(crate) fn build(
     };
     let xs: Vec<f32> = picture.stems.iter().map(|stem| along(layout, stem.at)).collect();
     for (i, stem) in picture.stems.iter().enumerate().filter(|(i, _)| drawn[*i]) {
-        let top = spot(layout, stem.at, stem.level);
+        let top = stem_top(layout, stem.at, stem.level);
         // A copy off its even place keeps a tick there, below the axis with
         // the other time marks; a merged one has no place to be off.
         if let EchoKind::Adrift(share) = stem.kind
@@ -668,7 +675,7 @@ pub(crate) fn build(
     } else if full {
         for i in crowd(layout, &picture.stems, &drawn) {
             let stem = &picture.stems[i];
-            let top = spot(layout, stem.at, stem.level);
+            let top = stem_top(layout, stem.at, stem.level);
             out.shapes
                 .push(upright(top.x, axis, top.y, TAPS.crowd_width, colour(stem)));
         }
@@ -680,33 +687,6 @@ pub(crate) fn build(
     }
     if full {
         live_tail(layout, &picture.live, style, out);
-    }
-    for (index, place) in handles.iter().enumerate().filter(|(_, place)| full && place.shown) {
-        if picture.hollow == Some(index) {
-            // A dashed guide in the dim token from the ring down to the
-            // axis: the level the next pass comes back at.
-            let centre = handle_centre(layout, *place);
-            let pieces = [(
-                Point::new(centre.x, centre.y + super::HANDLE_SIZE * 0.5),
-                Point::new(centre.x, axis),
-                true,
-            )];
-            out.lines.extend(
-                super::cut(&pieces, &style.faces.curve.lines.dash, LINE.tick_width)
-                    .into_iter()
-                    .map(|(from, to)| {
-                        Segment::with_width(
-                            from,
-                            to,
-                            style.surfaces.text_dim,
-                            layout.area,
-                            LINE.tick_width,
-                            style.canvas.trace.min_px,
-                        )
-                    }),
-            );
-        }
-        out.over.extend(handle_mark(layout, picture, index, *place, style));
     }
 }
 
@@ -728,41 +708,54 @@ pub(crate) fn handle_shape(
     }
 }
 
-/// Handle `index`'s mark at `place`: the orange disc or bar, or the hollow mark's
-/// ring with an empty centre; and the end arrow when its value lies past
-/// the axis, on the handle's inner side, pointing out, so it stays inside
-/// the plot. The overlay draws the hovered or focused handle's again, on
-/// top (module-faces.md, Handles that meet).
-pub(crate) fn handle_mark(
+/// Handle `index`'s mark at `place`, as `mark` outlines it, in `colour`: a disc
+/// or a bar, or the hollow mark's ring with an empty centre and its dashed
+/// guide down to the axis, to the level the next pass comes back at; and the
+/// end arrow when its value lies past the axis, on the handle's inner side,
+/// pointing out, so it stays inside the plot.
+pub(super) fn handle_mark(
     layout: &FaceLayout,
     picture: &EchoPicture,
-    index: usize,
-    place: HandlePlace,
+    (index, place): (usize, HandlePlace),
+    mark: Outline,
+    colour: Color,
     style: &Style,
 ) -> Vec<Shape> {
     let centre = layout.handle_centre(place);
-    let side = super::HANDLE_SIZE;
-    let dot = handle_shape(layout, picture, index, place, style);
-    let mut shapes: Vec<Shape> = super::handle::tie(layout, place, style).into_iter().collect();
+    let mut shapes = Vec::new();
     if picture.hollow == Some(index) {
-        shapes.push(dot.gap(style.surfaces.face_well, style));
+        let foot = Point::new(centre.x, layout.plot.y + layout.plot.height);
+        let top = Point::new(centre.x, mark.rect.y + mark.rect.height);
+        let dashes = super::cut(&[(top, foot, true)], &style.faces.curve.lines.dash, LINE.tick_width);
+        let dim = style.surfaces.text_dim;
+        shapes.extend(
+            dashes
+                .into_iter()
+                .map(|(from, to)| super::capsule(from, to, LINE.tick_width, dim)),
+        );
+        shapes.push(mark.gap(style.surfaces.face_well, style));
         shapes.push(Shape::new(
-            dot.rect,
-            dot.radius,
+            mark.rect,
+            mark.radius,
             Color::TRANSPARENT,
-            style.roles.value,
+            colour,
             TAPS.ring,
         ));
     } else {
-        shapes.extend(dot.mark(style.surfaces.face_well, style));
+        shapes.extend(mark.mark(colour, style.surfaces.face_well, style));
     }
     if let Some(end) = picture.past.get(index).copied().flatten() {
         let direction = match end {
             End::Low => -1.0,
             End::High => 1.0,
         };
-        let tip = Point::new(centre.x - direction * (side * 0.5 + LINE.arrow_width), centre.y);
-        head(tip, direction, style.roles.value, &mut shapes);
+        let reach = super::HANDLE_SIZE * 0.5 + LINE.arrow_width;
+        head(
+            Point::new(centre.x - direction * reach, centre.y),
+            direction,
+            colour,
+            &mut shapes,
+        );
     }
     shapes
 }
@@ -846,7 +839,7 @@ fn damping_place(layout: &FaceLayout, picture: &EchoPicture) -> Option<Point> {
     let start = points.first()?.x;
     stems
         .chain([start])
-        .all(|x| x + TAPS.stem_head * 0.5 <= left)
+        .all(|x| x + TAPS.stem_width * 0.5 <= left)
         .then_some(Point::new(right, middle))
 }
 
@@ -897,9 +890,7 @@ fn part_names(layout: &FaceLayout, picture: &EchoPicture) -> Vec<(&'static str, 
     let clear = |from: f32, to: f32| {
         let stems = picture.stems.iter().all(|stem| {
             let top = spot(layout, stem.at, stem.level);
-            top.x + TAPS.stem_head * 0.5 <= from
-                || top.x - TAPS.stem_head * 0.5 >= to
-                || top.y - TAPS.stem_head * 0.5 >= bottom
+            top.x + TAPS.stem_width * 0.5 <= from || top.x - TAPS.stem_width * 0.5 >= to || top.y >= bottom
         });
         // The line falls, so its place at the name's left is its highest.
         let line = from >= start.x && tail_y(&points, from).is_none_or(|y| y >= bottom);

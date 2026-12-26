@@ -615,18 +615,6 @@ canvas.controls.lines 531.28906 220.71146 533.31775 223.24261 #35e6f5ff 330 168 
 canvas.controls.lines 533.31775 223.24261 535.3463 226.38025 #35e6f5ff 330 168 220 160 2.75 1 0 0
 canvas.controls.lines 535.3463 226.38025 537.375 230.55965 #35e6f5ff 330 168 220 160 2.75 1 0 0
 canvas.controls.lines 339.375 250 357.875 250 #35e6f5ff 330 168 220 160 2.75 1 0 0
-canvas.controls.over 497.29126 176 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 497.29126 182 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 497.29126 188 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 497.29126 194 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 497.29126 200 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 497.29126 206 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 497.29126 212 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 497.29126 218 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 497.29126 224 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 497.29126 230 2 3 #f5a623ff #00000000 0 0 1 0 0 0 0 0
-canvas.controls.over 489.66626 224.12677 17.25 17.25 #1e2025ff #00000000 8.625 0 1 0 0 0 0 0
-canvas.controls.over 491.66626 226.12677 13.25 13.25 #f5a623ff #00000000 6.625 0 1 0 0 0 0 0
 canvas.grid #262b32ff 40 1.2 8 0
 Pane.text text "Filter" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Left vertical=Center wrap=false
 Pane.text text "Resonance" style=TextStyle { size: 12.0, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false

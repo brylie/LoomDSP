@@ -484,6 +484,18 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // `chord_keys_meet_their_floors`.
     colour("faces.keys.chord_white", Use::Decoration, NONE),
     colour("faces.state.inside", Use::Decoration, NONE),
+    // The first and the last of a table's waves (module-faces.md, A table's
+    // waves).
+    colour(
+        "faces.stack.shades.0",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark)],
+    ),
+    colour(
+        "faces.stack.shades.1",
+        Use::Mark,
+        &[("surfaces.face_well", Floor::Mark)],
+    ),
     // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",

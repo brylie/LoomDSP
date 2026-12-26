@@ -1006,9 +1006,6 @@ pub struct WaveformDraw {
     /// what goes in, as the input of the Subharmonic. `None` for none. As in
     /// `wave`, NaN past a place ends the line there.
     pub under: Option<fn(&[f32], f32) -> f32>,
-    /// A place across the face, from 0 to 1, marked by a short tick on its
-    /// floor, by the module's parameters; `None` for none.
-    pub tick: Option<fn(&[f32]) -> f32>,
     /// One sentence on how the picture is drawn, for one that differs from
     /// the sound on purpose, as the Bit Reducer's: its hover text and its
     /// spoken description say it. `None` for none.

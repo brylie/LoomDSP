@@ -87,8 +87,8 @@ fn every_mode_has_a_stem_that_grows_with_the_swing() {
     let picture = tube();
     let still = stems(&layout, &picture, 0.0, &style);
     let struck = stems(&layout, &picture, 1.0, &style);
-    // A stem is a line and a dot.
-    assert_eq!(still.len(), 2 * (3 + 2 * 7));
+    // A stem is a line, with nothing on its top.
+    assert_eq!(still.len(), 3 + 2 * 7);
     assert_eq!(struck.len(), still.len());
     let top = |shapes: &[Shape]| shapes.iter().map(|shape| shape.rect()[1]).fold(f32::MAX, f32::min);
     assert!(top(&struck) < top(&still), "a swing grows the stems");
@@ -102,12 +102,11 @@ fn a_pair_stays_short_of_the_next_tone() {
     let style = kudelma_style::DARK;
     let layout = layout();
     let picture = tube();
-    // Each stem is a line and its dot; the lines' middles, in drawing order:
+    // The stems' middles, in drawing order:
     // a tone, then its pair's upper stem.
     let shapes = stems(&layout, &picture, 1.0, &style);
     let xs: Vec<f32> = shapes
         .iter()
-        .step_by(2)
         .map(|shape| shape.rect()[0] + shape.rect()[2] / 2.0)
         .collect();
     let plot = layout.plot;

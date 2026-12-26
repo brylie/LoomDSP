@@ -7690,10 +7690,20 @@
       "size": {
         "$type": "dimension",
         "$value": { "value": 13.25, "unit": "px" },
-        "$description": "Its side.",
+        "$description": "Its side while it is pointed at, dragged, or chosen with the keys.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "quiet": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "The share of its size that a handle has while it only shows that it can be moved.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       },
@@ -8498,16 +8508,6 @@
           }
         }
       },
-      "mark": {
-        "$type": "dimension",
-        "$value": { "value": 8, "unit": "px" },
-        "$description": "A dot at a fixed place on a ring: where Phase Ratio's output starts again: layout.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "size"
-          }
-        }
-      },
       "phase": {
         "$type": "dimension",
         "$value": { "value": 12, "unit": "px" },
@@ -8567,7 +8567,17 @@
       "stem_head": {
         "$type": "dimension",
         "$value": { "value": 6, "unit": "px" },
-        "$description": "The dot on a solid stem's top, across.",
+        "$description": "The dot on the top of a white stem, which shows where a copy is now, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "stem_least": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The least height of a drawn stem, so a very quiet one still shows.",
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
@@ -10191,24 +10201,57 @@
     },
     "stack": {
       "$description": "A table's waves, one behind another (module-faces.md, A table's waves).",
-      "faint": {
-        "$type": "number",
-        "$value": 0.45,
-        "$description": "How much of the colour the waves that do not play keep: the least that stays a mark on the well.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "ratio"
+      "shades": {
+        "$description": "The colours of the waves that do not play, the first wave's and the last's: each between is a mix, and each is a mark on the well.",
+        "0": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.1843, 0.8588, 0.9333], "alpha": 1.0000, "hex": "#2fdbee" },
+          "$description": "The colours of the waves that do not play, the first wave's and the last's: each between is a mix, and each is a mark on the well.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 9.69 }],
+              "nearest_role": { "role": "roles.audio", "delta_e": 3.8, "vision": "deuteranopia" }
+            }
+          }
+        },
+        "1": {
+          "$type": "color",
+          "$value": { "colorSpace": "srgb", "components": [0.4118, 0.4235, 0.8275], "alpha": 1.0000, "hex": "#696cd3" },
+          "$description": "The colours of the waves that do not play, the first wave's and the last's: each between is a mix, and each is a mark on the well.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "colour",
+              "use": "mark",
+              "checked_on": [{ "surface": "surfaces.face_well", "floor": "mark 3:1", "contrast": 3.64 }],
+              "nearest_role": { "role": "roles.modulation", "delta_e": 15.3, "vision": "deuteranopia" }
+            }
           }
         }
       },
-      "faint_width": {
-        "$type": "dimension",
-        "$value": { "value": 1.5, "unit": "px" },
-        "$description": "The line width of the waves that do not play.",
-        "$extensions": {
-          "org.kudelma": {
-            "kind": "stroke",
-            "floor": { "name": "mark width", "at_least": 1.5 }
+      "widths": {
+        "$description": "The line widths of the first wave and the last, which stands at the back.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 2, "unit": "px" },
+          "$description": "The line widths of the first wave and the last, which stands at the back.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "stroke",
+              "floor": { "name": "mark width", "at_least": 1.5 }
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 1.5, "unit": "px" },
+          "$description": "The line widths of the first wave and the last, which stands at the back.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "stroke",
+              "floor": { "name": "mark width", "at_least": 1.5 }
+            }
           }
         }
       },
@@ -10224,7 +10267,7 @@
       },
       "wave": {
         "$type": "number",
-        "$value": 0.44,
+        "$value": 0.67,
         "$description": "A wave's width, as a share of the plot's.",
         "$extensions": {
           "org.kudelma": {
@@ -10234,7 +10277,7 @@
       },
       "height": {
         "$type": "number",
-        "$value": 0.21,
+        "$value": 0.125,
         "$description": "A wave's height above or below its middle, at a level of 1, as a share of the plot's height.",
         "$extensions": {
           "org.kudelma": {

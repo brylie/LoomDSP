@@ -47,7 +47,6 @@ static WAVE: FaceSpec = FaceSpec {
         words: Some(words),
         words_left: false,
         under: None,
-        tick: None,
         note: None,
         place: None,
         said: &[],

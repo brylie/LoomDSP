@@ -408,7 +408,6 @@ pub(crate) fn picture(
             }
         }),
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
-        dot_is_handle: matches!(form, LineForm::Constant { .. }),
         // Remap's taller face has room for the lower ruler's labels at the
         // plain heights.
         levels: match form {
@@ -447,9 +446,9 @@ pub(crate) fn picture(
             let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
             HandlePlace {
                 shown,
-                // A constant's handle is the output's dot, so nothing can
-                // hide it, and it stays on the line.
-                lifted: (!picture.dot_is_handle).then_some(Lift::Below),
+                // A constant's handle stands on the output's dot, which is its
+                // value, so it stays on the line.
+                lifted: (!matches!(form, LineForm::Constant { .. })).then_some(Lift::Below),
                 ..number_line::handle_place(at, ruler, count, picture.levels)
             }
         })

@@ -4,7 +4,7 @@
 //! the pitch and fall as they ring, so the overlay draws them. The grid,
 //! the floor, and the handle stand still while no parameter changes.
 
-use super::{FaceLayout, FaceValue, WELL_PADDING, axis_position};
+use super::{FaceLayout, WELL_PADDING, axis_position};
 use kudelma_style::{DARK, SignalRole, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -95,16 +95,8 @@ fn across(layout: &FaceLayout, share: f32) -> f32 {
     layout.at(START + (1.0 - START) * share, 0.0).x
 }
 
-/// The still picture: the grid, the floor, the dashed line from the handle,
-/// and the handle over it. The Reduced step draws the floor alone.
-pub(crate) fn build(
-    layout: &FaceLayout,
-    value: &FaceValue,
-    full: bool,
-    style: &Style,
-    shapes: &mut Vec<Shape>,
-    over: &mut Vec<Shape>,
-) {
+/// The still picture: the grid and the floor. The Reduced step draws the floor alone.
+pub(crate) fn build(layout: &FaceLayout, full: bool, style: &Style, shapes: &mut Vec<Shape>) {
     let plot = layout.plot;
     let (stems, faces) = (&style.faces.stems, &style.faces);
     let (left, right) = (across(layout, 0.0), plot.x + plot.width);
@@ -118,18 +110,22 @@ pub(crate) fn build(
         let x = across(layout, axis_position(hz)) - faces.grid_width * 0.5;
         shapes.push(block(x, plot.y, faces.grid_width, foot - plot.y, faces.grid));
     }
-    for (index, place) in value.handles.iter().enumerate().filter(|(_, place)| place.shown) {
-        let point = layout.handle_point(*place);
-        let [dash, gap] = stems.dash;
-        let mut x = left;
-        while dash > 0.0 && x < right {
-            let length = dash.min(right - x);
-            let y = point.y - stems.line * 0.5;
-            shapes.push(block(x, y, length, stems.line, style.surfaces.text_dim));
-            x += dash + gap;
-        }
-        over.extend(super::handle::marks(layout, value, index, style));
+}
+
+/// The dashed line from the floor's left end to its right at the level of the
+/// handle at `place`.
+pub(super) fn level_line(layout: &FaceLayout, place: super::HandlePlace, style: &Style) -> Vec<Shape> {
+    let stems = &style.faces.stems;
+    let (left, right) = (across(layout, 0.0), layout.plot.x + layout.plot.width);
+    let y = layout.handle_point(place).y - stems.line * 0.5;
+    let [dash, gap] = stems.dash;
+    let mut shapes = Vec::new();
+    let mut x = left;
+    while dash > 0.0 && x < right {
+        shapes.push(block(x, y, dash.min(right - x), stems.line, style.surfaces.text_dim));
+        x += dash + gap;
     }
+    shapes
 }
 
 /// The tones that are drawn, each with its place across: where two stand

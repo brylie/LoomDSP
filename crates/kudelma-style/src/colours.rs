@@ -329,6 +329,14 @@ impl Style {
         mix(self.surfaces.face_well, self.signal(role), share)
     }
 
+    /// The colour of a table's wave that does not play, at `place` in the
+    /// table, from 0 for the first, in front, to 1 for the last
+    /// (module-faces.md, A table's waves).
+    pub fn stack_wave(&self, place: f32) -> Color {
+        let [near, far] = self.faces.stack.shades;
+        mix(near, far, place.clamp(0.0, 1.0))
+    }
+
     /// An older dot of an orbit over an image, from grey (0) to the newest
     /// of them (1), which stays dimmer than the white of the point now.
     pub fn orbit(&self, age: f32) -> Color {

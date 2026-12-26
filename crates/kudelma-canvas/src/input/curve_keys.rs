@@ -337,10 +337,7 @@ impl CanvasModel<'_> {
                 };
                 let band = pieces().map(|piece| stroke(piece, across, colour));
                 let line = pieces().map(|piece| stroke(piece, controls.curve_line, view.line_colour(p)));
-                // Its points stay whole over it, as the picture has them.
-                band.chain(line)
-                    .chain(self.section_ends(view, &layout, data, segment))
-                    .collect()
+                band.chain(line).collect()
             }
             CurvePart::Flag(_) | CurvePart::Space | CurvePart::Expand => Vec::new(),
         }

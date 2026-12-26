@@ -251,9 +251,14 @@ pub(crate) fn stems(layout: &FaceLayout, picture: &BellsPicture, swing: f32, sty
     let tones = &picture.tones;
     let mut shapes = Vec::new();
     let mut stem = |x: f32, level: f32| {
-        let y = foot - (foot - top) * level.clamp(0.0, 1.0) * grow;
-        shapes.push(super::chain::segment(at(plot, x, foot), at(plot, x, y), line, colour));
-        shapes.push(super::chain::dot(at(plot, x, y), line, colour, Color::TRANSPARENT, 0.0));
+        if level <= 0.0 {
+            return;
+        }
+        let y = foot - (foot - top) * level.min(1.0) * grow;
+        let (from, mut to) = (at(plot, x, foot), at(plot, x, y));
+        to.y = to.y.min(from.y - style.faces.taps.stem_least);
+        let rect = Rect::new(Point::new(to.x - line * 0.5, to.y), Size::new(line, from.y - to.y));
+        shapes.push(Shape::new(rect, 0.0, colour, Color::TRANSPARENT, 0.0));
     };
     for (index, tone) in tones.iter().enumerate() {
         let x = tone_x(tones, tone.ratio);

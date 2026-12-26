@@ -1,10 +1,13 @@
 //! The one look of a handle on a face (module-faces.md, The look of a
-//! handle): a solid shape in the value colour, a gap in the well's colour
-//! that keeps it clear of what it stands on, and a glow while the pointer is
-//! over it or drags it. Every face draws its handles through here, and so
-//! does a curve for the points a player drags.
+//! handle). No picture draws one: the overlay does, and only while the pointer
+//! or the keyboard is in the picture. A handle is a solid shape with a gap in
+//! the well's colour that keeps it clear of what it stands on: small and in the
+//! colour of the picture's line, and larger and in the value colour for the one
+//! that is pointed at, dragged, or chosen with the keys. Every face draws its
+//! handles through here, and so does a curve for the points a player drags.
 
-use super::{FaceLayout, FacePicture, FaceValue, HandlePlace, Lift, wave::WaveMark};
+use super::strokes::{capsule, cutoff_line};
+use super::{FaceLayout, FacePicture, FaceValue, HandlePlace, Lift, body, wave::WaveMark};
 use kudelma_style::{DARK, Style};
 use kudelma_ui::paint::Shape;
 use kudelma_ui_core::{Color, Point, Rect, Size};
@@ -37,6 +40,12 @@ impl Outline {
         }
     }
 
+    /// The same shape at `share` of its size, round the same centre.
+    fn scaled(self, share: f32) -> Self {
+        let size = [self.rect.width * share, self.rect.height * share];
+        Self::centred(self.rect.center(), size, self.radius * share)
+    }
+
     /// A band `width` wide in `colour`, from `from` outside the shape
     /// outwards.
     fn band(self, from: f32, width: f32, colour: Color) -> Shape {
@@ -51,14 +60,15 @@ impl Outline {
         self.band(0.0, style.faces.handle.gap, well)
     }
 
-    /// The handle: its gap in the colour `well`, then its solid part.
-    pub fn mark(self, well: Color, style: &Style) -> [Shape; 2] {
+    /// The handle: its gap in the colour `well`, then its solid part in
+    /// `colour`.
+    pub fn mark(self, colour: Color, well: Color, style: &Style) -> [Shape; 2] {
         let gap = style.faces.handle.gap;
         let radius = if self.radius > 0.0 { self.radius + gap } else { 0.0 };
         [
             // Filled under the solid part, so no line shows through the seam.
             Shape::new(self.rect.expand(gap), radius, well, Color::TRANSPARENT, 0.0),
-            Shape::new(self.rect, self.radius, style.roles.value, Color::TRANSPARENT, 0.0),
+            Shape::new(self.rect, self.radius, colour, Color::TRANSPARENT, 0.0),
         ]
     }
 
@@ -77,6 +87,13 @@ impl Outline {
         let handle = &style.faces.handle;
         self.band(handle.gap, handle.glow, style.handle_glow())
     }
+}
+
+/// The colour of a handle: the value colour while it is `lit`, and otherwise
+/// `rest`, the colour of the picture's line. The one place that says so
+/// (module-faces.md, The look of a handle).
+pub(crate) fn colour(lit: bool, rest: Color, style: &Style) -> Color {
+    if lit { style.roles.value } else { rest }
 }
 
 /// The side an upright handle stands on for the point it moves: over it, or
@@ -174,8 +191,9 @@ pub(crate) fn outline(
     Outline::centred(layout.handle_centre(place), size, style.canvas.controls.handle_radius)
 }
 
-/// The thin line from a lifted handle to its point; none for one on it.
-pub(crate) fn tie(layout: &FaceLayout, place: HandlePlace, style: &Style) -> Option<Shape> {
+/// The thin line in `colour` from a lifted handle to its point; none for one
+/// on it.
+fn tie(layout: &FaceLayout, place: HandlePlace, colour: Color, style: &Style) -> Option<Shape> {
     let (point, centre) = (layout.handle_point(place), layout.handle_centre(place));
     let (along, width) = (point - centre, style.faces.handle.tie);
     let length = along.x.hypot(along.y);
@@ -183,17 +201,98 @@ pub(crate) fn tie(layout: &FaceLayout, place: HandlePlace, style: &Style) -> Opt
     let line = Outline::centred(middle, [length, width], 0.0);
     place
         .lifted
-        .map(|_| Shape::new(line.rect, 0.0, style.roles.value, Color::TRANSPARENT, 0.0).turned(along.y.atan2(along.x)))
+        .map(|_| Shape::new(line.rect, 0.0, colour, Color::TRANSPARENT, 0.0).turned(along.y.atan2(along.x)))
 }
 
-/// Handle `index`'s mark: its tie, its gap, and its solid part. Nothing for
-/// a handle not shown.
-pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, index: usize, style: &Style) -> Vec<Shape> {
-    let Some(&place) = value.handles.get(index).filter(|place| place.shown) else {
+/// All that shows while handle `index` does, at `place`: the lines that
+/// belong to it alone, its gap, and its solid part. It is large and in the
+/// value colour while it is `lit`, and otherwise small and in the colour of
+/// the picture's line. Nothing for a handle not shown.
+pub(crate) fn marks(
+    layout: &FaceLayout,
+    value: &FaceValue,
+    (index, place): (usize, HandlePlace),
+    lit: bool,
+    style: &Style,
+) -> Vec<Shape> {
+    if !place.shown {
         return Vec::new();
+    }
+    let fill = colour(lit, value.line_colour(style), style);
+    let mut shapes = guide(layout, value, (index, place), fill, style);
+    shapes.extend(tie(layout, place, fill, style));
+    // A table's bar shows at rest too, so it keeps its size.
+    let share = if lit || value.keeps_handle() {
+        1.0
+    } else {
+        style.faces.handle.quiet
     };
-    let mark = outline(layout, value, index, place, style).mark(style.surfaces.face_well, style);
-    tie(layout, place, style).into_iter().chain(mark).collect()
+    let mark = outline(layout, value, index, place, style).scaled(share);
+    match &value.picture {
+        FacePicture::Taps(picture) => {
+            shapes.extend(super::taps::handle_mark(
+                layout,
+                picture,
+                (index, place),
+                mark,
+                fill,
+                style,
+            ));
+        }
+        _ => shapes.extend(mark.mark(fill, style.surfaces.face_well, style)),
+    }
+    shapes
+}
+
+/// The line in `colour` that belongs to handle `index` alone, so it shows and
+/// hides with it: from the handle to the place it stands for.
+fn guide(
+    layout: &FaceLayout,
+    value: &FaceValue,
+    (index, place): (usize, HandlePlace),
+    colour: Color,
+    style: &Style,
+) -> Vec<Shape> {
+    let mut shapes = Vec::new();
+    match &value.picture {
+        // A split's own line is part of the picture, and only its colour
+        // follows the handle.
+        FacePicture::Splits(_) => shapes.push(super::splits::line(layout, place, colour, style)),
+        FacePicture::Stems(_) => shapes.extend(super::stems::level_line(layout, place, style)),
+        // From the pivot to where the handle holds the body.
+        FacePicture::StateSpace(picture) => {
+            if let Some([x, y]) = picture.tether.filter(|_| index == 0) {
+                let ends = [layout.at(x, y), layout.handle_centre(place)];
+                let width = style.canvas.controls.live_shape_line;
+                let dashes = crate::controls::live_dashes(&ends, style);
+                shapes.extend(dashes.into_iter().map(|(from, to)| capsule(from, to, width, colour)));
+            }
+        }
+        FacePicture::Notes(picture) => shapes.extend(super::notes::lead(layout, picture, place, style)),
+        _ if lined(value) && place.lifted.is_none() && !value.unlined.contains(&index) => {
+            cutoff_line(layout, place, colour, style, &mut shapes);
+        }
+        _ => {}
+    }
+    shapes
+}
+
+/// Whether a dashed line runs through the face's handles, the plot's height
+/// (G9). The other pictures have their own mark at the place: a contour's
+/// corner, a transfer face's curve, a wave's cycle, a sweep's path, a bell's
+/// beat line, a shell's edge, or a hi-hat's top plate.
+fn lined(value: &FaceValue) -> bool {
+    match &value.picture {
+        FacePicture::Response | FacePicture::Phase | FacePicture::Fan(_) => true,
+        FacePicture::Body(picture) => {
+            picture.bells.is_none()
+                && !matches!(
+                    picture.shape,
+                    body::BodyShape::Shell { .. } | body::BodyShape::Plates { .. }
+                )
+        }
+        _ => false,
+    }
 }
 
 /// The glow of handle `index`, whatever the face draws it with, at `place`:
@@ -211,4 +310,4 @@ pub(crate) fn glow(
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

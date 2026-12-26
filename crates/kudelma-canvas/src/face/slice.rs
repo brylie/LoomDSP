@@ -70,8 +70,8 @@ pub struct SliceLive {
     pub speed: f32,
 }
 
-/// The live marks: the columns, the bracket, the playhead with its trail,
-/// and over them the handle, at the Full step.
+/// The live marks: the columns, the bracket, and the playhead with its trail;
+/// at the Full step, the arrow of a slice longer than the axis.
 pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &SliceLive, full: bool, style: &Style) -> Vec<Shape> {
     let mut shapes = columns(layout, live, style);
     if let Some(head) = live.head.filter(|head| (0.0..=1.0).contains(head)) {
@@ -80,17 +80,10 @@ pub(crate) fn marks(layout: &FaceLayout, value: &FaceValue, live: &SliceLive, fu
     let past = value.handles.iter().find(|place| full && place.shown && place.x > 1.0);
     let tip = past.map(|place| arrow_tip(layout, *place, style));
     shapes.extend(bracket(layout, live, tip, style));
-    if !full {
-        return shapes;
-    }
-    // The marks of a handle that is not shown are none.
-    for index in 0..value.handles.len() {
-        shapes.extend(super::handle::marks(layout, value, index, style));
-    }
-    // Past the held axis's end the handle waits at it, with the taps face's
-    // arrow, which says the slice goes on.
+    // Past the held axis's end the taps face's arrow says the slice goes on. It
+    // stands where the handle, which waits at the end, leaves it room.
     if let Some(tip) = tip {
-        number_line::head(tip, 1.0, style.roles.value, &mut shapes);
+        number_line::head(tip, 1.0, style.surfaces.text_dim, &mut shapes);
     }
     shapes
 }

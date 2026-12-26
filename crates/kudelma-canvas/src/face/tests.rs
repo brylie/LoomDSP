@@ -3,8 +3,8 @@
 
 use super::*;
 
-/// A face's picture: the shapes under its curves, its lines, and the shapes
-/// over them.
+/// A face's picture while a player is in it: the shapes under its curves, its
+/// lines, and the shapes over them, the handles last.
 fn picture(
     rect: Rect,
     face: &FaceView,
@@ -21,6 +21,9 @@ fn picture(
     };
     let layout = FaceLayout::drawn(rect, face, full, false);
     build(&layout, face, Some(value), bands, full, style, &mut lists);
+    if full {
+        over.extend(handle::tests::lit_marks(&layout, value, style));
+    }
     (shapes, lines, over)
 }
 

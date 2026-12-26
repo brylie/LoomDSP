@@ -1638,8 +1638,7 @@ fn a_handle_gets_the_expose_tip_and_the_face_does_not() {
 }
 
 /// A hovered handle's hover text names it by its parameter, "Feedback", as
-/// its knob's does, and the
-/// overlay draws it again on top of the others (module-faces.md, Handles
+/// its knob's does, and the overlay draws it on top of the others (module-faces.md, Handles
 /// that overlap).
 #[test]
 fn a_hovered_handle_is_named_and_drawn_on_top() {
@@ -1669,7 +1668,7 @@ fn a_hovered_handle_is_named_and_drawn_on_top() {
             .overlay(state, &LinesCache::default())
             .shapes
             .iter()
-            .filter(|s| s.fill() == value)
+            .filter(|s| s.fill() == value && s.radius() > 0.0)
             .count()
     };
     assert_eq!(drawn(&state), 0, "nothing at rest");
@@ -1678,7 +1677,7 @@ fn a_hovered_handle_is_named_and_drawn_on_top() {
         widget: 0,
         handle: 1,
     });
-    assert_eq!(drawn(&state), 1, "the hovered handle, once more, on top");
+    assert_eq!(drawn(&state), 1, "the hovered handle, on top");
 }
 
 /// A handle a mode hides hands its focus, and its grab, to its alternate,

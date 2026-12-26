@@ -71,7 +71,7 @@ A strike peaks near 1. A long decay fed a steady sound can build up, so start wi
 
 Each upright line is one mode, low pitches at the left and high ones at the right. Its height is how loud a strike makes it. When you strike the body, the lines light up and then fall, each at its own speed.
 
-The grey bar under a line shows how long that mode rings: a longer bar rings longer. Drag the orange bar at the left down for a longer **Decay**, and up for a shorter one. The first mode's bar ends at the dashed line. Turn up **Damping** and the bars of the higher modes get shorter.
+The grey bar under a line shows how long that mode rings: a longer bar rings longer. Point at the picture and drag the bar at the left down for a longer **Decay**, and up for a shorter one. The first mode's bar ends at the dashed line. Turn up **Damping** and the bars of the higher modes get shorter.
 
 ## Example patch
 

@@ -168,14 +168,13 @@ fn the_trail_follows_the_playhead_and_fades() {
     assert_eq!(playhead(&layout, &state, 0.0, &DARK).len(), 1, "no room at the start");
 }
 
-/// The Reduced step draws no handle, and a slice past the held axis adds
-/// the arrow beside the waiting handle.
+/// A slice past the held axis has the arrow that says so at the Full step,
+/// and none at the Reduced step. The marks hold no handle at either.
 #[test]
-fn the_handle_is_on_top_at_the_full_step() {
+fn a_slice_past_the_axis_has_an_arrow() {
     let layout = layout();
     let state = live(SliceStage::Repeating, 0.5);
     let count = |end: f32, full| marks(&layout, &value(end), &state, full, &DARK).len();
-    let handle = super::super::handle::marks(&layout, &value(0.5), 0, &DARK).len();
-    assert_eq!(count(0.5, true), count(0.5, false) + handle);
+    assert_eq!(count(0.5, true), count(0.5, false));
     assert!(count(1.4, true) > count(0.5, true), "the arrow");
 }

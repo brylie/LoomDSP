@@ -79,9 +79,9 @@ fn at_the_reduced_step_a_number_line_draws_its_main_mark_only() {
     let style = &kudelma_style::DARK;
     let (layout, picture) = (layout(), picture());
     let mut full = Vec::new();
-    build(&layout, &picture, &[], true, style, &mut full);
+    build(&layout, &picture, true, style, &mut full);
     let mut reduced = Vec::new();
-    build(&layout, &picture, &[], false, style, &mut reduced);
+    build(&layout, &picture, false, style, &mut reduced);
     // Full: the zone, the axis, three ticks, the guard line.
     assert_eq!(full.len(), 6);
     assert_eq!(
@@ -97,21 +97,6 @@ fn at_the_reduced_step_a_number_line_draws_its_main_mark_only() {
     );
     let main = marks(&layout, &picture, &live, false, style);
     assert_eq!(main.len(), 2, "the output's ring and dot");
-}
-
-/// A constant's dot is its handle: at the Full step the handle shows it,
-/// so the live dot is not drawn over it; at the Reduced step, with no
-/// handle, the dot is the face's main mark.
-#[test]
-fn a_constants_dot_is_its_handle_at_full() {
-    let style = &kudelma_style::DARK;
-    let picture = LinePicture {
-        dot_is_handle: true,
-        ..picture()
-    };
-    let live = [dot(0.7, true)];
-    assert!(marks(&layout(), &picture, &live, true, style).is_empty());
-    assert_eq!(marks(&layout(), &picture, &live, false, style).len(), 2);
 }
 
 /// A value past an end adds an arrow at that end, two arms, so a player
@@ -337,7 +322,7 @@ fn no_still_mark_meets_a_tick_label() {
         ..picture()
     };
     let mut shapes = Vec::new();
-    build(&layout, &picture, &[], true, style, &mut shapes);
+    build(&layout, &picture, true, style, &mut shapes);
     let letters = label_row(&picture, point(&layout, &picture, 0, 0.0)) - 0.36 * size;
     for shape in &shapes {
         let [_, y, width, height] = shape.rect();
@@ -470,14 +455,14 @@ fn overlapping_arrows_take_two_lanes_and_end_markers_sit_below() {
     assert_eq!(marks(&layout, &picture(), &[short], true, style).len(), 1, "a stub");
 }
 
-/// The offset draws as its own orange arrow, from 0 to the offset, its
-/// head at the handle; Divide's guard line draws at the Reduced step too,
+/// The offset draws as its own grey arrow, from 0 to the offset, since the
+/// knob has the orange; Divide's guard line draws at the Reduced step too,
 /// as part of its main mark (module-faces.md, the number line; #947 fixes,
 /// items 4 and 8).
 #[test]
 fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
     let style = &kudelma_style::DARK;
-    let orange = kudelma_ui::paint::packed(style.roles.value);
+    let grey = kudelma_ui::paint::packed(style.surfaces.text_dim);
     let red = kudelma_ui::paint::packed(style.roles.warning);
     let with_offset = LinePicture {
         offset: Some((0, [0.5, 0.8])),
@@ -486,21 +471,21 @@ fn the_offset_is_its_own_arrow_and_the_guard_line_stays_at_reduced() {
         ..picture()
     };
     let mut shapes = Vec::new();
-    build(
-        &layout(),
-        &with_offset,
-        &[handle_place(0.8, 0, 1, Levels::Two)],
-        true,
-        style,
-        &mut shapes,
-    );
+    build(&layout(), &with_offset, true, style, &mut shapes);
+    let mut none = Vec::new();
+    let without = LinePicture {
+        offset: None,
+        ..with_offset.clone()
+    };
+    build(&layout(), &without, true, style, &mut none);
+    let plain = none.iter().filter(|s| s.fill() == grey).count();
     assert_eq!(
-        shapes.iter().filter(|s| s.fill() == orange).count(),
-        5,
-        "the arrow, its two arms, the handle, and its line to its point"
+        shapes.iter().filter(|s| s.fill() == grey).count() - plain,
+        3,
+        "the arrow and its two arms"
     );
     let mut reduced = Vec::new();
-    build(&layout(), &picture(), &[], false, style, &mut reduced);
+    build(&layout(), &picture(), false, style, &mut reduced);
     assert_eq!(
         reduced.iter().filter(|s| s.fill() == red).count(),
         1,
@@ -709,7 +694,7 @@ fn a_zones_ends_show_what_happens_past_them() {
         let axis = point(&layout, &picture, 0, 0.0);
         let labels = label_row(&picture, axis) - 0.36 * crate::tile_text::LABEL_SIZE;
         let mut shapes = Vec::new();
-        build(&layout, &picture, &[], true, style, &mut shapes);
+        build(&layout, &picture, true, style, &mut shapes);
         let marks: Vec<Point> = shapes
             .iter()
             .filter(|shape| shape.fill() == colour)
@@ -725,7 +710,7 @@ fn a_zones_ends_show_what_happens_past_them() {
             assert!(at.y > layout.area.y && at.y < labels, "{ends:?}: {at:?}");
         }
         let mut reduced = Vec::new();
-        build(&layout, &picture, &[], false, style, &mut reduced);
+        build(&layout, &picture, false, style, &mut reduced);
         assert!(reduced.iter().all(|shape| shape.fill() != colour));
         drawn.push(marks);
     }
@@ -899,7 +884,7 @@ fn bands_keep_their_place_at_the_reduced_step_without_their_lines() {
     };
     let drawn = |full: bool| {
         let mut shapes = Vec::new();
-        build(&layout, &picture, &[], full, &DARK, &mut shapes);
+        build(&layout, &picture, full, &DARK, &mut shapes);
         shapes
     };
     assert_eq!(drawn(false).len(), 4, "two rulers and two bands");

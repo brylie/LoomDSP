@@ -61,7 +61,7 @@ Use Stutter to play with a sound live. While its **Repeat** gate is high, it pla
 
 ## Reading the picture
 
-The faint waves at the left are the sound you just heard. The bracket shows how long a slice is, before you press anything: drag its orange dot to change it. When Repeat goes high, the slice fills in behind a white line. Then the bracket turns white, the slice lights up, and the line goes round it, backwards with Reverse on. The word at the right says what the module does: Listening, Catching, or Repeating.
+The faint waves at the left are the sound you just heard. The bracket shows how long a slice is, before you press anything: point at the picture and drag the dot to change it. When Repeat goes high, the slice fills in behind a white line. Then the bracket turns white, the slice lights up, and the line goes round it, backwards with Reverse on. The word at the right says what the module does: Listening, Catching, or Repeating.
 
 ## Example patch
 

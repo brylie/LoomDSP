@@ -48,7 +48,6 @@ pub(crate) fn build(
     layout: &FaceLayout,
     value: &FaceValue,
     picture: &SweepPicture,
-    full: bool,
     style: &Style,
     out: &mut Picture<'_>,
 ) {
@@ -91,9 +90,6 @@ pub(crate) fn build(
         );
     }
     draw(&picture.live, style.roles.assignment, thin, true);
-    if full {
-        out.over.extend(super::handle_marks(layout, value, style));
-    }
 }
 
 /// The axis's labels, each right of its text's end and level with its line.

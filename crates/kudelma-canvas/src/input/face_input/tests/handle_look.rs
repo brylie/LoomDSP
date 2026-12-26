@@ -115,6 +115,9 @@ fn a_rings_glow_stays_round_the_dot_it_draws() {
             widget: 0,
             handle: 0,
         }),
+        cursor: canvas
+            .face_parts(1, 0)
+            .map(|(_, layout, _)| layout.handle_centre(shift_place(0.25))),
         ..CanvasInput::default()
     };
     let shapes = canvas.overlay(&state, &LinesCache::default()).shapes;
@@ -178,8 +181,8 @@ fn stacked_dots_take_the_nearer_press_and_keep_their_order() {
     assert_eq!(walked, [Some(0), Some(1), Some(2), Some(1)]);
 }
 
-/// A state space's handles are in the overlay too, which is drawn over the
-/// live path, with no pointer or focus on them; the reduced zoom has none
+/// A state space's handles are in the overlay, which is drawn over the live
+/// path, while the pointer is on one; the reduced zoom has none
 /// (module-faces.md, The shape form, Drawing).
 #[test]
 fn a_state_spaces_handle_is_drawn_over_its_path() {
@@ -206,7 +209,14 @@ fn a_state_spaces_handle_is_drawn_over_its_path() {
     values.set(1, 0, value);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let bar = |zoom| {
-        let mut state = CanvasInput::default();
+        let mut state = CanvasInput {
+            hover: Some(Hit::Handle {
+                module: 1,
+                widget: 0,
+                handle: 0,
+            }),
+            ..CanvasInput::default()
+        };
         state.camera.zoom = zoom;
         let shapes = canvas.overlay(&state, &LinesCache::default()).shapes;
         let size = DARK.faces.handle.bar;
@@ -214,4 +224,80 @@ fn a_state_spaces_handle_is_drawn_over_its_path() {
     };
     assert_eq!(bar(1.0), 1, "over the path");
     assert_eq!(bar(0.54), 0, "none at the reduced step");
+}
+
+/// At rest a picture shows no handle and no line that belongs to one. With the
+/// pointer anywhere in the picture all of them show, small and plain. The one
+/// under the pointer is large and in the value colour, and through a drag that
+/// leaves the picture they stay. They go when the pointer leaves the tile or
+/// the window (module-faces.md, The look of a handle).
+#[test]
+fn handles_show_only_while_a_player_is_in_the_picture() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None), handle(2, None)])], Vec::new());
+    let selected = BTreeSet::new();
+    let values = values(&[HandlePlace { x: 0.2, ..MIDDLE }, HandlePlace { x: 0.8, ..MIDDLE }]);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let sides = |state: &CanvasInput| {
+        let shapes = canvas.overlay(state, &LinesCache::default()).shapes;
+        let handle = &DARK.faces.handle;
+        let orange = kudelma_ui::paint::packed(DARK.roles.value);
+        [(handle.size * handle.quiet, false), (handle.size, true)].map(|(side, lit)| {
+            let sized = shapes.iter().filter(|s| (s.rect()[2] - side).abs() < 1e-3);
+            sized
+                .filter(|s| s.rect()[2] == s.rect()[3] && (s.fill() == orange) == lit)
+                .count()
+        })
+    };
+    let (_, layout, value) = canvas.face_parts(1, 0).expect("the face");
+    let mut state = CanvasInput::default();
+    let now = Instant::now();
+    let shapes = canvas.overlay(&state, &LinesCache::default()).shapes;
+    assert!(shapes.is_empty(), "none at rest, and no dashed line");
+    let screen = |state: &CanvasInput, at| state.camera.to_screen(at);
+    let send = |state: &mut CanvasInput, event, at| drive(&canvas, state, &Event::Pointer(event), at, now);
+    let clear = screen(&state, Point::new(layout.plot.center_x(), layout.plot.y + 2.0));
+    let first = screen(&state, layout.handle_centre(value.handles[0]));
+    let outside = Point::new(-50.0, -50.0);
+    send(&mut state, PointerEvent::Moved, clear);
+    assert_eq!(sides(&state), [2, 0], "in the picture, on no handle");
+    send(&mut state, PointerEvent::Moved, first);
+    assert_eq!(sides(&state), [1, 1], "on the first");
+    send(&mut state, PointerEvent::Pressed(PointerButton::Left), first);
+    send(&mut state, PointerEvent::Moved, outside);
+    assert_eq!(sides(&state), [1, 1], "a drag that left the picture");
+    send(&mut state, PointerEvent::Released(PointerButton::Left), outside);
+    assert_eq!(sides(&state), [0, 0], "let go outside");
+    send(&mut state, PointerEvent::Moved, clear);
+    assert_eq!(sides(&state), [2, 0]);
+    send(&mut state, PointerEvent::LeftWindow, clear);
+    assert_eq!(sides(&state), [0, 0], "out of the window");
+}
+
+/// A handle's pointer shape gives the ways it moves, over it and through a
+/// drag: sideways, up and down, or both (module-faces.md, The look of a
+/// handle).
+#[test]
+fn the_pointer_says_which_way_a_handle_goes() {
+    let mut level = handle(1, None);
+    level.upright = true;
+    let handles = [
+        (handle(1, None), Cursor::ResizeHorizontal),
+        (level, Cursor::ResizeVertical),
+        (handle(1, Some(2)), Cursor::Crosshair),
+    ];
+    for (handle, shape) in handles {
+        let scene = Scene::new(vec![face_module(vec![handle])], Vec::new());
+        let selected = BTreeSet::new();
+        let values = values(&[MIDDLE]);
+        let canvas = CanvasModel::new(&scene, &selected).values(&values);
+        let (_, layout, _) = canvas.face_parts(1, 0).expect("the face");
+        let mut state = CanvasInput::default();
+        let (at, now) = (state.camera.to_screen(layout.handle_centre(MIDDLE)), Instant::now());
+        drive(&canvas, &mut state, &Event::Pointer(PointerEvent::Moved), at, now);
+        assert_eq!(state.cursor(&canvas, true), shape, "over it");
+        let press = Event::Pointer(PointerEvent::Pressed(PointerButton::Left));
+        drive(&canvas, &mut state, &press, at, now);
+        assert!(matches!(state.interaction, Interaction::Handle { .. }));
+        assert_eq!(state.cursor(&canvas, true), shape, "dragged");
+    }
 }

@@ -281,6 +281,7 @@ fn each_cell_holds_what_its_label_says() {
                 &[10_187.4, 0.2, 0.0, 1.0],
             ),
             ("Face handle focused", 1.0, Normal, plain),
+            ("Pointer in the picture", 1.0, Normal, plain),
             ("Pointer on face handle", 1.0, Normal, plain),
             // 40 px right of a 200 px throw is a fifth of the cutoff's three
             // decades, about 3.98 times; 20 px up adds 0.1 to the resonance.
@@ -321,6 +322,7 @@ fn each_cell_holds_what_its_label_says() {
                 &[0.0, 16.0, 4.0, 0.0, 0.996_132_8],
             ),
             ("Face handle focused", 1.0, Normal, plain),
+            ("Pointer in the picture", 1.0, Normal, plain),
             ("Pointer on face handle", 1.0, Normal, plain),
             // The pointer goes 40 px right and 20 px up from the top of the
             // ring, so the nearest step is the second.
@@ -601,6 +603,8 @@ fn the_number_of_cells_follows_the_modes() {
         let shown = shown_choices(module).len();
         // A Keys widget has a cell with keys held and latched.
         let keys = usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Keys { .. })));
+        // A picture with handles has one cell with the pointer on none of them.
+        let in_picture = usize::from(handles > 0);
         // A fork focuses each input after the first, as every row ends at its path.
         let fork = module
             .face()
@@ -608,7 +612,8 @@ fn the_number_of_cells_follows_the_modes() {
             .map_or(0, |_| module.inputs.len().saturating_sub(1));
         assert_eq!(
             sheet.cells.len(),
-            20 + 3 * handles + chosen + cases + small + 4 * pickers + curve + marks + shown + keys + fork - left_out,
+            20 + 3 * handles + in_picture + chosen + cases + small + 4 * pickers + curve + marks + shown + keys + fork
+                - left_out,
             "{}",
             module.id
         );

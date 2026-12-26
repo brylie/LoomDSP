@@ -130,8 +130,11 @@ crate::group! {
     /// A handle on a face (G10): solid in the value colour, with no edge, and
     /// a gap round it in the well's colour.
     pub struct FaceHandle {
-        /// Its side.
+        /// Its side while it is pointed at, dragged, or chosen with the keys.
         size: Size,
+        /// The share of its size that a handle has while it only shows that it
+        /// can be moved.
+        quiet: Ratio,
         /// The side of the square round its centre that takes a press: at
         /// least 24 px (WCAG 2.2, SC 2.5.8).
         target: Size,
@@ -322,9 +325,6 @@ crate::group! {
         /// The room left between the step it is on and its neighbours:
         /// layout.
         step_gap: Size,
-        /// A dot at a fixed place on a ring: where Phase Ratio's output
-        /// starts again: layout.
-        mark: Size,
         /// A dot for a phase that moves round a ring, as Coupled Phases'
         /// four: wider than the ring, so it stands clear of it: layout.
         phase: Size,
@@ -346,8 +346,12 @@ crate::group! {
     pub struct FaceTaps {
         /// A stem's width.
         stem_width: Stroke,
-        /// The dot on a solid stem's top, across.
+        /// The dot on the top of a white stem, which shows where a copy is
+        /// now, across.
         stem_head: Size,
+        /// The least height of a drawn stem, so a very quiet one still
+        /// shows.
+        stem_least: Size,
         /// The most a copy whose time drifts stands from its even place:
         /// layout, in world units.
         adrift: Size,
@@ -813,11 +817,12 @@ crate::group! {
     /// A waveform face that draws a table's waves one behind another
     /// (module-faces.md, A table's waves). The shares are of the plot.
     pub struct FaceStack {
-        /// How much of the colour the waves that do not play keep: the least
-        /// that stays a mark on the well.
-        faint: Ratio,
-        /// The line width of the waves that do not play.
-        faint_width: Stroke,
+        /// The colours of the waves that do not play, the first wave's and
+        /// the last's: each between is a mix, and each is a mark on the well.
+        shades: [Colour; 2],
+        /// The line widths of the first wave and the last, which stands at the
+        /// back.
+        widths: [Stroke; 2],
         /// Where the last wave starts, as a share of the plot's width. The
         /// rail stands left of it.
         left: Ratio,

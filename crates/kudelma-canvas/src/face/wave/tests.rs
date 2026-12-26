@@ -32,7 +32,7 @@ fn a_wave_that_leaves_the_plot_draws_two_runs() {
 }
 
 /// An effect's face draws what goes in thin and faint before what comes
-/// out, a tick on the plot's floor, and a round handle for one that moves
+/// out, and a round handle for one that moves
 /// both ways (module-faces.md, Waveform, What goes in).
 #[test]
 fn what_goes_in_is_thin_and_under_the_wave() {
@@ -67,7 +67,6 @@ fn what_goes_in_is_thin_and_under_the_wave() {
         signal: SignalRole::Audio,
         marks: vec![WaveMark::Both],
         under: vec![[0.0, 0.5], [0.25, 0.7], [0.5, 0.5]],
-        tick: Some(0.25),
         ..WavePicture::default()
     };
     let value = FaceValue {
@@ -86,12 +85,10 @@ fn what_goes_in_is_thin_and_under_the_wave() {
     assert_eq!(lines[0].colour(), colour(style.trace_faint(SignalRole::Audio)));
     assert_eq!(lines[1].colour(), lines[0].colour());
     assert_eq!(lines[2].colour(), colour(style.signal(SignalRole::Audio)));
-    // The zero line, then the tick, which stands on the floor at its place.
-    assert_eq!(shapes.len(), 2);
-    let [x, y, width, height] = shapes[1].rect();
-    let foot = layout.at(0.25, 0.0);
-    assert!((x + width * 0.5 - foot.x).abs() < 1e-3 && (y + height - foot.y).abs() < 1e-3);
+    assert_eq!(shapes.len(), 1, "the zero line");
     // The handle is its gap, then its solid part, as wide as it is high.
+    assert!(over.is_empty(), "no handle at rest");
+    let over = crate::face::handle::tests::lit_marks(&layout, &value, style);
     assert_eq!(over.len(), 2);
     let [_, _, width, height] = over[1].rect();
     assert_eq!(width, height);

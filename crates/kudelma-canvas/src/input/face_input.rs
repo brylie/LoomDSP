@@ -93,6 +93,15 @@ fn nearest(places: &[f32], at: f32) -> Option<usize> {
     best.map(|(index, _)| index)
 }
 
+/// The pointer for a handle that moves sideways, up and down, or both.
+pub(super) fn axes_cursor(axes: [bool; 2]) -> Cursor {
+    match axes {
+        [true, false] => Cursor::ResizeHorizontal,
+        [false, true] => Cursor::ResizeVertical,
+        _ => Cursor::Crosshair,
+    }
+}
+
 impl CanvasModel<'_> {
     /// The face at widget `widget` of `module`, with its layout and its
     /// values, if the widget is a face and is drawn.
@@ -407,6 +416,31 @@ impl CanvasModel<'_> {
             })
     }
 
+    /// Whether a handle moves only up and down: a level handle, whose one axis
+    /// follows the pointer as an across axis does.
+    fn is_upright(&self, module: u32, widget: usize, handle: usize) -> bool {
+        self.scene
+            .module(module)
+            .and_then(|tile| tile.panel.widgets.get(widget)?.face()?.handles.get(handle))
+            .is_some_and(|view| view.upright)
+    }
+
+    /// The twins that a drag of handle `handle` moves now: the one that
+    /// follows the pointer sideways, and the one that follows it up and down.
+    fn handle_axes(&self, module: u32, widget: usize, handle: usize) -> [Option<(usize, ControlPart)>; 2] {
+        let along = self.axis_part(module, widget, handle, Axis::Along);
+        if self.is_upright(module, widget, handle) {
+            return [None, along];
+        }
+        let across = self.axis_part(module, widget, handle, Axis::Across);
+        [along, across.filter(|twin| Some(*twin) != along)]
+    }
+
+    /// The pointer over handle `handle`: the ways a drag moves it now.
+    pub(super) fn handle_cursor(&self, module: u32, widget: usize, handle: usize) -> Cursor {
+        axes_cursor(self.handle_axes(module, widget, handle).map(|axis| axis.is_some()))
+    }
+
     /// A press on a face's handle: the tile is selected, the face takes the
     /// focus with no ring, as a press on the twin does, and a drag moves
     /// the handle's parameters through their twins. A second press soon
@@ -427,7 +461,7 @@ impl CanvasModel<'_> {
         // one face are two targets.
         let double = state
             .last_handle_click
-            .is_some_and(|(at, m, w, h)| (m, w, h) == (module, widget, handle) && now - at < DOUBLE_CLICK);
+            .is_some_and(|(at, m, w, h, _)| (m, w, h) == (module, widget, handle) && now - at < DOUBLE_CLICK);
         if double {
             state.last_handle_click = None;
             for twin in twins {
@@ -442,31 +476,15 @@ impl CanvasModel<'_> {
             }
             return;
         }
-        state.last_handle_click = Some((now, module, widget, handle));
-        let along = self.axis_part(module, widget, handle, Axis::Along);
-        let across = self
-            .axis_part(module, widget, handle, Axis::Across)
-            .filter(|twin| Some(*twin) != along);
-        let axis = |twin: Option<(usize, ControlPart)>| {
-            twin.map(|(twin, part)| (twin, part, self.part_position(module, twin, part)))
-        };
-        // A level handle's one axis follows the pointer up and down, as an
-        // across axis does, and nothing follows it sideways.
-        let view = self
-            .scene
-            .module(module)
-            .and_then(|tile| tile.panel.widgets.get(widget)?.face()?.handles.get(handle));
-        let upright = view.is_some_and(|view| view.upright);
+        state.last_handle_click = Some((now, module, widget, handle, screen));
+        let axes = self.handle_axes(module, widget, handle);
+        let axes = axes.map(|twin| twin.map(|(twin, part)| (twin, part, self.part_position(module, twin, part))));
+        let upright = self.is_upright(module, widget, handle);
         // Which way the handle goes as its value rises is the face's now,
         // taken at the press (module-faces.md, The level form).
         let falls = self
             .face_parts(module, widget)
             .is_some_and(|(_, _, value)| value.falls.get(handle).copied().unwrap_or(false));
-        let axes = if upright {
-            [None, axis(along)]
-        } else {
-            [axis(along), axis(across)]
-        };
         // A handle on a choice the face places, or on a whole number with
         // stops, snaps from where the pointer is.
         let snaps = self.face_parts(module, widget).is_some_and(|(_, _, value)| {
@@ -480,7 +498,7 @@ impl CanvasModel<'_> {
         let track = self.face_parts(module, widget).and_then(|(_, layout, value)| {
             value.tracks.get(handle).filter(|track| !track.is_empty())?;
             let place = value.handles.get(handle)?;
-            let (twin, part) = along?;
+            let (twin, part) = axes.into_iter().flatten().next().map(|(twin, part, _)| (twin, part))?;
             Some(TrackDrag {
                 widget,
                 handle,
@@ -550,6 +568,10 @@ impl CanvasModel<'_> {
         };
         let moved = screen - *last;
         *last = screen;
+        // A drag is no click: a quick next press must not reset the value. A
+        // hand that shakes a little on a double-click drags nothing.
+        let shaken = |(.., at): &(Instant, u32, usize, usize, Point)| at.distance(screen) <= CLICK_SLOP;
+        state.last_handle_click = state.last_handle_click.filter(shaken);
         if let Some(drag) = *track {
             self.drag_track(*module, axes, drag, pointer, out);
             return;
@@ -567,8 +589,6 @@ impl CanvasModel<'_> {
             && let Some(ends) = value.travel.get(*handle).copied().flatten()
         {
             self.drag_along(*module, axis, (moved.x, layout.plot.width * zoom, ends), fine, out);
-            // A drag is no click: a quick next drag must not reset the value.
-            state.last_handle_click = None;
             return;
         }
         self.drag_handle(*module, (axes, choice), (moved, pointer), fine, out);

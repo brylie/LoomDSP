@@ -1,5 +1,6 @@
 use super::*;
 use crate::HandlePlace;
+use crate::face::FaceValue;
 use crate::face::{Archetype, FacePicture, FaceView};
 use kudelma_ui::paint::packed;
 
@@ -177,16 +178,23 @@ fn the_handle_has_its_own_margin() {
     }
 }
 
-/// The Reduced step draws the floor alone: no grid, dashes, or handle.
+/// The Reduced step draws the floor alone, with no grid. The dashed line at the
+/// first tone's ring time belongs to the handle, so no step draws it.
 #[test]
 fn the_reduced_step_keeps_the_floor() {
     let layout = layout();
     let count = |full| {
-        let (mut shapes, mut over) = (Vec::new(), Vec::new());
-        build(&layout, &value(0.5), full, &DARK, &mut shapes, &mut over);
-        (shapes.len(), over.len())
+        let mut shapes = Vec::new();
+        build(&layout, full, &DARK, &mut shapes);
+        shapes
     };
-    assert_eq!(count(false), (1, 0));
-    let (shapes, over) = count(true);
-    assert!(shapes > 1 + DECADES.len() && over == 2, "{shapes} {over}");
+    assert_eq!(count(false).len(), 1);
+    let shapes = count(true);
+    assert_eq!(shapes.len(), 1 + DECADES.len());
+    let dashes = level_line(&layout, value(0.5).handles[0], &DARK);
+    assert!(dashes.len() > 1 && !coloured(&dashes, DARK.surfaces.text_dim).is_empty());
+    assert!(
+        coloured(&shapes, DARK.surfaces.text_dim).is_empty(),
+        "no dashes at rest"
+    );
 }

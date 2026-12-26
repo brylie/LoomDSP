@@ -5,9 +5,8 @@
 
 use super::curve_input::CurveDrag;
 use super::*;
-use crate::curve_view::{BEND_REACH, CurveData, CurveLayout, CurveView};
-use crate::face::handle::Outline;
-use kudelma_ui::paint::Shape;
+use crate::curve_view::{BEND_REACH, CurveData, CurveLayout};
+use crate::face::handle::{Outline, colour};
 
 impl CanvasModel<'_> {
     /// The section of the curve `data` whose column holds `world`, if a
@@ -74,8 +73,8 @@ impl CanvasModel<'_> {
 
     /// The one bend handle, at the Full step: on the section being dragged
     /// or grabbed, or else the one under the pointer, or else the selected
-    /// one. It glows, as every handle does, while a drag holds it and where
-    /// a press would take it.
+    /// one. It is in the value colour and glows, as every handle does, while a drag or the keys hold it
+    /// and where a press would take it, and else in the line's colour.
     pub(super) fn bend_marks(&self, state: &CanvasInput, overlay: &mut Overlay) {
         let selected = state
             .focus
@@ -110,46 +109,34 @@ impl CanvasModel<'_> {
         let Some((module, widget, section)) = grabbed.or(live).or(selected) else {
             return;
         };
-        if self.steps(state).of(module) != Detail::Full {
+        // It shows with the curve's points, so a section picked before leaves
+        // no mark at rest.
+        if self.steps(state).of(module) != Detail::Full || !self.shows_points(state, (module, widget)) {
             return;
         }
-        let taken = live == Some((module, widget, section))
-            && match (&state.interaction, state.hover) {
-                (Interaction::Curve { .. }, _) => true,
-                (_, Some(Hit::Curve { part, .. })) => matches!(part, CurvePart::Segment(_)),
-                _ => false,
-            };
-        let Some((_, layout, data)) = self.curve_parts(module, widget) else {
+        let taken = grabbed.is_some()
+            || live == Some((module, widget, section))
+                && match (&state.interaction, state.hover) {
+                    (Interaction::Curve { .. }, _) => true,
+                    (_, Some(Hit::Curve { part, .. })) => matches!(part, CurvePart::Segment(_)),
+                    _ => false,
+                };
+        let Some((view, layout, data)) = self.curve_parts(module, widget) else {
             return;
         };
         if let Some(centre) = self.bend_handle_at(&layout, data, section) {
+            let fill = colour(taken, view.line_colour(self.style), self.style);
             let bar = self.bend_outline(centre);
-            overlay.shapes.extend(bar.mark(self.style.surfaces.well, self.style));
+            overlay
+                .shapes
+                .extend(bar.mark(fill, self.style.surfaces.well, self.style));
             if taken {
                 overlay.shapes.push(bar.glow(self.style));
             }
         }
     }
 
-    /// The marks of the points at both ends of `section`, where the curve
-    /// draws its points.
-    pub(super) fn section_ends(
-        &self,
-        view: &CurveView,
-        layout: &CurveLayout,
-        data: &CurveData,
-        section: usize,
-    ) -> Vec<Shape> {
-        if !layout.shows_points(data, self.style) {
-            return Vec::new();
-        }
-        let ends = data.points.iter().enumerate().skip(section).take(2);
-        ends.flat_map(|(point, &at)| view.point_mark(data, point, layout.to_world(at), self.style))
-            .collect()
-    }
-
-    /// The handle at `centre`: a contour face's level bar, since it too
-    /// moves only up and down.
+    /// The handle at `centre`: a short bar, since it moves only up and down.
     fn bend_outline(&self, centre: Point) -> Outline {
         let radius = self.style.canvas.controls.handle_radius;
         Outline::centred(centre, self.style.faces.handle.bar, radius)

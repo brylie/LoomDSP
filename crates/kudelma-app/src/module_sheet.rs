@@ -143,6 +143,8 @@ struct Pose {
     /// The face handle the pointer rests on, by widget and handle, with
     /// its hover text.
     hover_handle: Option<(usize, usize)>,
+    /// The face the pointer is in, on none of its handles.
+    in_face: Option<usize>,
 }
 
 /// One picture on the sheet.
@@ -377,7 +379,12 @@ impl Sheet {
                     ..focused
                 }));
             }
-            // With the pointer on it, so its glow shows.
+            // With the pointer in the picture and on no handle, all of them
+            // show, and then with it on each.
+            self.cells.push(Cell::new("Pointer in the picture", plain).posed(Pose {
+                in_face: Some(widget),
+                ..Pose::default()
+            }));
             for (handle, [_, label, _]) in &labels {
                 self.cells.push(Cell::new(label.clone(), plain).posed(Pose {
                     hover_handle: Some((widget, *handle)),
@@ -875,7 +882,8 @@ impl Sheet {
                 .or_else(|| {
                     pose.hover_handle
                         .and_then(|(widget, handle)| handle_point(app, widget, handle))
-                }),
+                })
+                .or_else(|| pose.in_face.and_then(|widget| patches::clear_point(app, widget))),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
             size: bounds.size(),
