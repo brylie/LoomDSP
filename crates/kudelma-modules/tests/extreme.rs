@@ -72,6 +72,10 @@ const HILBERT_RINGS: &str = "A huge peak, held at +60 dB as it enters, rings dow
 /// holds what it is given (delay-effect.md, rule 14).
 const DELAY_HOLDS: &str = "A huge input is a real peak. The soft limit writes it below 2, and the loop rightly keeps its echoes past the end of the check: they fall slowly at the default 40% feedback and 375 ms, and hold at 100%.";
 
+/// Why the Simple Delay keeps a huge peak in Notes: its default note is longer
+/// than the check's settling time (delay.md, rule 13).
+const LINE_NOTE_HOLDS: &str = "A huge input is a real peak, and a delay line rightly plays it back one delay time later. In Notes the default 1/8 dotted is 375 ms at 120 BPM, past the end of the settling time. In Seconds the default 200 ms is not, and the run recovers.";
+
 /// Why the Reverb keeps a huge peak: its network rings for the decay time, so
 /// a guarded peak is still sounding when the check ends (reverb.md, rule 16).
 const REVERB_HOLDS: &str = "A huge input is a real peak. The guard holds it to a finite level, the soft limit writes it below 2, and the tail rightly rings past the end of the check at the default 2.8 s decay.";

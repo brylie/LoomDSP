@@ -8,9 +8,10 @@
 //! Quality): Standard is the 4-point Catmull-Rom cubic, High the 6-point
 //! Lagrange polynomial.
 
+use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use kudelma_core::{
     Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleConfig, ModuleDescriptor, ModuleRole, Panel,
-    ParamMapper, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    ParamMapper, ParamOptions, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Tempo, Widget,
     param_index,
 };
 use kudelma_core::{FillsRole, roles};
@@ -20,6 +21,13 @@ use kudelma_rt::Smoothed;
 
 mod taps;
 
+/// Time mode Seconds, as `shown_when` lists it.
+const SECONDS: &[u32] = &[0];
+/// Time mode Notes.
+const NOTES: &[u32] = &[1];
+/// "1/8 dotted", the default note length, as the Delay's.
+const DOTTED_EIGHTH: f32 = 16.0;
+
 /// `core.fx.simple-delay`: interpolated delay line (`MT-DELAY-02`).
 pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     id: "core.fx.simple-delay",
@@ -27,7 +35,7 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     name: "Simple Delay",
     category: "Effect",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time input adds seconds to the time knob.",
+    description: "A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -59,6 +67,18 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     }],
     params: &[
         ParamSpec {
+            name: "time_mode",
+            label: "Time mode",
+            description: "Whether the time is set in seconds or as a note at the tempo.",
+            min: 0.0,
+            max: 1.0,
+            default: 0.0,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(&["Seconds", "Notes"]),
+        ParamSpec {
             name: "time",
             label: "Time",
             description: "How long the signal is delayed.",
@@ -69,7 +89,21 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .logarithmic()
-        .smooth(0.01),
+        .smooth(0.01)
+        .shown_when("time_mode", SECONDS),
+        ParamSpec {
+            name: "note",
+            label: "Note length",
+            description: "How long the signal is delayed, as a note at the tempo, up to 2 seconds.",
+            min: 0.0,
+            max: (NOTE_LENGTHS.len() - 1) as f32,
+            default: DOTTED_EIGHTH,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .integer()
+        .choices(NOTE_LENGTHS)
+        .shown_when("time_mode", NOTES),
         quality(
             "How finely the delay reads between samples. High keeps a little more treble when the delay time \
              moves, as in a chorus, flanger, or vibrato, and costs more CPU. Standard is fine for a fixed delay \
@@ -78,12 +112,16 @@ pub static DELAY: ModuleDescriptor = ModuleDescriptor {
     ],
     role: ModuleRole::Dsp(|config| Box::new(Delay::new(config))),
     panel: Panel::new(
-        11,
+        13,
         11,
         &[
-            Widget::face(0, 0, 11, 5, &taps::LINE_FACE),
-            Widget::select(2, 5, "quality").wide(7),
-            Widget::knob(4, 8, "time"),
+            Widget::face(0, 0, 13, 5, &taps::LINE_FACE),
+            Widget::select(0, 5, "time_mode"),
+            Widget::select(7, 5, "quality"),
+            // One place for the time: the two never show together
+            // (panels.md, A shared place).
+            Widget::knob(5, 8, "time"),
+            Widget::select(3, 8, "note").wide(7),
         ],
     ),
     displays: &[time_now(2.0)],
@@ -318,10 +356,31 @@ impl MappedKnob {
     }
 }
 
+/// The time in seconds the Simple Delay's Note length `note` lasts at
+/// `tempo`, held at the longest time the line keeps, and true when it is
+/// held there (delay.md, rule 13). `process` and the taps face both take a
+/// note's time from here.
+fn note_time(note: f32, tempo: Tempo) -> (f32, bool) {
+    let most = DELAY.params[Delay::TIME].max;
+    let seconds = rate_seconds(rate_index(note), tempo.bpm, tempo.quarters_per_bar) as f32;
+    (seconds.min(most), seconds > most)
+}
+
 /// Runtime state for `core.fx.simple-delay`.
 struct Delay {
     sample_rate: f64,
+    /// The time it reads at, before the Time input. It glides to the Time
+    /// knob in Seconds, and to the note's time in Notes.
     time: MappedKnob,
+    /// The Time knob, in seconds, which it keeps while Notes plays.
+    seconds: f32,
+    /// True in Notes, false in Seconds.
+    in_notes: bool,
+    /// The Note length chosen, as its parameter value.
+    note: f32,
+    /// True until the first frame after a reset, which starts at its time
+    /// with no glide: only a frame knows the tempo a note's time needs.
+    settle: bool,
     /// The Quality chosen, as a member of [`READS`].
     quality: usize,
     /// The fade between the two reads after a change of Quality.
@@ -332,7 +391,9 @@ struct Delay {
 }
 
 impl Delay {
+    const TIME_MODE: usize = param_index!(DELAY, "time_mode");
     const TIME: usize = param_index!(DELAY, "time");
+    const NOTE: usize = param_index!(DELAY, "note");
     const QUALITY: usize = param_index!(DELAY, "quality");
 
     /// Creates a `Delay` with its buffer sized for `DELAY.params[Self::TIME].max`.
@@ -341,6 +402,10 @@ impl Delay {
         Self {
             sample_rate: f64::from(config.sample_rate),
             time: MappedKnob::new(spec, config.sample_rate),
+            seconds: spec.default,
+            in_notes: false,
+            note: DELAY.params[Self::NOTE].default,
+            settle: true,
             quality: 0,
             fade: quality_fade(config.sample_rate),
             buffer: delay::DelayLine::new(spec.max, config.sample_rate),
@@ -362,6 +427,10 @@ impl Module for Delay {
         }
         self.sample_rate = other.sample_rate;
         self.time = other.time;
+        self.seconds = other.seconds;
+        self.in_notes = other.in_notes;
+        self.note = other.note;
+        self.settle = other.settle;
         self.quality = other.quality;
         self.fade = other.fade;
         self.time_now = other.time_now;
@@ -369,12 +438,36 @@ impl Module for Delay {
     }
 
     /// Processes a block of audio through the interpolated delay line.
-    fn process(&mut self, _ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
-        let time_modulated = io.param(Self::TIME);
+    fn process(&mut self, ctx: &ProcessContext<'_>, io: &mut PortIo<'_>) {
+        let (time_mode, time_modulated, note) = (io.param(Self::TIME_MODE), io.param(Self::TIME), io.param(Self::NOTE));
+        let transport = ctx.transport();
+        let tempo = Tempo {
+            bpm: transport.tempo(),
+            quarters_per_bar: transport.quarters_per_bar(),
+        };
         let ([input, time_in], [out]) = io.split::<2, 1>();
         let mut last = None;
         for i in 0..input.len() {
-            let base_time = time_modulated.at_or(i, self.time.tick());
+            let in_notes = time_mode.at_or(i, f32::from(u8::from(self.in_notes))) >= 0.5;
+            let target = if in_notes {
+                note_time(note.at_or(i, self.note), tempo).0
+            } else {
+                self.seconds
+            };
+            // A new note, tempo, or mode moves the time as a turn of the
+            // Time knob does (delay.md, rule 14).
+            if target != self.time.value() {
+                self.time.set_target(target);
+            }
+            if std::mem::take(&mut self.settle) && in_notes {
+                self.time.settle();
+            }
+            let gliding = self.time.tick();
+            let base_time = if in_notes {
+                gliding
+            } else {
+                time_modulated.at_or(i, gliding)
+            };
             let raw_samples = (f64::from(base_time) + f64::from(time_in[i])) * self.sample_rate;
             // A bad sample must not come out again one delay time later (#127).
             let x = kudelma_dsp::guard(input[i]);
@@ -392,18 +485,30 @@ impl Module for Delay {
         values[0] = self.time_now;
     }
 
-    /// Updates the target delay time, or starts a fade to a new Quality.
+    /// Takes a new time, mode, or note, or starts a fade to a new Quality.
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
-            Self::TIME => self.time.set_target(value),
+            Self::TIME_MODE => self.in_notes = value >= 0.5,
+            Self::TIME => {
+                self.seconds = value;
+                if !self.in_notes {
+                    self.time.set_target(value);
+                }
+            }
+            Self::NOTE => self.note = value,
             Self::QUALITY => self.quality = quality_member(value),
             _ => {}
         }
     }
 
-    /// Reports the current gliding delay time in seconds while the smoother is moving.
+    /// Reports the current gliding delay time in seconds while the smoother
+    /// is moving. In Notes it moves to a note's time, not to the knob's.
     fn param_glide(&self, index: usize) -> Option<f32> {
-        if index == Self::TIME { self.time.gliding() } else { None }
+        if index == Self::TIME && !self.in_notes {
+            self.time.gliding()
+        } else {
+            None
+        }
     }
 
     /// Clears the delay buffer and settles the delay-time smoother. Its
@@ -411,6 +516,12 @@ impl Module for Delay {
     /// readout shows the knob before the first frame runs.
     fn reset(&mut self) {
         self.buffer.reset();
+        self.settle = true;
+        // The knob may have moved while Notes played, and a mode set since
+        // the last frame has not reached the glide yet.
+        if !self.in_notes {
+            self.time.set_target(self.seconds);
+        }
         self.time.settle();
         self.fade.reset(self.quality);
         let raw = f64::from(self.time.value()) * self.sample_rate;
