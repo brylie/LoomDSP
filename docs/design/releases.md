@@ -85,7 +85,7 @@ The release notes are the changelog. The maintainer writes them in the GitHub in
 7. **Check the Linux install.** `scripts/check-linux-install.sh` unpacks the download into a folder with a space and other awkward characters in its name, installs it into a temporary home, validates the menu entry, starts the app from it on a virtual X screen, checks the window's ID, and uninstalls.
 8. **Check signature** (macOS, when signed). Check the disk image's signature, its stapled ticket, and Gatekeeper's verdict; then mount it and check the same for the app inside. Fail if any check fails.
 9. **Keep.** Upload each archive as a workflow artifact.
-10. **Upload** (published releases only). One final job downloads the artifacts, writes `SHA256SUMS.txt`, and uploads all files to the release that started the run, replacing any with the same name. It then adds a **Downloads** section to the end of the notes: the systems, whether the macOS app is signed, and what the release promises about patches (a pre-release, a 0.x beta release, or from 1.0.0 the full promise). A re-run replaces the section and keeps the notes above it.
+10. **Attest and upload** (published releases only). One final job downloads the artifacts, writes `SHA256SUMS.txt`, attests every file in the table (see Attestations), and uploads all files to the release that started the run, replacing any with the same name. It then adds a **Downloads** section to the end of the notes: the systems, how to check a file, whether the macOS app is signed, and what the release promises about patches (a pre-release, a 0.x beta release, or from 1.0.0 the full promise). A re-run replaces the section and keeps the notes above it.
 
 A manual run stops after step 9. It builds unsigned, never reaches the signing secrets, uploads artifacts so a maintainer can download and test them, and changes no release.
 
@@ -128,6 +128,19 @@ Without a certificate, `scripts/bundle-macos.sh` signs the bundle ad hoc, which 
 | macOS | Developer ID certificate and a notarisation API key, as GitHub secrets | The workflow fills a temporary keychain and sets the names. `scripts/package-release.sh` signs, notarises, and staples `Kudelma.app`, then the disk image that holds it, as it does locally. |
 | Windows | A signing certificate, or a signing service account | Not yet: the Windows download is unsigned (ADR-0102). |
 
+### Attestations
+
+Every file in the table, `SHA256SUMS.txt` included, gets a GitHub artifact attestation when a release is published. It is a signed, public statement of the file's SHA-256, the workflow, the commit, and the run that made it. Check a file with the [GitHub CLI](https://cli.github.com), signed in to any GitHub account:
+
+```bash
+gh attestation verify <file> -R brylie/Kudelma
+```
+
+- **What it proves:** a workflow in this repository built the file from our source, and nobody has changed it since. *Why beside the checksum:* somebody who can replace a file on the release can replace `SHA256SUMS.txt` too, but cannot make an attestation for the new file.
+- **What it does not prove:** that the code is free of faults, or who the publisher is. It is not a Windows or macOS signature. Windows does not read it, so SmartScreen still warns about the Windows download.
+
+It needs no certificate and no secret, because GitHub vouches for the run. The attestation goes into a public log and cannot be taken back, so a dry run makes none. When the step fails, nothing is uploaded, and the job can be run again. *Why:* a release must not have some files with an attestation and some without.
+
 ### First launch
 
 Builds without a certificate make the operating system warn. The project README and the getting-started guide give these steps, and on Linux and Windows the archive's `README.txt` too. A notarised macOS build only asks once whether to open an app downloaded from the internet, and the release notes say whether a release is signed.
@@ -138,16 +151,16 @@ Builds without a certificate make the operating system warn. The project README 
 | Linux | No warning | Run `./install.sh` in the unpacked folder, then open Kudelma from the applications menu. To start it without installing, run `./kudelma-app`. If a file is not executable, run `chmod +x kudelma-app install.sh`. |
 | Windows | **Windows protected your PC** may appear. Smart App Control, where it is on, can block the app. | Choose **More info**, then **Run anyway**. Smart App Control has no exception for one app: leave it on, and wait for a signed build. |
 
-Each page says why the warning appears (the build is not signed yet) and how to check the download: compare its SHA-256 with `SHA256SUMS.txt`.
+Each page says why the warning appears (the build is not signed yet) and how to check the download: compare its SHA-256 with `SHA256SUMS.txt`, or verify its attestation.
 
 ## Rules
 
 1. **One tag, one release.** The files come only from the tagged commit. *Why:* anyone can rebuild the same release from source.
-2. **Checksums are published.** *Why:* people can check that a download is the file we built.
+2. **Checksums are published.** *Why:* people can check that a download is the file we built. Attestations let them check it without trusting the release page.
 3. **A manual run never changes a release and never signs.** *Why:* a dry run must be safe to start at any time.
-4. **Permissions are minimal.** Build jobs have read access. Only the final job can write releases, and it holds no signing secrets. The signing secrets live in a `release` environment that only `v*` tags can use, and reach only the step that fills the keychain. A tag ruleset lets only the maintainer create, move, or delete a `v*` tag. *Why:* a compromised build step must not be able to change releases, and nothing but a published release must be able to read the certificate.
+4. **Permissions are minimal.** Build jobs have read access. Only the final job can write releases and make attestations, and it holds no signing secrets. The signing secrets live in a `release` environment that only `v*` tags can use, and reach only the step that fills the keychain. A tag ruleset lets only the maintainer create, move, or delete a `v*` tag. *Why:* a compromised build step must not be able to change releases, and nothing but a published release must be able to read the certificate.
 5. **The workflow never creates a release.** It only adds files to the one a person published. *Why:* the release, its tag, and its notes are one decision made in one place.
-6. **Actions are pinned** to versions, as in `ci.yml`. *Why:* the release workflow runs with write access, so it must not change under us.
+6. **Actions are pinned** to versions, as in `ci.yml`. *Why:* the release workflow runs with write access, so it must not change under us. The action that attests is pinned to a commit, because a tag can be moved and this action signs in Kudelma's name.
 7. **The Linux build uses the oldest Ubuntu runner we support.** *Why:* a binary built against a newer C library does not start on older systems.
 
 ## Acceptance criteria
@@ -164,11 +177,12 @@ Each page says why the warning appears (the build is not signed yet) and how to 
 - [x] Given a tag that does not match `Cargo.toml`, one written `rc1`, or a pre-release box that disagrees with the label, then the workflow fails before building (`scripts/tests/test_release_version.py`).
 - [ ] Given a tag whose commit is not on `main`, then the workflow fails before building.
 - [x] Given an rc tag after another, `scripts/release_version.py` names the previous tag as the notes' start; given a full release, the previous full release (`scripts/tests/test_release_version.py`).
+- [ ] Given a published release, when `gh attestation verify` checks each of its four files, then each one passes, and a file with one changed byte fails.
 - [ ] Given a saved draft, then no workflow runs.
 - [ ] Given all six signing secrets and a published release, then the macOS disk image, and the app inside it, pass `codesign --verify`, `stapler validate`, and `spctl --assess`, and the Downloads section says it is signed.
 - [ ] Given no signing secrets, when the workflow runs, then it notes that the build is unsigned, and the Downloads section says so.
 - [ ] Given only some signing secrets, when the workflow runs, then the macOS build fails and names the missing ones.
-- [ ] Given a manual run, when it ends, then artifacts exist, the app is unsigned, and no release changed.
+- [ ] Given a manual run, when it ends, then artifacts exist, the app is unsigned, and there is no attestation and no change to a release.
 - [ ] Given a re-run of a published release, then the files and the Downloads section are replaced, and the notes above it are kept.
 - [ ] Given a built binary, when the smoke test runs, then it exits with code 0 on each system.
 - [x] Given `fnox.toml` and the release workflow, then they name the same six CI signing secrets (`scripts/tests/test_release_version.py`).

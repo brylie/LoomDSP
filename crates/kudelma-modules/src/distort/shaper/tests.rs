@@ -105,7 +105,7 @@ fn the_panel_matches_its_table() {
     assert_eq!(
         places,
         [
-            ("out", 0, 0),
+            ("", 0, 0),
             ("curve", 0, 6),
             ("harmonic", 7, 6),
             ("match", 12, 6),

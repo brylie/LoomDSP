@@ -64,19 +64,13 @@ A Markov chain of notes: a line in the patch scale, each note picked from a styl
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
 
-## Notes
+## When to use it
 
-**It plays at once.** With nothing cabled it plays a line in the patch scale from its first step, in the style you pick: Folk moves mostly by step in a narrow range, Wide leaps more, and Even plays every note of the register alike. **Lowest** and **Span** set the register, at most 32 notes.
+Use Melody Chain for a melody that moves as real ones do. With no cables it plays a line in the patch scale at once. **Style** picks how it moves: Folk goes mostly by step, Wide leaps more, and Even treats every note alike.
 
-**Teach it.** Cable a line's pitch to **Pitch** and its gate to **Played**, then turn **Learn** on. Each note adds one move from the note before. A note outside the register is moved by octaves into it and learned as the nearest scale note. **Weight** says how many learned moves the style counts as. Turn Learn off to keep what it has, or press **Clear** to go back to the style alone. Turning Learn on again starts a new take, so the last note of one take never leads into the first of the next.
+It can also learn from you. Cable a line's pitch to **Pitch** and its gate to **Played**, and turn **Learn** on.
 
-**What it learned is not saved yet.** It lives while the patch is open, and an edit elsewhere in the patch keeps it. Closing the patch, reopening it, or **Panic** forgets it, and the style plays on. Saving it comes later.
-
-**Scale degrees.** It learns moves by place in the register, so a key change carries them with it. When the number of notes in the register changes, the learned moves are set aside, and the readout says so; they come back when the number matches again.
-
-**Voices.** On a polyphonic cable each voice has its own copy, which learns its own voice.
-
-Open `patch-library/patches/markov-learner.ron` to hear it learn from the built-in Changing melody. [Markov chains](../learn/markov-chains.md) explains the table and the styles.
+**Try this:** teach it a short riff for a few bars, and turn Learn off. It plays new lines with the moves of your riff. Turn Weight down to hear more of the riff, and up to hear more of the style.
 
 ## Example patch
 
@@ -110,3 +104,17 @@ Patch(
     ],
 )
 ```
+
+## Why it works this way
+
+- **It learns moves, not tunes.** For each note it counts which note came next, and picks the next one by those counts. So it sounds like your line without repeating it.
+- **It forgets when you close the patch.** What it learned is not saved yet. Panic clears it too.
+- **It learns places in the scale.** Change the key, and the moves come along. If the number of notes in its range changes, it sets the moves aside until the number matches again.
+- **Learn starts a new take each time.** The last note of one take never leads into the first of the next.
+
+[Markov chains](../learn/markov-chains.md) explains the counting and the styles, and the [design](../design/generators.md#melody-chain-mt-seq-10) has every rule.
+
+## See also
+
+- [Markov Learner](../../patch-library/patches/markov-learner.ron), which learns from a built-in melody
+- [Scale and Tuning](core.pitch.scale.md), which sets the notes

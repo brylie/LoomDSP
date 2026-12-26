@@ -54,7 +54,9 @@ Patch(
             ],
             exposed: [
                 Exposed(name: "rate", module: 4, param: "rate", range: Some((0.1, 20.0))),
-                Exposed(name: "sync", module: 4, param: "sync"),
+                Exposed(name: "rate_mode", module: 4, param: "rate_mode"),
+                Exposed(name: "time", module: 4, param: "time"),
+                Exposed(name: "note", module: 4, param: "note"),
                 Exposed(name: "cycles", module: 4, param: "cycles"),
                 Exposed(name: "shape", module: 4, param: "shape"),
                 Exposed(name: "depth", module: 9, param: "mix", range: Some((0.0, 1.0))),
@@ -62,25 +64,27 @@ Patch(
             panel: Some(Panel(
                 size: (19, 6),
                 widgets: [
-                    Widget(kind: Select, at: (0, 0), bind: "sync", caption: Some("Sync")),
-                    Widget(kind: Number, at: (7, 0), bind: "cycles", caption: Some("Cycles")),
+                    Widget(kind: Select, at: (0, 0), bind: "rate_mode", caption: Some("Rate mode")),
+                    Widget(kind: Select, at: (7, 0), bind: "note", caption: Some("Note length")),
                     Widget(kind: Select, at: (13, 0), bind: "shape", caption: Some("Shape")),
-                    Widget(kind: Knob, at: (6, 3), bind: "rate", caption: Some("Rate")),
-                    Widget(kind: Knob, at: (10, 3), bind: "depth", caption: Some("Depth")),
+                    Widget(kind: Knob, at: (0, 3), bind: "rate", caption: Some("Rate")),
+                    Widget(kind: Knob, at: (4, 3), bind: "time", caption: Some("Time")),
+                    Widget(kind: Number, at: (8, 3), bind: "cycles", caption: Some("Cycles")),
+                    Widget(kind: Knob, at: (15, 3), bind: "depth", caption: Some("Depth")),
                 ],
             )),
         ),
     },
     modules: [
         // The patch's clock: one transport per patch (ADR-0015), slow, at 70 BPM.
-        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 70.0}, position: Some((0.0, 1380.0))),
+        PatchModule(id: 1, kind: "core.clock.transport@1", params: {"tempo": 70.0}, position: Some((0.0, 1480.0))),
         PatchModule(id: 2, kind: "core.pitch.scale@1", data: {
             "scales": Pattern(lanes: [Steps(on: [0, 2, 4, 5, 7, 9, 11])]),
         }, position: Some((0.0, 880.0))),
         // One chord a bar, for four bars: I, vi, IV, and V, each as a 7th.
         // The gate is high for nearly the whole bar, so each chord strikes anew.
         PatchModule(id: 3, kind: "core.gate.euclidean@1", label: Some("Chord gate"), params: {"steps": 1.0, "hits": 1.0, "length": 0.97}, position: Some((0.0, 0.0))),
-        PatchModule(id: 4, kind: "core.note.chord@1", params: {"steps": 4.0, "voices": 4.0, "octave": -1.0}, data: {
+        PatchModule(id: 4, kind: "core.seq.chords@1", params: {"voice_leading": "Off", "steps": 4.0, "voices": 4.0, "octave": -1.0}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Degree(1), shape: "scale7"),
                 1: Chord(root: Degree(6), shape: "scale7"),
@@ -100,7 +104,7 @@ Patch(
         // it starts with X (In 4) on the filter and Y (In 1) on the pan. Y feeds two
         // inputs, so every turn gives both a new coordinate and neither stands still.
         PatchModule(id: 11, kind: "core.route.matrix@1", position: Some((1080.0, 880.0))),
-        PatchModule(id: 12, kind: "core.clock.divide@1", params: {"division": 4.0}, position: Some((520.0, 1380.0))),
+        PatchModule(id: 12, kind: "core.clock.divide@1", params: {"division": 4.0}, position: Some((520.0, 1480.0))),
         PatchModule(id: 13, kind: "core.level.depth-offset@1", label: Some("Cutoff span"), params: {"depth": 0.15}, position: Some((1620.0, 880.0))),
         PatchModule(id: 14, kind: "core.level.depth-offset@1", label: Some("Pan span"), params: {"depth": 0.8}, position: Some((1620.0, 1140.0))),
         PatchModule(id: 15, kind: "core.struct.subpatch@1", label: Some("Harmonic tremolo"), subpatch: Some("harmonic tremolo"), params: {"rate": 0.2, "depth": 0.6}, position: Some((2720.0, 0.0))),

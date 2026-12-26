@@ -155,12 +155,33 @@ pub struct XyWant {
     pub frames: usize,
     /// The value at each edge of the frame.
     pub range: f32,
-    /// True to turn the trace by 45 degrees.
     /// The value at the middle of the frame.
     pub centre: f32,
     /// True to draw each point as a dot.
     pub dots: bool,
+    /// True to turn the trace by 45 degrees.
     pub rotate: bool,
+    /// The most points of a state space face's path: evenly spaced along it,
+    /// always with the newest pair, and stepped, not held as a snapshot,
+    /// while motion is reduced (module-faces.md, The shape form). `None` for
+    /// a scope.
+    pub path: Option<usize>,
+}
+
+impl XyWant {
+    /// What the canvas draws of `pairs` for this want. `full` is false at the
+    /// Reduced step, where a scope draws its newest point alone.
+    fn trace(&self, pairs: &XyTrace, full: bool) -> kudelma_canvas::Trace {
+        let trace = if self.path.is_some() {
+            pairs.path(self.range, self.centre)
+        } else {
+            pairs.trace_centred(self.frames, self.range, self.centre, self.rotate, full)
+        };
+        kudelma_canvas::Trace {
+            dots: self.dots,
+            ..trace
+        }
+    }
 }
 
 /// What the thread found that the UI draws.
@@ -246,6 +267,11 @@ pub struct Watcher {
     /// The snapshot time an update now held by the caller would set, once
     /// it is sent.
     pending_snapshot: Option<Instant>,
+    /// The same two for the state space faces' paths, which step every 250
+    /// ms in place of a snapshot (module-faces.md, The shape form).
+    next_step: Option<Instant>,
+    /// The step an update now held by the caller would set, once sent.
+    pending_step: Option<Instant>,
 }
 
 impl Watcher {
@@ -346,7 +372,10 @@ impl Watcher {
         for chunk in chunks {
             if let Some(want) = watch.xy.get(&chunk.probe) {
                 let trace = self.xy.entry(chunk.probe).or_insert_with(|| XyTrace::new(sample_rate));
-                trace.set_window(want.settings.frames);
+                match want.settings.path {
+                    Some(most) => trace.set_path(want.settings.frames, most),
+                    None => trace.set_window(want.settings.frames),
+                }
                 trace.push(&chunk);
             }
             if watch.waves.contains(&chunk.probe) {
@@ -360,20 +389,15 @@ impl Watcher {
             .xy
             .iter()
             .filter_map(|(probe, want)| {
-                let trace = kudelma_canvas::Trace {
-                    dots: want.settings.dots,
-                    ..self.xy.get(probe)?.trace_centred(
-                        want.settings.frames,
-                        want.settings.range,
-                        want.settings.centre,
-                        want.settings.rotate,
-                        watch.full_traces,
-                    )
-                };
+                let trace = want.settings.trace(self.xy.get(probe)?, watch.full_traces);
                 let shown = self.shown_xy.get(probe);
                 let mark_changed = shown.is_some_and(|last| last.invalid) != trace.invalid;
                 let points = shown.map_or(&[][..], |last| last.points.as_slice());
-                (mark_changed || xy_distance::moved(points, &trace.points, want.drawn)).then_some((*probe, trace))
+                // A path's dot can move along a line that is already drawn,
+                // round a cycle, so its place counts as well as the line.
+                let dot_moved = want.settings.path.is_some() && points.last() != trace.points.last();
+                (mark_changed || dot_moved || xy_distance::moved(points, &trace.points, want.drawn))
+                    .then_some((*probe, trace))
             })
             .collect()
     }
@@ -501,14 +525,7 @@ impl Watcher {
             .iter()
             .map(|(&probe, want)| {
                 let xy = self.xy.entry(probe).or_insert_with(|| XyTrace::new(sample_rate));
-                let s = want.settings;
-                (
-                    probe,
-                    kudelma_canvas::Trace {
-                        dots: s.dots,
-                        ..xy.trace_centred(s.frames, s.range, s.centre, s.rotate, watch.full_traces)
-                    },
-                )
+                (probe, want.settings.trace(xy, watch.full_traces))
             })
             .collect();
         update.time_traces = self.time_traces.traces(&watch.time_traces, watch.full_traces, true);
@@ -544,16 +561,37 @@ impl Watcher {
     /// While motion is reduced, keeps `update`'s traces back until a second
     /// has passed since the last snapshot went out. What was held is not
     /// marked sent, so the next snapshot shows the latest picture, and a
-    /// silent display, which sends nothing, keeps its last snapshot.
+    /// silent display, which sends nothing, keeps its last snapshot. A state
+    /// space face's path is held on its own, for 250 ms.
     pub fn hold_snapshots(&mut self, watch: &WatchList, update: &mut Update, now: Instant) {
         self.pending_snapshot = None;
+        self.pending_step = None;
+        if !watch.reduced_motion {
+            return;
+        }
+        let is_path = |probe: &ProbeId| watch.xy.get(probe).is_some_and(|want| want.settings.path.is_some());
+        let (mut paths, scopes): (Vec<_>, Vec<_>) = std::mem::take(&mut update.xy)
+            .into_iter()
+            .partition(|(probe, _)| is_path(probe));
+        update.xy = scopes;
+        self.hold_traces(update, now);
+        if self.next_step.is_some_and(|next| now < next) {
+            paths.clear();
+        } else if !paths.is_empty() {
+            self.pending_step = Some(now + crate::motion::STEP);
+        }
+        update.xy.extend(paths);
+    }
+
+    /// Holds every trace in `update` until the next snapshot is due.
+    fn hold_traces(&mut self, update: &mut Update, now: Instant) {
         let traced = !(update.traces.is_empty()
             && update.histories.is_empty()
             && update.spectra.is_empty()
             && update.xy.is_empty()
             && update.waves.is_empty()
             && update.time_traces.is_empty());
-        if !watch.reduced_motion || !traced {
+        if !traced {
             return;
         }
         if self.next_snapshot.is_some_and(|next| now < next) {
@@ -572,6 +610,9 @@ impl Watcher {
     pub fn sent(&mut self, update: &Update) {
         if let Some(next) = self.pending_snapshot.take() {
             self.next_snapshot = Some(next);
+        }
+        if let Some(next) = self.pending_step.take() {
+            self.next_step = Some(next);
         }
         for (probe, level) in &update.levels {
             self.shown_levels.insert(*probe, steps(*level));

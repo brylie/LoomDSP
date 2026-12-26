@@ -43,13 +43,15 @@ None.
 
 ## When to use it
 
-Use XY Pad when one hand should move two things at once. Drag the point: X and Y follow it, each from 0 to 1. The four corner outputs share the point between four sources, so the pad also works as a vector mixer: in a corner, that corner's output is 1 and the others are 0; in the middle, each is 0.5.
+Use the XY Pad when one hand should move two things at once. Drag the point: X follows it from left to right, and Y from bottom to top.
 
-The corner levels follow an equal-power law, so the sum of their squares is always 1 and a blend of four unrelated sounds stays at the same loudness as you move. Both axes glide over 5 ms, so a fast drag never clicks.
+It can also blend four sounds, one for each corner. The nearer the point is to a corner, the louder that corner's sound.
+
+**Try this:** in the example patch, drag the point slowly round the edge. The sound goes from one oscillator to the next. In the middle you hear all four.
 
 ## Example patch
 
-A vector mix of four oscillators. Drag the point between the corners to blend them.
+Four oscillators, one in each corner. Drag the point to blend them.
 
 ```ron example
 Patch(
@@ -86,8 +88,16 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **The blend stays equally loud.** In the middle each corner is at 0.5 and not 0.25, because four different sounds together do not get four times as loud. Four copies of the same sound do add up, and get louder in the middle.
+- **In a corner you hear only that corner.** The other three are at 0.
+- **Fast drags do not click.** Both directions take 5 ms to follow the point.
+
+The [design](../design/note-effects.md#xy-pad-mt-ui-03) has every rule.
+
 ## See also
 
-- [Macro](core.control.macro.md)
-- [Crossfade](core.mix.crossfade.md)
+- [Macro](core.control.macro.md), for one knob that moves many things
+- [Crossfade](core.mix.crossfade.md), to blend two sounds
 - [Mixer](core.mix.mixer.md)

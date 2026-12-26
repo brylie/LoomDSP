@@ -1,6 +1,7 @@
 //! Repeater (MT-GATE-03): repeats a gate while it is high, or fires a burst
 //! of triggers from one edge (docs/design/logic-and-gate-tools.md, Repeater).
 
+use super::interval::GateInterval;
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
@@ -37,7 +38,7 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
     name: "Repeater",
     category: "Gate",
     family: kudelma_core::Family::TimeAndRhythm,
-    description: "Repeats a gate at a set spacing while it is high, or fires a burst of a set count from each rising edge. The first repeat fires on the edge itself.",
+    description: "Repeats a gate while it is high, or splits one gate into a quick run, a ratchet. The first repeat fires on the gate itself.",
     inputs: &[
         super::gate_input(
             "gate",
@@ -75,15 +76,15 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "time_mode",
             label: "Time mode",
-            description: "Seconds: Time sets the spacing. Notes: Note length does, at the tempo.",
+            description: "Seconds: Time sets the spacing. Notes: Note length does, at the tempo. Fit: Count repeats fill the time from one gate to the next, measured from the last two gates. The first gate uses Time.",
             min: 0.0,
-            max: 1.0,
+            max: 2.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Seconds", "Notes"]),
+        .choices(&["Seconds", "Notes", "Fit"]),
         ParamSpec {
             name: "time",
             label: "Time",
@@ -112,7 +113,7 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "count",
             label: "Count",
-            description: "How many repeats a burst fires, the first on the edge.",
+            description: "How many repeats a burst fires, the first on the edge. In Fit, how many repeats share the time between gates, in both modes.",
             min: 1.0,
             max: 64.0,
             default: 4.0,
@@ -120,7 +121,8 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .shown_when("mode", &[1]),
+        .shown_when("mode", &[1])
+        .or_when("time_mode", &[2]),
         ParamSpec {
             name: "width",
             label: "Width",
@@ -158,6 +160,25 @@ pub static REPEATER: ModuleDescriptor = ModuleDescriptor {
     roles: &[],
 };
 
+/// What sets the spacing: the choices of `time_mode`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TimeMode {
+    Seconds,
+    Notes,
+    Fit,
+}
+
+impl TimeMode {
+    /// The choice at a value of the `time_mode` parameter.
+    fn from_value(value: f32) -> Self {
+        match value {
+            v if v >= 1.5 => Self::Fit,
+            v if v >= 0.5 => Self::Notes,
+            _ => Self::Seconds,
+        }
+    }
+}
+
 /// The repeats started by one rising edge.
 #[derive(Clone, Copy, Debug)]
 struct Run {
@@ -169,6 +190,9 @@ struct Run {
     /// started. It fires on the first frame at or after it, within
     /// [`Run::tolerance`].
     due: f64,
+    /// The time between gates that the run's edge measured, in samples, for
+    /// Fit. `None` when no second gate had come yet.
+    interval: Option<u64>,
     /// Repeats fired so far.
     fired: u32,
     /// False once a burst has fired its last repeat: the gate may still be
@@ -196,7 +220,7 @@ impl Run {
 struct Repeater {
     sample_rate: f64,
     burst: bool,
-    in_notes: bool,
+    time_mode: TimeMode,
     time: f32,
     note: f32,
     count: f32,
@@ -206,6 +230,9 @@ struct Repeater {
     /// Reads the gate input with the gate thresholds (ADR-0068).
     gate: GateReader,
     reset_in: EdgeDetector,
+    /// The time between gates. It measures in every mode, so a switch to Fit
+    /// finds it ready.
+    interval: GateInterval,
     run: Option<Run>,
     /// The first frame the gate output is low again.
     gate_end: u64,
@@ -216,7 +243,7 @@ struct Repeater {
 /// The parameter values on one frame.
 struct Settings {
     burst: bool,
-    in_notes: bool,
+    time_mode: TimeMode,
     time: f32,
     note: f32,
     count: f32,
@@ -237,7 +264,7 @@ impl Repeater {
         Self {
             sample_rate: f64::from(config.sample_rate),
             burst: false,
-            in_notes: false,
+            time_mode: TimeMode::Seconds,
             time: params[Self::TIME].default,
             note: params[Self::NOTE].default,
             count: params[Self::COUNT].default,
@@ -245,6 +272,7 @@ impl Repeater {
             now: 0,
             gate: GateReader::new(),
             reset_in: EdgeDetector::new(),
+            interval: GateInterval::default(),
             run: None,
             gate_end: 0,
             lit: BlockFlag::default(),
@@ -253,24 +281,26 @@ impl Repeater {
 
     /// The spacing now, in exact samples, at least [`MIN_SPACING`]. Notes
     /// use the tempo and not how fast the position moves, so they keep
-    /// working while the transport is stopped.
-    fn spacing(&self, ctx: &ProcessContext<'_>, settings: &Settings) -> f64 {
-        let seconds = if settings.in_notes {
-            let transport = ctx.transport();
-            rate_seconds(
-                rate_index(settings.note),
-                transport.tempo(),
-                transport.quarters_per_bar(),
-            )
-        } else {
-            f64::from(settings.time)
+    /// working while the transport is stopped. Fit shares `interval`, the
+    /// time between gates, and uses Time until there is one.
+    fn spacing(&self, ctx: &ProcessContext<'_>, settings: &Settings, interval: Option<u64>) -> f64 {
+        let samples = match (settings.time_mode, interval) {
+            (TimeMode::Fit, Some(interval)) => interval as f64 / f64::from(Self::count(settings.count)),
+            (TimeMode::Notes, _) => {
+                let transport = ctx.transport();
+                rate_seconds(
+                    rate_index(settings.note),
+                    transport.tempo(),
+                    transport.quarters_per_bar(),
+                ) * self.sample_rate
+            }
+            (TimeMode::Seconds | TimeMode::Fit, _) => f64::from(settings.time) * self.sample_rate,
         };
-        let samples = seconds * self.sample_rate;
         // NaN fails the comparison and takes the floor too.
         if samples >= MIN_SPACING { samples } else { MIN_SPACING }
     }
 
-    /// The burst's count as a whole number from 1.
+    /// The count as a whole number from 1.
     fn count(value: f32) -> u32 {
         // A cast from a float holds at the ends, and NaN gives 0.
         (value.round() as u32).max(1)
@@ -311,6 +341,7 @@ impl Repeater {
                 burst: settings.burst,
                 edge: self.now as f64,
                 due: self.now as f64,
+                interval: self.interval.rose(self.now),
                 fired: 0,
                 repeating: true,
             });
@@ -323,7 +354,7 @@ impl Repeater {
                 // repeat.
                 let count = Self::count(settings.count);
                 if !(run.burst && run.fired >= count) {
-                    let spacing = self.spacing(ctx, settings);
+                    let spacing = self.spacing(ctx, settings, run.interval);
                     self.fire(&mut run, spacing, settings.width);
                     fired = true;
                 }
@@ -353,7 +384,7 @@ impl Module for Repeater {
         for i in 0..gate_in.len() {
             let settings = Settings {
                 burst: mode.map_or(i, self.burst, |v| v >= 0.5),
-                in_notes: time_mode.map_or(i, self.in_notes, |v| v >= 0.5),
+                time_mode: time_mode.map_or(i, self.time_mode, TimeMode::from_value),
                 time: time.at_or(i, self.time),
                 note: note.at_or(i, self.note),
                 count: count.at_or(i, self.count),
@@ -375,7 +406,7 @@ impl Module for Repeater {
     fn set_param(&mut self, index: usize, value: f32) {
         match index {
             Self::MODE => self.burst = value >= 0.5,
-            Self::TIME_MODE => self.in_notes = value >= 0.5,
+            Self::TIME_MODE => self.time_mode = TimeMode::from_value(value),
             Self::TIME => self.time = value,
             Self::NOTE => self.note = value,
             Self::COUNT => self.count = value,
@@ -388,6 +419,7 @@ impl Module for Repeater {
         self.now = 0;
         self.gate.reset();
         self.reset_in.reset();
+        self.interval.clear();
         self.run = None;
         self.gate_end = 0;
         self.lit.clear();

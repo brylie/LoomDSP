@@ -131,6 +131,7 @@ pub(crate) fn value(d: &ModuleDescriptor, face: &FaceSpec, node: &Node, held: Op
             name: String::new(),
             output: 0,
             points,
+            columns: Vec::new(),
         }],
         picture: FacePicture::Contour(picture),
         ..FaceValue::default()

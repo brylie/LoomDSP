@@ -221,3 +221,18 @@ fn each_id_names_its_table() {
         assert_eq!(Builtin::from_id(unknown), None, "{unknown:?}");
     }
 }
+
+/// A frame's shape alone is the level 0 that a whole build puts first, bit
+/// for bit.
+#[test]
+fn a_shape_is_the_first_level() {
+    let mut builder = BuiltinBuilder::new();
+    let (mut all, mut shape) = (vec![0.0; ALL_SAMPLES], vec![0.0; FRAME]);
+    for table in Builtin::ALL {
+        for j in [0, 1, table.frames() - 1] {
+            builder.build(table, j, &mut all);
+            builder.build_shape(table, j, &mut shape);
+            assert_eq!(shape, all[..FRAME], "{table:?} {j}");
+        }
+    }
+}

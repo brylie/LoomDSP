@@ -51,21 +51,16 @@ None.
 
 ## When to use it
 
-Use Note values to let the chord you hold switch things. Count says how many keys are down, so a second key can open a filter or bring in a layer. Each note name has its own gate, high while any held key is on that name in any octave, so holding a C anywhere can start a drone. It reads every voice of a polyphonic cable at once, and gives one value for the whole chord.
+Use Notes to Gates to let the chord you hold switch things on and off.
 
-## Keytracking
+- **Count** says how many notes are held. Send it to a filter, and more fingers make a brighter sound.
+- **Each note name has a gate.** It is high while you hold that note, in any octave.
 
-Notes to Gates reads the whole chord at once, so it has no output per voice. For keytracking, patch the pitch through Depth and Offset (`core.level.depth-offset`) into the cutoff jack: Depth is the amount, and Offset is minus the centre pitch times the amount. The pitch cable straight into the cutoff jack is full tracking centred on middle C.
-
-```text
-MIDI Note pitch ──▶ Depth and Offset (depth 0.5, offset 0) ──▶ Filter cutoff jack
-```
-
-At factor 0.5 the cutoff moves half an octave for each octave played. Each voice gets its own copy, so every note of a chord tracks its own pitch.
+**Try this:** in the example patch, play a chord with no C in it, and then add a C. A layer of noise comes in slowly, and leaves when you let the C go.
 
 ## Example patch
 
-A four-voice sine synth, and a noise layer that plays while any C is held.
+A sine synth with four voices, and a layer of noise that plays while any C is held.
 
 ```ron example
 Patch(
@@ -100,7 +95,16 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **It reads the whole chord at once.** So it gives one Count and one set of gates, and not one for each voice.
+- **Each pitch lights the name nearest to it.** A note that is a little out of tune still counts as its nearest name.
+- **It does not do keytracking,** where a higher note opens the filter further. That needs a value for each voice. Patch the pitch into the filter's cutoff jack instead, through a Depth and Offset if you want less of it.
+
+The [design](../design/modulation-sources.md#note-values-mt-mod-03) has every rule.
+
 ## See also
 
-- [Polyphony](../design/polyphony.md)
-- [Modulation sources specification](../design/modulation-sources.md#note-values-mt-mod-03)
+- [MIDI Note](core.io.midi-note.md)
+- [Note Monitor](core.display.note-monitor.md), to see what is held
+- [Triggers and gates](../learn/triggers-and-gates.md)

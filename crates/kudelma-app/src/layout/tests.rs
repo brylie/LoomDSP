@@ -1,6 +1,6 @@
 use super::*;
 use kudelma_canvas::tile_size_of;
-use kudelma_core::{EngineConfig, create_engine, input, output};
+use kudelma_core::{EngineConfig, create_engine, input, output, param};
 use kudelma_modules::{display, env, filter, io, lfo, math, midi, osc, phase, test_modules, time, transport};
 
 /// Places the modules of a flat graph without a position, by the rules in
@@ -559,7 +559,8 @@ fn a_moving_generated_patch_moves_every_filter_and_shows_spectra() {
 
 /// The library's picture shows the patch the app does: for every patch in
 /// the library, the same modules with the same names, and lines between the
-/// same pairs (patch-library.md, The picture).
+/// same pairs (patch-library.md, The picture). A picture's name also says the
+/// choice its icon shows, in brackets, which a tile's own list says.
 #[test]
 fn the_picture_has_the_modules_of_the_canvas() {
     let folder = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -585,7 +586,15 @@ fn the_picture_has_the_modules_of_the_canvas() {
         let level = kudelma_picture::Level::new(&prepared);
         let mut shown: Vec<_> = scene.modules().iter().map(|m| (m.id, m.title.clone())).collect();
         shown.sort();
-        let drawn: Vec<_> = level.tiles.iter().map(|t| (t.id, t.title())).collect();
+        let title = |tile: &kudelma_picture::LevelTile| match tile.icon.choice() {
+            None => tile.title(),
+            Some(choice) => {
+                let whole = tile.title();
+                let said = whole.strip_suffix(&format!(" ({choice})"));
+                said.expect("the choice in brackets").to_owned()
+            }
+        };
+        let drawn: Vec<_> = level.tiles.iter().map(|t| (t.id, title(t))).collect();
         assert_eq!(drawn, shown, "{}", path.display());
 
         let map = crate::patch_map::PatchMap::new(controller, hierarchy, &ModulePath::root(), &scene);
@@ -636,16 +645,66 @@ fn every_module_has_an_icon() {
     assert!(missing.is_empty(), "{} with no icon: {missing:?}", missing.len());
 }
 
-/// Every icon file is named by a module, and no two module icons look the
-/// same at the size the picture draws them.
+/// A module that has an icon for one choice has one for every choice of that
+/// parameter, and every such file names a choice there is (ADR-0110).
+#[test]
+fn every_choice_of_a_module_with_choice_icons_has_one() {
+    let registry = kudelma_modules::registry();
+    let mut checked = 0;
+    for (id, param, file, _) in kudelma_style::choice_icons() {
+        let module = registry.iter().find(|d| d.id == id).expect("its module");
+        let spec = module.params.iter().find(|spec| spec.name == param);
+        let choices = spec.unwrap_or_else(|| panic!("{id} has no {param}")).options.choices;
+        for choice in choices {
+            assert!(
+                kudelma_style::choice_icon(id, choice).is_some(),
+                "{id} has no icon for {param} {choice}"
+            );
+        }
+        let files = kudelma_style::choice_icons().filter(|(module, ..)| *module == id);
+        assert_eq!(
+            files.count(),
+            choices.len(),
+            "{id}.{param}-{file}.svg: a file with no choice"
+        );
+        checked += 1;
+    }
+    assert!(checked > 0);
+}
+
+/// A choice finds its icon by the name the player reads. A module whose ID
+/// has a hyphen is a module and no choice, and a module with one icon has no
+/// parameter that picks it.
+#[test]
+fn an_icon_is_found_by_its_choice() {
+    use kudelma_style::{choice_icon, icon_param, module_icon};
+    let id = osc::OSCILLATOR.id;
+    assert_eq!(icon_param(id), Some(param!(osc::OSCILLATOR, "shape").name()));
+    assert!(choice_icon(id, "Saw").is_some());
+    assert_ne!(choice_icon(id, "Saw"), choice_icon(id, "Sine"));
+    assert_eq!(choice_icon(id, "Noise"), None);
+    assert!(module_icon(id).is_some(), "the plain icon stays");
+    let one = io::AUDIO_OUT.id;
+    assert!(one.contains('-') && module_icon(one).is_some(), "{one}");
+    assert_eq!(icon_param(one), None);
+    assert_eq!(choice_icon(one, "Saw"), None);
+    assert!(kudelma_style::module_icon_ids().all(|id| !id.contains("shape-")));
+}
+
+/// Every icon file is named by a module, and no two icons look the same at
+/// the size the picture draws them, except a choice's and its own module's.
 #[test]
 fn the_module_icons_are_modules_and_differ() {
     let registry = kudelma_modules::registry();
     let picture = kudelma_style::DARK.picture;
-    let mut covers: Vec<(&str, Vec<u8>)> = Vec::new();
+    let modules = kudelma_style::module_icon_ids().map(|id| (id.to_string(), kudelma_style::module_icon(id).unwrap()));
+    let choices =
+        kudelma_style::choice_icons().map(|(id, param, choice, icon)| (format!("{id}.{param}-{choice}"), icon));
+    let mut covers: Vec<(String, Vec<u8>)> = Vec::new();
     for id in kudelma_style::module_icon_ids() {
         assert!(registry.iter().any(|d| d.id == id), "{id}.svg names no module");
-        let (stroke, fill) = kudelma_style::module_icon(id).unwrap();
+    }
+    for (id, (stroke, fill)) in modules.chain(choices) {
         let cover = kudelma_ui::paint::icon_coverage(
             kudelma_ui::paint::VectorIcon { stroke, fill },
             kudelma_style::Icons::GRID,
@@ -655,8 +714,30 @@ fn the_module_icons_are_modules_and_differ() {
         );
         assert!(cover.iter().any(|&pixel| pixel > 127), "{id} draws nothing");
         for (other, seen) in &covers {
-            assert_ne!(seen, &cover, "{id} looks like {other}");
+            // A choice may keep its own module's icon: no picture shows a
+            // module without its choice.
+            if !id.starts_with(&format!("{other}.")) {
+                assert_ne!(seen, &cover, "{id} looks like {other}");
+            }
         }
         covers.push((id, cover));
     }
+}
+
+/// Phase Split's panel fills the height its outputs leave free beside them,
+/// and the outputs alone still set the tile's height.
+#[test]
+fn phase_splits_well_takes_only_free_height() {
+    let d = &kudelma_modules::phase::SPLIT;
+    let height = |panel: u8| {
+        tile_size_of(
+            d.inputs.len(),
+            d.outputs.len(),
+            (d.panel.width, panel),
+            kudelma_canvas::beside_columns(true, d.has_port_lamp(&[])),
+        )
+        .height
+    };
+    assert_eq!(height(d.panel.height), height(0), "the tile does not grow");
+    assert!(height(d.panel.height + 1) > height(0), "no height is left over");
 }

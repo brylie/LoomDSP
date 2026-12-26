@@ -116,7 +116,7 @@ Question Begin(Rect { x: 0.0, y: 0.0, width: 1440.0, height: 900.0 })
 Question Quad(Quad { rect: Rect { x: 870.0, y: 465.0, width: 60.0, height: 38.0 }, fill: #00000000, border: #6cb4f0ff, border_width: 2.0, radius: 10.0, angle: 0.0 })
 Question End
 Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M8 1.75A6.25 6.25 0 1 1 7.99 1.75M8 8L11 5", fill: "" }, grid: 16.0, rect: Rect { x: 441.99997, y: 336.0714, width: 13.142858, height: 13.142858 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 432.14282, y: 324.5714, width: 295.7143, height: 262.85718 } })
-Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C3.5 2.5 5.5 2.5 8 8S12.5 13.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 441.99997, y: 631.7857, width: 13.142858, height: 13.142858 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 432.14282, y: 620.2857, width: 197.14288, height: 251.7143 } })
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 441.99997, y: 631.7857, width: 13.142858, height: 13.142858 }, stroke: 1.5, colour: #c5cbd3ff, clip: Rect { x: 432.14282, y: 620.2857, width: 197.14288, height: 251.7143 } })
 Canvas.text text "Transport" style=TextStyle { size: 12.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
 Canvas.text text "Run" style=TextStyle { size: 11.5, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
 Canvas.text text "Reset" style=TextStyle { size: 11.5, line_height: 1.2, weight: Medium } colour=#c5cbd3ff align=Left vertical=Center wrap=false
@@ -149,6 +149,7 @@ Canvas.text text "Out" style=TextStyle { size: 11.5, line_height: 1.2, weight: M
 Canvas.text text "" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Shape" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Sine" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false
+Canvas.text Icon(IconRun { icon: VectorIcon { stroke: "M1.5 8C2.5 1.5 6.5 1.5 8 8S13.5 14.5 14.5 8", fill: "" }, grid: 16.0, rect: Rect { x: 453.49997, y: 851.9286, width: 9.857143, height: 9.857143 }, stroke: 1.5, colour: #9aa0adff, clip: Rect { x: 432.14282, y: 620.2857, width: 197.14288, height: 251.7143 } })
 Canvas.text text "Tune" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "Octave" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#9aa0adff align=Center vertical=Center wrap=false
 Canvas.text text "+0oct" style=TextStyle { size: 11.5, line_height: 1.2, weight: Regular } colour=#eceef2ff align=Left vertical=Center wrap=false

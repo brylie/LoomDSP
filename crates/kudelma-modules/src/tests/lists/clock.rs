@@ -4,7 +4,7 @@ use super::AnyKey;
 use crate::clock;
 use kudelma_core::{ParamKey, display, param};
 /// The clock set's part of [`super::NON_KNOB`].
-pub(super) const NON_KNOB: &[ParamKey] = &[param!(clock::QUANTISE, "source")];
+pub(super) const NON_KNOB: &[ParamKey] = &[param!(clock::QUANTISE, "note"), param!(clock::QUANTISE, "source")];
 
 /// The clock set's part of [`super::TIMES_FROM_0`].
 pub(super) const TIMES_FROM_0: &[ParamKey] = &[param!(clock::START_RESET, "delay")];

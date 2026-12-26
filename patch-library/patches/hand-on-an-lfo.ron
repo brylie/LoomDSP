@@ -24,10 +24,10 @@ Patch(
     modules: [
         PatchModule(id: 2, kind: "core.mod.lfo@1", label: Some("Shaking hand"), params: {"rate": 4.0, "shape": "Ramp up"}, position: Some((0.0, 0.0))),
         PatchModule(id: 3, kind: "core.mod.lfo@1", label: Some("Swinging hand"), params: {"rate": 2.0}, position: Some((0.0, 500.0))),
-        PatchModule(id: 4, kind: "core.acoustic.shaker@1", label: Some("Maracas"), position: Some((400.0, 0.0))),
-        PatchModule(id: 5, kind: "core.acoustic.shaker@1", label: Some("Shaker"), params: {"instrument": "Shaker"}, position: Some((400.0, 500.0))),
-        PatchModule(id: 6, kind: "core.mix.mixer@1", position: Some((820.0, 0.0))),
-        PatchModule(id: 7, kind: "core.io.audio-out@1", position: Some((1160.0, 0.0))),
+        PatchModule(id: 4, kind: "core.acoustic.shaker@1", label: Some("Maracas"), position: Some((440.0, 0.0))),
+        PatchModule(id: 5, kind: "core.acoustic.shaker@1", label: Some("Shaker"), params: {"instrument": "Shaker"}, position: Some((440.0, 500.0))),
+        PatchModule(id: 6, kind: "core.mix.mixer@1", position: Some((860.0, 0.0))),
+        PatchModule(id: 7, kind: "core.io.audio-out@1", position: Some((1200.0, 0.0))),
         PatchModule(id: 8, kind: "core.clock.transport@1", position: Some((0.0, 1000.0))),
     ],
     cables: [

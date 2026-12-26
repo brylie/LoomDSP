@@ -35,7 +35,7 @@ A phase generator: a ramp from 0 to 1 at a pitch, to share between oscillators o
 
 ## Panel
 
-11 by 7 grid units.
+11 by 8 grid units.
 
 - Phase ring face
 - Number: **Octave** (`octave`)
