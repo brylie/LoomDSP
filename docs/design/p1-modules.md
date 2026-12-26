@@ -122,7 +122,7 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 | Parameter | `mode`: 0 Set/Reset (default), 1 Toggle, 2 Data |
 | Display value | `state` (a level), drawn as a lamp beside `out` ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)) |
 
-What the inputs mean depends on the mode:
+What the inputs mean, and their labels, depend on the mode ([a label that follows a mode](port-and-parameter-text.md#a-label-that-follows-a-mode)):
 
 | Mode | `a` | `b` |
 |---|---|---|

@@ -162,13 +162,13 @@ A new random note on each clock.
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Clock | `core.clock.clock` | note 1/8 | trigger into Notes `trigger` and Patch output `trigger`; gate into Patch output `gate` |
-| Notes | `core.mod.random` | low 0, high 1, Jump | Patch input `reset` into `reset`; out into Spread `a` |
+| Clock | `core.clock.clock` | note 1/8 | trigger into Notes `trigger` and Sub-patch Output `trigger`; gate into Sub-patch Output `gate` |
+| Notes | `core.mod.random` | low 0, high 1, Jump | Sub-patch Input `reset` into `reset`; out into Spread `a` |
 | Span | `core.pitch.constant` | 24 st | into Spread `b` |
 | Spread | `core.math.multiply` | | into Raise `a` |
 | Lowest | `core.pitch.constant` | 0 st | into Raise `b` |
 | Raise | `core.math.add` | | into Pitch Quantiser `in` |
-| Pitch Quantiser | `core.pitch.quantise` | Continuous, Patch scale | into Patch output `pitch` |
+| Pitch Quantiser | `core.pitch.quantise` | Continuous, Patch scale | into Sub-patch Output `pitch` |
 
 - **Surface, in order:** `note`, `lowest`, `span`, `mode` (Move: Jump or Walk), `walk size` (Walk: the largest move, as a share of the span), `seed`.
 - **Jump** picks any note in the range each time. **Walk** moves at most Walk from the last note, which gives a line that wanders, as a random walk does.
@@ -179,8 +179,8 @@ A loop of notes that slowly changes as it goes round.
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Clock | `core.clock.clock` | note 1/8 | trigger into Loop `clock` and Patch output `trigger`; gate into Patch output `gate` |
-| Loop | `core.logic.shift-register` | Values, Loop, length 8, change 10% | Patch input `reset` into `reset`; Out 1 into Spread `a` |
+| Clock | `core.clock.clock` | note 1/8 | trigger into Loop `clock` and Sub-patch Output `trigger`; gate into Sub-patch Output `gate` |
+| Loop | `core.logic.shift-register` | Values, Loop, length 8, change 10% | Sub-patch Input `reset` into `reset`; Out 1 into Spread `a` |
 | Span, Spread, Lowest, Raise, Pitch Quantiser | as in Scale melody | | |
 
 - **Surface, in order:** `note`, `length` (1 to 16 notes), `change` (the chance that the note coming round is replaced), `lowest`, `span`, `seed`.

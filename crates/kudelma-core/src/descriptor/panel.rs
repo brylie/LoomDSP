@@ -19,6 +19,7 @@ mod face_draws;
 mod gates;
 mod grid;
 mod half;
+mod input_labels;
 mod text;
 mod twins;
 use cases::check_cases;
@@ -2085,6 +2086,7 @@ impl ModuleDescriptor {
                     return problem("names a choice the parameter does not have");
                 }
             }
+            self.check_input_labels(param)?;
             if let Some(now) = param.options.now {
                 let problem = |text: &str| Err(format!("parameter `{}`: set to now `{now}`: {text}", param.name));
                 let Some(display) = self.displays.iter().find(|d| d.name == now) else {

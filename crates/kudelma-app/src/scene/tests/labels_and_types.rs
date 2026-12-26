@@ -154,7 +154,13 @@ fn tiles_show_labels_not_names() {
     assert_eq!(knob.label, "Division");
     assert_eq!(knob.hover.description, "How many clocks make one firing.");
     assert_eq!(knob.hover.name, None, "`division` reads the same as \"Division\"");
-    let reset = port_view(&divide.inputs[1], divide, &[], kudelma_core::Width::MONO);
+    let reset = port_view(
+        divide.inputs[1].label,
+        &divide.inputs[1],
+        divide,
+        &[],
+        kudelma_core::Width::MONO,
+    );
     assert_eq!(reset.label, "Reset");
     assert_eq!(reset.hover.name, None, "`reset` reads the same as \"Reset\"");
     assert!(reset.hover.description.contains("Usually 0 to 1."));

@@ -308,7 +308,7 @@ impl Hierarchy {
 
     /// The flat output that stands behind an end of `level`: a module's
     /// output itself, what is behind an instance's output port, or what
-    /// feeds a Patch input from outside. `None` when nothing does.
+    /// feeds a Sub-patch Input from outside. `None` when nothing does.
     pub fn source_behind(&self, graph: &Graph, level: &ModulePath, end: &End) -> Option<(ModuleId, String)> {
         // A loop, not recursion, so a long chain of pass-through ports or
         // empty thru slots cannot overflow the stack.
@@ -383,7 +383,7 @@ impl Hierarchy {
 
     /// The flat inputs that stand behind an input end of `level`: a
     /// module's input itself, every inner input an instance's port feeds,
-    /// what a Patch output feeds outside, or what an empty thru slot's
+    /// what a Sub-patch Output feeds outside, or what an empty thru slot's
     /// `out` feeds.
     pub fn inputs_behind(&self, graph: &Graph, level: &ModulePath, end: &End) -> Vec<(ModuleId, String)> {
         // A work stack, not recursion, so a long chain cannot overflow the

@@ -33,7 +33,7 @@ pub struct PlacedTile {
     pub width: f32,
     /// Its height, in the caller's units.
     pub height: f32,
-    /// An audio output or a level's Patch output tile.
+    /// An audio output or a level's Sub-patch Output tile.
     pub sink: bool,
 }
 

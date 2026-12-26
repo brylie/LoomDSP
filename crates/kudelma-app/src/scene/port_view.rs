@@ -5,18 +5,25 @@ use kudelma_canvas::{HoverText, PortView};
 use kudelma_core::{ModuleDescriptor, PortSpec};
 
 /// The tile's view of port `spec` of module `d` at these parameter values,
-/// with its width hint.
-pub(super) fn port_view(spec: &PortSpec, d: &ModuleDescriptor, params: &[f32], width: kudelma_core::Width) -> PortView {
+/// with its width hint. `label` is what the port is called now: an input's
+/// can follow a mode ([`ModuleDescriptor::input_label`]).
+pub(super) fn port_view(
+    label: &str,
+    spec: &PortSpec,
+    d: &ModuleDescriptor,
+    params: &[f32],
+    width: kudelma_core::Width,
+) -> PortView {
     // A range that follows a choice reads the held choice's span (ADR-0095).
     let (min, max) = spec.range_at(d, params);
     let mut hover = HoverText::new(
-        spec.label,
+        label,
         &format!("{} Usually {min} to {max}.", spec.description),
         spec.name,
     );
     append_width(&mut hover, width);
     PortView {
-        label: spec.label.to_string(),
+        label: label.to_string(),
         hover,
         signal: signal_role(spec.signal),
         shape: signal_shape(spec.signal),

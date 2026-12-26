@@ -915,9 +915,10 @@ pub(crate) const PORT_PLACE_UNITS: u8 = 7;
 
 /// The values the panel layout depends on: each mode parameter that some
 /// `shown_when` names, by module (ADR-0030), and each that says what an
-/// input plays unplugged, since the port's hover text follows it
-/// (ADR-0066). The app rebuilds the scene when this changes, which is a
-/// mode click, never a knob turn.
+/// input plays unplugged or is called, since the port's texts follow it
+/// (ADR-0066, and port-and-parameter-text.md, A label that follows a
+/// mode). The app rebuilds the scene when this changes, which is a mode
+/// click, never a knob turn.
 pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
     let mut key = Vec::new();
     for (id, node) in controller.graph().nodes() {
@@ -933,7 +934,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             // mode's choice is part of the key.
             // The choice that picks the icon on the header (ADR-0110).
             let picks_icon = kudelma_style::icon_param(d.id) == Some(p.name);
-            if picks_icon || p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty())
+            if picks_icon
+                || p.options.shapes_graph
+                || !p.options.input_labels.is_empty()
+                || (p.options.unplugged.is_some() && !p.options.choices.is_empty())
             {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
@@ -2634,7 +2638,7 @@ pub fn build_flat(
 }
 
 /// Builds the scene of one level: its modules as tiles, each nested
-/// sub-patch as a tile with its name and ports, each Patch input and
+/// sub-patch as a tile with its name and ports, each Sub-patch Input and
 /// output of the level as a port tile, and the cables between them as the
 /// level shows them (sub-patches.md, Editor model). A modulation line is
 /// drawn only between two modules of the level.
@@ -2705,7 +2709,13 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     follows_transport: transport_default(spec)
                         .filter(|_| !cabled.contains(&InputRef { module: id, port })),
-                    ..port_view(spec, d, &node.params, input_width(port))
+                    ..port_view(
+                        d.input_label(port, &node.params),
+                        spec,
+                        d,
+                        &node.params,
+                        input_width(port),
+                    )
                 })
                 .collect();
             let mut outputs: Vec<PortView> = d
@@ -2715,6 +2725,7 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     badge: badges.get(&OutputRef { module: id, port }).copied().unwrap_or(0),
                     ..port_view(
+                        spec.label,
                         spec,
                         d,
                         &node.params,
@@ -2899,8 +2910,8 @@ pub fn build_with_clock(
             Tile::Port(direction, name) => {
                 let d = controller.registry().resolve(direction.kind()).ok();
                 let description = match direction {
-                    Direction::Input => "A Patch input: what comes in through this port of the sub-patch.",
-                    Direction::Output => "A Patch output: what goes out through this port of the sub-patch.",
+                    Direction::Input => "A Sub-patch Input: what comes in through this port of the sub-patch.",
+                    Direction::Output => "A Sub-patch Output: what goes out through this port of the sub-patch.",
                 };
                 let (inputs, outputs) = match direction {
                     Direction::Input => (

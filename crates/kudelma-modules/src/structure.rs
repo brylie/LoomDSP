@@ -1,8 +1,8 @@
 //! Structure: the modules that give a sub-patch its ports (MT-STRUCT-02).
 //! Spec: `docs/design/sub-patches.md`.
 //!
-//! Inside a sub-patch definition, a Patch input becomes one input port of
-//! the sub-patch, and a Patch output one output port, each named by the
+//! Inside a sub-patch definition, a Sub-patch Input becomes one input port of
+//! the sub-patch, and a Sub-patch Output one output port, each named by the
 //! module's label. Flattening removes them and runs the cables straight
 //! through (`kudelma-patch`, Flattening rule 2), so they never reach the
 //! engine from inside a sub-patch. At the top level of a patch, such as a
@@ -217,7 +217,7 @@ impl Module for SwapFade {
     }
 }
 
-/// A Patch input at the top level: silence.
+/// A Sub-patch Input at the top level: silence.
 struct PatchInput;
 
 impl Module for PatchInput {
@@ -227,7 +227,7 @@ impl Module for PatchInput {
     }
 }
 
-/// A Patch output at the top level: a sink.
+/// A Sub-patch Output at the top level: a sink.
 struct PatchOutput;
 
 impl Module for PatchOutput {

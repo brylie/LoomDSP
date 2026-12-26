@@ -43,7 +43,7 @@ fn the_patch_inspector() {
 fn a_port_tile() {
     let rows = super::super::PortRows {
         id: 12,
-        direction: "Patch input".into(),
+        direction: "Sub-patch Input".into(),
         name: "pitch".into(),
     };
     let panel = items(&Inspector::Port(rows));

@@ -61,6 +61,8 @@ mod grid_edits;
 mod help;
 mod history;
 mod holds;
+#[cfg(test)]
+mod input_label_tests;
 mod input_owner;
 mod input_session;
 mod input_watch;
@@ -1564,6 +1566,8 @@ impl App {
                 self.rig.midi.following_clock.as_deref(),
             );
             self.session.mode_key = mode_key;
+            // The other end of a cable names the port as its tile does.
+            self.refresh_patch_map();
             self.refresh_pane();
         }
         let mut shown: scene::ShownValues = self
@@ -2788,7 +2792,7 @@ impl App {
             self.alerts.warn(format!("Cannot add {}: {why}", descriptor.name));
             return;
         }
-        // Inside a sub-patch, a Patch input or output is a port of it.
+        // Inside a sub-patch, a Sub-patch Input or Output is a port of it.
         if self.add_port_tile(&descriptor.kind(), placement) {
             return;
         }

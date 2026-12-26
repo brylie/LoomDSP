@@ -251,7 +251,7 @@ pub fn page(d: &ModuleDescriptor) -> String {
             let _ = writeln!(
                 out,
                 "| {} | {} | {} | {} |",
-                name(p.label, p.name),
+                name(&p.label, p.name),
                 p.signal_text(),
                 p.unconnected,
                 cell(p.description)
@@ -267,7 +267,7 @@ pub fn page(d: &ModuleDescriptor) -> String {
             let _ = writeln!(
                 out,
                 "| {} | {} | {} | {} |",
-                name(p.label, p.name),
+                name(&p.label, p.name),
                 p.signal_text(),
                 p.polarity_text(),
                 cell(p.description)

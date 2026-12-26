@@ -33,15 +33,15 @@ fn is_false(flag: &bool) -> bool {
 /// The kind of a sub-patch instance (MT-STRUCT-01). Not a registered
 /// module: the flattener expands it.
 pub const SUBPATCH_KIND: &str = "core.struct.subpatch@1";
-/// The kind of a Patch input module (MT-STRUCT-02). Inside a definition it
+/// The kind of a Sub-patch Input module (MT-STRUCT-02). Inside a definition it
 /// becomes one input port of the instance, named by its label.
 pub const INPUT_KIND: &str = "core.struct.input@1";
-/// The kind of a Patch output module (MT-STRUCT-02). Inside a definition
+/// The kind of a Sub-patch Output module (MT-STRUCT-02). Inside a definition
 /// it becomes one output port of the instance, named by its label.
 pub const OUTPUT_KIND: &str = "core.struct.output@1";
-/// The one output port of a Patch input module.
+/// The one output port of a Sub-patch Input module.
 pub const INPUT_OUT: &str = "out";
-/// The one input port of a Patch output module.
+/// The one input port of a Sub-patch Output module.
 pub const OUTPUT_IN: &str = "in";
 
 /// The inside of a sub-patch.

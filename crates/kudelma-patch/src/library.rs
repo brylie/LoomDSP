@@ -2,7 +2,7 @@
 //! Library and Linked library items; ADR-0031).
 //!
 //! A library item is an ordinary patch file. Made into a sub-patch
-//! definition ([`SubPatch::from_patch`]), its Patch inputs and outputs are
+//! definition ([`SubPatch::from_patch`]), its Sub-patch Inputs and Outputs are
 //! the ports, its `exposed` list is the surface, and its patch-wide modules
 //! (the Transport, the Scale and Tuning module) are left out, each of their
 //! cables turned into a port, as if they had been outside when the
@@ -28,7 +28,7 @@ use crate::{
     DataIssue, Exposed, INPUT_KIND, ItemKind, ItemRef, LoadWarning, OUTPUT_KIND, Patch, PatchCable, PatchData,
     PatchModule, SubPatch, unique_name,
 };
-use kudelma_core::{Registry, SCALE_MODULE};
+use kudelma_core::{ModuleDescriptor, Registry, SCALE_MODULE};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -145,9 +145,9 @@ impl SubPatch {
     /// does (sub-patches.md, Library). The file's modules, cables,
     /// assignments, mappings, and exposed list become the definition's,
     /// and its metadata is the sub-patch's own. Patch-wide modules are
-    /// left out: each cable from one becomes a Patch input, named after the
+    /// left out: each cable from one becomes a Sub-patch Input, named after the
     /// inner input it fed (several inputs fed from one output share it),
-    /// and each cable into one becomes a Patch output; an assignment from
+    /// and each cable into one becomes a Sub-patch Output; an assignment from
     /// one exposes its target, and an assignment into one gets a Patch
     /// output for its source, as collapsing does (points 1 to 4). Their
     /// MIDI mappings go. Of two cables into one input, which a flat file
@@ -209,7 +209,7 @@ impl SubPatch {
         let mut left_out = Vec::new();
         for module in dropped {
             let mut made = Vec::new();
-            // Cables out of it feed inner inputs: one Patch input per output.
+            // Cables out of it feed inner inputs: one Sub-patch Input per output.
             let mut inputs: BTreeMap<String, u32> = BTreeMap::new();
             for (i, cable) in file.cables.iter().enumerate().filter(|(_, c)| c.from.0 == module.id) {
                 if dropped_ids.contains(&cable.to.0) || last_into.get(&cable.to) != Some(&i) {
@@ -225,7 +225,7 @@ impl SubPatch {
                     to: cable.to.clone(),
                 });
             }
-            // Cables into it come from inner outputs: one Patch output per
+            // Cables into it come from inner outputs: one Sub-patch Output per
             // inner output, fed by that output once, and shared with an
             // assignment from the same output.
             let mut outputs: BTreeMap<(u32, String), u32> = BTreeMap::new();
@@ -383,14 +383,29 @@ fn inner_label(modules: &[PatchModule], registry: &Registry, direction: Directio
     let label = match direction {
         Direction::Input => descriptor
             .input_index(&end.1)
-            .and_then(|i| descriptor.inputs.get(i))
-            .map(|spec| spec.label),
+            .filter(|&i| i < descriptor.inputs.len())
+            .map(|i| descriptor.input_label(i, &saved_params(module, descriptor))),
         Direction::Output => descriptor
             .output_index(&end.1)
             .and_then(|i| descriptor.outputs.get(i))
             .map(|spec| spec.label),
     };
     label.map_or_else(|| end.1.clone(), str::to_string)
+}
+
+/// The parameter values of `module` in the order of `descriptor`: the saved
+/// value where it has one that fits, and the default otherwise.
+fn saved_params(module: &PatchModule, descriptor: &ModuleDescriptor) -> Vec<f32> {
+    descriptor
+        .params
+        .iter()
+        .map(|spec| {
+            let saved = module.params.get(spec.name);
+            saved
+                .and_then(|value| spec.read_saved(value).ok())
+                .unwrap_or(spec.default)
+        })
+        .collect()
 }
 
 /// Exposes the parameter `target` of a module in `definition`, under its
@@ -1198,5 +1213,7 @@ fn rename_module_keys(modules: &mut [PatchModule], renamed: &BTreeMap<String, St
     }
 }
 
+#[cfg(test)]
+mod port_label_tests;
 #[cfg(test)]
 mod tests;

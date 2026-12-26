@@ -23,7 +23,7 @@ fn the_inspector_shows_a_sub_patch_and_a_port() {
     match app.inspector_model() {
         Inspector::Port(rows) => {
             assert_eq!(rows.name, "out");
-            assert_eq!(rows.direction, "Patch output");
+            assert_eq!(rows.direction, "Sub-patch Output");
         }
         other => panic!("{other:?}"),
     }

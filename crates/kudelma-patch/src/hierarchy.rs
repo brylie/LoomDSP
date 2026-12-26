@@ -99,9 +99,9 @@ pub type PortList = Vec<(ModuleId, String)>;
 /// Which way a port of a definition faces.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Direction {
-    /// A Patch input: a cable from outside comes in through it.
+    /// A Sub-patch Input: a cable from outside comes in through it.
     Input,
-    /// A Patch output: a cable from inside goes out through it.
+    /// A Sub-patch Output: a cable from inside goes out through it.
     Output,
 }
 
@@ -114,8 +114,8 @@ impl Direction {
         }
     }
 
-    /// The name of the one port a port tile has: `out` on a Patch input,
-    /// `in` on a Patch output.
+    /// The name of the one port a port tile has: `out` on a Sub-patch Input,
+    /// `in` on a Sub-patch Output.
     pub fn own_port(self) -> &'static str {
         match self {
             Self::Input => "out",
@@ -124,13 +124,13 @@ impl Direction {
     }
 }
 
-/// A port of a definition: a Patch input or output tile inside it, and a
+/// A port of a definition: a Sub-patch Input or Output tile inside it, and a
 /// port on its instance's tile.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Port {
     /// Which way it faces.
     pub direction: Direction,
-    /// Its name, which is the label of the Patch input or output module.
+    /// Its name, which is the label of the Sub-patch Input or Output module.
     pub name: String,
 }
 
@@ -243,9 +243,9 @@ pub struct LevelCable {
 pub struct Collapsed {
     /// The new instance tile.
     pub instance: ModuleId,
-    /// The new Patch input tiles, in port order.
+    /// The new Sub-patch Input tiles, in port order.
     pub inputs: Vec<ModuleId>,
-    /// The new Patch output tiles, in port order.
+    /// The new Sub-patch Output tiles, in port order.
     pub outputs: Vec<ModuleId>,
     /// The tiles that moved inside.
     pub members: Vec<ModuleId>,
@@ -871,7 +871,7 @@ fn input_ref(graph: &Graph, end: &End) -> Option<InputRef> {
 }
 
 impl Direction {
-    /// The port name a Patch input or output takes when it has no label:
+    /// The port name a Sub-patch Input or Output takes when it has no label:
     /// "in" or "out".
     pub fn own_port_fallback(self) -> &'static str {
         match self {
