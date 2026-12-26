@@ -124,17 +124,7 @@ impl ModuleView {
     pub(crate) fn fork_bounds(&self) -> Option<Rect> {
         let (from, ways) = self.fork_ports()?;
         let gap = kudelma_style::DARK.chrome.space.gap;
-        let label = |output: bool, index: usize| {
-            let port = if output {
-                self.outputs.get(index)
-            } else {
-                self.inputs.get(index)
-            };
-            let text = port.map_or(0.0, |port| {
-                kudelma_style::text::text_width_in(&port.label, LABEL_SIZE, LABEL_WEIGHT)
-            });
-            self.label_start(output, index) + text.min(self.label_width(output, index))
-        };
+        let label = |output: bool, index: usize| self.label_end(output, index);
         let left = self.input_position(from).x + label(false, from) + gap;
         let right = ways
             .iter()
@@ -155,13 +145,40 @@ impl ModuleView {
         ))
     }
 
-    /// Where side `output`'s port rows stop on a tile with a fork: the
-    /// fork's near edge, so no row, focus box, hover outline or pointer
-    /// target reaches the path (module-faces.md, The fork form, Where it
-    /// stands). `None` when the tile has no fork.
-    pub fn fork_edge(&self, output: bool) -> Option<f32> {
-        self.fork_bounds()
-            .map(|fork| if output { fork.x + fork.width } else { fork.x })
+    /// How far a port's label ends from its jack's centre, its clock mark
+    /// included: where the text stops, or where the row cuts it.
+    fn label_end(&self, output: bool, index: usize) -> f32 {
+        let port = if output {
+            self.outputs.get(index)
+        } else {
+            self.inputs.get(index)
+        };
+        let text = port.map_or(0.0, |port| {
+            kudelma_style::text::text_width_in(&port.label, LABEL_SIZE, LABEL_WEIGHT)
+        });
+        self.label_start(output, index) + text.min(self.label_width(output, index))
+    }
+
+    /// Where port `index`'s row stops on a tile with a fork, so no row,
+    /// focus box, hover outline or pointer target reaches the path
+    /// (module-faces.md, The fork form, Where it stands). An output's row,
+    /// and the row of the input the path leaves, stop at the fork's near
+    /// edge. Another input's row is crossed only by the curve, right of the
+    /// fork point, so it reaches a word gap past its own label, and at
+    /// least the fork's edge, but never the fork point. `None` when the
+    /// tile has no fork.
+    pub fn fork_edge(&self, output: bool, index: usize) -> Option<f32> {
+        let fork = self.fork_bounds()?;
+        let (from, _) = self.fork_ports()?;
+        if output {
+            return Some(fork.x + fork.width);
+        }
+        if index == from {
+            return Some(fork.x);
+        }
+        let gap = kudelma_style::DARK.chrome.space.gap;
+        let own = self.input_position(index).x + self.label_end(false, index) + gap;
+        Some(own.max(fork.x).min(fork.x + fork.width * FORK_AT))
     }
 
     /// The tile's fork, if its face is one: the input it leaves and the two

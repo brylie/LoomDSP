@@ -104,15 +104,26 @@ fn the_fork_keeps_clear_of_the_jacks_and_lamps() {
     assert_eq!(count, 2, "a lamp beside A and one beside B");
 }
 
-/// Every port row, which is its pointer target, and every focus box end at
-/// the fork's near edge, so neither runs over the path; each row still holds
-/// its jack and its label (module-faces.md, The fork form, Where it stands).
+/// Every port row, which is its pointer target, and every focus box stop
+/// short of the path: an output's and Trigger's at the fork's near edge,
+/// Reset's a word gap past its own label but never at the fork point. Each
+/// row still holds its jack, and each label, with its clock mark, ends at
+/// least 2 px inside its focus box (module-faces.md, The fork form, Where
+/// it stands).
 #[test]
 fn the_rows_and_focus_boxes_stop_at_the_fork() {
     let (scene, id, face) = chance();
     let m = scene.module(id).unwrap();
     let area = m.widget_bounds(face).unwrap();
+    let point = area.x + area.width * kudelma_canvas::FORK_AT;
+    let (from, _) = m.fork_ports().expect("a fork");
     let style = &kudelma_style::DARK;
+    let mut labels = Vec::new();
+    kudelma_canvas::for_each_tile_text(m, style, |item| {
+        if let kudelma_canvas::TextKind::Port(port) = item.kind {
+            labels.push((port.output, port.index, item.bounds()));
+        }
+    });
     for (output, count) in [(false, m.inputs.len()), (true, m.outputs.len())] {
         for index in 0..count {
             let row = m.port_row(output, index);
@@ -126,26 +137,49 @@ fn the_rows_and_focus_boxes_stop_at_the_fork() {
                 (row.x..=row.x + row.width).contains(&jack.x) && (row.y..=row.y + row.height).contains(&jack.y),
                 "port {output} {index}'s jack in its row: {row:?}, {jack:?}"
             );
-            let edge = m.fork_edge(output).expect("a fork");
-            let far = if output { area.x + area.width } else { area.x };
-            assert_eq!(edge, far, "the edge is the fork's side");
+            let edge = m.fork_edge(output, index).expect("a fork");
+            if output {
+                assert_eq!(edge, area.x + area.width, "output {index} stops at the fork");
+            } else if index == from {
+                assert_eq!(edge, area.x, "the trunk's row stops at the fork");
+            } else {
+                assert!(
+                    edge >= area.x && edge < point,
+                    "input {index} short of the fork point: {edge}"
+                );
+            }
             let shape = if output {
                 m.outputs[index].shape
             } else {
                 m.inputs[index].shape
             };
             let ring = style.row_box(shape, jack, edge, kudelma_canvas::ROW, 1.0);
+            let (_, _, label) = labels
+                .iter()
+                .find(|(o, i, _)| *o == output && *i == index)
+                .expect("each port's label");
             if output {
-                assert!(row.x >= far, "output {index}'s target over the fork: {row:?}, {area:?}");
-                assert!(ring.x >= far, "output {index}'s focus box over the fork: {ring:?}");
+                assert!(
+                    row.x >= edge,
+                    "output {index}'s target over the fork: {row:?}, {area:?}"
+                );
+                assert!(ring.x >= edge, "output {index}'s focus box over the fork: {ring:?}");
+                assert!(
+                    label.x - ring.x >= 2.0,
+                    "output {index}'s label against its ring: {label:?}, {ring:?}"
+                );
             } else {
                 assert!(
-                    row.x + row.width <= far,
-                    "input {index}'s target over the fork: {row:?}, {area:?}"
+                    row.x + row.width <= edge,
+                    "input {index}'s target past its edge: {row:?}"
                 );
                 assert!(
-                    ring.x + ring.width <= far,
-                    "input {index}'s focus box over the fork: {ring:?}"
+                    ring.x + ring.width <= edge,
+                    "input {index}'s focus box past its edge: {ring:?}"
+                );
+                assert!(
+                    ring.x + ring.width - (label.x + label.width) >= 2.0,
+                    "input {index}'s label against its ring: {label:?}, {ring:?}"
                 );
             }
         }

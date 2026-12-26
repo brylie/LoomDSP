@@ -974,7 +974,7 @@ impl CanvasModel<'_> {
             // The box ends at the tile's middle, or at the fork's edge, so
             // it never runs over the path (module-faces.md, The fork form).
             let far = module
-                .fork_edge(port.output)
+                .fork_edge(port.output, port.index)
                 .unwrap_or_else(|| module.bounds().center_x());
             // The box is layout, from the one definition, as the label it
             // rings is: the two cannot drift apart under another style.

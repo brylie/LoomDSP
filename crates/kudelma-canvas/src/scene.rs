@@ -896,7 +896,7 @@ impl ModuleView {
         } else {
             (self.position.x, self.position.x + half)
         };
-        if let Some(edge) = self.fork_edge(output) {
+        if let Some(edge) = self.fork_edge(output, index) {
             if output {
                 start = start.max(edge);
             } else {
