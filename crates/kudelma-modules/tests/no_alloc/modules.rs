@@ -946,19 +946,24 @@ fn chord_changes_never_allocate() {
         input!(pitch::SCALE, "trigger"),
     )
     .unwrap();
-    let player = c.add_module(&note::CHORD).unwrap();
-    c.set(player, param!(note::CHORD, "division"), 64.0).unwrap();
-    c.set(player, param!(note::CHORD, "steps"), 6.0).unwrap();
-    c.set(player, param!(note::CHORD, "voices"), 3.0).unwrap();
-    let index = data_index!(note::CHORD, "chords");
+    let player = c.add_module(&note::CHORD_SEQUENCER).unwrap();
+    c.set(player, param!(note::CHORD_SEQUENCER, "division"), 64.0).unwrap();
+    c.set(player, param!(note::CHORD_SEQUENCER, "steps"), 6.0).unwrap();
+    c.set(player, param!(note::CHORD_SEQUENCER, "voices"), 3.0).unwrap();
+    let index = data_index!(note::CHORD_SEQUENCER, "chords");
     c.set_data(player, index, lane(0)).unwrap();
     let merge = c.add_module(&voice::MERGE).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.connect_ports(player, output!(note::CHORD, "pitch"), merge, input!(voice::MERGE, "in"))
-        .unwrap();
     c.connect_ports(
         player,
-        output!(note::CHORD, "gate"),
+        output!(note::CHORD_SEQUENCER, "pitch"),
+        merge,
+        input!(voice::MERGE, "in"),
+    )
+    .unwrap();
+    c.connect_ports(
+        player,
+        output!(note::CHORD_SEQUENCER, "gate"),
         merge,
         input!(voice::MERGE, "gate"),
     )

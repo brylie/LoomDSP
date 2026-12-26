@@ -112,4 +112,4 @@ Patch(
 
 - [Note effects spec](../design/note-effects.md#arpeggiator-mt-note-01)
 - [Note Hold](core.note.hold.md)
-- [Chord](core.note.chord.md)
+- [Chord Sequencer](core.seq.chords.md)

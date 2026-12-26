@@ -8,7 +8,7 @@ use kudelma_style::DARK;
 /// A transfer face's layout in a 280 by 160 px area.
 fn layout() -> FaceLayout {
     let view = FaceView {
-        archetype: Archetype::Transfer { band: 0 },
+        archetype: Archetype::Transfer { band: 0, ends: true },
         width: 14,
         height: 8,
         handles: Vec::new(),
@@ -27,7 +27,10 @@ fn layout() -> FaceLayout {
 fn the_dot_is_white_and_only_while_input_comes() {
     let layout = layout();
     assert!(marks(&layout, &TransferLive::default(), &DARK).is_empty());
-    let live = TransferLive { dot: Some([0.5, 0.4]) };
+    let live = TransferLive {
+        dot: Some([0.5, 0.4]),
+        reach: None,
+    };
     let shapes = marks(&layout, &live, &DARK);
     assert_eq!(shapes.len(), 1);
     let [x, y, width, height] = shapes[0].rect();
@@ -70,18 +73,22 @@ fn the_picture_draws_the_diagonal_then_the_curve() {
 }
 
 /// The plot is square, so one dB is as many px across as up and a 1:1
-/// slope stands at 45 degrees; the width left over is shared as margins.
+/// slope stands at 45 degrees. It stands at the well's left, and the words'
+/// column takes the width at its right (module-faces.md, rule G8 on a
+/// transfer face).
 #[test]
-fn the_plot_is_square_and_centred() {
+fn the_plot_is_square_at_the_left_with_the_words_beside_it() {
     let layout = layout();
     assert!(
         (layout.plot.width - layout.plot.height).abs() < 1e-3,
         "{:?}",
         layout.plot
     );
-    let left = layout.plot.x - layout.area.x;
-    let right = layout.area.x + layout.area.width - (layout.plot.x + layout.plot.width);
-    assert!((left - right).abs() < 1e-3, "{left} {right}");
+    assert!((layout.plot.x - layout.area.x - crate::face::HANDLE_MARGIN).abs() < 1e-3);
+    let column = layout.words.expect("a column for the words");
+    assert!((column.x - (layout.plot.x + layout.plot.width) - DARK.faces.curve.words_gap).abs() < 1e-3);
+    assert!((column.y - layout.plot.y).abs() < 1e-3, "top-aligned");
+    assert!(column.x + column.width <= layout.area.x + layout.area.width);
 }
 
 /// A curve of the gain, as Duck's, has no 1:1 line: only the curve's
@@ -135,11 +142,11 @@ fn the_ends_sit_under_the_plots_corners() {
     }
 }
 
-/// With an axis name, the ends move out beside the plot's corners where
-/// the margins hold them, and the name stands under the plot's middle; in
-/// a face with no margins the name is left out where it would touch them.
+/// With the plot at the well's left there is no margin beside its
+/// corners, so the ends stay under them; the axis's name stands under the
+/// plot's middle only where it clears them by `faces.taps.label_room`.
 #[test]
-fn an_axis_name_takes_the_room_under_the_plot() {
+fn an_axis_name_stands_under_the_plot_only_where_it_clears_the_ends() {
     use crate::face::taps::Side;
     let layout = layout();
     let picture = TransferPicture {
@@ -149,21 +156,20 @@ fn an_axis_name_takes_the_room_under_the_plot() {
     };
     let labels = labels(&layout, &picture);
     let plot = layout.plot;
-    assert_eq!(labels.len(), 3);
-    assert_eq!(labels[0].2, Side::End);
-    assert!(labels[0].1.x < plot.x);
-    assert_eq!(labels[1].2, Side::Start);
-    assert!(labels[1].1.x > plot.x + plot.width);
+    assert_eq!((labels[0].1.x, labels[0].2), (plot.x, Side::Start));
+    assert_eq!((labels[1].1.x, labels[1].2), (plot.x + plot.width, Side::End));
+    let mut wide = layout;
+    wide.plot.width = 400.0;
+    wide.area.width = 400.0 + 2.0 * crate::face::HANDLE_MARGIN;
+    let named = super::labels(&wide, &picture);
+    assert_eq!(named.len(), 3, "room for the name: {named:?}");
     assert_eq!(
-        (labels[2].0, labels[2].1.x, labels[2].2),
-        ("Sidechain", plot.center_x(), Side::Centre)
+        (named[2].0, named[2].1.x, named[2].2),
+        ("Sidechain", wide.plot.center_x(), Side::Centre)
     );
-    assert!(labels[2].1.y > plot.y + plot.height);
     let mut narrow = layout;
-    narrow.area = narrow.plot;
     narrow.plot.width = 60.0;
-    let names = super::labels(&narrow, &picture);
-    assert_eq!(names.len(), 2, "no room for the name: {names:?}");
+    assert_eq!(super::labels(&narrow, &picture).len(), 2, "no room for the name");
 }
 
 /// The ends' labels stand under the plot clear of a handle on its floor:
@@ -184,4 +190,152 @@ fn the_ends_clear_a_handle_on_the_floor() {
         "{text_top} {handle_bottom}"
     );
     assert!(text_top + size * crate::face::LINE_HEIGHT <= layout.area.y + layout.area.height + 1e-3);
+}
+
+/// The part of a curve between two places starts and ends on them, on the
+/// line, and a span past the curve draws all of it.
+#[test]
+fn the_reach_is_cut_on_the_curve() {
+    let curve = [[0.0, 0.0], [0.5, 0.5], [1.0, 0.5]];
+    let part = between(&curve, [0.25, 0.75]);
+    assert_eq!(part, [[0.25, 0.25], [0.5, 0.5], [0.75, 0.5]]);
+    assert_eq!(between(&curve, [0.0, 1.0]), curve);
+    assert!(between(&curve, [0.5, 0.5]).is_empty());
+}
+
+/// The part the sound uses is white, with its span on the floor, and the
+/// handle is drawn over it.
+#[test]
+fn the_reach_is_white_and_under_the_handle() {
+    let layout = layout();
+    let value = FaceValue {
+        curves: vec![crate::face::FaceCurve {
+            points: vec![[0.0, 0.0], [0.5, 0.5], [1.0, 1.0]],
+            ..Default::default()
+        }],
+        handles: vec![crate::face::HandlePlace {
+            x: 0.65,
+            y: 0.65,
+            shown: true,
+            lifted: None,
+        }],
+        picture: crate::face::FacePicture::Transfer(TransferPicture::default()),
+        ..FaceValue::default()
+    };
+    let shapes = reach_marks(&layout, &value, [0.25, 0.75], true, &DARK);
+    let white = kudelma_ui::paint::packed(DARK.faces.now);
+    let handle = crate::face::handle_marks(&layout, &value, &DARK);
+    assert_eq!(
+        shapes.len(),
+        3 + handle.len(),
+        "two pieces of curve, the span, and the handle"
+    );
+    assert!(shapes[..3].iter().all(|shape| shape.fill() == white));
+    assert!(
+        shapes[3..].iter().all(|shape| shape.fill() != white),
+        "the handle is drawn over the white"
+    );
+}
+
+/// The words stand right of the square plot, top-aligned with it, one fact
+/// a line, and a face with no ends writes nothing under the plot
+/// (module-faces.md, rule G8 on a transfer face).
+#[test]
+fn the_words_stand_beside_the_plot_one_a_line() {
+    let layout = layout();
+    let picture = TransferPicture {
+        lines: vec!["Drive +12 dB".to_string(), "Overdrive".to_string()],
+        ..TransferPicture::default()
+    };
+    assert!(labels(&layout, &picture).is_empty());
+    let lines = word_lines(&layout, &picture);
+    assert_eq!(lines.len(), 2);
+    let right = layout.plot.x + layout.plot.width;
+    assert!(
+        lines
+            .iter()
+            .all(|(_, at)| at.x >= right + DARK.faces.curve.words_gap - 0.01)
+    );
+    assert!((lines[1].1.y - lines[0].1.y - DARK.faces.curve.words_line).abs() < 0.01);
+    assert!(lines[0].1.y - DARK.faces.curve.words_line * 0.5 >= layout.plot.y - 0.01);
+}
+
+/// Turns closer than the turn gap draw as one band, from the stretch's
+/// lowest to its highest value, with no lines inside it; lines either side
+/// of it stay lines, and a curve with turns far apart is all lines
+/// (module-faces.md, The signal form).
+#[test]
+fn close_turns_are_one_band() {
+    let gap = DARK.faces.curve.turn_gap;
+    let zigzag: Vec<Point> = (0..12)
+        .map(|i| {
+            let x = i as f32 * gap * 0.5;
+            let y = if (2..10).contains(&i) {
+                [10.0, 30.0][i % 2]
+            } else {
+                20.0
+            };
+            Point::new(x, y)
+        })
+        .collect();
+    let pieces = turn_pieces(&zigzag, gap);
+    let bands: Vec<Rect> = pieces
+        .iter()
+        .filter_map(|piece| match piece {
+            Piece::Band(rect) => Some(*rect),
+            Piece::Line(..) => None,
+        })
+        .collect();
+    assert_eq!(bands.len(), 1, "{pieces:?}");
+    assert_eq!((bands[0].y, bands[0].height), (10.0, 20.0));
+    assert!(matches!(pieces.first(), Some(Piece::Line(..))));
+    assert!(matches!(pieces.last(), Some(Piece::Line(..))));
+    let wide: Vec<Point> = zigzag.iter().map(|p| Point::new(p.x * 4.0, p.y)).collect();
+    let lines = turn_pieces(&wide, gap);
+    assert!(lines.iter().all(|piece| matches!(piece, Piece::Line(..))));
+    assert_eq!(lines.len(), wide.len() - 1);
+}
+
+/// While a setting is modulated, the white part lies on the live curve,
+/// the one the sound plays, and the cross stays at the knobs' values,
+/// under Bias's handle, as a handle never follows the modulation
+/// (module-faces.md, The signal form).
+#[test]
+fn the_reach_follows_the_live_curve_and_the_cross_stays() {
+    let layout = layout();
+    let picture = TransferPicture {
+        live: vec![[0.0, 0.0], [1.0, 1.0]],
+        cross: Some([0.5, 0.1]),
+        ..TransferPicture::default()
+    };
+    let value = FaceValue {
+        curves: vec![crate::face::FaceCurve {
+            points: vec![[0.0, 0.1], [1.0, 0.1]],
+            ..Default::default()
+        }],
+        picture: crate::face::FacePicture::Transfer(picture),
+        ..FaceValue::default()
+    };
+    let shapes = reach_marks(&layout, &value, [0.25, 0.75], true, &DARK);
+    // The white piece runs along the live curve, from (0.25, 0.25) to
+    // (0.75, 0.75), so its middle is the live curve's at 0.5, well above
+    // the set curve's, at 0.1.
+    let [x, y, width, height] = shapes[0].rect();
+    let (middle, live, set) = (y + height * 0.5, layout.at(0.5, 0.5), layout.at(0.5, 0.1));
+    assert!(
+        (x + width * 0.5 - live.x).abs() < 0.01,
+        "{x} {width} against {}",
+        live.x
+    );
+    assert!(
+        (middle - live.y).abs() < 0.01,
+        "the white is at {middle}, not on the live curve at {}; the set curve is at {}",
+        live.y,
+        set.y
+    );
+    // The cross's two bars are centred on the set curve, where the knobs
+    // put it, not on the live curve.
+    let at = layout.at(0.5, 0.1);
+    let [x, y, width, height] = shapes[2].rect();
+    assert!((x + width * 0.5 - at.x).abs() < 0.01 && (y + height * 0.5 - at.y).abs() < 0.01);
 }

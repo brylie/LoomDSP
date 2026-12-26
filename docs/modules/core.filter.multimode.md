@@ -47,13 +47,13 @@ A resonant state-variable filter (SVF) with low-pass, band-pass, high-pass, and 
 
 ## When to use it
 
-Use Multimode Filter when you want a resonant filter with several outputs. Low-pass, Band-pass, High-pass, and Notch all run at once and follow the same cutoff and resonance, so you can blend them or switch between them by moving one cable.
+Use Multimode Filter to make a sound darker, thinner, or narrower. Low-pass, Band-pass, High-pass, and Notch all run at once, so you can blend them, or change the kind of filter by moving one cable.
 
-It cuts 12 dB per octave. Raise the resonance to boost the frequencies near the cutoff; high values ring, and at the top the ringing still fades. For a filter that goes on whistling by itself, use [Ladder](core.filter.ladder.md) at 24 dB. The cutoff input tracks pitch at 0.1 per octave, so an envelope or the note's pitch can move it. To open the filter with an envelope, drag the envelope's output onto the Cutoff knob, then set how far it goes in the inspector.
+**Try this:** drag an Envelope's output onto the Cutoff knob, turn Resonance up, and play. Each note opens the filter and lets it close. Set how far it opens in the inspector.
 
 ## Example patch
 
-Filters a sawtooth wave with resonance, controlled by a MIDI note.
+A sawtooth wave through the low-pass, with some resonance. Play a MIDI note to hear it.
 
 ```ron example
 Patch(
@@ -72,6 +72,11 @@ Patch(
     ],
 )
 ```
+
+## Why it works this way
+
+- **It rings, but it does not whistle by itself.** High resonance boosts what is near the cutoff, and even at the top the ringing fades. For a filter that goes on whistling, use [Ladder](core.filter.ladder.md) at 24 dB.
+- **The slope is gentle to the ear:** 12 dB per octave. For a steeper cut, use [Slope Filter](core.filter.slope.md).
 
 ## See also
 

@@ -333,7 +333,7 @@ fn a_pulled_cable_hands_phase_scale_to_the_bar() {
     }
 }
 
-/// A synced LFO restarted in the middle of a bar stays off the bar line for
+/// An LFO in Notes restarted in the middle of a bar stays off the bar line for
 /// as long as the song plays on, and is in line with the bar again after a
 /// return to bar 1 and after a new time signature, at every block size.
 #[test]
@@ -354,7 +354,7 @@ fn a_restarted_synced_lfo_is_in_line_again_after_a_jump() {
             let button = c.add_module(&ui::BUTTON).unwrap();
             let lfo = c.add_module(&lfo::LFO).unwrap();
             let out = c.add_module(&io::AUDIO_OUT).unwrap();
-            c.set(lfo, param!(lfo::LFO, "sync"), 1.0).unwrap();
+            c.set(lfo, param!(lfo::LFO, "rate_mode"), 2.0).unwrap();
             c.connect_ports(button, output!(ui::BUTTON, "gate"), lfo, input!(lfo::LFO, "reset"))
                 .unwrap();
             c.connect_ports(lfo, output!(lfo::LFO, "phase"), out, input!(io::AUDIO_OUT, "in"))

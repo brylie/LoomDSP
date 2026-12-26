@@ -15,6 +15,7 @@ pub(super) const TEMPO: kudelma_core::Tempo = kudelma_core::Tempo {
 };
 
 mod drag;
+mod modulated_count;
 mod readouts;
 mod snapshot_age;
 
@@ -512,7 +513,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.lamp.cell <= kudelma_canvas::ROW) };
     // A key is wider than a cell, so the name "C#" fits inside it.
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
-    let mut faces = [0; 12];
+    let mut faces = [0; 14];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -557,6 +558,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             }
             kudelma_core::FaceKind::TimeTrace => (kudelma_style::DARK.faces.min.time_trace, 9),
             kudelma_core::FaceKind::Transfer => (kudelma_style::DARK.faces.min.contour, 10),
+            kudelma_core::FaceKind::Notes => (kudelma_style::DARK.faces.min.notes, 12),
+            kudelma_core::FaceKind::StateSpace => ([kudelma_style::DARK.faces.min.state_space; 2], 13),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -572,8 +575,8 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Multimode Filter, Gentle Filter, Ladder, Slope, Comb, EQ, Crossover, Spectrum, and Formant"
     );
     assert_eq!(
-        faces[1], 8,
-        "the number lines of module-faces.md's table, Phase Wrap and Fold with them; Clamp has its range"
+        faces[1], 10,
+        "the number lines of module-faces.md's table, with Phase Wrap and Fold, Pitch Math, and Pitch Quantiser; Clamp has its range"
     );
     assert_eq!(faces[3], 4, "the Delay, the Simple Delay, the Diffuser, and the Reverb");
     assert_eq!(faces[4], 1, "Melody Chain");
@@ -582,17 +585,19 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         "Bars and Bells, Bowed String, Drum, Plucked String, Shaker, and String Section"
     );
     assert_eq!(faces[6], 1, "the Envelope");
-    assert_eq!(faces[7], 2, "the Transport and the Counter");
-    assert_eq!(faces[8], 2, "the LFO and the Oscillator");
+    assert_eq!(faces[7], 3, "the Transport, the Counter, and Clock Divide");
+    assert_eq!(faces[8], 3, "the LFO, Phase Mirror, and the Oscillator");
     assert_eq!(
         faces[9], 6,
         "Compare, Slew, Sample and Hold, Random, Ring Modulator, and Multiply"
     );
-    assert_eq!(faces[10], 1, "the Dynamics");
+    assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
     assert_eq!(
         faces[11], 7,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, and Notes to Gates"
     );
+    assert_eq!(faces[12], 4, "Strum, Note Hold, Note Repeat, and Note Variation");
+    assert_eq!(faces[13], 1, "the Attractor");
     // Both faces are 5 rows, so the Simple Delay's readouts fit under its
     // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,

@@ -174,12 +174,12 @@ fn clock_follows_transport_changes() {
     }
 }
 
-/// An LFO in sync mode follows a tempo change at every block size.
+/// An LFO in Notes follows a tempo change at every block size.
 #[test]
 fn a_synced_lfo_follows_a_tempo_change() {
     Harness::new(&lfo::LFO)
         .frames(FRAMES)
-        .param(param!(lfo::LFO, "sync"), 1.0)
+        .param(param!(lfo::LFO, "rate_mode"), 2.0)
         .transport(playing(130.0))
         .transport_at(change_at(), playing(90.0))
         .check_block_sizes();

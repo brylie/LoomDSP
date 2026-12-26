@@ -245,6 +245,7 @@ pub(crate) fn value(
             .iter()
             .map(|handle| choice_places(d, handle.along, params, tempo, choice_place, axis))
             .collect(),
+        stops: Vec::new(),
         // A level handle's height is a repeat's level, which its value
         // alone does not say (module-faces.md, The taps face, The handles).
         handle_meanings: face

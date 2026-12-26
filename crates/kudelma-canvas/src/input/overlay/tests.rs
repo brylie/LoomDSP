@@ -34,6 +34,7 @@ fn tile(id: u32, x: f32, shape: PortShape, widgets: Vec<WidgetView>) -> ModuleVi
         id,
         title: "Tile".into(),
         hover: crate::scene::HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::new(x, 0.0),
         inputs: vec![port(shape, SignalRole::Audio)],
@@ -395,6 +396,7 @@ fn learn_mode_keeps_the_focus_ring_outermost() {
 #[test]
 fn an_armed_and_focused_list_has_a_bar_at_each_end() {
     let select = widget(WidgetViewKind::Select {
+        icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
         options: Vec::new(),

@@ -53,7 +53,7 @@ fn row(names: &[&str], cables: &[(u32, u32)]) -> Level {
         id: at as u32,
         name: (*name).to_string(),
         number: None,
-        icon: TileIcon::Module(osc::OSCILLATOR.id),
+        icon: TileIcon::Module(osc::OSCILLATOR.id, None),
         sink: false,
         sub_patch: false,
     });
@@ -628,7 +628,7 @@ fn a_picture_needs_no_positions_and_is_stable() {
     }
     let (_, words) = picture(&patch);
     assert!(
-        words.contains("Oscillator feeds back to Add through Depth and Offset."),
+        words.contains("Oscillator (Sine) feeds back to Add through Depth and Offset."),
         "{words}"
     );
     assert_eq!(picture(&patch), picture(&patch));
@@ -674,6 +674,37 @@ fn a_square_shows_its_modules_icon() {
         ]
     );
     assert!(icons[0].is_some());
+}
+
+/// An Oscillator's square shows the shape that is set, and its title and the
+/// description say it; the name drawn does not (ADR-0110).
+#[test]
+fn an_oscillator_shows_its_shape() {
+    let patch = prepared(
+        r#"Patch(version: 1, modules: [
+            (id: 1, kind: "core.osc.oscillator@1"),
+            (id: 2, kind: "core.osc.oscillator@1", params: {"shape": "Saw"}),
+            (id: 3, kind: "core.io.audio-out@1"),
+        ], cables: [(from: (2, "out"), to: (3, "in"))])"#,
+    );
+    let level = Level::new(&patch);
+    let id = osc::OSCILLATOR.id;
+    let icons: Vec<_> = level.tiles.iter().map(|tile| tile.icon).collect();
+    assert_eq!(icons[0], TileIcon::Module(id, Some("Sine")));
+    assert_eq!(icons[1], TileIcon::Module(id, Some("Saw")));
+    assert_eq!(icons[2].choice(), None);
+    let drawing = Drawing::new(&level, &DARK, SITE_WIDTH);
+    for (tile, shape) in drawing.tiles.iter().zip(["Sine", "Saw"]) {
+        let icon = tile.icon.map(|(_, icon)| icon);
+        assert_eq!(icon, kudelma_style::choice_icon(id, shape));
+    }
+    assert_eq!(level.tiles[1].title(), "Oscillator 2 (Saw)");
+    assert_eq!(level.tiles[1].name, "Oscillator");
+    let words = describe(&level);
+    assert!(words.contains("Oscillator 2 (Saw) to Audio Out"), "{words}");
+    let (controller, hierarchy) = (&patch.parts.controller, &patch.hierarchy);
+    assert_eq!(TileIcon::now(controller, hierarchy, 2), Some(icons[1]));
+    assert_eq!(TileIcon::now(controller, hierarchy, 9), None);
 }
 
 /// The crate depends on the patch, the style, and plain types, and on

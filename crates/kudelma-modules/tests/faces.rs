@@ -11,7 +11,7 @@ use kudelma_core::{
 };
 use kudelma_modules::filter::{CROSSOVER, LADDER, ONEPOLE, SVF, comb::COMB, slope::SLOPE};
 use kudelma_modules::{
-    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, osc, phase, rand, time,
+    acoustic, clock, display, env, eq, filter, fx, gate, io, level, lfo, logic, math, note, osc, phase, rand, time,
     transport, ui,
 };
 
@@ -298,16 +298,23 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Simple Delay, the Diffuser, the Delay, and the Reverb (The taps face); the
 /// level form on Dynamics (The level form); the body form on Bars and
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
-/// on Compare, Slew, Random, and Sample and Hold. Spectrum's face draws its
+/// on Compare, Slew, Random, and Sample and Hold; and the note picture on
+/// Note Hold, Note Repeat, Strum, and Note Variation; and the shape form on
+/// Attractor. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
-        Bar, Body, Chain, Contour, Lamps, NumberLine, PhaseRing, ResponseCurve, Taps, TimeTrace, Transfer, Waveform,
+        Bar, Body, Chain, Contour, Lamps, Notes, NumberLine, PhaseRing, ResponseCurve, StateSpace, Taps, TimeTrace,
+        Transfer, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
+        (note::HOLD.id, Notes),
+        (note::REPEAT.id, Notes),
+        (note::STRUM.id, Notes),
+        (note::VARIATION.id, Notes),
         (acoustic::BARS_AND_BELLS.id, Body),
         (acoustic::DRUM.id, Body),
         (acoustic::SHAKER.id, Body),
@@ -331,16 +338,20 @@ fn the_built_faces_match_their_archetype() {
         (math::CONVERT.id, NumberLine),
         (ui::MACRO.id, NumberLine),
         (phase::WRAP.id, NumberLine),
+        (kudelma_modules::pitch::MATH.id, NumberLine),
+        (kudelma_modules::pitch::QUANTISE.id, NumberLine),
         (phase::PHASE.id, PhaseRing),
-        (phase::MIRROR.id, PhaseRing),
+        (phase::MIRROR.id, Waveform),
         (phase::SCALE.id, PhaseRing),
         (phase::SHIFT.id, PhaseRing),
         (phase::FROM_CLOCK.id, PhaseRing),
         (phase::SPLIT.id, PhaseRing),
+        (phase::COUPLED.id, PhaseRing),
         (phase::SPAN.id, PhaseRing),
         (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
         (logic::COUNTER.id, Bar),
+        (logic::DIVIDE.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
         (logic::STEP_SELECT.id, Lamps),
@@ -355,6 +366,8 @@ fn the_built_faces_match_their_archetype() {
         (fx::delay::DELAY.id, Taps),
         (fx::reverb::REVERB.id, Taps),
         (kudelma_modules::dynamics::DYNAMICS.id, Transfer),
+        (kudelma_modules::distort::drive::DRIVE.id, Transfer),
+        (kudelma_modules::distort::shaper::SHAPER.id, Transfer),
         (lfo::LFO.id, Waveform),
         (osc::OSCILLATOR.id, Waveform),
         (logic::COMPARE.id, TimeTrace),
@@ -363,6 +376,7 @@ fn the_built_faces_match_their_archetype() {
         (rand::SAMPLE_HOLD.id, TimeTrace),
         (fx::ring::RING.id, TimeTrace),
         (math::MUL.id, TimeTrace),
+        (kudelma_modules::chaos::ATTRACTOR.id, StateSpace),
     ];
     let registry = kudelma_modules::registry();
     let mut found = Vec::new();
@@ -578,18 +592,20 @@ fn euclid_publishes_the_step_it_is_on() {
 }
 
 /// Each phase ring has exactly the handles of module-faces.md's table:
-/// Phase Shift's Offset, on one axis, and none on the others.
+/// Phase Shift's Offset, Phase Ratio's Multiply, Phase Split's Parts, and
+/// Euclidean Rhythm's Rotation, each on one axis, and none on the others.
 #[test]
 fn the_phase_rings_have_exactly_their_handles() {
     for (d, handles) in [
         (&phase::PHASE, &[][..]),
-        (&phase::MIRROR, &[]),
-        (&phase::SCALE, &[]),
+        (&phase::SCALE, &[param!(phase::SCALE, "multiply")]),
+        (&phase::SPLIT, &[param!(phase::SPLIT, "parts")]),
+        (&phase::COUPLED, &[]),
         (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
         (&phase::FROM_CLOCK, &[]),
         (&clock::CLOCK, &[]),
         (&transport::TRANSPORT, &[]),
-        (&gate::EUCLID, &[]),
+        (&gate::EUCLID, &[param!(gate::EUCLID, "rotation")]),
     ] {
         let id = d.id;
         let (_, face) = d.face().expect("a face");

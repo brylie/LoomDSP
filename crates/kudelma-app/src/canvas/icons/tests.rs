@@ -11,6 +11,8 @@ use kudelma_style::DARK;
 use kudelma_ui_core::{Point, Rect};
 use std::collections::BTreeMap;
 
+mod choices;
+
 /// The canvas size the fit is measured on (zoom-to-icons.md, What was
 /// measured).
 const SCREEN: (f32, f32) = (1280.0, 720.0);

@@ -20,7 +20,7 @@ use kudelma_canvas::{
 use kudelma_core::{DbSpan, EngineConfig, ModuleDescriptor, ParamSpec, WidgetKind, output};
 use kudelma_modules::lfo::LFO;
 use kudelma_modules::transport;
-use kudelma_patch::{NoLibrary, Patch, PatchModulation, PatchModule};
+use kudelma_patch::{NoLibrary, Patch, PatchCable, PatchModulation, PatchModule};
 use kudelma_style::measure::Vision;
 use kudelma_ui_core::{Event, Point, PointerButton, PointerEvent, Rect, Size, TextMeasure, Vector};
 use std::collections::BTreeSet;
@@ -493,9 +493,9 @@ impl Sheet {
                 ..driven.clone()
             });
         }
-        // A display shown only for some choices, such as Attractor's scope
-        // for Hénon, is seen at work too: one driven cell for each choice
-        // that shows a display the default hides.
+        // A display shown only for some choices, and a state space of
+        // another system, such as Attractor's Hénon, are seen at work too:
+        // one driven cell for each choice the default does not draw.
         for (param, value) in shown_choices(self.module) {
             let spec = &self.module.params[param];
             let mut patch = module_view::driven(self.module);
@@ -825,6 +825,7 @@ impl Sheet {
             }),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
+            size: bounds.size(),
             ..Still::default()
         };
         (still, bounds)
@@ -908,7 +909,7 @@ impl Sheet {
     fn add_cases(&mut self, frames: usize) -> Result<(), String> {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
-            let patch = if case.assigned.is_some() || case.driven || case.in_major {
+            let patch = if case.assigned.is_some() || case.swept.is_some() || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -956,6 +957,7 @@ impl Sheet {
                 widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
+                open: case.open,
                 ..Pose::default()
             });
             // A case played in a scale is drawn close, as a player meets it.
@@ -1111,7 +1113,8 @@ fn with_values(module: &'static ModuleDescriptor, values: &[(usize, f32)]) -> Pa
 }
 
 /// The choices, other than the default, that show a display widget the
-/// default hides: each as its parameter's index and the choice's value.
+/// default hides, or another system on a state space face: each as its
+/// parameter's index and the choice's value.
 fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
     let mut found: Vec<(usize, f32)> = Vec::new();
     for shown in module.panel.widgets.iter().filter_map(|widget| widget.shown_when) {
@@ -1128,6 +1131,18 @@ fn shown_choices(module: &'static ModuleDescriptor) -> Vec<(usize, f32)> {
                 found.push((index, value));
             }
         }
+    }
+    let system = module
+        .face()
+        .filter(|(_, face)| face.state_space().is_some())
+        .and_then(|(_, face)| module.param_index(face.mode?));
+    if let Some(index) = system {
+        let spec = &module.params[index];
+        found.extend(
+            choices(spec)
+                .filter(|&value| value != spec.default)
+                .map(|value| (index, value)),
+        );
     }
     found
 }
@@ -1168,6 +1183,9 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             let spec = &module.params[index];
             own.params.insert(spec.name.to_owned(), spec.saved(value));
         }
+        if let Some(db) = case.level_db {
+            quieter(&mut patch, module, db).ok_or_else(|| unknown("no audio input to play quieter"))?;
+        }
         patch
     } else {
         with_values(module, &values)
@@ -1206,6 +1224,18 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if let Some(input) = case.swept {
+        module
+            .inputs
+            .iter()
+            .find(|port| port.name == input)
+            .ok_or_else(|| unknown(&format!("no input {input}")))?;
+        with_lfo(&mut patch, []);
+        patch.cables.push(PatchCable {
+            from: (sources::FIRST, output!(LFO, "out").name().to_owned()),
+            to: (MODULE, input.to_owned()),
+        });
     }
     if case.in_major {
         let mut scale = Patch::from_ron(C_MAJOR).expect("the C major scale reads");
@@ -1256,10 +1286,46 @@ fn modulated(module: &'static ModuleDescriptor) -> Option<Patch> {
     Some(patch)
 }
 
+/// Puts an Amplifier at `db` between a driven patch's source and the first
+/// audio input of `module`, so its sound comes in below full scale. `None`
+/// when no cable reaches that input.
+fn quieter(patch: &mut Patch, module: &ModuleDescriptor, db: f32) -> Option<()> {
+    let input = module
+        .inputs
+        .iter()
+        .find(|port| port.signal == kudelma_core::SignalType::Audio)?;
+    let cable = patch
+        .cables
+        .iter_mut()
+        .find(|cable| cable.to == (module_view::MODULE, input.name.to_owned()))?;
+    let id = patch.modules.iter().map(|m| m.id).max().unwrap_or(0) + 1;
+    let from = std::mem::replace(&mut cable.from, (id, "out".to_owned()));
+    let amp = &kudelma_modules::level::AMP;
+    let mut amplifier = kudelma_patch::PatchModule::new(id, amp.kind());
+    let gain = &amp.params[kudelma_core::param_index!(kudelma_modules::level::AMP, "gain")];
+    amplifier
+        .params
+        .insert(gain.name.to_owned(), gain.saved(kudelma_dsp::decibels::db_to_gain(db)));
+    amplifier.position = Some((module_view::sources::FAR, -200.0));
+    patch.modules.push(amplifier);
+    patch.cables.push(kudelma_patch::PatchCable {
+        from,
+        to: (id, "in".to_owned()),
+    });
+    Some(())
+}
+
 /// Adds an LFO far from the module, assigned to each of these parameters
 /// of it at depth [`DEPTH`].
 fn with_lfo<'a>(patch: &mut Patch, targets: impl IntoIterator<Item = &'a str>) {
-    let source = sources::FIRST;
+    // A driven patch has its sources from `FIRST` on, so the LFO then
+    // takes the next free id.
+    let ids = || patch.modules.iter().map(|m| m.id);
+    let source = if ids().any(|id| id == sources::FIRST) {
+        ids().max().unwrap_or(sources::FIRST) + 1
+    } else {
+        sources::FIRST
+    };
     let mut lfo = PatchModule::new(source, LFO.kind());
     lfo.position = Some((-sources::FAR, sources::APART));
     patch.modules.push(lfo);
@@ -1280,6 +1346,7 @@ fn modes(module: &ModuleDescriptor) -> Vec<usize> {
     let of_params = module.params.iter().flat_map(|spec| {
         [
             spec.options.shown_when.map(|when| when.param),
+            spec.options.shown_when.and_then(|when| when.or).map(|(param, _)| param),
             spec.options.count_choices.map(|count| count.param),
             spec.options.shapes_graph.then_some(spec.name),
             match spec.options.db_span {

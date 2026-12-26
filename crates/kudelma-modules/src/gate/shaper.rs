@@ -3,6 +3,7 @@
 
 mod waiting;
 
+use super::interval::GateInterval;
 use crate::clock::{NOTE_LENGTHS, rate_index, rate_seconds};
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
@@ -38,15 +39,15 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "length_mode",
             label: "Length mode",
-            description: "Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's.",
+            description: "Seconds and Notes: every gate lasts as long as you set. From input: each lasts as long as the input's. Percent: each lasts a share of the time from one gate to the next, measured from the last two gates. The first gate has nothing to measure yet, so it lasts as long as the Seconds length.",
             min: 0.0,
-            max: 2.0,
+            max: 3.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
         }
         .integer()
-        .choices(&["Seconds", "Notes", "From input"]),
+        .choices(&["Seconds", "Notes", "From input", "Percent"]),
         ParamSpec {
             name: "delay_mode",
             label: "Delay mode",
@@ -121,6 +122,18 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
         .integer()
         .choices(NOTE_LENGTHS)
         .shown_when("delay_mode", &[1]),
+        ParamSpec {
+            name: "percent",
+            label: "Length percent",
+            description: "How much of the time between gates each gate lasts. At 100% steady gates join into one, and an envelope after them does not start again. Start still fires for each.",
+            min: 0.01,
+            max: 1.0,
+            default: 0.5,
+            unit: "",
+            options: ParamOptions::DEFAULT,
+        }
+        .percent()
+        .shown_when("length_mode", &[3]),
     ],
     role: ModuleRole::Dsp(|config| Box::new(Shaper::new(config))),
     panel: Panel::new(21, 6, &[
@@ -129,9 +142,12 @@ pub static SHAPER: ModuleDescriptor = ModuleDescriptor {
             Widget::select(7, 0, "delay_mode").wide(7),
             Widget::select(14, 0, "retrigger").wide(7),
 
-            // At most one knob of each pair shows, by its mode (ADR-0030), so
-            // the tile can call both of the pair by the same short name.
+            // At most one knob for each time shows, by its mode (ADR-0030),
+            // so the tile can call them all by the same short name.
             Widget::knob(2, 3, "length"),
+            // Percent stands before Note length, so a hidden Note length passes
+            // the focus on to Note delay, beside it (panels.md, Hidden focus).
+            Widget::knob(2, 3, "percent").captioned("Length"),
             Widget::knob(2, 3, "note").captioned("Length"),
             Widget::knob(9, 3, "delay"),
             Widget::knob(9, 3, "delay_note").captioned("Delay"),
@@ -165,6 +181,7 @@ enum LengthMode {
     Seconds,
     Notes,
     FromInput,
+    Percent,
 }
 
 /// How the delay before each gate is set (`delay_mode`).
@@ -190,6 +207,7 @@ impl LengthMode {
     /// The choice at a value of the `length_mode` parameter.
     fn from_value(value: f32) -> Self {
         match value {
+            v if v >= 2.5 => Self::Percent,
             v if v >= 1.5 => Self::FromInput,
             v if v >= 0.5 => Self::Notes,
             _ => Self::Seconds,
@@ -202,6 +220,7 @@ struct Times {
     length_mode: LengthMode,
     length: f32,
     length_note: f32,
+    percent: f32,
     delay_mode: DelayMode,
     delay: f32,
     delay_note: f32,
@@ -221,11 +240,16 @@ struct Shaper {
     length_note: f32,
     /// A note length of the Clock.
     delay_note: f32,
+    /// The share of the time between gates, from 0 to 1.
+    percent: f32,
     /// Samples since the module started.
     now: u64,
     /// Reads the gate input with the gate thresholds (ADR-0068).
     gate: GateReader,
     reset_in: EdgeDetector,
+    /// The time between gates. It measures in every mode, so a switch to
+    /// Percent finds it ready.
+    interval: GateInterval,
     /// The frame of the last rise whose gate still waits for its fall.
     open: Option<u64>,
     playing: Option<Playing>,
@@ -242,6 +266,7 @@ impl Shaper {
     const DELAY: usize = param_index!(SHAPER, "delay");
     const LENGTH_NOTE: usize = param_index!(SHAPER, "note");
     const DELAY_NOTE: usize = param_index!(SHAPER, "delay_note");
+    const PERCENT: usize = param_index!(SHAPER, "percent");
 
     /// At the default settings, with no gate.
     fn new(config: &ModuleConfig) -> Self {
@@ -254,9 +279,11 @@ impl Shaper {
             delay_note: SHAPER.params[Self::DELAY_NOTE].default,
             length: SHAPER.params[Self::LENGTH].default,
             delay: SHAPER.params[Self::DELAY].default,
+            percent: SHAPER.params[Self::PERCENT].default,
             now: 0,
             gate: GateReader::new(),
             reset_in: EdgeDetector::new(),
+            interval: GateInterval::default(),
             open: None,
             playing: None,
             waiting: Waiting::new(),
@@ -278,14 +305,16 @@ impl Shaper {
     }
 
     /// The length of a gate whose input rises now, in samples. `None` when the
-    /// input's fall sets it.
-    fn length(&self, transport: &TransportInfo, now: &Times) -> Option<NonZeroU32> {
-        let seconds = match now.length_mode {
-            LengthMode::Seconds => f64::from(now.length),
-            LengthMode::Notes => Self::note_seconds(transport, rate_index(now.length_note)),
-            LengthMode::FromInput => return None,
+    /// input's fall sets it. `interval` is the time between gates, and
+    /// Percent uses the length in seconds until there is one.
+    fn length(&self, transport: &TransportInfo, now: &Times, interval: Option<u64>) -> Option<NonZeroU32> {
+        let samples = match (now.length_mode, interval) {
+            (LengthMode::FromInput, _) => return None,
+            (LengthMode::Percent, Some(interval)) => (interval as f64 * f64::from(now.percent)).round() as u32,
+            (LengthMode::Notes, _) => self.samples(Self::note_seconds(transport, rate_index(now.length_note))),
+            (LengthMode::Seconds | LengthMode::Percent, _) => self.samples(f64::from(now.length)),
         };
-        Some(NonZeroU32::new(self.samples(seconds)).unwrap_or(NonZeroU32::MIN))
+        Some(NonZeroU32::new(samples).unwrap_or(NonZeroU32::MIN))
     }
 
     /// The delay of a gate whose input rises now, in samples.
@@ -340,6 +369,7 @@ impl Module for Shaper {
         let retrigger = io.param(Self::RETRIGGER);
         let (length, delay) = (io.param(Self::LENGTH), io.param(Self::DELAY));
         let (length_note, delay_note) = (io.param(Self::LENGTH_NOTE), io.param(Self::DELAY_NOTE));
+        let percent = io.param(Self::PERCENT);
         let ([gate_in, reset], [gate_out, start_out, end_out]) = io.split::<2, 3>();
         for i in 0..gate_in.len() {
             if self.reset_in.rising(reset[i]) {
@@ -373,14 +403,16 @@ impl Module for Shaper {
                     length_mode: length_mode.map_or(i, self.length_mode, LengthMode::from_value),
                     length: length.at_or(i, self.length),
                     length_note: length_note.at_or(i, self.length_note),
+                    percent: percent.at_or(i, self.percent),
                     delay_mode: delay_mode.map_or(i, self.delay_mode, DelayMode::from_value),
                     delay: delay.at_or(i, self.delay),
                     delay_note: delay_note.at_or(i, self.delay_note),
                 };
+                let interval = self.interval.rose(self.now);
                 let delay = self.delay(ctx.transport(), &times);
                 let gate = Gate {
                     start: self.now + u64::from(delay),
-                    length: self.length(ctx.transport(), &times),
+                    length: self.length(ctx.transport(), &times, interval),
                 };
                 self.open = gate.length.is_none().then_some(self.now);
                 if delay == 0 {
@@ -411,6 +443,7 @@ impl Module for Shaper {
             Self::DELAY => self.delay = value,
             Self::LENGTH_NOTE => self.length_note = value,
             Self::DELAY_NOTE => self.delay_note = value,
+            Self::PERCENT => self.percent = value,
             _ => {}
         }
     }
@@ -419,6 +452,7 @@ impl Module for Shaper {
         self.now = 0;
         self.gate.reset();
         self.reset_in.reset();
+        self.interval.clear();
         self.open = None;
         self.playing = None;
         self.waiting.clear();
