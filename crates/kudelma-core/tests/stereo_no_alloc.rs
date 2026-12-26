@@ -9,7 +9,7 @@
 mod stereo_modules;
 
 use assert_no_alloc::{AllocDisabler, assert_no_alloc};
-use kudelma_core::{ProbeKind, input, output, param};
+use kudelma_core::{ProbeKind, ProbeTarget, input, output, param};
 use stereo_modules::*;
 
 #[global_allocator]
@@ -54,6 +54,8 @@ fn stereo_never_allocates_on_the_audio_thread() {
         .unwrap();
     let probe = c.output(sum, output!(ADD, "out")).unwrap();
     c.add_probe(probe, ProbeKind::MeterAndScope).unwrap();
+    // What Audio Out plays is summed for its meter on the audio thread too.
+    c.add_probe(ProbeTarget::Played(out), ProbeKind::Meter).unwrap();
 
     for i in 0..200usize {
         // Control thread: allocation allowed here. Turn the chain stereo,

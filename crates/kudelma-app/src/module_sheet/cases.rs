@@ -2,7 +2,8 @@
 //! generic cells cannot reach, because they set every control at once or
 //! one mode at a time (visual-system.md, One module at a time, rule 15).
 //! Each case can also set the tempo, put an LFO on one parameter, and put
-//! the keys or the pointer on one face handle.
+//! the keys or the pointer on one face handle. A case of an audio output can
+//! play a sine into it, since its driven cell plays silence.
 //!
 //! They live here, with the sheet, and not in the module's descriptor:
 //! they are pictures for people to check, not part of the module.
@@ -53,6 +54,9 @@ pub(super) struct Case {
     pub(super) hover: Option<&'static str>,
     /// An input held at a value by a Constant, so a readout shows it.
     pub(super) held: Option<(&'static str, f32)>,
+    /// An input that a sine plays into, with its peak on the left and the
+    /// right side. The case is played for the whole run.
+    pub(super) playing: Option<(&'static str, [f32; 2])>,
     /// An input an LFO is cabled into. The cell is played, so the input
     /// moves away from where it began.
     pub(super) swept: Option<&'static str>,
@@ -94,6 +98,7 @@ impl Case {
             armed: None,
             hover: None,
             held: None,
+            playing: None,
             swept: None,
             zoom: None,
             companions: &[],
@@ -146,6 +151,13 @@ impl Case {
     /// The case with `input` held at `value`.
     const fn holding(mut self, input: &'static str, value: f32) -> Self {
         self.held = Some((input, value));
+        self
+    }
+
+    /// The case with a sine of these peaks, left and right, playing into
+    /// `input`.
+    const fn playing(mut self, input: &'static str, peaks: [f32; 2]) -> Self {
+        self.playing = Some((input, peaks));
         self
     }
 
@@ -210,8 +222,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc,
-    phase, pitch, route, seq, time, transport, voice,
+    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, mix, note,
+    osc, phase, pitch, route, seq, time, transport, voice,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -703,8 +715,9 @@ const REMAP: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 58] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 59] = [
     (&chaos::ITERATED_MAP, CHAOS_STEPS),
+    (&io::AUDIO_OUT, AUDIO_OUT),
     (&level::SCALE, SCALE),
     (&level::REMAP, REMAP),
     (&route::MUTE, MUTE),
@@ -1097,6 +1110,17 @@ const DRIVE: &[Case] = &[
         .armed("tone")
         .control("tone"),
     Case::of("Driven at \u{2212}12 dBFS", &[]).driven_at(-12.0),
+];
+
+/// Audio Out's cases: its meter at work, since its driven cell plays silence
+/// (module-faces.md, The meter in a port row).
+const AUDIO_OUT: &[Case] = &[
+    Case::of("Playing at \u{2212}12 dB", &[]).playing("in", [0.25, 0.25]),
+    Case::of("Louder on the left", &[]).playing("in", [0.7, 0.05]),
+    Case::of("Past 0 dB: the light is on", &[]).playing("in", [1.4, 1.0]),
+    Case::of("Louder on the left, close", &[])
+        .playing("in", [0.7, 0.05])
+        .zoomed(2.0),
 ];
 
 /// Scale's cases: its handle near 0 and at both ends, then with an

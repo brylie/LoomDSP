@@ -19,7 +19,7 @@ The player does not think about the stage. It is on by default, adds no latency,
 
 ## Behaviour
 
-The engine sums its Audio Out modules, as today. Then the left and right channels pass through these steps, in this order:
+The engine sums its Audio Out modules, each at its own Level (rule 12). Then the left and right channels pass through these steps, in this order:
 
 | Step | What it does | Modes |
 |---|---|---|
@@ -60,7 +60,10 @@ The engine sums its Audio Out modules, as today. Then the left and right channel
 9. **Changing the mode dips the output.** The fade ramps to 0 over 10 ms, the mode changes and the limiter and filter states reset, then the fade ramps back up over 10 ms. *Why:* switching between Low latency and Clean changes the latency, which is a jump in the signal. A dip of 20 ms is better than a click.
 10. **One gain for both channels.** The limiter turns left and right down together. *Why:* limiting each side on its own would move a loud sound toward the quieter side.
 11. **The stage is real-time safe, block-size invariant, and deterministic.** The lookahead delay line is allocated when the engine is built, at the device rate, even in Low latency mode. All state advances one sample at a time. *Why:* hard rules 1 to 3. Allocating up front means switching to Clean never allocates on the audio thread.
-12. **The order with Panic and a master volume.** A future master volume sits before the stage, so the limiter protects whatever volume is set. Panic (#25) may use the stage's fade to ramp out and back in. Panic's own spec decides what it resets. *Why:* a volume after the limiter could push the output over the ceiling again.
+12. **The order with Panic and the output level.** Audio Out's Level comes before the stage, so the limiter protects whatever level is set. Panic (#25) may use the stage's fade to ramp out and back in. Panic's own spec decides what it resets. *Why:* a level after the limiter could push the output over the ceiling again.
+    - **Level** (`level`) is in Audio Out's inspector: silence to +6 dB, 0 dB by default. At 0 dB the sound is bit for bit the same as with no level. A change glides over 5 ms. An assignment and a MIDI control move it as they move any parameter.
+    - Each Audio Out has its own Level, and it is saved in the patch. *Why:* it sets how loud this patch is. The volume of the machine stays with the machine.
+    - Its [meter](module-faces.md#the-meter-in-a-port-row) shows the level after it, and before the stage.
 13. **Offline render and plugins default to Off.** *Why:* a render is how we check what a patch really does (reference renders, NFR-SND-03 comparisons), and a plugin host has its own master section. Both can opt in.
 14. **Fade-out before an engine stops.** The host can ask the engine to fade out. The fade then ramps from where it is now to 0, in a straight line, at the same rate as the fade-in (0 to 1 takes 10 ms), and the output stays at 0 until the engine is dropped. It works in every mode, Off included. The engine reports when its output has reached 0. The host then keeps the stream running until it has handed the device at least two more buffers of silence, and only then stops it. It stops at a limit in any case, if no report comes or the device stops asking for buffers. The limit is 100 ms, or 10 ms plus four of the device's buffers if that is longer. The app fades out before Open, New, a device change ([preferences.md](preferences.md#audio-and-midi-devices)), and quit. *Why:* stopping a stream mid-signal steps the output to 0, which is the same click as a first sample that is not 0 (rule 8). In Off mode a held DC offset, such as a Constant into Audio Out, makes a thump when it stops. The DC blocker cannot help there, because the step happens after it. The engine renders a buffer before the device plays it, so a stream stopped at the report could throw away the fade that was rendered but not yet played, and click anyway. Two more buffers push the whole fade through to the device. The limit keeps a stuck audio thread from holding up the app. It grows with the buffer because a stop needs about four buffers: the fade-out request waits up to one buffer before the engine reads it, the fade is rendered in the next, and two silent buffers follow. The 10 ms covers a fade that spans several small buffers. A fixed 100 ms was shorter than that at large buffers (4096 frames is 93 ms at 44.1 kHz), so the stream was cut before the fade reached the device, and Open clicked. This was found in the #26 manual check. At the largest size the Preferences window offers, 4096 frames at 44.1 kHz, the limit is about 0.38 s. A device that has already gone (FR-APP-04) cannot be faded, because its stream no longer runs. Rule 14 fades the whole output when an engine stops. A cable plugged or unplugged while the engine runs makes the same kind of step on one signal, and gets its own short fade inside the engine ([#21](https://github.com/brylie/LoomDSP/issues/21), FR-GRAPH-05).
 
@@ -99,10 +102,24 @@ The 48 and 96 kHz initial start and stop capture checks also passed at 4096 fram
 
 Five further rate-switch capture attempts on the same setup each observed the output switch but no restart. Each also reported one capture stream error. They did not produce evidence for the missing acceptance check.
 
+### Level
+
+These are engine tests in `crates/kudelma-modules/tests/played_level.rs`.
+
+- [x] At 0 dB the output is bit for bit the output with no Level: `a_level_of_0_db_changes_no_bit`.
+- [x] Level scales every voice on both sides, and the meter reads the level after it, at block sizes 1, 77, and 512: `level_scales_what_plays_and_the_meter_follows`.
+- [x] A change glides, the same at every block size: `level_glides_the_same_at_every_block_size`.
+- [x] The stage holds a Level of +6 dB under the ceiling: `output_safety_holds_a_level_turned_up`.
+- [x] An assignment moves it: `an_assignment_moves_level`, and a moving one in the same frame: `a_moving_assignment_reaches_level_in_the_same_frame`.
+- [x] A saved Level plays from the first frame, with no glide: `a_saved_level_plays_from_the_first_frame`.
+- [x] An edit elsewhere leaves it where it is: `an_edit_leaves_level_where_it_is`.
+- [x] Each Audio Out has its own: `each_audio_out_has_its_own_level`.
+
 ## Out of scope
 
 - A preferences store and a preferences window for the app. This spec only says the mode is a per-machine preference. The store and window are specified in [App preferences](preferences.md).
-- A user-facing master volume.
+- One volume over every Audio Out, and a volume kept by the machine instead of the patch.
+- A Level knob on Audio Out's tile.
 - Showing limiter activity in the stats bar. That belongs to [#590](https://github.com/brylie/LoomDSP/issues/590), which can count limited samples the same way [#130](https://github.com/brylie/LoomDSP/issues/130) counts silenced ones.
 - Per-channel modes, for DC-coupled multi-channel interfaces. This waits for outputs beyond stereo.
 - True-peak (oversampled) limiting, and a configurable ceiling.

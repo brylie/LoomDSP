@@ -957,6 +957,27 @@ A map played as a tone has one control that takes it from steady into noise. A p
 - **M and S** are two-state buttons under each fader, 32 px high: M mutes and S solos. A screen reader names them "Mute 2" and "Solo 2", toggle buttons with a pressed state, as the [WAI-ARIA Button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/) describes a toggle button.
 - **Reduced motion** changes nothing here: meters keep their ballistics, since a meter's bar is information, not decoration ([Reduced motion](#reduced-motion)).
 
+### The meter in a port row
+
+**Status:** Agreed (Brylie, 2026-12-24). Code: `Widget::port_meter` in `kudelma-core`, `controls/port_meter.rs` in `kudelma-canvas`.
+
+A small stereo meter that lies in the empty half of a port row. Audio Out has it at the right of `In`, and Audio In at the left of `Out`. *Why there:* a player asks these tiles one thing, "how loud, and is it too loud?", and neither tile grows, so no patch moves. The Level Meter stays the tool for a close look.
+
+- **What it reads.** Audio Out's meter reads what this module plays: on each side, the sum of every voice in the cable ([polyphony](polyphony.md), rule 9), after its Level setting. This is the level before the output safety stage ([output safety](output-safety.md)), so it can pass 0 dB while the safety stage holds the sound. *Why not the feeding output, as a mixer's slot reads it:* that probe reads voice 1 only, so a loud chord would read too low and the clip light would miss it.
+- **Two Audio Outs in one patch.** Each meter shows its own module's level, and neither shows the total. *Why:* the meter answers for the tile it is on. So two meters can both stay under 0 dB while their sum passes it. The total belongs to the level after output safety (out of scope below).
+- **Audio In's meter** reads its own `Out`, after Gain and Mute.
+- **The bars.** Two bars, left over right, grow from the left, from -60 dB to 0 dB. They show the RMS level with a line for the peak, and rise and fall as every meter does. A mono signal moves both alike. *Why always two:* the place stays the same whatever is patched.
+- **Colour.** The bars are in the audio colour and the peak line in `surfaces.text`, as in a mixer's slot. There are no green, amber, or red zones.
+- **The clip light.** It stands after the well, at the 0 dB end. It is a hollow ring, and a filled square once a peak reaches 0 dB, until it is reset. The rules of [the meter widget](panels.md#meter-widget) hold: what counts, a click on the light, a double-click on the meter, and **Reset clip** in the inspector as the keyboard's way.
+- **Sizes,** in `faces.port_meter`: a well 79 px wide and 14 px high with a 3 px radius, in `surfaces.slot`. Bars 4 px high, 2 px in from the well and 2 px apart. The clip light has its usual size, 6 px after the well. The meter stands 12 px from the tile's edge, and has one size on both modules.
+- **The port row.** The meter takes no grid place and keeps clear of the port's own half, its pointer target, and its focus box. It takes no focus. A press or a drag on it selects or moves the tile.
+- **With no cable** in Audio Out, the well is empty and the light keeps its state.
+- **No number on the tile.** Hover text on Audio Out: "Level before output safety", then "Peak −8.0 dB." On Audio In: "Level after Gain and Mute", then "Peak −12.0 dB." The peak is the highest since the last reset, and before any signal the text has no peak. Once the light is on, the text adds "Reached 0 dB." It never says that the sound clipped.
+- **Screen reader.** The same words, never through a live region: the first line is the meter's name, and the second its description, as for every stereo meter, since two bars have no single value. Before any signal, or after a reset with none since, it says "No peak yet.", because a meter with no words says nothing at all.
+- **Zoom.** Whole at the Full and Reduced steps. Not drawn at the header-and-jacks step, as every meter.
+- **Reduced motion** changes nothing, as for every meter.
+- **Out of scope.** The level after the output safety stage and the limiter's activity, for the stats bar. A meter on Stereo Join, Stereo Split (today Join and Split), and Mid/Side (their own items in issue 1350, which can reuse this one). Showing Audio Out's meter on a sub-patch's surface or the front panel.
+
 ### The contour form
 
 **Status:** Agreed (Brylie, 2026-12-18, with the module designer's brief). Built for the Envelope. Code: `FaceDraw::Contour` in `kudelma-core`, `kudelma-canvas/src/face/contour.rs`, `kudelma-app/src/faces/contour.rs`.
@@ -1671,6 +1692,23 @@ The time trace, with [#951](https://github.com/brylie/LoomDSP/issues/951) (Agree
 - [x] Every role's input line keeps 3:1 on the well (`every_trace_input_line_keeps_three_to_one`).
 - [x] At the Reduced step only the module's own outputs go (`reduced_sends_the_outputs_only`).
 - [x] The words name the plot's lines and the lane, then each line's value or peak, and each lane's state and rises (`compare_names_its_inputs_and_its_gate`, `compare_says_its_values_and_its_gate`, `no_rise_says_it_did_not_rise`, `with_reduced_motion_a_time_trace_says_its_age_and_why`, `audio_says_its_peak_and_an_empty_line_says_nothing`, `each_line_reports_what_it_reads_now`).
+
+### Acceptance criteria: the meter in a port row
+
+- [x] Audio Out's meter follows the cable into `In`, through a cable change and a removed cable (`the_played_level_is_the_main_outputs_level`, `audio_outs_meter_reads_what_it_plays`).
+- [x] A chord whose voices are each under 0 dB and together over it reads over 0 dB and turns the clip light on (`a_chord_reads_as_loud_as_it_plays`, `the_light_stays_until_it_is_reset`).
+- [x] With one Audio Out, the reading equals exactly the peak and RMS of the main output before the safety stage, for one voice, a bundle, and a stereo bundle, and during a cable fade, at block sizes 1, 77, and 512 (`the_played_level_is_the_main_outputs_level`).
+- [x] Two finite voices whose sum is infinite, and a voice that is not a number, light the clip light and leave the peak text as it was (`finite_voices_with_an_infinite_sum_read_as_infinite`, `the_meter_says_its_peak_and_what_it_reached`).
+- [x] With two Audio Outs, each meter shows its own level (`each_audio_out_reads_its_own_level`).
+- [x] The new probe allocates nothing on the audio thread (`stereo_never_allocates_on_the_audio_thread`).
+- [x] A mono source moves both bars alike, and a stereo source moves each on its own (`a_mono_reading_moves_both_bars_alike`, `audio_outs_cases_move_its_meter`).
+- [x] Audio In's meter reads after Gain and Mute, and Active stays lit while muted with sound arriving (`audio_ins_meter_is_on_its_output`, `gain_and_mute_work_on_the_input`, `active_light_tracks_input_sound`).
+- [x] The light turns on at a peak of 1.0 or more, and stays until a click, a double-click, or Reset clip (`the_light_stays_until_it_is_reset`, `the_inspector_resets_the_port_rows_meter`).
+- [x] Both tiles keep their size, and every port keeps its place (`the_meter_changes_no_size_and_no_port`).
+- [x] The meter overlaps no port target or focus box (`the_meter_keeps_clear_of_the_ports_half`).
+- [x] The registry refuses the meter where the other half of the row holds a port, and one bound to a port the module does not have (`a_meter_stands_in_a_row_with_an_empty_half`, `a_port_meter_needs_its_port_and_its_room`).
+- [x] The hover text and the spoken value say the words above (`the_meter_says_its_peak_and_what_it_reached`).
+- [x] The output is bit-identical with the meter on screen and off (`a_played_probe_only_reads`).
 
 The note picture (Agreed):
 

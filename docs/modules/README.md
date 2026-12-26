@@ -179,7 +179,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | Module | ID | Description |
 |---|---|---|
 | [Audio In](core.io.audio-in.md) | `core.io.audio-in` | Brings a pair of channels from the selected audio input into the patch. |
-| [Audio Out](core.io.audio-out.md) | `core.io.audio-out` | Sends a mono or stereo signal to the audio output. |
+| [Audio Out](core.io.audio-out.md) | `core.io.audio-out` | Sends a mono or stereo signal to the audio output, at the level you set. |
 | [Button](core.control.button.md) | `core.control.button` | Sends a gate from a large button. Toggle keeps it on; Momentary is high only while held. |
 | [Key State](core.io.key-state.md) | `core.io.key-state` | Reports whether one key is held on the MIDI input, whether any key is, and how many are. |
 | [Keyboard](core.control.keyboard.md) | `core.control.keyboard` | A piano keyboard on the tile. Pressing keys plays notes on its own voices. |

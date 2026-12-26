@@ -339,7 +339,7 @@ impl Registry {
             ModuleRole::UnitDelay if descriptor.inputs.len() != 1 || descriptor.outputs.len() != 1 => {
                 return Err(invalid("a unit delay needs exactly one input and one output"));
             }
-            ModuleRole::AudioOutput
+            ModuleRole::AudioOutput(_)
                 if descriptor.inputs.len() != 1
                     || descriptor.inputs[0].channels != Channels::Stereo
                     || !descriptor.outputs.is_empty() =>
@@ -368,7 +368,7 @@ impl Registry {
         // The compiler binds input defaults only for DSP modules. On a unit
         // delay or an audio output, an unconnected input reads 0, so any
         // other default would be accepted and then silently ignored.
-        if matches!(descriptor.role, ModuleRole::UnitDelay | ModuleRole::AudioOutput)
+        if matches!(descriptor.role, ModuleRole::UnitDelay | ModuleRole::AudioOutput(_))
             && let Some(port) = descriptor
                 .inputs
                 .iter()
@@ -379,8 +379,8 @@ impl Registry {
                 port.name
             )));
         }
-        // A role with no factory (a unit delay, an audio output) is run by
-        // the engine itself, with no instance. Parameters, display values
+        // A role with no factory (a unit delay, a plain audio output) is run
+        // by the engine itself, with no instance. Parameters, display values
         // and data slots all reach a module through its instance, so on
         // such a role they would load and then do nothing.
         if descriptor.role.factory().is_none() {

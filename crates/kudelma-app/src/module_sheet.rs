@@ -929,13 +929,14 @@ impl Sheet {
         for case in cases::of(self.module) {
             let patch = with_case(self.module, case)?;
             let frames = (case.seconds).map_or(frames, |seconds| (seconds * SAMPLE_RATE) as usize);
+            let played = case.swept.is_some() || case.playing.is_some();
             let patch = if case.voices.is_some() {
                 let patch = self.add_played(patch, frames)?;
                 // A short second run, so a note that starts in it shows as
                 // new.
                 self.patches[patch].run_engine(NEW_NOTE_FRAMES);
                 patch
-            } else if case.assigned.is_some() || case.swept.is_some() || case.driven || case.in_major {
+            } else if case.assigned.is_some() || played || case.driven || case.in_major {
                 self.add_played(patch, frames)?
             } else {
                 self.add(patch, frames)?
@@ -1250,6 +1251,12 @@ fn with_case(module: &'static ModuleDescriptor, case: &cases::Case) -> Result<Pa
             .find(|port| port.name == input)
             .ok_or_else(|| unknown(&format!("no input {input}")))?;
         module_view::sources::hold(&mut patch, input, value);
+    }
+    if let Some((input, peaks)) = case.playing {
+        module
+            .input_index(input)
+            .ok_or_else(|| unknown(&format!("no input {input}")))?;
+        module_view::sources::play(&mut patch, input, peaks);
     }
     if let Some(input) = case.swept {
         module

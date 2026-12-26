@@ -158,7 +158,7 @@ pub(crate) fn infer(graph: &Graph) -> Widths {
             if !bundles(target.descriptor)
                 && !matches!(
                     target.descriptor.role,
-                    ModuleRole::AudioOutput | ModuleRole::Scale { .. }
+                    ModuleRole::AudioOutput(_) | ModuleRole::Scale { .. }
                 )
                 && from_width.voices > widths.voices[&to.module]
             {

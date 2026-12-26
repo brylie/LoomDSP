@@ -248,9 +248,7 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
     // A caption keeps the clear gap from the tile's edge, as from other text.
     let (inner_left, inner_right) = (tile.x + TEXT_GAP, tile.x + tile.width - TEXT_GAP);
     for (index, widget) in module.panel.widgets.iter().enumerate() {
-        // A lamp beside a jack has no caption: its port's label names it
-        // (module-faces.md, A lamp beside one jack).
-        if matches!(widget.kind, WidgetViewKind::Light { beside: Some(_), .. }) {
+        if named_by_its_port(&widget.kind) {
             continue;
         }
         let Some(rect) = module.widget_bounds(index) else {
@@ -940,6 +938,16 @@ fn joiner_place<'a>(
     Some((mark, Point::new(x, left.center_y())))
 }
 
+/// Whether a widget has no caption because its port's label names it: a lamp
+/// beside a jack or a meter in a port row (module-faces.md, A lamp beside one
+/// jack; The meter in a port row).
+fn named_by_its_port(kind: &WidgetViewKind) -> bool {
+    matches!(
+        kind,
+        WidgetViewKind::Light { beside: Some(_), .. } | WidgetViewKind::PortMeter { .. }
+    )
+}
+
 /// Where the name of a number in a port row ends, a word gap before its
 /// box, and the room it has from the tile's middle.
 fn row_caption(kind: &WidgetViewKind, rect: Rect, style: &Style) -> (f32, f32) {
@@ -1001,7 +1009,8 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         WidgetViewKind::Crossings(_) => rect.center_y(),
         // A note's text is its caption, in its one row. A face has no
         // caption: its words are its own (module-faces.md).
-        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) => rect.center_y(),
+        // A meter in a port row has no caption either.
+        WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) | WidgetViewKind::PortMeter { .. } => rect.center_y(),
         // No caption: the name on the C key says where the keys are
         // (panel-widgets.md, Keys).
         // Nor on rule squares: the Rule number under them has the name.

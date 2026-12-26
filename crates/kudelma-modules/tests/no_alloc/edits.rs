@@ -202,6 +202,33 @@ fn a_select_change_never_allocates() {
     parts.controller.collect_garbage();
 }
 
+/// Audio Out's Level never allocates on the audio thread, while it glides and
+/// while an edit swaps the schedule under it (output-safety.md, rule 12).
+#[test]
+fn audio_outs_level_never_allocates() {
+    let mut parts = create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
+    let level = param!(io::AUDIO_OUT, "level");
+    let c = &mut parts.controller;
+    let saw = c.add_module(&osc::OSCILLATOR).unwrap();
+    let out = c.add_module(&io::AUDIO_OUT).unwrap();
+    c.connect_ports(saw, output!(osc::OSCILLATOR, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .unwrap();
+    c.commit().unwrap();
+    let mut left = [0.0; 256];
+    let mut right = [0.0; 256];
+    for value in [0.5, 2.0, 0.0] {
+        parts.controller.set(out, level, value).unwrap();
+        parts.controller.add_module(&osc::OSCILLATOR).unwrap();
+        parts.controller.commit().unwrap();
+        for _ in 0..3 {
+            on_audio_thread(|| parts.engine.process(&mut left, &mut right));
+        }
+        parts.controller.collect_garbage();
+    }
+    // The glide's tail and the DC blocker's are still in it.
+    assert!(left.iter().all(|x| x.abs() < 0.02), "Level turned it down");
+}
+
 /// Cable fades add no allocation on the audio thread (live patching spec,
 /// rule 9): a plug, a pull, and a move, the audio output's cable pulled, an
 /// assignment added and removed, a swap during a fade, two swaps before one

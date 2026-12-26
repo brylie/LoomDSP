@@ -72,6 +72,9 @@ crate::group! {
         levels: (FaceLevels),
         /// A lamp column's cells (module-faces.md, The lamp column).
         lamp: (FaceLamp),
+        /// The meter in a port row (module-faces.md, The meter in a port
+        /// row).
+        port_meter: (FacePortMeter),
         /// The voice cells (module-faces.md, The voice cells).
         voices: (FaceVoices),
         /// The voice fan (module-faces.md, The voice fan).
@@ -498,6 +501,30 @@ crate::group! {
     pub struct FaceLamp {
         /// A cell's side: a square beside its jack.
         cell: Size,
+    }
+}
+
+crate::group! {
+    /// The meter in a port row: a well with two bars, then a clip light
+    /// (module-faces.md, The meter in a port row). Its bars take a mixer
+    /// slot's colour, and its light the meters'.
+    pub struct FacePortMeter {
+        /// The well's size.
+        well: [Size; 2],
+        /// The well's corner radius.
+        radius: Radius,
+        /// A bar's height.
+        bar: Size,
+        /// A bar's corner radius.
+        bar_radius: Radius,
+        /// From the well's edge to its bars.
+        inset: Size,
+        /// Between the two bars.
+        gap: Size,
+        /// From the well to the clip light.
+        light_gap: Size,
+        /// From the tile's edge to the meter.
+        edge: Size,
     }
 }
 

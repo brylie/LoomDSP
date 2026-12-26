@@ -551,10 +551,13 @@ impl crate::App {
                     .map_or_else(String::new, |port| port.label.to_string())
             } else if matches!(
                 view.kind,
-                kudelma_canvas::WidgetViewKind::Grid(_) | kudelma_canvas::WidgetViewKind::Ring { .. }
+                kudelma_canvas::WidgetViewKind::Grid(_)
+                    | kudelma_canvas::WidgetViewKind::Ring { .. }
+                    | kudelma_canvas::WidgetViewKind::PortMeter { .. }
             ) {
                 // A step grid draws no caption: its slot's label names it,
-                // as its hover text's title does, never the slot's ID.
+                // as its hover text's title does, never the slot's ID. So
+                // does what a meter in a port row measures.
                 view.hover.title.clone()
             } else {
                 uncaptioned = true;

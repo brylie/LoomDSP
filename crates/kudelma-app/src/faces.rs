@@ -1133,7 +1133,7 @@ impl crate::App {
             .filter_map(|(id, _)| Some((id.0, self.divide_counts(id)?)))
             .collect();
         let bar = live
-            .transport_probe(kudelma_core::ProbeTarget::BarPhase)
+            .other_probe(kudelma_core::ProbeTarget::BarPhase)
             .and_then(|probe| self.session.meter_levels.get(&probe))
             .map(|level| level.last);
         let reads = self
@@ -1338,7 +1338,7 @@ impl crate::App {
     ) -> std::collections::BTreeMap<(u32, usize), phase_ring::RingInputs> {
         let live = &self.session.engine.live;
         let beat = live
-            .transport_probe(kudelma_core::ProbeTarget::BeatPhase)
+            .other_probe(kudelma_core::ProbeTarget::BeatPhase)
             .and_then(|probe| self.session.meter_levels.get(&probe))
             .map(|level| level.last);
         let controller = &self.session.controller;

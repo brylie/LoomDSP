@@ -268,6 +268,17 @@ pub(crate) struct Read {
 pub(crate) struct OutputOp {
     pub left: *const f32,
     pub right: *const f32,
+    /// The slot of the instance that works out the module's level, or
+    /// `None` for one that plays at full level.
+    pub slot: Option<u32>,
+}
+
+/// A probe on what an audio output module plays: the run of
+/// [`Schedule::outputs`] that is its own, one for each voice, summed after
+/// each block for telemetry. The run is empty with no cable and no fade.
+pub(crate) struct PlayedOp {
+    pub id: ProbeId,
+    pub outputs: (u32, u32),
 }
 
 /// A probed output buffer. Read after each block for telemetry.
@@ -359,6 +370,7 @@ pub(crate) struct Schedule {
     pub steps: Vec<Step>,
     pub outputs: Vec<OutputOp>,
     pub probes: Vec<ProbeOp>,
+    pub played: Vec<PlayedOp>,
     pub pairs: Vec<PairOp>,
     /// State probes, sorted by probe ID.
     pub states: Vec<StateOp>,
@@ -442,6 +454,7 @@ impl Schedule {
             steps: Vec::new(),
             outputs: Vec::new(),
             probes: Vec::new(),
+            played: Vec::new(),
             pairs: Vec::new(),
             states: Vec::new(),
             transport: TransportBuffers::default(),

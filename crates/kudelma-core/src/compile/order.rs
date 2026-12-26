@@ -51,7 +51,7 @@ pub(super) fn reaches_a_root(
     }
     let is_root = |v: usize| {
         let descriptor = nodes[v].descriptor;
-        matches!(descriptor.role, ModuleRole::AudioOutput)
+        matches!(descriptor.role, ModuleRole::AudioOutput(_))
             || shown(v)
             || !descriptor.displays.is_empty()
             || descriptor.readout_words() > 0

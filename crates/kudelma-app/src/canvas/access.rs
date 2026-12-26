@@ -20,7 +20,6 @@
 use self::select::{SelectList, add_list, select_access};
 use super::{View, canvas_id};
 use crate::a11y::tree::{Detail, GridCells, Piece, WidgetIds, piece_id, pieces, tile_id};
-use crate::clip::Hold;
 use crate::snapshot::{Rect as WorldRect, UiSnapshot, Widget};
 use curve::curve_nodes;
 pub(crate) use curve::{SHAPED_SAID, curve_grab_said, curve_said, marker_here};
@@ -789,29 +788,8 @@ fn widget_access(widget: &Widget, detail: Option<&Detail>) -> Access {
         WidgetViewKind::XyPad { .. } | WidgetViewKind::Range { .. } | WidgetViewKind::Crossings(_) => {
             Access::new(role, detail.name.clone())
         }
-        WidgetViewKind::Meter { .. } => {
-            // The number its text says, never the stored level: the tree
-            // does not work the mapping out a second time. Text with no
-            // single number in it is said as words only (rule 21).
-            if widget.clip {
-                description =
-                    Some(description.map_or_else(|| "clipped".to_string(), |level| format!("{level}, clipped")));
-            }
-            let mut access = Access::new(Role::Meter, detail.name.clone());
-            // With its light off and no peak there is nothing to reset.
-            if detail.resets_clip && (widget.clip || widget.hold != Hold::NO_PEAK) {
-                access = access.action(Action::Click);
-            }
-            match detail.reading.filter(|reading| reading.value.is_finite()) {
-                Some(reading) => access.value(Value::Number {
-                    value: f64::from(reading.value),
-                    min: f64::from(reading.min),
-                    max: f64::from(reading.max),
-                    step: None,
-                }),
-                None => access,
-            }
-        }
+        WidgetViewKind::Meter { .. } => meter::panel(widget, detail, &mut description),
+        WidgetViewKind::PortMeter { .. } => meter::port_row(widget, detail, &mut description),
         WidgetViewKind::Readout { .. } => return Access::label(readout::words(widget, &detail.name)),
         // A ring is a picture of its cycle, whose value says the step out
         // of the length: "step 5 of 12" (panel-widgets.md, Ring).
@@ -1517,6 +1495,7 @@ mod cases;
 mod crossings;
 mod curve;
 mod level;
+mod meter;
 mod readout;
 mod select;
 

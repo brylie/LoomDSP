@@ -681,8 +681,9 @@ fn every_pointer_target_is_at_least_24_px() {
             let column = m.position.x + m.width() - m.output_column();
             for i in 0..m.panel.widgets.len() {
                 // A lamp column stands on its ports' rows, beside their
-                // jacks, and so does a lamp beside one jack (module-faces.md,
-                // The lamp column).
+                // jacks, and so do a lamp beside one jack and a meter in a
+                // port row (module-faces.md, The lamp column; The meter in a
+                // port row).
                 let lamps = matches!(
                     &m.panel.widgets[i].kind,
                     kudelma_canvas::WidgetViewKind::Face(face)
@@ -690,9 +691,10 @@ fn every_pointer_target_is_at_least_24_px() {
                 ) || matches!(
                     m.panel.widgets[i].kind,
                     kudelma_canvas::WidgetViewKind::Light { beside: Some(_), .. }
+                        | kudelma_canvas::WidgetViewKind::PortMeter { .. }
                 );
                 if let Some(rect) = m.widget_bounds(i).filter(|_| lamps) {
-                    assert!(rect.y >= top, "{}: the lamp column under the header", m.title);
+                    assert!(rect.y >= top, "{}: widget {i} under the header", m.title);
                     continue;
                 }
                 // A number beside an input stands in that port's row

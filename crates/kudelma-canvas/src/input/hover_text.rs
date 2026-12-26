@@ -266,7 +266,7 @@ impl CanvasModel<'_> {
             .and_then(|m| m.panel.widgets.get(widget))
             .is_some_and(|w| {
                 w.is_control()
-                    || matches!(w.kind, WidgetViewKind::Curve(_))
+                    || matches!(w.kind, WidgetViewKind::Curve(_) | WidgetViewKind::PortMeter { .. })
                     || !w.hover.description.is_empty()
                     || (self.reduced_motion && w.is_snapshot())
                     || state.is_simplified(module, widget)

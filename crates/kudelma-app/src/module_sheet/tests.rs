@@ -1059,6 +1059,7 @@ fn each_case_holds_what_it_names() {
         armed: None,
         hover: None,
         held: None,
+        playing: None,
         swept: None,
         zoom: None,
         companions: &[],
@@ -1103,6 +1104,44 @@ fn each_case_holds_what_it_names() {
         })
         .contains("no input")
     );
+    assert!(
+        bogus(cases::Case {
+            playing: Some(("nothing", [1.0; 2])),
+            ..none
+        })
+        .contains("no input")
+    );
+}
+
+/// Audio Out's cases play into it, each side at its own level, so its meter
+/// shows on the sheet: the right bar as the left one or lower, and the light
+/// on past 0 dB only (module-faces.md, The meter in a port row).
+#[test]
+fn audio_outs_cases_move_its_meter() {
+    let sheet = sheet(kudelma_modules::io::AUDIO_OUT.id, 24_000);
+    let shown = |label: &str| {
+        let cell = cell(&sheet, label);
+        let value = sheet.patches[cell.patch].session.values.get(module_view::MODULE, 0);
+        let value = value.expect("the meter's value");
+        (
+            value.position,
+            value.right.map(|(rms, _)| rms),
+            value.clip,
+            value.text.clone(),
+        )
+    };
+    let (left, right, clip, text) = shown("Playing at \u{2212}12 dB");
+    assert!(
+        left > 0.0 && right.is_none_or(|right| right == left),
+        "{left} {right:?}"
+    );
+    assert!(!clip);
+    assert_eq!(text, "Peak \u{2212}12.0 dB.");
+    let (left, right, clip, _) = shown("Louder on the left");
+    assert!(right.expect("a right side") < left);
+    assert!(!clip);
+    let (_, _, clip, text) = shown("Past 0 dB: the light is on");
+    assert!(clip, "{text}");
 }
 
 /// A held input reaches the module as its value, even past the Constant's
@@ -1122,6 +1161,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             armed: None,
             hover: None,
             held: Some(("in", value)),
+            playing: None,
             swept: None,
             zoom: None,
             companions: &[],

@@ -241,4 +241,6 @@ impl ClipHolds {
 #[cfg(test)]
 mod app_tests;
 #[cfg(test)]
+mod port_meter_tests;
+#[cfg(test)]
 mod tests;

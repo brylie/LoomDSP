@@ -332,6 +332,8 @@ canvas.controls.shapes 464 340.5 32 32 #00000080 #00000000 16 0 1 0 5 0 0 0
 canvas.controls.shapes 464 338.5 32 32 #565c69ff #00000000 16 0 1 0 0 0.16 0.22 0
 canvas.controls.shapes 469.2542 356.1049 2 9 #eceef2ff #00000000 1 0 1 -2.1304107 0 0 0 0
 canvas.controls.shapes 452.25 330.25 6.75 6.75 #9aa0adff #00000000 1.25 0 1 0 0 0 0 0
+canvas.controls.shapes 830 51 79 14 #15171bff #00000000 3 0 1 0 0 0 0 3
+canvas.controls.shapes 915.75 52.25 11.5 11.5 #00000000 #777d88ff 5.75 1 1 0 0 0 0 0
 canvas.controls.shapes 734 388 232 80 #1e2025ff #00000000 8 0 1 0 0 0 0 3
 canvas.controls.shapes 742.625 400.625 47.6875 36 #15171bff #00000000 4 0 1 0 0 0 0 0
 canvas.controls.shapes 798.3125 400.625 47.6875 36 #15171bff #00000000 4 0 1 0 0 0 0 0
