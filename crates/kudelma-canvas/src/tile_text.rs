@@ -428,23 +428,32 @@ pub fn for_each<'a>(module: &'a ModuleView, style: &Style, mut f: impl FnMut(Tex
 
 impl TextItem<'_> {
     /// Fits the MIDI mapping or focused value that replaces this caption.
-    /// A mapping shown in learn mode takes precedence over a value.
+    /// A mapping shown in learn mode takes precedence over a value. While
+    /// two values show, as a dragged handle's do, each keeps to its own
+    /// control's width, so neither covers the other.
     pub fn caption_replacement<'text>(
         &self,
         module: &ModuleView,
         style: &Style,
-        active: Option<(usize, &'text str)>,
+        active: &[(usize, &'text str)],
         learn: Option<&'text crate::LearnView>,
     ) -> Option<Cow<'text, str>> {
         if let Some(label) = crate::input::learned_label(learn, module.id, self.kind) {
             return Some(fit_label(label, self.width, self.size));
         }
-        let (index, value) = active?;
-        if self.kind != TextKind::Caption(index) {
-            return None;
-        }
+        let &(index, value) = active
+            .iter()
+            .find(|(index, _)| self.kind == TextKind::Caption(*index))?;
         let widget = &module.panel.widgets[index];
         if widget.value_replaces_caption() {
+            if active.len() > 1 {
+                let width = module.widget_bounds(index).map_or(self.width, |cell| cell.width);
+                return Some(Cow::Owned(keep_words(
+                    &short_value(value, width, self.size),
+                    width,
+                    self.size,
+                )));
+            }
             return Some(self.fit_value(module, style, value));
         }
         // A symbol's name shows over it while it has the focus or is held,
@@ -1018,7 +1027,8 @@ fn caption_y(kind: &WidgetViewKind, rect: Rect, style: &Style) -> f32 {
         WidgetViewKind::Note { .. } | WidgetViewKind::Face(_) | WidgetViewKind::PortMeter { .. } => rect.center_y(),
         // No caption: the name on the C key says where the keys are
         // (panel-widgets.md, Keys).
-        WidgetViewKind::Keys => rect.y + rect.height - GRID * 0.5,
+        // Nor on rule squares: the Rule number under them has the name.
+        WidgetViewKind::Keys | WidgetViewKind::Cases => rect.y + rect.height - GRID * 0.5,
     }
 }
 

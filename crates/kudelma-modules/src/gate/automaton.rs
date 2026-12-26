@@ -2,6 +2,8 @@
 //! neighbours each time round, played as gates (`docs/design/generators.md`,
 //! Growing Pattern). Background: `docs/learn/cellular-automata.md`.
 
+mod rows;
+
 use super::hit_length::HitLength;
 use super::step_follower::{StepFollower, StepFrame, StepSource};
 use super::{gate_input, gate_output};
@@ -140,13 +142,15 @@ pub static AUTOMATON: ModuleDescriptor = ModuleDescriptor {
         seed_param("Picks the random start row. The same seed gives the same rows."),
     ],
     role: ModuleRole::Dsp(|_| Box::new(Automaton::new())),
-    panel: Panel::new(14, 8, &[
-            Widget::readout_text(0, 0, 14, "row", row_text).high(2),
-            Widget::number(0, 2, "rule").wide(4),
-            Widget::select(4, 2, "start"),
-            Widget::number(10, 2, "steps").wide(4),
-            Widget::select(0, 5, "source"),
-            Widget::knob(10, 5, "length"),
+    panel: Panel::new(16, 20, &[
+            // In the face's title band: they say how the rows under them grow.
+            Widget::cases(0, 0, "rule"),
+            Widget::face(0, 0, 16, 14, &rows::FACE),
+            Widget::select(0, 14, "source").wide(8),
+            Widget::select(8, 14, "start").wide(8),
+            Widget::number(0, 17, "rule").wide(4),
+            Widget::number(6, 17, "steps").wide(4),
+            Widget::knob(13, 17, "length"),
         ]),
     displays: &[
         DisplaySpec {
@@ -219,6 +223,8 @@ struct Automaton {
     hit: HitLength,
     /// The gate's level.
     gate: bool,
+    /// The last rows, for the face only.
+    grown: rows::Grown,
     clock: EdgeDetector,
     reset: EdgeDetector,
 }
@@ -249,11 +255,12 @@ impl Automaton {
             follower: StepFollower::new(),
             hit: HitLength::new(),
             gate: false,
+            grown: rows::Grown::default(),
             clock: EdgeDetector::new(),
             reset: EdgeDetector::new(),
         };
         automaton.draw_random_row();
-        automaton.row = automaton.start_row(automaton.random, automaton.width);
+        automaton.start(automaton.random);
         automaton
     }
 
@@ -263,6 +270,12 @@ impl Automaton {
         let channel = *self.channel.get_or_insert(0);
         let mut rng = AUTOMATON_STREAMS.rng(self.active, channel, 0);
         self.random_row = (0..MAX_STEPS).fold(0, |row, step| row | u64::from(rng.draw() >= 0.5) << step);
+    }
+
+    /// Goes back to the start row, as wide as the row playing now.
+    fn start(&mut self, random: bool) {
+        self.row = self.start_row(random, self.width);
+        self.grown.start(self.row);
     }
 
     /// The start row, `width` steps wide.
@@ -277,6 +290,7 @@ impl Automaton {
         let next = grow(self.row & mask(steps), steps, rule.min(255) as u8);
         self.width = steps;
         self.row = if next == 0 { self.start_row(random, steps) } else { next };
+        self.grown.push(self.row);
     }
 
     /// Whether `step`, from 0, of the row playing now is live.
@@ -315,7 +329,7 @@ impl Module for Automaton {
             self.channel = Some(channel);
             self.draw_random_row();
             if !copied {
-                self.row = self.start_row(start.map_or(0, self.random, |v| v >= 0.5), self.width);
+                self.start(start.map_or(0, self.random, |v| v >= 0.5));
             }
         }
         // A cable in `phase` drives the module in either mode (ADR-0066).
@@ -331,7 +345,7 @@ impl Module for Automaton {
                 self.active = next_seed;
                 self.draw_random_row();
                 if random {
-                    self.row = self.start_row(true, self.width);
+                    self.start(true);
                 }
             }
             // The detectors see every frame, so a change of source is no event.
@@ -342,7 +356,7 @@ impl Module for Automaton {
                 // Back to the start row in every mode. The step follower
                 // takes the reset to the wait in Clock mode.
                 self.draw_random_row();
-                self.row = self.start_row(random, self.width);
+                self.start(random);
             }
             let steps = steps.map_or(i, self.steps, count).clamp(1, MAX_STEPS);
             let step_source = if clocked {
@@ -394,6 +408,10 @@ impl Module for Automaton {
             gate_out[i] = trigger(self.gate);
             grown_out[i] = trigger(grown);
         }
+        if let Some(last) = phase.len().checked_sub(1) {
+            self.grown
+                .set_steps(steps.map_or(last, self.steps, count).clamp(1, MAX_STEPS));
+        }
     }
 
     /// The newest row's steps 1 to 16, as a number whose bit k is step
@@ -401,6 +419,16 @@ impl Module for Automaton {
     fn displays(&self, values: &mut [f32]) {
         values[0] = (self.row & 0xffff) as f32;
         values[1] = self.follower.step().map_or(0.0, |step| (step + 1) as f32);
+    }
+
+    fn readout_version(&self) -> u32 {
+        self.grown.version()
+    }
+
+    /// The last rows and how many steps play, for the face (module-faces.md,
+    /// The rows form).
+    fn readout(&self, words: &mut [u32]) {
+        self.grown.write(words);
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
@@ -426,7 +454,7 @@ impl Module for Automaton {
         self.clock.reset();
         self.reset.reset();
         self.draw_random_row();
-        self.row = self.start_row(self.random, self.width);
+        self.start(self.random);
     }
 }
 

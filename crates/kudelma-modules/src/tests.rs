@@ -1,6 +1,6 @@
 mod lists;
 use crate::{env, filter, lfo, mix};
-use kudelma_core::{DisplayKey, ModuleDescriptor, OutputKey, ParamKey, param};
+use kudelma_core::{DisplayKey, InputKey, ModuleDescriptor, OutputKey, ParamKey, param};
 use lists::{
     INSPECTOR_ONLY, KEYS_NOT_FROM_LABELS, MULTIPLES, NON_KNOB, NUMBERS_OF_DB, SWITCHES, TIMES_FROM_0, TRIMS_IN_DB,
 };
@@ -207,10 +207,11 @@ const PERCENT_PAST_ONE: &[ParamKey] = &[
     param!(crate::acoustic::STRING_SECTION, "weight"),
 ];
 
-/// A key of the kinds the key-word allowlist names: outputs, parameters,
+/// A key of the kinds the key-word allowlist names: inputs, outputs, parameters,
 /// and displays.
 #[derive(Clone, Copy, Debug)]
 enum AnyKey {
+    Input(InputKey),
     Output(OutputKey),
     Param(ParamKey),
     Display(DisplayKey),
@@ -220,6 +221,7 @@ impl AnyKey {
     /// True when the key is of module type `d` and named `name`.
     fn is(self, d: &ModuleDescriptor, name: &str) -> bool {
         match self {
+            AnyKey::Input(key) => key.is_of(d) && key.name() == name,
             AnyKey::Output(key) => key.is_of(d) && key.name() == name,
             AnyKey::Param(key) => key.is_of(d) && key.name() == name,
             AnyKey::Display(key) => key.is_of(d) && key.name() == name,

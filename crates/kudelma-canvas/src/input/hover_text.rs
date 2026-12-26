@@ -4,17 +4,46 @@ use super::*;
 use crate::data_view::LaneForm;
 use crate::scene::PanelView;
 
+/// What hover text says and where: its title, its other lines, the value
+/// line, and its target's place on the canvas.
+pub(crate) type HoverContent<'a> = (Cow<'a, str>, &'a HoverText, Option<Cow<'a, str>>, Rect);
+
 impl PanelView {
-    /// The hover title of handle `handle` of face `widget`: its parameter's
-    /// name, "Feedback", as its knob says it, so two handles that meet are
-    /// told apart; the word "handle" is in its spoken role (module-faces.md,
-    /// Handles that overlap). A box in a strip draws no label, so its handle
-    /// takes the parameter's own.
-    pub fn handle_title(&self, widget: usize, handle: usize) -> Option<&str> {
-        let axis = self.widgets.get(widget)?.face()?.handles.get(handle)?.axes.first()?;
-        let title = self.widgets.get(axis.twin)?.hover_title();
-        Some(if title.is_empty() { &axis.label } else { title })
+    /// The settings handle `handle` of face `widget` moves, each twin once,
+    /// with its name as its knob says it. A box in a strip draws no label,
+    /// so its handle takes the parameter's own.
+    fn handle_names(&self, widget: usize, handle: usize) -> Vec<(usize, &str)> {
+        let face = self.widgets.get(widget).and_then(|w| w.face());
+        let axes = face
+            .and_then(|face| face.handles.get(handle))
+            .map(|h| h.axes.as_slice());
+        let mut names: Vec<(usize, &str)> = Vec::new();
+        for axis in axes.unwrap_or_default() {
+            let Some(twin) = self.widgets.get(axis.twin) else {
+                continue;
+            };
+            if names.iter().all(|(named, _)| *named != axis.twin) {
+                let title = twin.hover_title();
+                names.push((axis.twin, if title.is_empty() { &axis.label } else { title }));
+            }
+        }
+        names
     }
+
+    /// The hover title of handle `handle` of face `widget`: its parameter's
+    /// name, "Feedback", or both of them, "X and Y", so two handles that
+    /// meet are told apart; the word "handle" is in its spoken role
+    /// (module-faces.md, Handles that overlap).
+    pub fn handle_title(&self, widget: usize, handle: usize) -> Option<String> {
+        let names = self.handle_names(widget, handle);
+        (!names.is_empty()).then(|| joined_title(&names))
+    }
+}
+
+/// The names joined as a title: "X and Y".
+fn joined_title(names: &[(usize, &str)]) -> String {
+    let names: Vec<&str> = names.iter().map(|(_, name)| *name).collect();
+    names.join(" and ")
 }
 
 impl CanvasModel<'_> {
@@ -100,6 +129,11 @@ impl CanvasModel<'_> {
             if let Some(cell) = state.focus.grid_cell() {
                 return Some(HoverTarget::Cell(module, widget, cell.lane, cell.step));
             }
+            // On rule squares, the focused square's text shows.
+            if self.is_cases(module, widget) {
+                let place = usize::from(self.roving_key(state, module, widget));
+                return Some(HoverTarget::Cell(module, widget, 0, place));
+            }
             let grid = matches!(self.widget_kind(module, widget), Some(WidgetViewKind::Grid(_)));
             (self.is_control(module, widget) || grid && self.has_hover_text(state, module, widget))
                 .then_some(HoverTarget::Control(module, widget))
@@ -134,6 +168,10 @@ impl CanvasModel<'_> {
                 let cell = self.crossing_under(module, widget, state.cursor?)?;
                 let (row, column) = view.place(cell);
                 Some(HoverTarget::Cell(module, widget, row, column))
+            }
+            Some(Hit::Widget { module, widget }) if self.is_cases(module, widget) => {
+                let place = self.case_under(module, widget, state.cursor?)?;
+                Some(HoverTarget::Cell(module, widget, 0, place))
             }
             Some(Hit::Widget { module, widget }) if self.is_control(module, widget) => {
                 // Each edge of an XY pad has its parameter's hover text.
@@ -275,10 +313,25 @@ impl CanvasModel<'_> {
             // A curve's point moves every way, a segment bends up and down,
             // a marker's flag moves across, and empty space in it moves the
             // tile.
-            Some(Hit::Curve { part, .. }) => match part {
-                crate::input::CurvePart::Point(_) => Cursor::Crosshair,
+            Some(Hit::Curve {
+                module, widget, part, ..
+            }) => match part {
+                // A click selects a pinned end, and a drag does nothing.
+                crate::input::CurvePart::Point(point) => {
+                    let pinned = self
+                        .curve_parts(module, widget)
+                        .is_some_and(|(_, _, data)| data.is_pinned(point));
+                    [Cursor::Crosshair, Cursor::Pointer][usize::from(pinned)]
+                }
                 crate::input::CurvePart::Flag(_) => Cursor::ResizeHorizontal,
-                crate::input::CurvePart::Segment(_) => Cursor::ResizeVertical,
+                // A click selects a jump or a flat section, and a drag does
+                // nothing.
+                crate::input::CurvePart::Segment(section) => {
+                    let bends = self
+                        .curve_parts(module, widget)
+                        .is_some_and(|(_, _, data)| data.bends_at(section));
+                    [Cursor::Pointer, Cursor::ResizeVertical][usize::from(bends)]
+                }
                 crate::input::CurvePart::Space if !self.is_panel() => Cursor::Grab,
                 crate::input::CurvePart::Space => Cursor::default(),
                 crate::input::CurvePart::Expand => Cursor::Pointer,
@@ -329,6 +382,55 @@ impl CanvasModel<'_> {
         self.learn?.part_labels.get(&(module, widget, part)).map(String::as_str)
     }
 
+    /// The hover text of a face's handle: the names and the values of the
+    /// settings it moves (module-faces.md, A handle is a hit target).
+    fn handle_hover_content(&self, id: u32, widget: usize, handle: usize) -> Option<HoverContent<'_>> {
+        let module = self.scene.module(id)?;
+        let mut names = module.panel.handle_names(widget, handle);
+        // A setting that shows on no control now is not one the
+        // handle moves.
+        if names.iter().any(|(twin, _)| self.twin_shown(id, *twin)) {
+            names.retain(|(twin, _)| self.twin_shown(id, *twin));
+        }
+        let (_, layout, face_value) = self.face_parts(id, widget)?;
+        let place = *face_value.handles.get(handle)?;
+        // The face's readout for the handle where it has one, so a
+        // held time says where it is held, as the readout does
+        // (module-faces.md, The taps face, The handles); else the
+        // twin's own text. A label two readouts share names
+        // neither, so the twin's text it is.
+        let value = |twin: usize| {
+            let label = &module.panel.widgets.get(twin)?.label;
+            let mut named = face_value.readouts.iter().filter(|(name, _)| name == label);
+            let readout = match (named.next(), named.next()) {
+                (Some((_, words)), None) => Some(words.clone()),
+                _ => None,
+            };
+            readout
+                .or_else(|| self.values.and_then(|v| v.get(id, twin)).map(|v| v.text.clone()))
+                .filter(|text| !text.is_empty())
+        };
+        let (hover, words) = match names.as_slice() {
+            [] => return None,
+            [(twin, _)] => (&module.panel.widgets.get(*twin)?.hover, value(*twin)),
+            // Two settings: both values by name. Each knob's own
+            // hover text describes it.
+            names => {
+                let said: Vec<String> = names
+                    .iter()
+                    .filter_map(|(twin, name)| Some(format!("{name} {}", value(*twin)?)))
+                    .collect();
+                (&crate::hover::GRIP_HOVER, (!said.is_empty()).then(|| said.join(", ")))
+            }
+        };
+        Some((
+            joined_title(&names).into(),
+            hover,
+            words.map(Cow::from),
+            layout.handle_rect(place),
+        ))
+    }
+
     /// The label, hover text, value line, and anchor of a hover target. A
     /// widget that draws no label has its title in the label's place.
     /// Lights and meters have a value line: their current value, which the
@@ -336,11 +438,7 @@ impl CanvasModel<'_> {
     /// values). A control's value shows on the control itself, and its line
     /// says only that the value is past its range (panels.md, Values on the
     /// front panel).
-    pub(crate) fn hover_content(
-        &self,
-        state: &CanvasInput,
-        target: HoverTarget,
-    ) -> Option<(&str, &HoverText, Option<Cow<'_, str>>, Rect)> {
+    pub(crate) fn hover_content(&self, state: &CanvasInput, target: HoverTarget) -> Option<HoverContent<'_>> {
         match target {
             HoverTarget::Port(port) => {
                 let view = self.scene.port(port)?;
@@ -361,21 +459,31 @@ impl CanvasModel<'_> {
                     Some(badge) => marker.union(badge),
                     None => marker,
                 };
-                Some((&view.label, &view.hover, None, anchor))
+                Some((view.label.as_str().into(), &view.hover, None, anchor))
             }
             HoverTarget::Second(id, widget) => {
                 let module = self.scene.module(id)?;
                 let view = module.panel.widgets.get(widget)?;
                 let part = &view.kind.parts()?[1];
                 let value = self.part_label(id, widget, ControlPart::Second).map(Cow::from);
-                Some((&part.label, &part.hover, value, module.widget_bounds(widget)?))
+                Some((
+                    part.label.as_str().into(),
+                    &part.hover,
+                    value,
+                    module.widget_bounds(widget)?,
+                ))
             }
             HoverTarget::Control(id, widget) => {
                 let module = self.scene.module(id)?;
                 let view = module.panel.widgets.get(widget)?;
                 if let Some(parts) = view.kind.parts() {
                     let value = self.part_label(id, widget, ControlPart::Main).map(Cow::from);
-                    return Some((&parts[0].label, &parts[0].hover, value, module.widget_bounds(widget)?));
+                    return Some((
+                        parts[0].label.as_str().into(),
+                        &parts[0].hover,
+                        value,
+                        module.widget_bounds(widget)?,
+                    ));
                 }
                 if self
                     .traces
@@ -383,7 +491,7 @@ impl CanvasModel<'_> {
                     .is_some_and(|trace| trace.invalid)
                 {
                     return Some((
-                        view.hover_title(),
+                        view.hover_title().into(),
                         &view.hover,
                         Some(crate::Trace::INVALID_LABEL.into()),
                         module.widget_bounds(widget)?,
@@ -393,7 +501,7 @@ impl CanvasModel<'_> {
                 // Reduced motion, The age label says why).
                 if self.reduced_motion && view.is_snapshot() {
                     return Some((
-                        view.hover_title(),
+                        view.hover_title().into(),
                         &view.hover,
                         Some(crate::Trace::REDUCED_MOTION.into()),
                         module.widget_bounds(widget)?,
@@ -402,7 +510,7 @@ impl CanvasModel<'_> {
                 // A face the frame budget stepped down says so (rule 5).
                 if state.is_simplified(id, widget) {
                     return Some((
-                        view.hover_title(),
+                        view.hover_title().into(),
                         &view.hover,
                         Some(crate::SIMPLIFIED_WHY.into()),
                         module.widget_bounds(widget)?,
@@ -412,7 +520,7 @@ impl CanvasModel<'_> {
                 // line (panel-widgets.md, App list).
                 if let Some(why) = view.app_list().and_then(|list| list.inert) {
                     return Some((
-                        view.hover_title(),
+                        view.hover_title().into(),
                         &view.hover,
                         Some(why.into()),
                         module.widget_bounds(widget)?,
@@ -423,7 +531,7 @@ impl CanvasModel<'_> {
                 let shown = self.values.and_then(|values| values.get(id, widget));
                 if let Some(why) = shown.and_then(|shown| shown.driven.as_deref()) {
                     return Some((
-                        view.hover_title(),
+                        view.hover_title().into(),
                         &view.hover,
                         Some(why.into()),
                         module.widget_bounds(widget)?,
@@ -433,8 +541,21 @@ impl CanvasModel<'_> {
                 // points when there are few (panel-widgets.md, Curve).
                 if matches!(view.kind, WidgetViewKind::Curve(_)) {
                     let words = self.data.and_then(|data| data.curve(id, widget));
-                    let words = words.map(|data| Cow::from(data.words.as_str()));
-                    return Some((view.hover_title(), &view.hover, words, module.widget_bounds(widget)?));
+                    // On a section's line or handle it says what a drag does,
+                    // on a flag which marker it is, since its word may not
+                    // show, and on a pinned end how to unpin it.
+                    let words = self
+                        .bend_words(state, id, widget)
+                        .or_else(|| self.marker_words(state, id, widget))
+                        .or_else(|| self.pinned_words(state, id, widget))
+                        .map(Cow::from)
+                        .or(words.map(|data| Cow::from(data.words.as_str())));
+                    return Some((
+                        view.hover_title().into(),
+                        &view.hover,
+                        words,
+                        module.widget_bounds(widget)?,
+                    ));
                 }
                 let shown = self.values.and_then(|values| values.get(id, widget));
                 // A two-way box says what a click does, as its value line:
@@ -442,7 +563,7 @@ impl CanvasModel<'_> {
                 if let Some((now, other)) = view.kind.two_way_names(shown.map_or(0.0, |shown| shown.position)) {
                     let words = Cow::from(format!("{now}. Click for {other}."));
                     return Some((
-                        view.hover_title(),
+                        view.hover_title().into(),
                         &view.hover,
                         Some(words),
                         module.widget_bounds(widget)?,
@@ -458,38 +579,19 @@ impl CanvasModel<'_> {
                         None => Some(Cow::from(text)),
                     }
                 });
-                Some((view.hover_title(), &view.hover, value, module.widget_bounds(widget)?))
+                Some((
+                    view.hover_title().into(),
+                    &view.hover,
+                    value,
+                    module.widget_bounds(widget)?,
+                ))
             }
-            HoverTarget::Handle(id, widget, handle) => {
-                let module = self.scene.module(id)?;
-                let face = module.panel.widgets.get(widget)?.face()?;
-                let handle_view = face.handles.get(handle)?;
-                let twin = handle_view.axes.first()?.twin;
-                let view = module.panel.widgets.get(twin)?;
-                let title = module.panel.handle_title(widget, handle)?;
-                let (_, layout, face_value) = self.face_parts(id, widget)?;
-                let place = *face_value.handles.get(handle)?;
-                // The face's readout for the handle where it has one, so a
-                // held time says where it is held, as the readout does
-                // (module-faces.md, The taps face, The handles); else the
-                // twin's own text. A label two readouts share names
-                // neither, so the twin's text it is.
-                let mut named = face_value.readouts.iter().filter(|(label, _)| *label == view.label);
-                let readout = match (named.next(), named.next()) {
-                    (Some((_, words)), None) => Some(words.clone()),
-                    _ => None,
-                };
-                let value = readout
-                    .or_else(|| self.values.and_then(|v| v.get(id, twin)).map(|v| v.text.clone()))
-                    .filter(|text| !text.is_empty())
-                    .map(Cow::from);
-                Some((title, &view.hover, value, layout.handle_rect(place)))
-            }
+            HoverTarget::Handle(id, widget, handle) => self.handle_hover_content(id, widget, handle),
             HoverTarget::Title(id) => {
                 let module = self.scene.module(id)?;
                 let tile = module.bounds();
                 let header = Rect::new(tile.position(), Size::new(tile.width, HEADER));
-                Some((&module.title, &module.hover, None, header))
+                Some((module.title.as_str().into(), &module.hover, None, header))
             }
             HoverTarget::Lane(id, widget, lane, block) => {
                 let module = self.scene.module(id)?;
@@ -499,26 +601,33 @@ impl CanvasModel<'_> {
                 };
                 let origin = module.widget_bounds(widget)?.position();
                 Some((
-                    &grid.lanes.get(lane)?.label,
+                    grid.lanes.get(lane)?.label.as_str().into(),
                     &view.hover,
                     None,
                     grid.name_rect(origin, lane, block),
                 ))
             }
             HoverTarget::Cell(id, widget, row, column) if self.crossings_of(id, widget).is_some() => {
-                self.crossing_hover(id, widget, row, column)
+                let (title, hover, value, place) = self.crossing_hover(id, widget, row, column)?;
+                Some((title.into(), hover, value, place))
             }
+            HoverTarget::Cell(id, widget, _, place) if self.is_cases(id, widget) => self.case_hover(id, widget, place),
             HoverTarget::Cell(id, widget, lane, step) => self.cell_hover(id, widget, lane, step),
             HoverTarget::Grip(id) => {
                 let grip = crate::scene::grip_target(self.scene.module(id)?)?;
-                Some((crate::hover::GRIP_TEXT, &crate::hover::GRIP_HOVER, None, grip))
+                Some((crate::hover::GRIP_TEXT.into(), &crate::hover::GRIP_HOVER, None, grip))
             }
             HoverTarget::Thumb(id, widget) => {
                 let (view, place, data) = self.grid_parts(id, widget)?;
                 let scroll = &self.style.chrome.scroll;
                 let parts = view.bar_parts(place, data, scroll.width, scroll.min_thumb)?;
                 // Its one line; the grip's empty lines serve it too.
-                Some((data.unit.thumb_hover(), &crate::hover::GRIP_HOVER, None, parts.thumb))
+                Some((
+                    data.unit.thumb_hover().into(),
+                    &crate::hover::GRIP_HOVER,
+                    None,
+                    parts.thumb,
+                ))
             }
         }
     }
@@ -535,13 +644,7 @@ impl CanvasModel<'_> {
 
     /// A step grid cell's hover text: its lane's whole name, and what the
     /// cell holds, as its step and the lane's length, or as its note.
-    fn cell_hover(
-        &self,
-        id: u32,
-        widget: usize,
-        lane: usize,
-        step: usize,
-    ) -> Option<(&str, &HoverText, Option<Cow<'_, str>>, Rect)> {
+    fn cell_hover(&self, id: u32, widget: usize, lane: usize, step: usize) -> Option<HoverContent<'_>> {
         let (view, origin, data) = self.grid_parts(id, widget)?;
         let hover = &self.scene.module(id)?.panel.widgets.get(widget)?.hover;
         let lane_view = view.lanes.get(lane)?;
@@ -584,7 +687,7 @@ impl CanvasModel<'_> {
             )
         };
         Some((
-            data.lane_name(&lane_view.label),
+            data.lane_name(&lane_view.label).into(),
             hover,
             Some(Cow::from(words)),
             view.cell_rect(origin, lane, step),

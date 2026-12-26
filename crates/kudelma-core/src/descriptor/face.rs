@@ -13,6 +13,7 @@ mod notes;
 mod parts;
 mod pitch_line;
 mod response;
+mod rows;
 mod slopes;
 mod split;
 mod splits;
@@ -30,10 +31,14 @@ pub use pitch_line::{PitchJoin, PitchLine, PitchLineDraw, PitchLineInput};
 pub use response::{
     HandleStand, Magnitude, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns, StandAt,
 };
+pub use rows::{FACE_ROWS, ROW_STEPS, RowsDraw, RowsState};
 pub use slopes::{Slope, SlopesDraw};
 pub use split::SplitDraw;
 pub use splits::{SplitDots, SplitsDraw};
-pub use state::{STATE_PATH_POINTS, STATE_PATH_STEP, StateDraw, StatePlace, StateShape, StateView};
+pub use state::{
+    ImageView, STATE_PATH_POINTS, STATE_PATH_STEP, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
+    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView,
+};
 pub use sweep::SweepDraw;
 pub use trace::{
     MAX_TRACE_LINES, MarkLook, TRACE_SECONDS, TraceDraw, TraceFrom, TraceLine, TraceLook, TraceMark, TraceMarks,
@@ -68,6 +73,9 @@ pub enum FaceKind {
     /// The State space archetype in its body form: what rings, how far it
     /// swings, and where it is struck (module-faces.md, The body form).
     Body,
+    /// The Event lanes archetype in its rows form: rows of steps stacked as
+    /// they grow (module-faces.md, The rows form).
+    Rows,
     /// The Transfer curve archetype in its contour form: the shape a gate
     /// starts, with handles on its corners (module-faces.md, The contour
     /// form).
@@ -138,6 +146,7 @@ impl FaceKind {
             Self::Chain => "chain",
             Self::ChordKeys => "keyboard",
             Self::Body => "body",
+            Self::Rows => "rows",
             Self::Contour => "contour",
             Self::Bar => "bar",
             Self::Lamps => "lamp column",
@@ -301,7 +310,7 @@ pub enum LineForm {
         output: &'static str,
     },
     /// One value set by a parameter: the output's dot is the handle
-    /// (Constant, Level Constant, Pitch Constant, Macro). `value` gives the
+    /// (Constant, Pitch Constant, Macro). `value` gives the
     /// output from the parameters, so the handle sits where the value is
     /// set, not where the last reading was.
     Constant {
@@ -322,10 +331,10 @@ pub enum LineForm {
         /// arrow starts.
         scaled: LineValue,
     },
-    /// Two rulers, input above and output below, each on its own range:
-    /// the input's from the `in_low` parameter to `in_high`, the output's from
-    /// `out_low` to `out_high`, so a value and its image sit at the same place
-    /// along them (Remap; module-faces.md, G26). It has no handles.
+    /// Two rulers on one scale, input above and output below, with a band on
+    /// each: the input's from the `in_low` parameter to `in_high`, the
+    /// output's from `out_low` to `out_high`, and a handle on each of the
+    /// four ends (Remap; module-faces.md, G26).
     Remap {
         /// The input.
         input: &'static str,
@@ -747,6 +756,9 @@ pub enum FaceDraw {
         /// The input whose cable takes the place of the named root.
         root: &'static str,
     },
+    /// Rows of steps stacked as they grow, read from the module's read-out
+    /// (module-faces.md, The rows form; telemetry.md, Module read-outs).
+    Rows(RowsDraw),
     /// What rings, the band it swings in, and where it is struck
     /// (module-faces.md, The body form). Its one handle, if it has one, is
     /// that place.
@@ -1243,6 +1255,7 @@ impl FaceDraw {
             Self::Contour(draw) => draw.band,
             Self::Taps { band, .. } => *band,
             Self::Transfer(draw) => draw.band,
+            Self::Rows(draw) => draw.band,
             Self::ResponseCurve { .. }
             | Self::Measured { .. }
             | Self::NumberLine { .. }
@@ -1280,6 +1293,7 @@ impl FaceSpec {
             | FaceDraw::Chain { .. }
             | FaceDraw::ChordKeys { .. }
             | FaceDraw::Body { .. }
+            | FaceDraw::Rows(_)
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)
@@ -1334,6 +1348,7 @@ impl FaceSpec {
             | FaceDraw::Chain { .. }
             | FaceDraw::ChordKeys { .. }
             | FaceDraw::Body { .. }
+            | FaceDraw::Rows(_)
             | FaceDraw::Contour(_)
             | FaceDraw::Bar(_)
             | FaceDraw::Lamps(_)

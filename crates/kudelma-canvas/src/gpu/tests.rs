@@ -846,6 +846,19 @@ fn more_contrast_never_hides_an_unknown_tiles_dashes() {
     );
 }
 
+/// The image shader is valid with the paint shaders before it, and
+/// translates to Metal, as the canvas's does.
+#[test]
+fn the_image_shader_is_valid() {
+    let module = naga::front::wgsl::parse_str(&images::shader()).expect("WGSL parses");
+    let info = naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::empty())
+        .validate(&module)
+        .expect("WGSL validates");
+    let options = naga::back::msl::Options::default();
+    let pipeline = naga::back::msl::PipelineOptions::default();
+    naga::back::msl::write_string(&module, &info, &options, &pipeline).expect("translates to Metal");
+}
+
 /// A port that its module does not use as it is set draws its own shape,
 /// hollow, in dim text. With a cable it is filled in its signal's colour, as
 /// any patched jack is (visual-system.md, Jacks).

@@ -27,7 +27,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ## Slope Filter (MT-FILTER-04)
 
-`core.filter.slope`, name "Slope Filter", category Filter. Description: "A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak." Fills the [Filter role](../modules/core.role.filter.md).
+`core.filter.slope`, name "Slope Filter", category Filter. Description: "A low-pass or high-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak." Fills the [Filter role](../modules/core.role.filter.md).
 
 | Port or parameter | Label | Range | Default | Notes |
 |---|---|---|---|---|
@@ -35,19 +35,19 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 | `cutoff` (input) | Cutoff | pitch | 0 | Adds pitch to the cutoff, 0.1 per octave. |
 | `pitch`, `key_track`, `key_track_amount` | | | | [Key track](#key-track). |
 | `out` (output) | Out | audio | | The filtered audio. |
-| `response` | Response | Low-pass, High-pass, All-pass | Low-pass | Choice. |
-| `slope` | Slope | 6, 12, 18, 24, 36, 48 dB/oct | 24 dB/oct | Choice. How steeply the level falls past the cutoff. The all-pass's phase turns by 90 degrees per 6 dB (help notes). |
+| `response` | Response | Low-pass, High-pass | Low-pass | Choice. |
+| `slope` | Slope | 6, 12, 18, 24, 36, 48 dB/oct | 24 dB/oct | Choice. How steeply the level falls past the cutoff. |
 | `cutoff` | Cutoff | 20 Hz to 20 kHz | 1 kHz | Logarithmic. |
 
 ### Slope Filter rules
 
 11. **The filter is a Butterworth filter of order `N = slope / 6`** (Smith, *Introduction to Digital Filters*, "Butterworth Lowpass Design" and "Butterworth Lowpass Poles and Zeros"): maximally flat in the pass band, 3 dB down at the cutoff in every slope, and with no peak.
     - It is a chain of `floor(N / 2)` second-order sections and, when `N` is odd, one first-order section, all at the same pre-warped cutoff. Section `i` of `N / 2` has damping `k_i = 2 sin((2i - 1) π / (2N))`, the pole angles of the analogue Butterworth prototype.
-    - Each second-order section is a `svf::Svf`, and the first-order section is a `one_pole::OnePole` (Zavalishin, as `one_pole.rs` and `svf.rs` cite). Low-pass takes each section's low output, high-pass its high output, and all-pass its all-pass output, chained.
+    - Each second-order section is a `svf::Svf`, and the first-order section is a `one_pole::OnePole` (Zavalishin, as `one_pole.rs` and `svf.rs` cite). Low-pass takes each section's low output, and high-pass its high output, chained.
     - The sections are ordered from the highest damping to the lowest, so the section with a peak comes last. *Why:* the level inside the chain then never rises far above the output's, which keeps the state small and easy to check.
-12. **The all-pass output of a section** is `x - 2 k × band` for the Multimode Filter and `low - high` for the one-pole. Both are the bilinear transform of the analogue all-pass with the same poles. They have a magnitude of exactly 1, and at the cutoff the chain's phase is `-N × 90°`.
+12. **Low-pass and high-pass only.** An all-pass is the [All-Pass Stage](#all-pass-stage-mt-filter-12). *Why:* a player adds this filter to cut, and an all-pass cuts nothing. Slope and Cutoff would then mean something else.
 13. **No resonance.** The response is fixed at Butterworth. *Why:* the Multimode Filter and the Ladder are the resonant filters; this one is the clean, steep one. A blend of its stages to give other response shapes is out of scope, as the catalogue marks it proposed.
-14. **Face:** the [Response curve](module-faces.md), 13 × 6 units, from `butterworth::magnitude_db`: the response at the chosen slope, 3 dB down at Cutoff, and flat at 0 dB for the all-pass, which changes only the phase. One handle, Cutoff, sits on the line and moves along x. Slope has no handle: a height that jumps between six steps would not glide as every handle does. The module publishes `cutoff`, the cutoff it uses now after its input and assignments, and [the band](module-faces.md#the-band) reads it. **Spoken line:** "Slope Filter, low-pass, 24 dB per octave. Cutoff 1000 Hz." The all-pass has no slope to name, and its picture is a flat line, so its words say what it does: "Slope Filter, all-pass. Level unchanged, phase turned 360 degrees at the cutoff. Cutoff 1000 Hz.", 90 degrees for each 6 dB of Slope.
+14. **Face:** the [Response curve](module-faces.md), 13 × 6 units, from `butterworth::magnitude_db`: the response at the chosen slope, 3 dB down at Cutoff. One handle, Cutoff, sits on the line and moves along x. Slope has no handle: a height that jumps between six steps would not glide as every handle does. The module publishes `cutoff`, the cutoff it uses now after its input and assignments, and [the band](module-faces.md#the-band) reads it. **Spoken line:** "Slope Filter, low-pass, 24 dB per octave. Cutoff 1000 Hz."
 
 ## Comb Filter (MT-FILTER-05)
 
@@ -119,7 +119,7 @@ Eight filter modules that build on the filters of M1 and M2: the Slope Filter (`
 
 ### All-Pass Stage rules
 
-26. **First** is the first-order all-pass of a `one_pole::OnePole`, `low - high`; **Second** is the second-order all-pass of an `svf::Svf`, `x - 2 k × band` (rule 12). Their magnitude is exactly 1, and their phases are `-2 atan(w)` and `-2 atan2(k w, 1 - w²)` of the warped frequency `w` (Zavalishin, as `one_pole.rs` and `svf.rs` cite; Smith, *Introduction to Digital Filters*, "Allpass Filter Sections").
+26. **First** is the first-order all-pass of a `one_pole::OnePole`, `low - high`; **Second** is the second-order all-pass of an `svf::Svf`, `x - 2 k × band`. Both are the bilinear transform of the analogue all-pass with the same poles. Their magnitude is exactly 1, and their phases are `-2 atan(w)` and `-2 atan2(k w, 1 - w²)` of the warped frequency `w` (Zavalishin, as `one_pole.rs` and `svf.rs` cite; Smith, *Introduction to Digital Filters*, "Allpass Filter Sections").
 27. **A phaser:** the help page and the example patch chain four stages, sum them with the dry signal at equal level in a Mixer, and move all four Frequency jacks from one LFO. Each First stage then gives one notch per two stages.
 28. **Face:** the Response curve on [the phase axis](module-faces.md#the-phase-axis): the stage's phase, worked out from the filter's own formula, with a handle for Frequency (x) that lies on the line, half way through the turn. Its level is the same at every frequency, so a level curve would say nothing. The axis is a whole cycle in both orders, so First is seen to turn half as far as Second. Resonance is the steepness of the line, and is on its knob. **Spoken line:** "All-Pass Stage, first order. Frequency 1000 Hz." Second adds the resonance: "All-Pass Stage, second order. Frequency 1000 Hz, resonance 0.2."
 
@@ -307,7 +307,7 @@ The navigator's rulings on the review questions, 2026-12-08.
 
 ## Acceptance criteria
 
-- [x] Slope Filter: each slope is 3.01 dB down at the cutoff within 0.01 dB, and matches `butterworth::magnitude_db` (the analogue Butterworth `1 / sqrt(1 + w^(2N))` at the warped frequency `w`) within 0.05 dB from 20 Hz to `0.45 f_s`, at 44.1 and 48 kHz and cutoffs from 100 Hz to 5 kHz. The all-pass is flat within 0.01 dB, and its phase at the cutoff is `-N × 90°` within 0.5 degree. (unit test, kudelma-dsp)
+- [x] Slope Filter: each slope is 3.01 dB down at the cutoff within 0.01 dB, and matches `butterworth::magnitude_db` (the analogue Butterworth `1 / sqrt(1 + w^(2N))` at the warped frequency `w`) within 0.05 dB from 20 Hz to `0.45 f_s`, at 44.1 and 48 kHz and cutoffs from 100 Hz to 5 kHz. (unit test, kudelma-dsp)
 - [x] Comb Filter: in Peaks with positive Feedback, from 55 Hz to 2 kHz, the lowest peak is at `f` within 1 cent with Damping 0 and 0.5, and the harmonics below `0.25 f_s` are within 1 cent of `h f` with Damping 0, and the largest peak is 0 dB within 0.1 dB; in Notches at Depth 1, the notches are at the odd harmonics of `f / 2` and reach -60 dB or less. (unit test)
 - [x] Slope Filter's and Comb Filter's faces: the drawn level is within 0.2 dB of a tone through the running module where it is above -40 dB, in each response and form, with Feedback above and below 0. (integration test, kudelma-modules)
 - [x] Comb Filter's face: `comb::turns` names every peak and floor, and with Feedback 90% at 20 Hz, 220 Hz, and 5 kHz every peak is drawn at its full level and the floors at theirs. (unit tests, kudelma-dsp and kudelma-app)

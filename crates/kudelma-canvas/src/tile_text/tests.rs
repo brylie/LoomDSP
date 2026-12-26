@@ -389,7 +389,7 @@ fn every_tile_text_takes_its_token_size() {
             _ => text.label,
         };
         assert_eq!(item.size, want, "{:?}", item.kind);
-        let replaced = item.caption_replacement(&m, &kudelma_style::DARK, Some((0, "1.2 kHz")), None);
+        let replaced = item.caption_replacement(&m, &kudelma_style::DARK, &[(0, "1.2 kHz")], None);
         if replaced.is_some() {
             assert_eq!(item.size, text.label);
         }
@@ -623,13 +623,10 @@ fn a_symbols_name_shows_over_it_at_the_focus() {
         Point::new(area.center_x(), area.center_y()),
         "over the symbol"
     );
-    let shown = caption.caption_replacement(&tile, style, Some((index, "10 ms")), None);
+    let shown = caption.caption_replacement(&tile, style, &[(index, "10 ms")], None);
     assert_eq!(shown.as_deref(), Some("Attack"), "its name, not its value");
-    assert_eq!(caption.caption_replacement(&tile, style, None, None), None);
-    assert_eq!(
-        caption.caption_replacement(&tile, style, Some((0, "1 kHz")), None),
-        None
-    );
+    assert_eq!(caption.caption_replacement(&tile, style, &[], None), None);
+    assert_eq!(caption.caption_replacement(&tile, style, &[(0, "1 kHz")], None), None);
 }
 
 /// Under a symbol, whose box is narrow, a value keeps the space before its

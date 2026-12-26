@@ -48,6 +48,9 @@ impl FaceLayout {
                 ),
             );
         }
+        if let Archetype::NumberLine { named: true } = face.archetype {
+            layout.plot = number_line::band_plot(layout.plot, layout.well());
+        }
         // A split face keeps a row over its plot too, for the tone's name.
         if matches!(face.archetype, Archetype::Split) {
             layout.plot.y += split::TOP_BAND;
@@ -65,9 +68,15 @@ impl FaceLayout {
         // tall as a button and inset from the well's top by `space.row`,
         // by `band_clear`.
         if face.archetype.band() > 0 {
-            let controls_bottom = DARK.chrome.space.row + DARK.canvas.controls.button_height;
-            let top = controls_bottom + DARK.faces.band_clear + DARK.faces.handle.size * 0.5;
-            let inset = (top - HANDLE_MARGIN).max(0.0);
+            let inset = if matches!(face.archetype, Archetype::Rows { .. }) {
+                // Rows have no handles, and the squares over them fill
+                // their band, with room at its foot.
+                (layout.band_foot() - layout.plot.y).max(0.0)
+            } else {
+                let controls_bottom = DARK.chrome.space.row + DARK.canvas.controls.button_height;
+                let top = controls_bottom + DARK.faces.band_clear + DARK.faces.handle.size * 0.5;
+                (top - HANDLE_MARGIN).max(0.0)
+            };
             layout.plot.y += inset;
             layout.plot.height = (layout.plot.height - inset).max(0.0);
             // Too short a plot under the band shows the line as text.
@@ -94,6 +103,11 @@ impl FaceLayout {
         layout
     }
 
+    /// The foot of the title band, for a band that its controls fill.
+    fn band_foot(&self) -> f32 {
+        self.area.y + f32::from(self.archetype.band()) * DARK.canvas.tile.grid
+    }
+
     /// Where a face too small for its picture writes its spoken line:
     /// `inner`, the area inside its padding, starting below its title
     /// band's controls when it has a band, as they stay on the face
@@ -102,8 +116,12 @@ impl FaceLayout {
         if self.archetype.band() == 0 {
             return inner;
         }
-        let below = DARK.chrome.space.row + DARK.canvas.controls.button_height + DARK.faces.band_clear;
-        let top = (self.area.y + below).max(inner.y);
+        let top = if matches!(self.archetype, Archetype::Rows { .. }) {
+            self.band_foot()
+        } else {
+            self.area.y + DARK.chrome.space.row + DARK.canvas.controls.button_height + DARK.faces.band_clear
+        };
+        let top = top.max(inner.y);
         Rect::new(
             Point::new(inner.x, top),
             Size::new(inner.width, (inner.y + inner.height - top).max(0.0)),
@@ -120,7 +138,7 @@ impl FaceLayout {
         match face.archetype {
             Archetype::ResponseCurve if face.measured => Self::new(rect, face),
             Archetype::ResponseCurve => Self::curve(rect, 0),
-            Archetype::NumberLine
+            Archetype::NumberLine { .. }
             | Archetype::Bar
             | Archetype::Lamps { .. }
             | Archetype::Parts { .. }
@@ -135,6 +153,7 @@ impl FaceLayout {
             | Archetype::Chain
             | Archetype::ChordKeys
             | Archetype::Body
+            | Archetype::Rows { .. }
             | Archetype::Contour { .. }
             | Archetype::Transfer { .. }
             | Archetype::Waveform
@@ -247,10 +266,11 @@ impl FaceLayout {
             | Archetype::TimeTrace { .. }
             | Archetype::StateSpace { .. }
             | Archetype::Splits
-            | Archetype::NumberLine
+            | Archetype::NumberLine { .. }
             | Archetype::Chain
             | Archetype::ChordKeys
             | Archetype::Body
+            | Archetype::Rows { .. }
             | Archetype::Contour { .. }
             | Archetype::Split
             | Archetype::Slopes

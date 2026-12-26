@@ -29,19 +29,23 @@ Modules in the clock family (Transport, Clock, Phase Ratio) are in [clock.md](cl
 
 ## Constant family (MT-LEVEL-01)
 
-The catalogue type is built as three modules, one per unit. *Why not one module with a unit setting:* the knob's range, mapping, and unit all change with the unit, and parameters are static ([descriptor rules](panels.md#module-panels-on-tiles-m1)). Three small tiles are clearer on stage than one tile whose knob changes meaning.
+The catalogue type is built as two modules: Constant, for a plain number or a level in decibels, and Pitch Constant. *Why a unit on Constant:* a player who needs a fixed value looks for one Constant, and the text of the value says its unit ([ADR-0109](../adr/0109-one-constant-for-a-number-or-a-level.md)).
 
 | Module | Output | Parameter | Range | Default |
 |---|---|---|---|---|
-| `core.math.constant` (exists) | The value, a plain number | `value` | Offers the [control ranges](control-ranges.md) | 0 |
-| `core.level.constant` Level Constant | `out`: a linear level factor | `level`, in dB | -60 to 12 dB, linear mapping in dB | 0 dB |
+| `core.math.constant` Constant | `out`: the number, or the level as a linear factor | `unit` | Number, Decibels | Number |
+| | | `value`, on Number | Offers the [control ranges](control-ranges.md) | 0 |
+| | | `level`, on Decibels | -60 to 12 dB, linear mapping in dB | 0 dB |
 | `core.pitch.constant` Pitch Constant | `out` (pitch signal): 0.1 per octave. Beside the value the tile reads the pitch as a note name, "E4 +20¢" | `semitones` | -48 to 48 | 0 |
 
-- Level output is `10^(dB/20)`. Pitch output is `semitones / 120`. *Why:* ADR-0007 gives the standard units of cables.
-- Both smooth over 5 ms and ignore `value` modulation rules beyond the ordinary [parameter mapping](modulation.md#parameter-mapping).
-- **Level Constant stores its value in dB with the linear mapping,** so a drag on its value is even in dB and the lowest setting is -60 dB (a factor of 0.001). It stays in dB: its level is the module's result, a number of dB read as written, not a trim on a signal ([saved values](port-and-parameter-text.md#levels-and-saved-values), rule 3). *Why:* a value in dB needs no other mapping to sound right, and a constant has no signal to silence. The ranges for `core.math.constant` come with [control ranges](control-ranges.md).
+- On Number the output is `value`. On Decibels it is `10^(level/20)`. Pitch output is `semitones / 120`. *Why:* ADR-0007 gives the standard units of cables.
+- `value`, `level`, and `semitones` smooth over 5 ms and follow the ordinary [parameter mapping](modulation.md#parameter-mapping).
+- **A number and a level are two parameters, not one that changes its meaning.** *Why:* a parameter's range, mapping, and unit are fixed ([descriptor rules](panels.md#module-panels-on-tiles-m1)), so modulation, a MIDI mapping, and a saved file never read a number in the wrong unit.
+- **Only the one shown counts.** The other keeps its number and its modulation, and does nothing to the output.
+- **A change of `unit` fades** from one result to the other in 5 ms, on a straight line. *Why:* 0 and 0 dB are 0 and 1 at the output, and the step would click.
+- **Unit stands in the inspector only,** first, above the value. The tile shows `value` or `level` in one place at one width. *Why:* it is set once, when the Constant is placed, and the value on the tile already says "dB".
+- **Level is stored in dB with the linear mapping,** so a drag on it is even in dB and the lowest setting is -60 dB (a factor of 0.001). It stays in dB: the level is the module's result, a number of dB read as written, not a trim on a signal ([saved values](port-and-parameter-text.md#levels-and-saved-values), rule 3). *Why:* a value in dB needs no other mapping to sound right, and a constant has no signal to silence.
 - **Ratio is dropped from MT-LEVEL-01.** Nothing says what a ratio outputs, and a ratio is `semitones / 12` through [Convert](https://github.com/brylie/LoomDSP/blob/main/crates/kudelma-modules/src/math.rs) when needed. The catalogue entry changes to match.
-- Existing patches that use `core.math.constant` load and sound the same.
 
 ## Phase Wrap and Fold (MT-PHASE-08)
 
@@ -118,7 +122,7 @@ Gate inputs go high above 0.2 and low again below 0.1 ([ADR-0068](../adr/0068-ga
 | Parameter | `mode`: 0 Set/Reset (default), 1 Toggle, 2 Data |
 | Display value | `state` (a level), drawn as a lamp beside `out` ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)) |
 
-What the inputs mean depends on the mode:
+What the inputs mean, and their labels, depend on the mode ([a label that follows a mode](port-and-parameter-text.md#a-label-that-follows-a-mode)):
 
 | Mode | `a` | `b` |
 |---|---|---|
@@ -243,14 +247,14 @@ Four modules, each with inputs `a` and `b` and an output `out`, and no parameter
 | Input | `in` |
 | Output | `out` |
 | Parameters | `in_low`, `in_high`, `out_low`, `out_high`: each −10 to 10, offering the control ranges, smoothed over 5 ms. Defaults −1, 1, 0, 1 |
-| Panel | Its number line face, with the four knobs under it |
+| Panel | Its number line face, with the four numbers under it |
 
 - **The map** takes `in_low` to `out_low` and `in_high` to `out_high`, in a straight line: `out = out_low + ((in − in_low) × (out_high − out_low)) / (in_high − in_low)`. With the defaults (minus 1 to 1 onto 0 to 1) it turns a bipolar signal into a unipolar one. *Why a module of its own:* a range is set by its ends, and Scale by a factor and an offset. Mapping minus 1 to 1 onto 0 to 10 with Depth and Offset means working out a depth of 5 and an offset of 5. Four range ends are a different tile from a factor and an offset.
 - **Crossed ends flip the signal.** `out_low` above `out_high`, or `in_low` above `in_high`, inverts the map.
 - **No clipping.** An input outside the input range maps past the output range. Clamp limits a signal, and cables are never clipped (ADR-0007).
 - **An input range of zero width** (`in_low` equals `in_high`) gives `out_low` for every finite input. Close to zero width, the map is very steep, and a result that overflows holds at the largest finite value of its sign (rule 7). So when a smoothed `in_low` slides across `in_high`, a finite input gives a finite output on every frame.
 - **The product is taken before the division**, so finite inputs never give NaN, even at a width too small for a normal `f32`. A non-finite input follows IEEE rules: NaN gives NaN, and an infinite input gives an infinity of the map's sign, or NaN where the map is flat (`out_low` equals `out_high`, or zero width).
-- **Its face** is a number line with two rulers: the input's from `in_low` to `in_high` above, and the output's from `out_low` to `out_high` below, with a dot on each and a line between them ([module faces](module-faces.md#the-number-line)). The face has no handles: each ruler is drawn from the knobs, so a handle on a ruler end would move its own ruler under the pointer.
+- **Its face** is a number line with two rulers on one scale and a band on each: the input's from `in_low` to `in_high` above, and the output's from `out_low` to `out_high` below ([module faces](module-faces.md#the-number-line)). Each of the four ends is a handle to drag. The input's dot and the output's sit on their rulers, with a line between them. *Why one scale:* a wider band below then means a stronger signal, and a dragged end does not move its own ruler.
 
 ## Sample and Hold, and Slew (MT-RAND-02, MT-LEVEL-04)
 
@@ -403,7 +407,9 @@ Both follow `core.filter.multimode`: an `in` port, a `cutoff` input in pitch uni
 
 Every module also needs the checklist items in rule 6 above. The module-specific checks:
 
-- [ ] Level Constant at 0 dB outputs 1.0 and at −6 dB outputs 0.5012; Pitch Constant at 12 semitones outputs 0.1. Existing `core.math.constant` patches sound the same.
+- [x] Constant on Decibels outputs 1.0 at 0 dB and 0.5012 at −6 dB, and on Number exactly `value`. Tests: `a_level_in_decibels_is_a_factor`, `a_number_is_the_value_itself`; reference `level_constant`.
+- [x] A change of `unit` fades in 5 ms with no jump, the same at any block size, and the hidden parameter keeps its number. Tests: `a_change_of_unit_fades`, `a_hidden_setting_keeps_its_number`.
+- [ ] Pitch Constant at 12 semitones outputs 0.1.
 - [ ] Phase Wrap and Fold give the values in the rules for −0.25, 0, 0.25, 1, 1.25, and 2, and 0 for NaN and infinity.
 - [ ] Compare hysteresis does not chatter on a signal with noise smaller than the band. Logic ignores unconnected inputs. Memory edges land on the same frame at block sizes 1, 77, and 512, and reset wins a tie.
 - [x] Compare's Equal, Window, Rises, and Falls each follow a modulated `mode`; Rises and Falls fire once per crossing of a noisy ramp, at `b`; a mode switch with steady inputs and the first frame after a reset fire nothing; Equal holds a Counter's step 0.7 equal to a typed 0.7. Tests: `compare_follows_a_modulated_mode_to_equal`, `..._to_window`, `..._to_rises_and_falls`, `rises_and_falls_fire_once_per_noisy_crossing_at_b`, `a_mode_switch_with_steady_inputs_fires_nothing`, `the_first_frame_after_a_reset_fires_nothing`, `equal_holds_a_counters_step_equal_to_a_typed_value`; references `compare_window`, `compare_rises`, `compare_falls` at block sizes 1, 77, and 512.

@@ -48,7 +48,7 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Reverb](core.fx.reverb.md) | `core.fx.reverb` | Places a sound in a space: a small room, a large hall, a bright, dense plate, a slowly drifting cloud, a bouncing spring, or a hall whose tail climbs in pitch. |
 | [Ring Modulator](core.fx.ring.md) | `core.fx.ring` | Multiplies the input by a second signal, from tremolo to metallic ring tones. |
 | [Simple Delay](core.fx.simple-delay.md) | `core.fx.simple-delay` | A delay line: it plays its input back after a set time, for echoes, chorus, and feedback. The time is set in seconds or as a note at the tempo, and the time input adds seconds to it. |
-| [Slope Filter](core.filter.slope.md) | `core.filter.slope` | A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
+| [Slope Filter](core.filter.slope.md) | `core.filter.slope` | A low-pass or high-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave. |
 | [Stutter](core.fx.stutter.md) | `core.fx.stutter` | A buffer repeat: it loops a slice of the sound while its Repeat gate is high, forwards or backwards, and slows the sound to a halt while its Stop gate is high. |
 | [Subharmonic](core.fx.subharmonic.md) | `core.fx.subharmonic` | Follows the pitch of a single-note input and adds a sine at a half, a third, or a smaller fraction of it. |
 | [Tape](core.fx.tape.md) | `core.fx.tape` | The colour of analogue tape: soft saturation, the wow and flutter of an unsteady motor, hiss, and dropouts. |
@@ -130,12 +130,12 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Add](core.math.add.md) | `core.math.add` | Adds two signals. To add a fixed amount, use Depth and Offset's offset or a Constant. |
 | [Bits to Number](core.logic.from-bits.md) | `core.logic.from-bits` | Turns one gate per bit into a number from 0 to 1: the code of the high bits, divided by 2 to the power of the bits. |
 | [Compare](core.logic.compare.md) | `core.logic.compare` | Compares A with a level, B plus Threshold: a gate while A is above, below, equal to, or near the level, or one short pulse when A crosses it, with hysteresis to stop chatter. |
-| [Constant](core.math.constant.md) | `core.math.constant` | Outputs a constant value. Useful for pitch offsets, gates, and testing. |
+| [Constant](core.math.constant.md) | `core.math.constant` | Outputs a fixed value: a number, or a level in decibels (dB). Useful for gains, pitch offsets, gates, and testing. |
 | [Convert](core.math.convert.md) | `core.math.convert` | Converts between decibels and level, and between pitch and frequency in Hz. |
 | [Divide](core.math.divide.md) | `core.math.divide` | Divides signal A by signal B. Outputs 0 while B is near zero. |
 | [Function](core.math.function.md) | `core.math.function` | Applies one chosen function to A, and to B where it takes two values: power, root, exponential, logarithm, rounding, absolute value, sign, minimum, maximum, mean, sine, or cosine. |
 | [Logic](core.logic.logic.md) | `core.logic.logic` | Combines two gates with And, Or, or Xor; only inputs with a cable count. Invert gives Nand, Nor, Xnor, and, with one input, Not; to join more, chain modules. |
-| [Memory](core.logic.memory.md) | `core.logic.memory` | Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie. |
+| [Memory](core.logic.memory.md) | `core.logic.memory` | Remembers a gate, in set and reset, toggle, or data mode, where it takes Data on each rising edge of Clock, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie. |
 | [Multiply](core.math.multiply.md) | `core.math.multiply` | Multiplies two signals, for ring modulation or to shape one signal by another. For loudness use Amplifier; to scale by a fixed amount use Depth and Offset, or set an assignment's depth. |
 | [Number to Bits](core.logic.to-bits.md) | `core.logic.to-bits` | Turns a number from 0 to 1 into one gate per bit: the code is the number times 2 to the power of the bits, rounded down. |
 | [Shift Register](core.logic.shift-register.md) | `core.logic.shift-register` | Passes gates or values down a chain of stages on each trigger, and adds the first eight into a stepped value. In a loop the last stage feeds the first, and Change sets the chance that it changes on the way round. |
@@ -154,7 +154,6 @@ One page for each built-in module and slot role, made from its descriptor. After
 | [Crossfade](core.mix.crossfade.md) | `core.mix.crossfade` | Blends two signals. Equal power keeps the loudness of audio steady; linear is exact for control signals. |
 | [Depth and Offset](core.level.depth-offset.md) | `core.level.depth-offset` | Scales a signal by a depth and adds an offset: an attenuverter, which can also flip the signal. To map one range onto another, use Remap. |
 | [Distributor](core.route.distributor.md) | `core.route.distributor` | Sends one input to one of up to eight outputs: the next on a trigger, the one a value points at, or one at random. |
-| [Level Constant](core.level.constant.md) | `core.level.constant` | Outputs a fixed level, set in decibels. 0 dB is a factor of 1. |
 | [Matrix](core.route.matrix.md) | `core.route.matrix` | Connects four inputs to four outputs, with a level and a mute at each crossing. A trigger turns every input one output on. |
 | [Mid/Side Join](core.mix.mid-side-join.md) | `core.mix.mid-side-join` | Makes a stereo cable from a mid part and a side part: left is mid plus side, right is mid minus side. |
 | [Mid/Side Split](core.mix.mid-side-split.md) | `core.mix.mid-side-split` | Turns a stereo cable into its mid part, what both sides share, and its side part, how they differ. |

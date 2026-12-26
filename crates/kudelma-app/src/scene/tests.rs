@@ -78,12 +78,12 @@ fn tile_of(d: &'static kudelma_core::ModuleDescriptor, values: &[f32]) -> Module
         inputs: d
             .inputs
             .iter()
-            .map(|spec| port_view(spec, d, &[], kudelma_core::Width::MONO))
+            .map(|spec| port_view(spec.label, spec, d, &[], kudelma_core::Width::MONO))
             .collect(),
         outputs: d
             .outputs
             .iter()
-            .map(|spec| port_view(spec, d, &[], kudelma_core::Width::MONO))
+            .map(|spec| port_view(spec.label, spec, d, &[], kudelma_core::Width::MONO))
             .collect(),
         panel: panel_for(d, values),
     }

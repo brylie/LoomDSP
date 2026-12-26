@@ -146,7 +146,7 @@ Rules:
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
-| X, Y | In, -1 to 1 | 0 | The probe. Values past -1 or 1 wrap around the plane, so a rising ramp sweeps on through the cells. |
+| X, Y | In, -1 to 1 | 0 | Added to the X and Y settings: the probe. Values past -1 or 1 wrap around the plane, so a rising ramp sweeps on through the cells. |
 | Reset | Gate in | transport reset | A rising edge puts every seed point back at its start. |
 | Cell | Out, 0 to 1, stepped | | The nearest seed's number over Seeds less 1. |
 | Edge | Out, 0 to 1 | | The distance to the edge between the nearest two cells, times the square root of Seeds, clamped at 1: 0 on an edge, near 1 in the middle of an average cell. |
@@ -156,6 +156,7 @@ Rules:
 |---|---|---|---|
 | Seeds (`seeds`) | 2 to 16, whole | 8 | A number box on the tile. The first Seeds of 16 seeded points, so adding one keeps the others where they are. |
 | Drift (`drift`) | 0.001 to 10 Hz, logarithmic | 0.05 | How fast the seed points wander: how many new random turns each takes per second. |
+| X, Y (`x`, `y`) | -1 to 1 | 0 | Where the probe stands, with the jacks added. Knobs on the tile, and the face's handle. *Why:* a probe with nothing patched is then placed by hand, and a knob has room for a signed value with two decimals, which a number box does not. |
 | Seed (`seed`) | 1 to 65,535 | 1 | Picks the starts and the wander. In the inspector. |
 
 Rules:
@@ -167,7 +168,12 @@ Rules:
 5. **One lamp** beside the Cross jack flashes at each crossing ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
 6. **Bound:** every place and the probe are wrapped onto the plane, so every distance is at most the plane's half diagonal. A probe or Drift that is not a finite number reads as 0 or as the knob.
 7. **Exact:** only `+`, `-`, `*`, `/`, `sqrt`, and `floor`, so the reference compares at tolerance 0.
-8. **Face:** none yet. It takes the State space archetype, with the cells and the probe, when that is built.
+8. **The panel** is 12 by 15: the face, 12 by 12; then Drift, Seeds, X, and Y in a row.
+9. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), with a live picture: the plane, X across and Y up, both -1 to 1.
+   - **The cells** at 0.6 of their strength, as they drift, each with a dot on its seed point. The other cells have no shades. *Why:* only the probe's cell means something.
+   - **The probe** is the white point, with its cell lit: Cell. A white line runs from it to the edge between the nearest two cells: Edge is its length.
+   - **The handle** is X and Y. A dashed grey line runs from it to the probe when the jacks hold the probe elsewhere, the short way around the plane.
+   - **What wraps is cut** at the picture's side and goes on at the other side, as the plane does.
 
 ## Pendulum (MT-MOD-07)
 
@@ -196,8 +202,12 @@ Rules:
 3. **Angles are never wrapped in the state.** They wrap only when read out as phases. *Why:* the `Stepper` reads between two steps with a straight line, so an angle wrapped in the state would sweep back round the whole circle for one step on every tumble.
 4. **A release from straight up is nudged:** the outer arm starts 2^-10 of a radian further round. *Why:* straight up is a balance point, and both arms would stand there for a long time before rounding tipped them off; the nudge tips them off at once, the same way on every machine, and Lift keeps its whole range.
 5. **Bound:** each arm's speed is held within 64 radians per unit of system time, far above the 28 a release from the top reaches. The outputs are sines, cosines, and phases, bounded by construction. A setting that is not finite moves nothing.
-6. **The panel** is 9 by 9: an XY scope of the tip (X and Y) at the top, with no caption, and Rate, Lift, and Friction in a row below. The scope shows the last 4 slow swings as a line (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), 8 s at the default Rate. *Why:* the tip's path is the pendulum's character, and a window of a few milliseconds shows only a speck; four swings show how it tumbles, and more would cover the frame. The scope already freezes to a still snapshot under reduced motion.
-7. **Face:** none yet. It takes the State space archetype when that is built, in the scope's place.
+6. **The panel** is 12 by 15: the face, 12 by 12; then Rate, Lift, and Friction in a row, centred under it.
+7. **Face:** a state space in its [shape form](module-faces.md#the-shape-form): the tip, X across and Y up. *Why:* the tip's path is the pendulum's character, and the arms show why it takes that path.
+   - **The circle**, grey, is as far as the arms can reach.
+   - **The arms** and the white bob show the pose now, hanging before the first release. The face reads Angle 1 and Angle 2, as the tip alone does not say where the elbow is.
+   - **The path** is the tip's last 4 slow swings (`4 / Rate` seconds), enough for a tumble to fill the circle.
+   - **The handle** is Lift: the place on the circle the arms are let go from, with a dashed line from the pivot. It is not the bob, which moves on its own.
 
 ## Attractor (MT-MOD-06)
 
@@ -256,8 +266,12 @@ Rules:
 2. **A Chaos change takes effect at the next step**, as in Attractor.
 3. **One phase reader.** Chaos Steps and Attractor read their phase with the same code in `chaos.rs`: a cable's phase if there is one, otherwise the own phase at Rate; a fall of more than half a cycle is a wrap.
 4. **No slope outputs.** Whether the last step rose is a question for the Slope Detector, patched from Out. Previous is there for the return map, and it also gives a melody its last note.
-5. **Panel** (15 by 6): an XY scope of the return map, Previous across and Out up, framed 0 to 1 (`unipolar`) and showing the last 32 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)); then Rate, Chaos, and Start knobs, every row centred. The Step lamp stands beside the Step jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). *Why the return map:* it is the standard picture of the logistic map (May 1976). The points lie on the parabola `r x (1 − x)`, a settled value is one point, and a cycle of 2, 4, or 8 is that many points, so the doubling shows directly. Its points are drawn as dots ([Dots](panel-widgets.md#xy-scope)), since a map's points are a set and not a path.
-6. **Face:** none yet.
+5. **Panel** (12 by 15): the face, 12 by 12; then the Rate, Chaos, and Start knobs in a row, centred under it. The Step lamp stands beside the Step jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)).
+6. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), Previous across and Out up, framed 0 to 1. *Why the return map:* it is the standard picture of the logistic map (May 1976).
+   - **The hump** is the map itself, `r x (1 − x)`, bright, over the grey diagonal where a value would be its own next.
+   - **The staircase** is the last 32 steps: from each value level to the diagonal, then upright to the next. A settled value is one point, a cycle of 2, 4, or 8 is a closed path with that many corners on the hump, and chaos fills the square. *Why 32:* a cycle of 8 comes round four times.
+   - **The handle** is a bar on the hump's top, for Chaos: pull it up and the hump grows, and the steps start to split. The top is `r / 4` high.
+   - **Start** has no mark on the picture. It shows only at a reset.
 
 ## Escape-Time Fractal (MT-MOD-12)
 
@@ -267,7 +281,7 @@ Rules:
 
 | Port | Kind | Unpatched | What it does |
 |---|---|---|---|
-| X, Y | In, -1 to 1 | 0 | The point, as an offset from Centre: `c = centre + (x, y) * 2 / zoom`. |
+| X, Y | In, -1 to 1 | 0 | Added to the X and Y settings, and the sum held to -1 to 1: the point, as an offset from Centre, `c = middle + centre + (x, y) * 2 / zoom`, where `middle` is the set's own. |
 | Count | Out, 0 to 1 | | The steps the last orbit stayed before the step that escaped, over Limit, so an escape is always below 1; exactly 1 if it reached Limit without escaping. 0 until the first orbit ends, then held until the next one ends. |
 | Escape | Trigger out | | Fires when an orbit escapes. |
 | Orbit X, Orbit Y | Out, -1 to 1 | | The orbit's place, `z / 2`, clamped: 1 is the escape circle's edge. |
@@ -275,22 +289,28 @@ Rules:
 | Parameter | Range | Default | Notes |
 |---|---|---|---|
 | Set (`set`) | Mandelbrot, Rabbit, Dendrite, San Marco, Siegel disk, Own c | Mandelbrot | A select list. The four names are Julia sets with a fixed `c`: Rabbit `-0.12256 + 0.74486i`, the centre of the period-3 bulb (a root of `c^3 + 2c^2 + c + 1`); Dendrite `i`, where the orbit of 0 lands on a cycle of 2; San Marco `-0.75`, where the main cardioid meets the period-2 disc; Siegel disk `-0.39054 - 0.58679i`, the cardioid's edge at the golden-mean angle. Each is worked out from first principles and checked by a test. Own c is a Julia set with `c` from Julia X and Y. |
-| Centre X, Centre Y (`centre_x`, `centre_y`) | -2 to 2 | -0.5, 0 | The middle of the view. In the inspector. |
+| Centre X, Centre Y (`centre_x`, `centre_y`) | -2 to 2 | 0, 0 | The middle of the view, counted from the set's own middle: `-0.5 + 0i` for Mandelbrot, and 0 for the Julia sets, which are the same turned half round. In the inspector. *Why:* every set then opens in the middle of its picture. Centre X still reaches all of the Mandelbrot set, as it covers -2.5 to 1.5. |
 | Zoom (`zoom`) | 0.5 to 10,000, logarithmic | 1 | At 1 the inputs span 4 units each way, the whole Mandelbrot set. |
 | Julia X, Julia Y (`julia_x`, `julia_y`) | -2 to 2 | -0.8, 0.156 | The fixed `c` of Own c. Shown only for Own c (ADR-0030), in the inspector. |
 | Limit (`limit`) | 8 to 256, whole | 64 | The most steps an orbit takes. A number box on the tile. |
 | Rate (`rate`) | 1 to 2,000 steps per second, logarithmic | 200 | At the default an orbit of 64 steps lasts about a third of a second, so a moving point gives a new Count several times a second. Slow rates make each orbit an audible walk. |
+| X, Y (`x`, `y`) | -1 to 1 | 0 | Where the point is in the view, with the jacks added. Knobs on the tile, as on [Drifting Cells](#drifting-cells-mt-mod-09), and the face's handle. *Why:* a point with nothing patched is then placed by hand, and a drag moves the point and not the view. |
 
 Rules:
 
 1. **A new orbit starts from the point as it is when the last one ends,** by escaping or by reaching Limit. A Limit lowered mid-orbit ends the orbit, as inside, before its next step, so Count stays within 0 to 1. *Why:* a moving point is read one orbit at a time, so Count is always the count of one place.
 2. **Steps are counted in frames.** Each frame owes `rate / sample_rate` steps; a fraction carries into the next frame, and a frame takes at most 4 steps. *Why:* the same count at any block size, and a bounded cost per frame.
 3. **Count is held** between orbit ends, and starts at 0. *Why:* Count is a value to patch, not a pulse.
-4. **The panel** (16 by 9): a Count readout ("0.42", or "1.00, inside" when the orbit reached Limit) at the top left, and an XY scope of Orbit X and Orbit Y at the top right, where the face goes later; then the Set list; then Zoom and Rate knobs and the Limit number box. Every row is centred, and the scope stands at the right edge so it can grow with the tile (panels.md, Resizable tiles: nothing stands right of a trace display). The Escape lamp stands beside the Escape jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). Centre and Julia X and Y stay in the inspector. The scope shows the last 256 steps (`trail_cycles`, [XY scope](panel-widgets.md#xy-scope)), the highest Limit, so a whole orbit always shows, as dots ([Dots](panel-widgets.md#xy-scope)), since an orbit's steps are points and not a path. *Why:* the orbit is the module's character, and Count is held between escapes, so the readout explains the value a player hears. A pad for Centre or for `c` aims at nothing without the set's picture, so it waits for the face.
+4. **The panel** (12 by 18): the face, 12 by 12; then the Set list and Limit; then Zoom, Rate, X, and Y. The Escape lamp stands beside the Escape jack ([A lamp beside one jack](module-faces.md#a-lamp-beside-one-jack)). Centre and Julia X and Y stay in the inspector. *Why no Count readout:* the picture shows whether the point is inside, and the lamp when an orbit gets away. Count itself is in the face's words, and on its jack.
 5. **A named set is a choice, not a write.** Picking Rabbit uses Rabbit's `c` and leaves Julia X and Y as they are. *Why:* one parameter holds the choice, so an undo or a modulated Set needs no second write.
 6. **Bound:** an orbit is at most Limit steps, and every step starts inside the escape radius, so `|z|` stays below `r^2 + |c|`. A point or `c` that is not a finite number reads as 0.
 7. **Exact:** only `+`, `-`, and `*` on the orbit, so the reference compares at tolerance 0.
-8. **Face:** none yet. It takes the State space archetype, with the set's picture, when that is built, in the scope's place.
+8. **Face:** a state space in its [shape form](module-faces.md#the-shape-form), with a live picture over an image.
+   - **The image** is the set in the view, `middle + centre` plus and minus `2 / zoom` each way: near black inside, and outside brighter the longer a point's orbit stays, by the root of its share of Limit. *Why the root:* most points escape within a few steps and would all look dark.
+   - **The orbit** is its last 32 places as dots, and the white point is where it is now. The older dots go from 0.3 of the way from grey to white (`faces.state.orbit_near`) down to grey. *Why:* an orbit that goes round a few places would else show each of them as white, and white alone means now. A place outside the view is not drawn.
+   - **The handle** is X and Y. A dashed grey line runs from it to a grey dot when the jacks hold the point elsewhere.
+   - **Modulation** of Zoom, Centre, or Set moves the point and its orbit over the image, which stays at the settings.
+   - **The words** name the point and say "Inside the set, Count 1" or "Outside the set, Count 0.03", as far as Limit tells.
 
 ## At audio rate
 

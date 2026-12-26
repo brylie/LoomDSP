@@ -75,6 +75,7 @@ impl PartialEq for FaceDraw {
                     ..
                 },
             ) => ag == bg && a == b && ar == br && at == bt && am == bm,
+            (Self::Rows(a), Self::Rows(b)) => a == b,
             (Self::Contour(a), Self::Contour(b)) => a.parts == b.parts && a.place == b.place,
             (Self::Bar(a), Self::Bar(b)) => a == b,
             (Self::Lamps(a), Self::Lamps(b)) => a == b,
@@ -112,6 +113,7 @@ impl PartialEq for FaceDraw {
                 | Self::Chain { .. }
                 | Self::ChordKeys { .. }
                 | Self::Body { .. }
+                | Self::Rows(_)
                 | Self::Contour(_)
                 | Self::Bar(_)
                 | Self::Lamps(_)

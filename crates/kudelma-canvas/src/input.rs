@@ -38,8 +38,10 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 
+pub(crate) mod case_input;
 mod crossing_input;
 mod crossing_keys;
+mod curve_bend;
 mod curve_input;
 mod curve_keys;
 mod drag_cancel;
@@ -73,7 +75,8 @@ pub use crossing_keys::{
 };
 pub use curve_input::CurvePart;
 pub use curve_keys::{
-    CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT,
+    CURVE_BEND_STEP, CURVE_POINT_STEP, POINT_GRAB_HINT, POINT_KEYS_HINT, POINT_PINNED_HINT, SEGMENT_FLAT_HINT,
+    SEGMENT_GRAB_HINT, SEGMENT_KEYS_HINT, SEGMENT_SMOOTH_HINT,
 };
 pub use event::{BrowserPlacement, CanvasEvent, ControlPart, CurveEdit, FocusedCell, FocusedCurve, GridEdit};
 pub use expose_hint::HINT_DELAY;
@@ -796,13 +799,11 @@ impl<'a> CanvasModel<'a> {
         {
             return Hit::Grid { module, widget, cell };
         }
-        // A curve too: its points and line are edited, and a press on its
-        // empty space adds a point or moves the tile.
+        // A curve too, and its bend handle.
         if let Hit::Module(module) | Hit::Widget { module, .. } = hit
-            && self.steps(state).of(module) != Detail::HeaderAndJacks
-            && let Some((widget, part)) = self.curve_at(module, world)
+            && let Some(curve) = self.curve_hit(state, module, world)
         {
-            return Hit::Curve { module, widget, part };
+            return curve;
         }
         hit
     }
@@ -2396,18 +2397,6 @@ impl CanvasInput {
             bounds: Rect::new(Point::new(canvas.x + bounds.x, canvas.y + bounds.y), bounds.size()),
             cell: field.cell,
         })
-    }
-
-    /// The control whose value shows in place of its label: the one being
-    /// turned, the box twin of a face handle being dragged, so the box the
-    /// hand moves lights with it (module-faces.md, The contour form,
-    /// Handles), or else the one with keyboard focus.
-    fn value_shown(&self) -> Option<(u32, usize)> {
-        match self.interaction {
-            Interaction::Turning { module, widget, .. } => Some((module, widget)),
-            Interaction::Handle { module, axes, .. } => axes.iter().flatten().next().map(|(twin, ..)| (module, *twin)),
-            _ => self.focus.control(),
-        }
     }
 
     /// The tile drawn at Full at every zoom: the one the keyboard focus is

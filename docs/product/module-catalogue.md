@@ -110,7 +110,7 @@ A role is a contract: a set of port names and core parameter names that a module
 |---|---|---|---|---|
 | Sound source `core.role.source` | `pitch` (pitch, optional), `phase` (phase, optional), `phase_mod` (modulation, optional) | `out` (audio) | `tune` (st, optional), `octave` (oct, whole, optional) | Sine, Saw, Pulse, Triangle, Noise. Later: Buffer reader, Grain engine, String model |
 | Filter `core.role.filter` | `in` (audio), `cutoff` (pitch, optional) | `out` (audio) | `cutoff` (Hz), `resonance` (optional), `drive` (optional) | Multimode Filter, One-pole, Ladder. Later: Comb filter, Formant filter |
-| Wave Shaper `core.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Wave Shaper, Drive |
+| Shaper `core.role.shaper` | `in` (audio) | `out` (audio) | `drive`, `mix` (optional) | Wave Shaper, Drive |
 | Envelope `core.role.envelope` | `gate` (gate) | `out` (modulation) | `attack` (s), `release` (s), `decay` (s, optional), `sustain` (optional) | Envelope. The Segment envelope and the Function generator do not take it: they have no `attack` and `release` |
 | Modulator `core.role.modulator` | none | `out` (modulation) | `rate` (Hz, optional) | LFO, Curve |
 | Effect `core.role.effect` | `in` (audio) | `out` (audio) | `mix` (optional) | Delay line, All-pass, Dynamics, EQ, Bit Reducer, Reverb, Drive, Ring Modulator. Later: Modulated delay |

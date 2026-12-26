@@ -58,6 +58,8 @@ crate::group! {
         /// A chain face's notes, moves, and marks (module-faces.md, The
         /// chain form).
         chain: (FaceChain),
+        /// A rows face's steps (module-faces.md, The rows form).
+        rows: (FaceRows),
         /// A body face's line, swing, and holds (module-faces.md, The body
         /// form).
         body: (FaceBody),
@@ -279,6 +281,10 @@ crate::group! {
         /// upper ruler keeps no label row, so a three-row face holds both
         /// and its labels inside the focus ring.
         levels_shared: [Ratio; 2],
+        /// The heights of two rulers with a band on each (Remap): layout.
+        /// The lower is high enough for the output's ring to keep clear of
+        /// a handle that hangs under it.
+        levels_bands: [Ratio; 2],
     }
 }
 
@@ -628,6 +634,26 @@ crate::group! {
 }
 
 crate::group! {
+    /// A rows face's steps (module-faces.md, The rows form). A live step of
+    /// the row that plays is the gate role, a dead one `surfaces.slot`, and
+    /// the step that plays is `now`. The rows before it are the modulation
+    /// role over the well, a share of it.
+    pub struct FaceRows {
+        /// The room between two steps, and between two rows.
+        gap: Spacing,
+        /// The room between two steps where the usual gap would take a
+        /// quarter of a step, as at 32 steps.
+        tight_gap: Spacing,
+        /// A step's corner radius.
+        radius: Radius,
+        /// How much of its colour the row just before the newest keeps.
+        young: Ratio,
+        /// The same for the oldest row.
+        old: Ratio,
+    }
+}
+
+crate::group! {
     /// A bar face's beat cells (module-faces.md, The bar form). Beats to
     /// come are `surfaces.slot`, and the edge of the beat now playing is
     /// white, `now`, as every live point is.
@@ -710,6 +736,9 @@ crate::group! {
         shape: Ratio,
         /// The still shape's line width.
         shape_width: Stroke,
+        /// The width of a map's staircase: thinner than the bright rule it
+        /// climbs, so the two can be told apart without colour.
+        stair_width: Stroke,
         /// How much of the colour the oldest piece of the path keeps.
         fadest: Ratio,
         /// The same for a map's oldest dot, which has no line to lead the eye
@@ -717,6 +746,30 @@ crate::group! {
         oldest_dot: Ratio,
         /// The width of a map's dot on the path.
         path_dot: Size,
+        /// The width of a body's arm.
+        arm: Stroke,
+        /// The width of the dot on each of its joints.
+        joint: Size,
+        /// The width of the white dot at its tip.
+        bob: Size,
+        /// How much of the colour the lines of a moving shape keep.
+        edge: Ratio,
+        /// Their width.
+        edge_width: Stroke,
+        /// How much of the colour the lit part of a moving shape keeps.
+        lit: Ratio,
+        /// How high one strip of that lit part is.
+        strip: Size,
+        /// How far from grey to white the newest of an orbit's older dots is:
+        /// clearly dimmer than the white point, which alone means now.
+        orbit_near: Ratio,
+        /// An image's colour inside a fractal's set.
+        inside: Colour,
+        /// How much of the colour an image keeps where it is darkest, far
+        /// outside the set.
+        image_far: Ratio,
+        /// How much it keeps where it is brightest, at the set's edge.
+        image_near: Ratio,
     }
 }
 
@@ -776,6 +829,8 @@ crate::group! {
         chord_keys: [Size; 2],
         /// A body face with its row of readouts: width and height.
         body: [Size; 2],
+        /// A rows face: width and height.
+        rows: [Size; 2],
         /// A contour face: width and height.
         contour: [Size; 2],
         /// The least plot height under a title band: a face with a band

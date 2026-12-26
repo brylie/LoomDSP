@@ -20,7 +20,7 @@
 )]
 
 use kudelma_canvas::{
-    End, FaceValue, HandlePlace, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds, number_line,
+    End, FaceValue, HandlePlace, Levels, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds, number_line,
 };
 use kudelma_core::{FaceSpec, LineForm, ModuleDescriptor, Node, ParamKey, PortSpec, Ruler, RulerUnit, param};
 use kudelma_modules::{level, math, phase};
@@ -101,8 +101,8 @@ fn unit_of(port: &PortSpec) -> RulerUnit {
     }
 }
 
-/// Remap's four range ends: the input ruler's two ends, then the output
-/// ruler's (module-faces.md, G26).
+/// Remap's four range ends: the input band's two ends, then the output
+/// band's (module-faces.md, G26).
 const REMAP_ENDS: [ParamKey; 4] = [
     param!(level::REMAP, "in_low"),
     param!(level::REMAP, "in_high"),
@@ -183,12 +183,10 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
             vec![ruler, ruler]
         }
         LineForm::Remap { input, .. } => {
-            let unit = port(node.descriptor, input).map_or(RulerUnit::Value, unit_of);
-            let ends = |low: ParamKey, high: ParamKey| Ruler {
-                range: [param_value(node, low), param_value(node, high)],
-                unit,
-            };
-            vec![ends(REMAP_ENDS[0], REMAP_ENDS[1]), ends(REMAP_ENDS[2], REMAP_ENDS[3])]
+            // Both rulers share one scale, wide enough for the chosen range
+            // of each end, so it holds still while an end is dragged.
+            let ruler = port_ruler(node, input, &REMAP_ENDS);
+            vec![ruler, ruler]
         }
         LineForm::Convert { rulers, map, .. } => {
             let (input, unit) = rulers(params);
@@ -352,6 +350,7 @@ pub(crate) fn picture(
     let params = &node.params;
     let rulers = rulers(form, node);
     let count = rulers.len();
+    let one_scale = matches!(form, LineForm::Scale { .. } | LineForm::Remap { .. });
     let views: Vec<RulerView> = rulers
         .iter()
         .enumerate()
@@ -364,9 +363,9 @@ pub(crate) fn picture(
                     } else {
                         place(ruler, value).0
                     },
-                    // Scale's two rulers share one scale (G26), so only the
-                    // output ruler, the lower one, labels its ticks.
-                    label: if labelled && !(index == 0 && matches!(form, LineForm::Scale { .. })) {
+                    // Scale's two rulers share one scale (G26), as Remap's do,
+                    // so only the output ruler, the lower one, labels its ticks.
+                    label: if labelled && !(index == 0 && one_scale) {
                         tick_label(ruler.unit, value)
                     } else {
                         String::new()
@@ -410,8 +409,24 @@ pub(crate) fn picture(
         }),
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
         dot_is_handle: matches!(form, LineForm::Constant { .. }),
-        shared: matches!(form, LineForm::Scale { .. }),
+        // Remap's taller face has room for the lower ruler's labels at the
+        // plain heights.
+        levels: match form {
+            LineForm::Scale { .. } => Levels::Shared,
+            LineForm::Remap { .. } => Levels::Bands,
+            _ => Levels::Two,
+        },
         octave: None,
+        bands: match form {
+            LineForm::Remap { .. } => (REMAP_ENDS.chunks(2).zip(&rulers))
+                .map(|(ends, ruler)| [0, 1].map(|end| place(ruler, param_value(node, ends[end])).0))
+                .collect(),
+            _ => Vec::new(),
+        },
+        names: match form {
+            LineForm::Remap { .. } => vec!["In", "Out"],
+            _ => Vec::new(),
+        },
     };
     let handles = face
         .handles
@@ -421,6 +436,12 @@ pub(crate) fn picture(
             let (ruler, at) = match *form {
                 LineForm::Constant { value: of, .. } => (0, place(&first, of(params, 0.0)).0),
                 LineForm::Scale { .. } => (1, place(&rulers[1], value).0),
+                // The input's two ends are on the ruler above.
+                LineForm::Remap { .. } => {
+                    let end = REMAP_ENDS.iter().position(|key| key.name() == handle.along);
+                    let ruler = usize::from(end.is_some_and(|end| end >= 2));
+                    (ruler, place(&rulers[ruler], value).0)
+                }
                 _ => (0, place(&first, value).0),
             };
             let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
@@ -429,7 +450,7 @@ pub(crate) fn picture(
                 // A constant's handle is the output's dot, so nothing can
                 // hide it, and it stays on the line.
                 lifted: (!picture.dot_is_handle).then_some(Lift::Below),
-                ..number_line::handle_place(at, ruler, count, picture.shared)
+                ..number_line::handle_place(at, ruler, count, picture.levels)
             }
         })
         .collect();

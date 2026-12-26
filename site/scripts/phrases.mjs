@@ -3,7 +3,7 @@
 const melodies = new Set([
   "control.button", "control.macro", "control.xy-pad", "display.meter", "display.scope",
   "display.spectrum", "filter.biquad", "filter.quarter-cycle-pair", "io.audio-out", "level.amplifier",
-  "level.clamp", "level.constant", "level.depth-offset", "level.remap", "math.constant",
+  "level.clamp", "level.depth-offset", "level.remap", "math.constant",
   "math.convert", "math.multiply", "math.subtract", "mix.crossfade", "mix.stereo-join",
   "mix.mid-side-join", "mix.mid-side-split", "mix.mixer", "mix.stereo-split", "mix.width",
   "mod.curve", "mod.lfo", "osc.additive", "osc.oscillator", "osc.wavetable", "phase.generator", "phase.ratio",

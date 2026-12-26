@@ -1,5 +1,7 @@
 //! GPU data and the custom wgpu primitive that draws the canvas.
 
+mod images;
+
 use crate::camera::Camera;
 use crate::controls::ControlGeometry;
 use crate::scene::{ModuleView, PortShape, Scene};
@@ -756,6 +758,8 @@ pub struct CanvasRenderer {
     tiles: u32,
     markers: u32,
     plan: DrawPlan,
+    /// Faces' images, between their wells and their lines.
+    images: images::ImageRenderer,
     /// Painted text and boxes, drawn last.
     paint: PaintRenderer,
 }
@@ -927,7 +931,23 @@ impl CanvasRenderer {
             tiles: 0,
             markers: 0,
             plan: DrawPlan::default(),
+            images: images::ImageRenderer::new(device, format, &layout),
             paint: PaintRenderer::new(device, format),
+        }
+    }
+}
+
+/// One layer of the canvas: its pipeline, its instances, and how many
+/// vertices each has.
+type Layer<'a> = (&'a wgpu::RenderPipeline, &'a InstanceBuffer, u32, std::ops::Range<u32>);
+
+/// Draws each layer that has something in it, in order.
+fn draw_layers<'a>(pass: &mut wgpu::RenderPass<'_>, layers: impl IntoIterator<Item = Layer<'a>>) {
+    for (render, buffer, vertices, instances) in layers {
+        if !instances.is_empty() {
+            pass.set_pipeline(render);
+            pass.set_vertex_buffer(0, buffer.slice());
+            pass.draw(0..vertices, instances);
         }
     }
 }
@@ -1000,6 +1020,7 @@ impl CanvasRenderer {
             self.control_shapes.upload(device, queue, &controls.shapes);
             self.control_lines.upload(device, queue, &controls.lines);
             self.control_over.upload(device, queue, &controls.over);
+            self.images.prepare(device, queue, &controls.images);
             stats::count(Counter::ControlUploads);
             self.controls_uploaded = Some(controls.key);
         }
@@ -1083,7 +1104,7 @@ impl CanvasRenderer {
         // selection, hover, and focus outlines.
         let tiles = self.tiles.min(self.scene_shapes.len());
         let markers = self.markers.min(self.scene_shapes.len());
-        let (arcs, controls, lines, over) = if plan.controls {
+        let (arcs, controls, lines, over_lines) = if plan.controls {
             (
                 self.control_arcs.len(),
                 self.control_shapes.len(),
@@ -1116,7 +1137,8 @@ impl CanvasRenderer {
                 bars.start.min(markers)..bars.end.min(markers),
             )
         });
-        let layers = [
+        // A face's image lies over its well and under its lines.
+        let under = [
             (
                 &self.cables,
                 &self.scene_cables,
@@ -1137,8 +1159,14 @@ impl CanvasRenderer {
             (&self.shapes, &self.scene_shapes, 4, markers..self.scene_shapes.len()),
             (&self.arcs, &self.control_arcs, 4, 0..arcs),
             (&self.shapes, &self.control_shapes, 4, 0..controls),
+        ]);
+        draw_layers(pass, under);
+        if plan.controls {
+            self.images.draw(pass);
+        }
+        let over = [
             (&self.traces, &self.control_lines, 4, 0..lines),
-            (&self.shapes, &self.control_over, 4, 0..over),
+            (&self.shapes, &self.control_over, 4, 0..over_lines),
             (&self.shapes, &self.data_shapes, 4, 0..data),
             (&self.arcs, &self.data_arcs, 4, 0..data_arcs),
             (&self.traces, &self.data_lines, 4, 0..data_lines),
@@ -1147,14 +1175,8 @@ impl CanvasRenderer {
             (&self.traces, &self.trace_segments, 4, 0..traces),
             (&self.arcs, &self.overlay_arcs, 4, 0..self.overlay_arcs.len()),
             (&self.shapes, &self.overlay_shapes, 4, 0..self.overlay_shapes.len()),
-        ]);
-        for (render, buffer, vertices, instances) in layers {
-            if !instances.is_empty() {
-                pass.set_pipeline(render);
-                pass.set_vertex_buffer(0, buffer.slice());
-                pass.draw(0..vertices, instances);
-            }
-        }
+        ];
+        draw_layers(pass, over);
         // Text and floating boxes over everything, in the order painted.
         self.paint.draw(pass);
     }

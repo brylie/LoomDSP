@@ -4,7 +4,7 @@ use clap::Parser;
 use kudelma_canvas::{FrameRecord, GridAttribute};
 use kudelma_core::{FaceKind, data, param};
 use kudelma_modules::{
-    clock, display, distort, eq, filter, fx, gate, math, mix, note, phase, rand, test_modules, time, transport,
+    clock, display, distort, env, eq, filter, fx, gate, math, mix, note, phase, rand, test_modules, time, transport,
 };
 use kudelma_ui::paint::testing::{Painted, Recorder};
 use kudelma_ui_core::TextStyle;
@@ -196,7 +196,16 @@ fn each_pose_shows() {
             ],
         ),
         (note::CHORD_SEQUENCER.id, &["Step grid cell focused"]),
-        (test_modules::SEQUENCE.id, &["Curve hover text", "Curve point focused"]),
+        (env::SEGMENT_ENVELOPE.id, &["Curve pinned end focused"]),
+        (
+            test_modules::SEQUENCE.id,
+            &[
+                "Curve hover text",
+                "Curve point focused",
+                "Curve smooth points",
+                "Curve smooth point focused",
+            ],
+        ),
     ];
     for &(id, words) in poses {
         let mut sheet = sheet(id, SHORT);
@@ -562,16 +571,22 @@ fn the_number_of_cells_follows_the_modes() {
             + usize::from(modulated(module).is_none())
             + usize::from(!moves(module));
         let pickers = module.panel.widgets.iter().filter(|w| w.shows_grid().is_some()).count();
-        // A curve's hover text and its focused point have a cell each.
-        let curve = 2 * usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
-        // A curve whose slot declares markers has a cell of its markers.
-        let markers = (module.panel.widgets.iter())
+        // A curve's hover text, off its line and on it, its focused point,
+        // its focused section, its smooth points, and a focused smooth point
+        // have a cell each.
+        let curve = 6 * usize::from((module.panel.widgets.iter()).any(|w| matches!(w.kind, WidgetKind::Curve { .. })));
+        // A curve whose slot declares markers has a cell of its markers, and
+        // one whose slot pins its ends has a cell of a selected end.
+        let marks: usize = (module.panel.widgets.iter())
             .filter(|w| matches!(w.kind, WidgetKind::Curve { .. }))
             .filter_map(|w| w.data_slot().and_then(|name| module.data_index(name)))
-            .filter(
-                |&slot| matches!(module.data[slot].kind, kudelma_core::DataKind::Curve(spec) if !spec.markers.is_empty()),
-            )
-            .count();
+            .map(|slot| match module.data[slot].kind {
+                kudelma_core::DataKind::Curve(spec) => {
+                    usize::from(!spec.markers.is_empty()) + usize::from(spec.pins.is_some())
+                }
+                _ => 0,
+            })
+            .sum();
         let cases = cases::of(module).len();
         // A taps face also shows at two small sizes, with and without its readouts.
         let small = 2 * usize::from(
@@ -593,7 +608,7 @@ fn the_number_of_cells_follows_the_modes() {
             .map_or(0, |_| module.inputs.len().saturating_sub(1));
         assert_eq!(
             sheet.cells.len(),
-            20 + 3 * handles + chosen + cases + small + 4 * pickers + curve + markers + shown + keys + fork - left_out,
+            20 + 3 * handles + chosen + cases + small + 4 * pickers + curve + marks + shown + keys + fork - left_out,
             "{}",
             module.id
         );
@@ -1066,6 +1081,7 @@ fn each_case_holds_what_it_names() {
         companions: &[],
         driven: false,
         voices: None,
+        seconds: None,
         played: false,
         in_major: false,
         level_db: None,
@@ -1169,6 +1185,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             companions: &[],
             driven: false,
             voices: None,
+            seconds: None,
             played: false,
             in_major: false,
             level_db: None,

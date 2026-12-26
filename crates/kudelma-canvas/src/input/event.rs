@@ -720,6 +720,20 @@ pub enum CurveEdit {
         /// The point.
         point: usize,
     },
+    /// Point `point` turns smooth, or into a corner (panel-widgets.md, Curve,
+    /// Smooth points). A point that is always a corner stays one.
+    Smooth {
+        /// The point.
+        point: usize,
+        /// True for a smooth point, false for a corner.
+        smooth: bool,
+    },
+    /// Both ends are pinned where the slot pins them, or unpinned where they
+    /// are (panel-widgets.md, Curve, Pinned ends).
+    Pin {
+        /// True to pin them.
+        pinned: bool,
+    },
     /// The slot's marker `marker`, counted in the order the slot declares
     /// its markers, moves to point `point` (panel-widgets.md, Curve,
     /// Pointer).

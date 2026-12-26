@@ -3243,7 +3243,7 @@ fn hover_text_starts_with_the_title_of_what_draws_no_label() {
         let (line, hover, ..) = canvas
             .hover_content(&CanvasInput::default(), HoverTarget::Control(1, 0))
             .unwrap();
-        assert_eq!((line, hover.name.as_deref()), (first, None));
+        assert_eq!((line.as_ref(), hover.name.as_deref()), (first, None));
     }
     m.panel.widgets[0].label = "Level".to_string();
     m.panel.widgets[0].hover = HoverText::new("Level", "The signal.", "level");
@@ -4273,7 +4273,10 @@ fn hover_text_follows_the_part_under_the_pointer() {
     let (label, hover, _, _) = canvas
         .hover_content(&CanvasInput::default(), HoverTarget::Second(1, 0))
         .unwrap();
-    assert_eq!((label, hover.description.as_str()), ("Second", "The second value."));
+    assert_eq!(
+        (label.as_ref(), hover.description.as_str()),
+        ("Second", "The second value.")
+    );
     let (label, _, _, _) = canvas
         .hover_content(&CanvasInput::default(), HoverTarget::Control(1, 0))
         .unwrap();

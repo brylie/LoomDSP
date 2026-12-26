@@ -128,7 +128,7 @@ A shape preview from the parameters, as Envelope's ([panel widgets](panel-widget
 
 ### Panel
 
-The curve widget bound to `shape`, with `position` as its live position and the axis words "time" and "level", in the colour of the Out output, as Curve's is; a select list for Time; a knob for Length, or for Length note in Notes. Spoken line: "Segment envelope. Length 1.0 s. Running." In Notes the length is a note name. The last word is the stage: At rest, Running, Holding, Looping, or Releasing. The curve's own text names its points ([panel widgets, Curve](panel-widgets.md#curve)). *Why not the points here:* the spoken line reads parameters and display values only, and the curve already speaks for itself. Reduced motion: the position line follows the curve widget's rule. Face: none yet.
+The curve widget bound to `shape`, with both its ends [pinned](panel-widgets.md#pinned-ends) at 0 until a player unpins them, with `position` as its live position and the axis words "time" and "level", in the colour of the Out output, as Curve's is; a select list for Time; a knob for Length, or for Length note in Notes. Spoken line: "Segment envelope. Length 1.0 s. Running." In Notes the length is a note name. The last word is the stage: At rest, Running, Holding, Looping, or Releasing. The curve's own text names its points ([panel widgets, Curve](panel-widgets.md#curve)). *Why not the points here:* the spoken line reads parameters and display values only, and the curve already speaks for itself. Reduced motion: the position line follows the curve widget's rule. Face: none yet.
 
 It does not take the Envelope role. *Why:* the role requires `attack` and `release`, which a drawn curve does not have.
 
@@ -167,13 +167,13 @@ A built-in abstraction: a sub-patch shipped with the app, listed first in the mo
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Delay and fade | `core.mod.envelope` | mode AR, delay 0.3 s, attack 0.5 s, release 0.05 s | Patch input `gate` into `gate`; out to Fade `level` |
+| Delay and fade | `core.mod.envelope` | mode AR, delay 0.3 s, attack 0.5 s, release 0.05 s | Sub-patch Input `gate` into `gate`; out to Fade `level` |
 | LFO | `core.mod.lfo` | rate 5.5 Hz, sine | out to Fade `in` |
 | Fade | `core.level.amplifier` | gain 1 | out to Depth `in` |
-| Depth | `core.level.amplifier` | gain 1 | Patch input `depth` into `level` (normal 1: full depth unpatched); out to Width `a` |
+| Depth | `core.level.amplifier` | gain 1 | Sub-patch Input `depth` into `level` (normal 1: full depth unpatched); out to Width `a` |
 | Span | `core.pitch.constant` | 1 semitone (1/120 in pitch units) | out to Amount `in` |
 | Amount | `core.level.depth-offset` | factor 0.25 | out to Width `b` |
-| Width | `core.math.multiply` | | out to Patch output `out` |
+| Width | `core.math.multiply` | | out to Sub-patch Output `out` |
 
 - **Surface, in order:** `rate` (range 2 to 10 Hz), `amount` (range 0 to 1, a share of one semitone each way), `delay` (0 to 2 s), `fade in` (0.001 to 3 s).
 - **Defaults and why:** a sung or bowed vibrato moves at about 5 to 7 cycles a second, so the rate is 5.5 Hz, and its width ranges from about a tenth of a semitone on a string instrument to about a semitone in opera singing, so the default swings a quarter of a semitone each way (J. Sundberg, *The Science of the Singing Voice*, 1987, ch. 8; E. Prame, "Measurements of the vibrato rate of ten singers", JASA 96(4), 1994). A player adds vibrato to a note that is already sounding, so it waits 0.3 s and fades in over 0.5 s. A short release lets the wobble stop with the note.

@@ -91,6 +91,10 @@ pub(crate) enum WidgetKey {
     /// whose keys are its pieces (panel-widgets.md, Keys). It holds no live
     /// value, so it can hold the focus.
     Keys,
+    /// Rule squares, keyed `cases` and their parameter: a toolbar whose
+    /// squares are its pieces. *Why not `param`:* the number for the same
+    /// parameter has that key (panel-widgets.md, Rule squares).
+    Cases,
 }
 
 impl WidgetKey {
@@ -106,6 +110,7 @@ impl WidgetKey {
             Self::Show => "show",
             Self::Chord(_) => "chord",
             Self::Keys => "keys",
+            Self::Cases => "cases",
         }
     }
 }
@@ -468,6 +473,8 @@ pub(crate) fn pieces(kind: &WidgetViewKind) -> Vec<Piece> {
         WidgetViewKind::Select { options, .. } => (0..options.len()).map(Piece::Option).collect(),
         WidgetViewKind::Face(_) => (0..face_axes(kind).len()).map(Piece::Axis).collect(),
         WidgetViewKind::Keys => (0..kudelma_canvas::KEYS).map(Piece::Key).collect(),
+        // A rule square is found by its place, as a key by its pitch.
+        WidgetViewKind::Cases => (0..kudelma_canvas::CASES).map(Piece::Key).collect(),
         WidgetViewKind::Crossings(view) => (0..view.rows.len())
             .map(Piece::Lane)
             .chain((0..view.cells()).flat_map(|cell| [false, true].map(|mute| Piece::Crossing { cell, mute })))
@@ -503,7 +510,8 @@ impl WidgetIds {
                     | WidgetKey::Grid
                     | WidgetKey::Curve
                     | WidgetKey::Show
-                    | WidgetKey::Keys => id,
+                    | WidgetKey::Keys
+                    | WidgetKey::Cases => id,
                 }
                 .with(name);
                 // Two widgets of one kind can show the same value, as two
@@ -762,8 +770,7 @@ pub(crate) fn canvas_focus(
         && let Some(key) = ids.focus_piano
         && let Some(id) = ids.get(module, widget)
         && let Some(detail) = ids.detail(module, widget)
-        && matches!(detail.kind, WidgetViewKind::Keys)
-        && usize::from(key) < kudelma_canvas::KEYS
+        && pieces(&detail.kind).contains(&Piece::Key(usize::from(key)))
         && widget_of(module, widget).is_some()
     {
         return Some(piece_id(id, &detail.kind, Piece::Key(usize::from(key))));

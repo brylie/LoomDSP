@@ -303,14 +303,15 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold; and the note picture on
 /// Note Hold, Note Repeat, Strum, and Note Variation; and the shape form on
-/// Attractor. Spectrum's face draws its
+/// Attractor, Chaos Steps, Pendulum, Drifting Cells, and Escape-Time
+/// Fractal. Spectrum's face draws its
 /// spectrum, so its panel has no Spectrum widget beside it
 /// (module-faces.md, A face on a tile).
 #[test]
 fn the_built_faces_match_their_archetype() {
     use kudelma_core::FaceKind::{
         Bar, Body, Chain, ChordKeys, Contour, Fan, Fork, Lamps, Notes, NumberLine, Parts, PhaseRing, ResponseCurve,
-        Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
+        Rows, Slopes, Split, Splits, StateSpace, Sweep, Taps, TimeTrace, Transfer, Voices, Waveform,
     };
     let built = [
         (env::ENVELOPE.id, Contour),
@@ -360,6 +361,7 @@ fn the_built_faces_match_their_archetype() {
         (logic::DIVIDE.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
+        (gate::AUTOMATON.id, Rows),
         (pitch::CHORD.id, ChordKeys),
         (logic::STEP_SELECT.id, Lamps),
         (kudelma_modules::route::SELECTOR.id, Lamps),
@@ -397,6 +399,10 @@ fn the_built_faces_match_their_archetype() {
         (voice::SPLIT.id, Lamps),
         (voice::SPREAD.id, Fan),
         (kudelma_modules::chaos::CHAOTIC_SOURCE.id, Splits),
+        (kudelma_modules::chaos::ITERATED_MAP.id, StateSpace),
+        (kudelma_modules::phys::PENDULUM.id, StateSpace),
+        (kudelma_modules::field::VORONOI.id, StateSpace),
+        (kudelma_modules::pattern::ESCAPE_TIME.id, StateSpace),
     ];
     let registry = kudelma_modules::registry();
     let mut found = Vec::new();
@@ -467,7 +473,15 @@ fn the_number_lines_have_exactly_their_handles() {
         (&math::SUB, &[]),
         (&math::DIV, &[]),
         (&level::SCALE, &[param!(level::SCALE, "offset")]),
-        (&level::REMAP, &[]),
+        (
+            &level::REMAP,
+            &[
+                param!(level::REMAP, "in_low"),
+                param!(level::REMAP, "in_high"),
+                param!(level::REMAP, "out_low"),
+                param!(level::REMAP, "out_high"),
+            ],
+        ),
         (&math::CONVERT, &[]),
         (&ui::MACRO, &[param!(ui::MACRO, "value")]),
         (&phase::WRAP, &[]),

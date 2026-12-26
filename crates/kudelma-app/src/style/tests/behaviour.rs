@@ -190,6 +190,21 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "a finite value off every range: a number limit",
     ),
     behaviour(
+        "crates/kudelma-app/src/xy.rs",
+        "PATH_JUMP",
+        "how far a flow moves in one frame before it is a jump: a signal threshold",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/state_space.rs",
+        "FOLLOWS",
+        "how near a map's next point must be to follow from its last value: a number tolerance",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/face/state_space.rs",
+        "OVERLAP",
+        "how far a lit cell's strips reach under each other so no seam shows: a drawing method, seen in no size",
+    ),
+    behaviour(
         "crates/kudelma-canvas/src/camera.rs",
         "MIN_ZOOM",
         "the camera's zoom range",
@@ -429,6 +444,11 @@ pub(super) const BEHAVIOUR: &[Behaviour] = &[
         "crates/kudelma-canvas/src/input/spin_keys.rs",
         "PAGE_STEPS",
         "how many whole steps Page Up and Page Down move a spin button: a gesture",
+    ),
+    behaviour(
+        "crates/kudelma-canvas/src/curve_view.rs",
+        "BEND_REACH",
+        "how far a bend of 1 moves a curve's line at its middle, a share of the section: the bend's mathematics",
     ),
     // #287: a step grid's keys.
     behaviour(

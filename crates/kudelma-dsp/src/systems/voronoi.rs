@@ -46,9 +46,10 @@ pub struct Tick {
     pub crossed: bool,
 }
 
-/// `value` wrapped onto -1 up to but not including 1.
+/// `value` wrapped onto -1 up to but not including 1: a place on the plane,
+/// or the short way from one place to another.
 #[inline]
-fn wrap(value: f64) -> f64 {
+pub fn wrap(value: f64) -> f64 {
     value - 2.0 * ((value + 1.0) * 0.5).floor()
 }
 

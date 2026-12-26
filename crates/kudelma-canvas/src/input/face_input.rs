@@ -88,7 +88,7 @@ impl CanvasModel<'_> {
 
     /// Whether widget `twin` on tile `module` shows now: a face handle's
     /// axis moves only while its twin does.
-    fn twin_shown(&self, module: u32, twin: usize) -> bool {
+    pub(super) fn twin_shown(&self, module: u32, twin: usize) -> bool {
         self.scene
             .module(module)
             .and_then(|tile| tile.panel.widgets.get(twin))

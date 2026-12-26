@@ -241,7 +241,7 @@ fn names_find_sub_patch_tiles_and_port_tiles() {
     let input = h.id_at(&voice, 1).unwrap().0;
     let output = h.id_at(&voice, 8).unwrap().0;
     assert_eq!(find(graph, h, input, "out"), Ok(port(input, true, 0)));
-    assert!(find(graph, h, input, "in").is_err(), "a Patch input has no input");
+    assert!(find(graph, h, input, "in").is_err(), "a Sub-patch Input has no input");
     assert_eq!(find(graph, h, output, "in"), Ok(port(output, false, 0)));
     assert_eq!(name(graph, h, port(input, true, 0)), Some(format!("{input}:out")));
     assert_eq!(name(graph, h, port(input, false, 0)), None);

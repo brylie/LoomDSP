@@ -107,9 +107,10 @@ pub(crate) fn side(point: Point, plot: Rect, lift: Lift) -> Lift {
 pub(crate) fn lifted(point: Point, plot: Rect, way: Lift) -> Point {
     let lift = DARK.faces.handle.lift;
     match side(point, plot, way) {
-        Lift::Below => {
+        way @ (Lift::Below | Lift::BelowTwice) => {
+            let drop = if way == Lift::BelowTwice { 2.0 * lift } else { lift };
             let bottom = (plot.y + plot.height).max(point.y);
-            Point::new(point.x, (point.y + lift).min(bottom))
+            Point::new(point.x, (point.y + drop).min(bottom))
         }
         Lift::Above => Point::new(point.x, (point.y - lift).max(plot.y.min(point.y))),
         Lift::Swing | Lift::Upright => {
@@ -118,6 +119,28 @@ pub(crate) fn lifted(point: Point, plot: Rect, way: Lift) -> Point {
             let right = (plot.x + plot.width).max(point.x);
             Point::new((point.x + lift * across).min(right), point.y - lift * up)
         }
+    }
+}
+
+/// Stands the dots of `handles` apart where two would touch: the earlier one
+/// keeps its point, and the later one hangs below its own, one lift off, or
+/// two where one is taken. With no room below it swings
+/// (module-faces.md, The look of a handle, Handles that would touch). The
+/// handle `bar`, a level, never leaves its point. A dot that finds no clear
+/// place stays on its point.
+pub fn stand_apart(handles: &mut [HandlePlace], bar: Option<usize>, layout: &FaceLayout) {
+    let clear = DARK.faces.handle.size + DARK.faces.handle.gap;
+    let mut taken: Vec<Point> = Vec::with_capacity(handles.len());
+    for (index, handle) in handles.iter_mut().enumerate().filter(|(_, handle)| handle.shown) {
+        let ways = [None, Some(Lift::Below), Some(Lift::BelowTwice), Some(Lift::Swing)];
+        let free = ways.into_iter().find(|&lifted| {
+            let centre = layout.handle_centre(HandlePlace { lifted, ..*handle });
+            taken.iter().all(|other| other.distance(centre) >= clear)
+        });
+        if bar != Some(index) {
+            handle.lifted = free.flatten();
+        }
+        taken.push(layout.handle_centre(*handle));
     }
 }
 
@@ -133,6 +156,7 @@ pub(crate) fn outline(
     let [long, short] = style.faces.handle.bar;
     let size = match &value.picture {
         FacePicture::Contour(picture) if picture.bar == Some(index) => [long, short],
+        FacePicture::StateSpace(picture) if picture.bars.get(index) == Some(&true) => [long, short],
         FacePicture::Sweep(_) => [long, short],
         FacePicture::Wave(picture) => match picture.marks.get(index).copied().unwrap_or_default() {
             WaveMark::Level => [long, short],

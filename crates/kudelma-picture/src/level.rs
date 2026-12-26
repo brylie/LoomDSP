@@ -96,7 +96,7 @@ pub struct LevelTile {
     /// What its square shows.
     pub icon: TileIcon,
     /// True where the sound or the signal leaves the level: an audio output
-    /// and a Patch output.
+    /// and a Sub-patch Output.
     pub sink: bool,
     /// True for a sub-patch.
     pub sub_patch: bool,

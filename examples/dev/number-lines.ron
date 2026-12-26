@@ -19,7 +19,7 @@ Patch(
         PatchModule(id: 9, kind: "core.phase.wrap@1", params: {"mode": "Fold"}, position: Some((1320.0, 340.0))),
         PatchModule(id: 10, kind: "core.level.depth-offset@1", label: Some("Wide"), params: {"depth": 3.0}, position: Some((1320.0, 720.0))),
         PatchModule(id: 11, kind: "core.math.constant@1", params: {"value": 0.3}, position: Some((1720.0, 340.0))),
-        PatchModule(id: 12, kind: "core.level.constant@1", params: {"level": -6.0}, position: Some((520.0, 720.0))),
+        PatchModule(id: 12, kind: "core.math.constant@1", params: {"unit": "Decibels", "level": -6.0}, position: Some((520.0, 720.0))),
         PatchModule(id: 13, kind: "core.pitch.constant@1", params: {"semitones": 7.0}, position: Some((920.0, 720.0))),
         PatchModule(id: 14, kind: "core.control.macro@1", params: {"value": 0.3}, position: Some((1720.0, 720.0))),
         PatchModule(id: 15, kind: "core.clock.transport@1", position: Some((0.0, 1000.0))),

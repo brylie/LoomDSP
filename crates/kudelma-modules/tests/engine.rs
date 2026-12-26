@@ -148,8 +148,12 @@ fn final_output_is_clipped_and_never_non_finite() {
     )
     .unwrap();
     // The default control range is -1 to 1 (control-ranges.md).
-    c.set_range(constant, 0, kudelma_core::ParamRange::new(-5.0, 5.0))
-        .unwrap();
+    c.set_range(
+        constant,
+        param!(math::CONSTANT, "value").index(),
+        kudelma_core::ParamRange::new(-5.0, 5.0),
+    )
+    .unwrap();
     c.set(constant, param!(math::CONSTANT, "value"), 5.0).unwrap();
     c.commit().unwrap();
     // Constant smooths its value, so look after the ramp.

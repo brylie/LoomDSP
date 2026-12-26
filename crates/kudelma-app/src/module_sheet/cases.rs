@@ -71,6 +71,9 @@ pub(super) struct Case {
     /// source of so many gates, some held, some let go, and some not
     /// started yet, and is played.
     pub(super) voices: Option<f32>,
+    /// How many seconds it plays, for a picture that takes longer to build
+    /// than the sheet's own run; `None` keeps that run.
+    pub(super) seconds: Option<f32>,
     /// True to play the case with only what it holds cabled in, so a live
     /// picture of one held value shows.
     pub(super) played: bool,
@@ -107,6 +110,7 @@ impl Case {
             companions: &[],
             driven: false,
             voices: None,
+            seconds: None,
             played: false,
             in_major: false,
             level_db: None,
@@ -130,6 +134,12 @@ impl Case {
     const fn driven(mut self) -> Self {
         self.driven = true;
         self
+    }
+
+    /// The case played as the Driven cell is, for `seconds`.
+    const fn driven_for(mut self, seconds: f32) -> Self {
+        self.seconds = Some(seconds);
+        self.driven()
     }
 
     /// The case played with only what it holds cabled in.
@@ -232,8 +242,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, mix, note,
-    osc, phase, pitch, rand, route, seq, time, transport, voice,
+    acoustic, chaos, clock, display, distort, dynamics, env, eq, filter, fx, gate, io, level, lfo, logic, math, mix,
+    note, osc, phase, pitch, rand, route, seq, time, transport, voice,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -392,6 +402,11 @@ const FORMANT: &[Case] = &[Case::of(
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
 
+/// The Constant's cases: a level at the widest text its box holds.
+const CONSTANT: &[Case] = &[Case::of(
+    "-60 dB",
+    &[("unit", Choice("Decibels")), ("level", Number(-60.0))],
+)];
 /// The Filter Bank's cases: narrow bands with room between them, narrow
 /// bands so close that they fill the face, and a harmonic bank whose top
 /// bands are silent (filters.md, rules 37 and 40).
@@ -722,6 +737,14 @@ const REDUCER: &[Case] = &[
     Case::of("Smooth on", &[("smooth", Choice("On"))]),
 ];
 
+/// The Chaos Steps' cases: a cycle of four as played, and an
+/// LFO on Chaos, whose hump as played is dashed over the set one
+/// (module-faces.md, The shape form).
+const CHAOS_STEPS: &[Case] = &[
+    Case::of("Driven, a cycle of 4: Chaos 58%", &[("chaos", Number(0.58))]).driven(),
+    Case::of("Chaos 50%, moved by an LFO", &[("chaos", Number(0.5))]).assigned("chaos"),
+];
+
 /// The All-Pass Stage's cases: both orders, a steep turn, and the places
 /// where its axis's labels must move out of the curve's way.
 const ALL_PASS_STAGE: &[Case] = &[
@@ -764,11 +787,41 @@ const LOGIC: &[Case] = &[
     Case::of("A alone, Not", &[("invert", Choice("On"))]).holding("a", 1.0),
 ];
 
+/// Remap's bands: a flip, whose dashed lines cross, a narrow input band made
+/// wide, and an input past its band.
+const REMAP: &[Case] = &[
+    Case::of(
+        "Flipped",
+        &[("out_low", Set::Number(1.0)), ("out_high", Set::Number(-1.0))],
+    )
+    .holding("in", 0.5),
+    Case::of(
+        "A narrow band made wide",
+        &[
+            ("in_low", Set::Number(-0.2)),
+            ("in_high", Set::Number(0.3)),
+            ("out_low", Set::Number(-1.0)),
+        ],
+    )
+    .holding("in", 0.1),
+    Case::of(
+        "An input past its band",
+        &[
+            ("in_low", Set::Number(-0.5)),
+            ("in_high", Set::Number(0.5)),
+            ("out_high", Set::Number(0.5)),
+        ],
+    )
+    .holding("in", 0.8),
+];
+
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 64] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 68] = [
+    (&chaos::ITERATED_MAP, CHAOS_STEPS),
     (&io::AUDIO_OUT, AUDIO_OUT),
     (&pitch::CHORD, CHORD),
     (&level::SCALE, SCALE),
+    (&level::REMAP, REMAP),
     (&filter::all_pass_stage::ALL_PASS_STAGE, ALL_PASS_STAGE),
     (&route::MUTE, MUTE),
     (&logic::COMPARE, COMPARE),
@@ -792,6 +845,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 64] = [
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
+    (&gate::AUTOMATON, GROWING_PATTERN),
     (&logic::COUNTER, COUNTER),
     (&logic::DIVIDE, DIVIDE),
     (&eq::EQ, EQ),
@@ -805,6 +859,7 @@ const OWN: [(&ModuleDescriptor, &[Case]); 64] = [
     (&filter::formant::FORMANT, FORMANT),
     (&filter::bank::BANK, BANK),
     (&lfo::LFO, LFO),
+    (&math::CONSTANT, CONSTANT),
     (&osc::OSCILLATOR, OSCILLATOR),
     (&osc::WAVETABLE, WAVETABLE),
     (&phase::PHASE, PHASE),
@@ -998,6 +1053,17 @@ const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).d
 /// view's twelve notes, so its face shows the register a melody uses.
 const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 
+/// Growing Pattern on rules that grow in different ways, each after
+/// enough bars to fill its rows, and at its longest row, where the steps are narrowest
+/// (module-faces.md, The rows form; panel-widgets.md, Rule squares).
+const GROWING_PATTERN: &[Case] = &[
+    Case::of("Rule 90, 16 steps", &[("rule", Number(90.0)), ("steps", Number(16.0))]).driven_for(12.0),
+    Case::of("Rule 30, 32 steps", &[("rule", Number(30.0)), ("steps", Number(32.0))]).driven_for(12.0),
+    Case::of("Rule 110, 8 steps", &[("rule", Number(110.0)), ("steps", Number(8.0))]).driven_for(12.0),
+    Case::of("Rule 255: every square lit", &[("rule", Number(255.0))]).driven_for(12.0),
+    Case::of("Rule 0: no square lit", &[("rule", Number(0.0))]).driven_for(12.0),
+];
+
 /// A mixer's strips muted, soloed, both, and turned down, each while it
 /// plays, so the slots' levels and dark slots show (module-faces.md, The
 /// Levels face).
@@ -1022,9 +1088,9 @@ const MIXER: &[Case] = &[
 
 /// The Envelope's modes, a loop, and its handles stacked at the extreme:
 /// every stage before the release as short as it goes and a 10 s
-/// release, so five handles meet at the left edge. Hovered there, the
-/// later handle in shape order wins the tie (module-faces.md, The contour
-/// form, Handles that meet).
+/// release, so five handles meet at the left edge. A later stage's dot hangs
+/// under the corner it shares (module-faces.md, The contour form, Handles
+/// that meet).
 const ENVELOPE: &[Case] = &[
     Case::of("Mode AD", &[("mode", Choice("AD"))]),
     Case::of("Mode AR", &[("mode", Choice("AR"))]),
@@ -1041,7 +1107,7 @@ const ENVELOPE: &[Case] = &[
         ],
     ),
     Case::of(
-        "Stacked, hovered: the later handle wins",
+        "Stacked, the decay hovered",
         &[
             ("delay", Number(0.0)),
             ("attack", Number(0.0005)),
@@ -1051,6 +1117,24 @@ const ENVELOPE: &[Case] = &[
         ],
     )
     .hovered("decay"),
+    Case::of("Hold 0 ms, hovered under the attack", &[("hold", Number(0.0))]).hovered("hold"),
+    Case::of("Hold 200 ms, back on its corner", &[("hold", Number(0.2))]),
+    Case::of(
+        "Attack and decay as short as they go",
+        &[("attack", Number(0.0005)), ("decay", Number(0.0005))],
+    ),
+    Case::of(
+        "Decay under hold: sustain 1",
+        &[
+            ("hold", Number(0.1)),
+            ("decay", Number(0.0005)),
+            ("sustain", Number(1.0)),
+        ],
+    ),
+    Case::of(
+        "Attack, hold, and decay on one point: sustain 1",
+        &[("decay", Number(0.0005)), ("sustain", Number(1.0))],
+    ),
     Case::of("Playing", &[]).driven(),
     Case::of(
         "Attack 100 ms, armed for MIDI learn and focused",

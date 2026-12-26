@@ -506,7 +506,7 @@ impl App {
         (!root && controller.registry().is_transport_kind(kind)).then(|| NO_TRANSPORT_INSIDE.to_string())
     }
 
-    /// Inside a sub-patch, a Patch input or output from the browser is a
+    /// Inside a sub-patch, a Sub-patch Input or Output from the browser is a
     /// port of the sub-patch. Places it as the browser asked and
     /// selects it, as one undo step. Returns false for any other kind, or
     /// at the top level, where it is an ordinary module.
@@ -523,9 +523,9 @@ impl App {
         self.session.step_name = Some(format!(
             "add {}",
             if direction == Direction::Input {
-                "Patch input"
+                "Sub-patch Input"
             } else {
-                "Patch output"
+                "Sub-patch Output"
             }
         ));
         self.edit(|app| {

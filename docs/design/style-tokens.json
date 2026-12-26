@@ -2731,6 +2731,66 @@
           }
         }
       },
+      "case_square": {
+        "$type": "dimension",
+        "$value": { "value": 24, "unit": "px" },
+        "$description": "The side of a rule square (panel-widgets.md, Rule squares).",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "case_cell": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The side of one cell of a case, over its square.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "case_cell_gap": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "Between two cells of a case.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "case_gap": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "Between a case's cells and its square.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "case_foot": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "Under a square, to the widget's edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "case_side": {
+        "$type": "dimension",
+        "$value": { "value": 10, "unit": "px" },
+        "$description": "The room at each side of the rule squares, which lines their cases up with the rows under them.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
       "key_black": {
         "$description": "A black key's width and height: a 24 px target.",
         "0": {
@@ -8304,6 +8364,29 @@
             }
           }
         }
+      },
+      "levels_bands": {
+        "$description": "The heights of two rulers with a band on each (Remap): layout. The lower is high enough for the output's ring to keep clear of a handle that hangs under it.",
+        "0": {
+          "$type": "number",
+          "$value": 0.9,
+          "$description": "The heights of two rulers with a band on each (Remap): layout. The lower is high enough for the output's ring to keep clear of a handle that hangs under it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        },
+        "1": {
+          "$type": "number",
+          "$value": 0.25,
+          "$description": "The heights of two rulers with a band on each (Remap): layout. The lower is high enough for the output's ring to keep clear of a handle that hangs under it.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "ratio"
+            }
+          }
+        }
       }
     },
     "ring": {
@@ -8690,6 +8773,59 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      }
+    },
+    "rows": {
+      "$description": "A rows face's steps (module-faces.md, The rows form).",
+      "gap": {
+        "$type": "dimension",
+        "$value": { "value": 3, "unit": "px" },
+        "$description": "The room between two steps, and between two rows.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "tight_gap": {
+        "$type": "dimension",
+        "$value": { "value": 1, "unit": "px" },
+        "$description": "The room between two steps where the usual gap would take a quarter of a step, as at 32 steps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "spacing"
+          }
+        }
+      },
+      "radius": {
+        "$type": "dimension",
+        "$value": { "value": 2, "unit": "px" },
+        "$description": "A step's corner radius.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "radius"
+          }
+        }
+      },
+      "young": {
+        "$type": "number",
+        "$value": 0.65,
+        "$description": "How much of its colour the row just before the newest keeps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "old": {
+        "$type": "number",
+        "$value": 0.3,
+        "$description": "The same for the oldest row.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       }
@@ -9755,6 +9891,17 @@
           }
         }
       },
+      "stair_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The width of a map's staircase: thinner than the bright rule it climbs, so the two can be told apart without colour.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "fadest": {
         "$type": "number",
         "$value": 0.3,
@@ -9782,6 +9929,121 @@
         "$extensions": {
           "org.kudelma": {
             "kind": "size"
+          }
+        }
+      },
+      "arm": {
+        "$type": "dimension",
+        "$value": { "value": 4.5, "unit": "px" },
+        "$description": "The width of a body's arm.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "joint": {
+        "$type": "dimension",
+        "$value": { "value": 8, "unit": "px" },
+        "$description": "The width of the dot on each of its joints.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "bob": {
+        "$type": "dimension",
+        "$value": { "value": 13, "unit": "px" },
+        "$description": "The width of the white dot at its tip.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "edge": {
+        "$type": "number",
+        "$value": 0.6,
+        "$description": "How much of the colour the lines of a moving shape keep.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "edge_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "Their width.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "lit": {
+        "$type": "number",
+        "$value": 0.4,
+        "$description": "How much of the colour the lit part of a moving shape keeps.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "strip": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "How high one strip of that lit part is.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "orbit_near": {
+        "$type": "number",
+        "$value": 0.3,
+        "$description": "How far from grey to white the newest of an orbit's older dots is: clearly dimmer than the white point, which alone means now.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "inside": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.0549, 0.0588, 0.0706], "alpha": 1.0000, "hex": "#0e0f12" },
+        "$description": "An image's colour inside a fractal's set.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.warning", "delta_e": 46.7, "vision": "protanopia" }
+          }
+        }
+      },
+      "image_far": {
+        "$type": "number",
+        "$value": 0.05,
+        "$description": "How much of the colour an image keeps where it is darkest, far outside the set.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
+          }
+        }
+      },
+      "image_near": {
+        "$type": "number",
+        "$value": 0.95,
+        "$description": "How much it keeps where it is brightest, at the set's edge.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "ratio"
           }
         }
       }
@@ -10072,6 +10334,29 @@
           "$type": "dimension",
           "$value": { "value": 85.25, "unit": "px" },
           "$description": "A body face with its row of readouts: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        }
+      },
+      "rows": {
+        "$description": "A rows face: width and height.",
+        "0": {
+          "$type": "dimension",
+          "$value": { "value": 160, "unit": "px" },
+          "$description": "A rows face: width and height.",
+          "$extensions": {
+            "org.kudelma": {
+              "kind": "size"
+            }
+          }
+        },
+        "1": {
+          "$type": "dimension",
+          "$value": { "value": 96, "unit": "px" },
+          "$description": "A rows face: width and height.",
           "$extensions": {
             "org.kudelma": {
               "kind": "size"

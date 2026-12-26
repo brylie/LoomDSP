@@ -144,7 +144,7 @@ pub enum Inspector {
     /// A slot tile: its part, the parts it can swap to, and the part's
     /// parameters, the role's first (sub-patches.md, Slots).
     Slot(SlotRows),
-    /// A Patch input or output tile inside a sub-patch.
+    /// A Sub-patch Input or Output tile inside a sub-patch.
     Port(PortRows),
     /// The selected module is gone. Nothing is shown.
     Empty,
@@ -366,7 +366,7 @@ impl ExposureRow {
 pub struct PortRows {
     /// The tile's id.
     pub id: u32,
-    /// "Patch input" or "Patch output".
+    /// "Sub-patch Input" or "Sub-patch Output".
     pub direction: String,
     /// The port's name, which the sub-patch tile shows outside.
     pub name: String,
@@ -1699,8 +1699,8 @@ impl App {
                 return Inspector::Port(PortRows {
                     id,
                     direction: match direction {
-                        kudelma_patch::Direction::Input => "Patch input",
-                        kudelma_patch::Direction::Output => "Patch output",
+                        kudelma_patch::Direction::Input => "Sub-patch Input",
+                        kudelma_patch::Direction::Output => "Sub-patch Output",
                     }
                     .to_string(),
                     name,
@@ -1800,9 +1800,9 @@ impl App {
                 .inputs
                 .iter()
                 .enumerate()
-                .map(|(port, p)| (false, port, p))
-                .chain(d.outputs.iter().enumerate().map(|(port, p)| (true, port, p)))
-                .map(|(output, port, p)| {
+                .map(|(port, p)| (false, port, p, d.input_label(port, &node.params)))
+                .chain(d.outputs.iter().enumerate().map(|(port, p)| (true, port, p, p.label)))
+                .map(|(output, port, p, label)| {
                     let [min, max] = <[f32; 2]>::from(p.range_at(d, &node.params)).map(kudelma_core::shown_number);
                     let module = ModuleId(id);
                     let source = if output {
@@ -1841,7 +1841,7 @@ impl App {
                     }
                     PortRow {
                         direction: if output { "Output" } else { "Input" },
-                        label: p.label,
+                        label,
                         description: format!("{} Usually {min} to {max}.", p.description),
                         details,
                         connects,

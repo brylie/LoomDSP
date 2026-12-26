@@ -208,7 +208,7 @@ fn a_faces_widths_do_not_follow_a_restyle(mut restyled: Style) {
         "the track's colour follows the style"
     );
     let line_face = FaceView {
-        archetype: crate::face::Archetype::NumberLine,
+        archetype: crate::face::Archetype::NumberLine { named: false },
         width: 11,
         height: 3,
         handles: Vec::new(),
@@ -755,7 +755,7 @@ fn a_reduced_response_curve_fills_its_box() {
     };
     assert_eq!(lowest(false), layout.at(0.0, 0.1).y);
     assert_eq!(lowest(true), FaceLayout::new(rect, &face).at(0.0, 0.1).y);
-    face.archetype = Archetype::NumberLine;
+    face.archetype = Archetype::NumberLine { named: false };
     assert_eq!(FaceLayout::reduced(rect, &face), FaceLayout::new(rect, &face));
 }
 

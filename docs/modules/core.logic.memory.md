@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie.
+Remembers a gate, in set and reset, toggle, or data mode, where it takes Data on each rising edge of Clock, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie.
 
 | | |
 |---|---|
@@ -15,8 +15,8 @@ Remembers a gate, in set and reset, toggle, or data mode, where it takes A on ea
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **A** (`a`) | gate | 0 | In Set/Reset, a rising edge turns the output on. In Toggle, a rising edge flips it. In Data, this is the level to remember. |
-| **B** (`b`) | gate | 0 | A rising edge turns the output off (Set/Reset, Toggle), or is the clock that remembers A (Data). |
+| **Set, Toggle, or Data** (`a`) | gate | 0 | In Set/Reset, a rising edge turns the output on. In Toggle, a rising edge flips it. In Data, this is the gate to remember. |
+| **Reset or Clock** (`b`) | gate | 0 | In Set/Reset and Toggle, a rising edge turns the output off. In Data, it is the clock that remembers the other input. |
 
 ## Outputs
 
@@ -28,7 +28,7 @@ Remembers a gate, in set and reset, toggle, or data mode, where it takes A on ea
 
 | Parameter | Range | Default | Description |
 |---|---|---|---|
-| **Mode** (`mode`) | Set/Reset, Toggle, or Data | Set/Reset | Set/Reset, Toggle, or Data. Changing it keeps the state. |
+| **Mode** (`mode`) | Set/Reset, Toggle, or Data | Set/Reset | What the two inputs do, and their labels. Modulation changes what they do, not their labels. A change keeps the stored state. |
 
 ## Panel
 
@@ -43,11 +43,15 @@ Remembers a gate, in set and reset, toggle, or data mode, where it takes A on ea
 
 Use Memory to remember a gate until something changes it.
 
-- **Set/Reset:** a rising edge on A turns the output on, and one on B turns it off.
-- **Toggle:** each rising edge on A flips the output, and B turns it off.
-- **Data:** a rising edge on B remembers the level on A.
+The labels of the two inputs follow the Mode you set:
 
-If both inputs rise at once in Set/Reset or Toggle mode, reset wins. In Data mode, B reads A on that same frame, so a tie stores a high gate. The output starts low.
+- **Set/Reset:** a rising edge on Set turns the output on, and one on Reset turns it off.
+- **Toggle:** each rising edge on Toggle flips the output, and one on Reset turns it off.
+- **Data:** a rising edge on Clock remembers the gate on Data.
+
+If you modulate Mode, the inputs change what they do, but their labels stay as the Mode you set.
+
+If both inputs rise at once in Set/Reset or Toggle mode, reset wins. In Data mode, Clock reads Data on that same frame, so a tie stores a high gate. The output starts low.
 
 ## Example patch
 

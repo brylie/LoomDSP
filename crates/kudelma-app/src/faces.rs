@@ -31,6 +31,7 @@ pub(crate) mod parts;
 pub(crate) mod phase_ring;
 pub(crate) mod pitch_line;
 mod ring;
+pub(crate) mod rows;
 mod scale;
 pub(crate) mod slopes;
 pub(crate) mod split;
@@ -132,7 +133,9 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // A number line has no readout row (navigator, #947 plan, question
         // 4); Divide's counts take one row under it.
         FaceDraw::NumberLine { form } => (
-            kudelma_canvas::Archetype::NumberLine,
+            kudelma_canvas::Archetype::NumberLine {
+                named: matches!(form, kudelma_core::LineForm::Remap { .. }),
+            },
             u8::from(matches!(form, kudelma_core::LineForm::Quotient { .. })),
         ),
         // A ring that can follow a phase has room for both rings. How many
@@ -170,6 +173,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
             let struck = face.handles.iter().flat_map(|handle| handle.params()).any(shows);
             (kudelma_canvas::Archetype::Body, u8::from(struck))
         }
+        // No readouts: its rows say it all (module-faces.md, The rows form).
+        FaceDraw::Rows(draw) => (kudelma_canvas::Archetype::Rows { band: draw.band }, 0),
         FaceDraw::ResponseCurve { .. } | FaceDraw::Measured { .. } => {
             (kudelma_canvas::Archetype::ResponseCurve, readout_rows(d, face, width))
         }
@@ -220,7 +225,8 @@ pub(crate) fn view(d: &ModuleDescriptor, face: &FaceSpec, width: u8, height: u8,
         // (module-faces.md, The shape form).
         FaceDraw::StateSpace(draw) => (
             kudelma_canvas::Archetype::StateSpace {
-                signal: crate::scene::declared_signal(d, draw.view_at(values).x),
+                signal: state_space::signal(d, &draw.view_at(values)),
+                path: state_space::form(draw.view_at(values).path),
             },
             0,
         ),
@@ -456,7 +462,7 @@ pub(crate) fn name(d: &ModuleDescriptor, face: &FaceSpec, values: &[f32]) -> Str
 }
 
 /// What the state space face at `widget` of a module draws, if it is one.
-fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kudelma_core::StateDraw> {
+pub(crate) fn state_space_at(d: &ModuleDescriptor, widget: usize) -> Option<kudelma_core::StateDraw> {
     d.panel.widgets.get(widget)?.face_spec()?.state_space()
 }
 
@@ -619,6 +625,8 @@ pub(crate) fn value<'c>(
         // panel's live fill replaces (`scene::fill_chord_keys`).
         FaceDraw::ChordKeys { .. } => return chord_keys::set_value(face, node),
         FaceDraw::Body { .. } => return body::value(d, face, node),
+        // Its rows live in the read-out, as a chain's notes do.
+        FaceDraw::Rows(_) => return rows::value(d, face, node, &kudelma_core::RowsState::default()),
         FaceDraw::Contour(_) => return contour::value(d, face, node, None),
         FaceDraw::Bar(_) => return bar::value(d, face, node),
         FaceDraw::Lamps(_) => return lamps::value(d, face, node, patched),

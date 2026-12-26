@@ -10,6 +10,7 @@ use super::{
     ParamMapping, ParamSpec, ShownWhen,
 };
 
+mod cases;
 mod closing;
 mod crossings;
 mod curve;
@@ -18,9 +19,11 @@ mod face_draws;
 mod gates;
 mod grid;
 mod half;
+mod input_labels;
 mod kind_eq;
 mod text;
 mod twins;
+use cases::check_cases;
 pub use closing::{PanelSpan, closed_lines};
 pub use crossings::{Crossing, CrossingSpec, Turns};
 pub use curve::{CURVE_MIN, CURVE_SNAP, CurveSnap, CurveWidget};
@@ -347,13 +350,14 @@ impl Widget {
     /// True if this widget shows the item named `name`, as either of its
     /// parameters. A button's `mode` and `hold` do not count, because the
     /// button does not show them. A face binds nothing, the empty name
-    /// included. A step grid binds a data slot, not a parameter: ask
+    /// included. Nor do rule squares: they flip the bits of a parameter whose
+    /// control is the number beside them. A step grid binds a data slot, not a parameter: ask
     /// [`Widget::data_slot`] for it.
     pub fn binds(&self, name: &str) -> bool {
         if self.face_spec().is_some()
             || self.data_slot().is_some()
             || self.serves_grid().is_some()
-            || matches!(self.kind, WidgetKind::Keys { .. })
+            || matches!(self.kind, WidgetKind::Keys { .. } | WidgetKind::Cases)
         {
             return false;
         }
@@ -1410,6 +1414,9 @@ pub enum WidgetKind {
         /// The whole-number parameter that says which octave the keys play.
         octave: &'static str,
     },
+    /// Eight squares for the eight cases of a rule, one for each bit of a
+    /// whole number from 0 to 255 (panel-widgets.md, Rule squares).
+    Cases,
     /// Lanes of steps on a pattern data slot (panel-widgets.md, Step grid).
     /// Not a control: the widget's `bind` is the slot, which
     /// [`Widget::data_slot`] gives, and [`Widget::binds`] is false for every
@@ -1534,6 +1541,7 @@ impl WidgetKind {
             Self::Select | Self::TwoWay | Self::GridShow | Self::ChordField { .. } => (6, 3),
             Self::Button { .. } => (6, 3),
             Self::Keys { .. } => (14, 5),
+            Self::Cases => (16, 3),
         }
     }
 
@@ -1943,6 +1951,7 @@ impl ModuleDescriptor {
                     return problem("names a choice the parameter does not have");
                 }
             }
+            self.check_input_labels(param)?;
             if let Some(now) = param.options.now {
                 let problem = |text: &str| Err(format!("parameter `{}`: set to now `{now}`: {text}", param.name));
                 let Some(display) = self.displays.iter().find(|d| d.name == now) else {
@@ -2169,6 +2178,7 @@ impl ModuleDescriptor {
                             "a select list needs a whole-number parameter with 1 to 128 values",
                         ));
                     }
+                    WidgetKind::Cases => check_cases(panel, widget, param).map_err(name)?,
                     WidgetKind::Button { .. } if !(integer && param.min == 0.0 && param.max == 1.0) => {
                         return Err(name("a button needs a whole-number parameter from 0 to 1"));
                     }

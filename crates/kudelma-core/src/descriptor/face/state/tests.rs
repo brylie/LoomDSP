@@ -5,7 +5,9 @@ use crate::descriptor::*;
 const VIEW: StateView = StateView {
     x: "low",
     y: "high",
-    dots: false,
+    frame: [-1.0, 1.0],
+    path: StatePath::Line,
+    arms: None,
     cycles: 3,
 };
 
@@ -20,8 +22,13 @@ const fn face(kind: FaceKind, views: &'static [StateView], rate: &'static str) -
             views,
             view: |_| 0,
             shape: |_| Vec::new(),
+            rule: None,
             rate,
-            place: |_, _| "",
+            place: |_, _| String::new(),
+            handle: None,
+            tether: None,
+            live: None,
+            image: None,
         }),
     }
 }
@@ -43,11 +50,16 @@ fn check(face: &'static FaceSpec) -> Result<(), String> {
 fn a_state_space_draws_outputs_and_counts_cycles() {
     static LOST: [StateView; 1] = [StateView { y: "ghost", ..VIEW }];
     static SHORT: [StateView; 1] = [StateView { cycles: 0, ..VIEW }];
+    static FLAT: [StateView; 1] = [StateView {
+        frame: [1.0, 1.0],
+        ..VIEW
+    }];
     static GOOD: FaceSpec = face(FaceKind::StateSpace, &[VIEW], "cutoff");
     static EMPTY: FaceSpec = face(FaceKind::StateSpace, &[], "cutoff");
     static NO_PORT: FaceSpec = face(FaceKind::StateSpace, &LOST, "cutoff");
     static NO_RATE: FaceSpec = face(FaceKind::StateSpace, &[VIEW], "ghost");
     static NO_PATH: FaceSpec = face(FaceKind::StateSpace, &SHORT, "cutoff");
+    static NO_FRAME: FaceSpec = face(FaceKind::StateSpace, &FLAT, "cutoff");
     static WRONG_KIND: FaceSpec = face(FaceKind::Bar, &[VIEW], "cutoff");
     assert_eq!(check(&GOOD), Ok(()));
     for (wrong, says) in [
@@ -55,6 +67,7 @@ fn a_state_space_draws_outputs_and_counts_cycles() {
         (&NO_PORT, "`ghost`: no such output"),
         (&NO_RATE, "`ghost`: no such parameter"),
         (&NO_PATH, "at least one cycle"),
+        (&NO_FRAME, "frame runs up"),
         (&WRONG_KIND, "state space kind"),
     ] {
         let error = check(wrong).unwrap_err();
@@ -67,12 +80,23 @@ fn a_state_space_draws_outputs_and_counts_cycles() {
 #[test]
 fn a_view_past_the_last_is_the_last() {
     let draw = StateDraw {
-        views: &[VIEW, StateView { dots: true, ..VIEW }],
+        views: &[
+            VIEW,
+            StateView {
+                path: StatePath::Dots,
+                ..VIEW
+            },
+        ],
         view: |_| 9,
         shape: |_| Vec::new(),
+        rule: None,
         rate: "cutoff",
-        place: |_, _| "",
+        place: |_, _| String::new(),
+        handle: None,
+        tether: None,
+        live: None,
+        image: None,
     };
-    assert!(draw.view_at(&[]).dots);
+    assert_eq!(draw.view_at(&[]).path, StatePath::Dots);
     assert_eq!(draw.trail(&[]).cycles, 3);
 }

@@ -21,6 +21,7 @@ pub mod contour;
 pub mod fan;
 pub mod fork;
 pub(crate) mod handle;
+pub mod image;
 pub mod lamps;
 mod layout;
 pub mod notes;
@@ -29,6 +30,7 @@ pub mod parts;
 pub(crate) mod phase_axis;
 pub mod phase_ring;
 mod response;
+pub mod rows;
 pub mod slopes;
 pub mod split;
 pub mod splits;
@@ -40,6 +42,7 @@ pub mod time_trace;
 pub mod transfer;
 pub mod voices;
 pub mod wave;
+pub use handle::stand_apart;
 
 use crate::trace::Segment;
 use kudelma_style::{DARK, Style};
@@ -85,7 +88,11 @@ pub enum Archetype {
     #[default]
     ResponseCurve,
     /// An axis in the ports' units, or two rulers.
-    NumberLine,
+    NumberLine {
+        /// True when each ruler has its name at its left, in a column of
+        /// its own (Remap's In and Out).
+        named: bool,
+    },
     /// A track ring, an arc, and a hand, and what it keeps room for.
     PhaseRing(phase_ring::RingRoom),
     /// Stems on a logarithmic time axis (module-faces.md, The taps face).
@@ -105,6 +112,12 @@ pub enum Archetype {
     /// What rings, how far it swings, and where it is struck
     /// (module-faces.md, The body form).
     Body,
+    /// Rows of steps stacked as they grow (module-faces.md, The rows form).
+    Rows {
+        /// The title band over the rows, in grid units, where the controls
+        /// that say how they grow stand.
+        band: u8,
+    },
     /// The shape a gate starts, with handles on its corners
     /// (module-faces.md, The contour form).
     Contour {
@@ -191,6 +204,8 @@ pub enum Archetype {
     StateSpace {
         /// The colour of the output it draws across.
         signal: kudelma_style::SignalRole,
+        /// How its path is drawn.
+        path: state_space::PathForm,
     },
     /// The values a system settles on, at every setting of one control
     /// (module-faces.md, The split picture).
@@ -203,13 +218,14 @@ impl Archetype {
     pub const fn min_size(self) -> [f32; 2] {
         match self {
             Self::ResponseCurve => MIN_SIZE,
-            Self::NumberLine => DARK.faces.min.number_line,
+            Self::NumberLine { .. } => DARK.faces.min.number_line,
             Self::PhaseRing(phase_ring::RingRoom::Two) => [DARK.faces.min.phase_ring_two; 2],
             Self::PhaseRing(_) => [DARK.faces.min.phase_ring_one; 2],
             Self::Taps { .. } | Self::Split | Self::Slopes => DARK.faces.min.taps,
             Self::Chain => DARK.faces.min.chain,
             Self::ChordKeys => DARK.faces.min.chord_keys,
             Self::Body => DARK.faces.min.body,
+            Self::Rows { .. } => DARK.faces.min.rows,
             Self::Contour { .. } | Self::Transfer { .. } => DARK.faces.min.contour,
             Self::Bar => DARK.faces.min.bar,
             Self::Voices => DARK.faces.min.voices,
@@ -231,9 +247,11 @@ impl Archetype {
     /// (module-faces.md, The title band).
     pub const fn band(self) -> u8 {
         match self {
-            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } => band,
+            Self::Contour { band } | Self::Taps { band, .. } | Self::Transfer { band, .. } | Self::Rows { band } => {
+                band
+            }
             Self::ResponseCurve
-            | Self::NumberLine
+            | Self::NumberLine { .. }
             | Self::PhaseRing(_)
             | Self::Chain
             | Self::ChordKeys
@@ -478,6 +496,8 @@ pub enum FacePicture {
     ChordKeys(chord_keys::ChordKeysPicture),
     /// What a body face rings with, and its swing now.
     Body(body::BodyPicture),
+    /// A rows face's rows.
+    Rows(rows::RowsPicture),
     /// A contour face's line colour; its shape is the face's one curve.
     Contour(contour::ContourPicture),
     /// A bar face's cells, grouped as the time signature counts them.
@@ -574,7 +594,7 @@ pub struct HandlePlace {
 
 /// How a lifted handle stands off its point (module-faces.md, The look of a
 /// handle).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Lift {
     /// Over it, and round to its right side near the plot's top.
     #[default]
@@ -587,6 +607,9 @@ pub enum Lift {
     Above,
     /// Straight under it, always.
     Below,
+    /// Straight under it, two lifts off, where another handle hangs one lift
+    /// below ([`stand_apart`]).
+    BelowTwice,
 }
 
 /// One value a handle can stop at: where the handle stands for it, and the
@@ -892,6 +915,9 @@ pub(crate) fn build(
         FacePicture::ChordKeys(picture) => {
             chord_keys::build(layout, picture, style, shapes);
         }
+        FacePicture::Rows(picture) => {
+            rows::build(layout, picture, full, style, shapes);
+        }
         FacePicture::Bar(picture) => {
             bar::build(layout, picture, style, shapes);
         }
@@ -938,7 +964,14 @@ pub(crate) fn build(
             );
         }
         FacePicture::StateSpace(picture) => {
-            state_space::build(layout, picture, style, &mut Picture { shapes, lines, over });
+            state_space::build(
+                layout,
+                value,
+                picture,
+                full,
+                style,
+                &mut Picture { shapes, lines, over },
+            );
         }
         FacePicture::Splits(picture) => {
             let out = &mut Picture { shapes, lines, over };
@@ -1003,6 +1036,24 @@ pub(crate) fn build(
         }
         FacePicture::Response | FacePicture::Phase => response::build(layout, face, value, bands, full, style, picture),
     }
+}
+
+/// The image of the face at `key`, if it has one that is worked out and the
+/// face is large enough for its picture (ADR-0107).
+pub(crate) fn face_image(
+    layout: &FaceLayout,
+    key: (u32, usize),
+    value: Option<&FaceValue>,
+    values: &crate::PanelValues,
+    style: &Style,
+) -> Option<image::DrawnImage> {
+    let FacePicture::StateSpace(picture) = &value?.picture else {
+        return None;
+    };
+    let image = values
+        .face_image(key.0, key.1)
+        .filter(|_| picture.image && layout.fits)?;
+    Some(image::drawn(layout, key, image, picture.signal, style))
 }
 
 /// The fill where a curve's teeth crowd, a box per column, cut to the plot. A
@@ -1139,11 +1190,12 @@ pub(crate) fn handle_marks(layout: &FaceLayout, value: &FaceValue, style: &Style
     // A contour's corners are its own shape's, so no line runs through them
     // (module-faces.md, The contour form). A transfer face's handles stand
     // on its curve, a wave's on its cycle, a split face's on its stem, a
-    // sweep's on its path, a note picture's on its bars, and a split
-    // picture and a lifted one have their own line.
+    // sweep's on its path, a note picture's on its bars, a state space's on
+    // its shape, and a split picture and a lifted one have their own line.
     let lined = !matches!(
         value.picture,
         FacePicture::Contour(_)
+            | FacePicture::StateSpace(_)
             | FacePicture::Transfer(_)
             | FacePicture::Wave(_)
             | FacePicture::Split(_)
@@ -1187,6 +1239,7 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::Sweep(_)
         | FacePicture::Notes(_)
         | FacePicture::Fan(_)
+        | FacePicture::StateSpace(_)
         | FacePicture::Transfer(_)
         | FacePicture::Splits(_)
         | FacePicture::Bar(_) => handle::marks(layout, value, handle, style),
@@ -1196,13 +1249,13 @@ pub(crate) fn top_handle(layout: &FaceLayout, value: &FaceValue, handle: usize, 
         | FacePicture::PhaseRing(_)
         | FacePicture::Chain(_)
         | FacePicture::ChordKeys(_)
+        | FacePicture::Rows(_)
         | FacePicture::Lamps(_)
         | FacePicture::Fork(_)
         | FacePicture::Voices(_)
         | FacePicture::Parts(_)
         | FacePicture::Slopes(_)
-        | FacePicture::TimeTrace
-        | FacePicture::StateSpace(_) => Vec::new(),
+        | FacePicture::TimeTrace => Vec::new(),
     }
 }
 

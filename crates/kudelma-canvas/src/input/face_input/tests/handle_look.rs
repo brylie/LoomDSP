@@ -125,3 +125,93 @@ fn a_rings_glow_stays_round_the_dot_it_draws() {
     assert!((glow[0] + glow[2] * 0.5 - dot.x).abs() < 0.01);
     assert!((glow[1] + glow[3] * 0.5 - dot.y).abs() < 0.01);
 }
+
+/// Three dots hung from one point: a press between two takes the nearer one
+/// as drawn, and inside the face the arrows walk them in the face's order,
+/// not by where they hang (module-faces.md, The look of a handle, Handles
+/// that would touch; A face as a focus stop).
+#[test]
+fn stacked_dots_take_the_nearer_press_and_keep_their_order() {
+    use crate::face::Lift;
+    let handles = vec![handle(1, None), handle(2, None), handle(3, None)];
+    let scene = Scene::new(vec![face_module(handles)], Vec::new());
+    let selected = BTreeSet::from([1]);
+    let hung = |lifted| HandlePlace { lifted, ..MIDDLE };
+    let places = [None, Some(Lift::Below), Some(Lift::BelowTwice)].map(hung);
+    let values = values(&places);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let (_, layout, _) = canvas.face_parts(1, 0).expect("the face");
+    let centres = places.map(|place| layout.handle_centre(place));
+    for upper in 0..2 {
+        let (a, b) = (centres[upper], centres[upper + 1]);
+        assert!(a.y < b.y, "each hangs under the one before");
+        let taken = |part: f32| {
+            let at = Point::new(a.x, a.y + (b.y - a.y) * part);
+            canvas.handle_at(1, at).map(|(_, handle)| handle)
+        };
+        assert_eq!(taken(0.45), Some(upper), "nearer the upper");
+        assert_eq!(taken(0.55), Some(upper + 1), "nearer the lower");
+    }
+    // At the default zoom, a drag from each dot moves that dot's knob alone.
+    for (index, centre) in centres.into_iter().enumerate() {
+        let mut state = CanvasInput::default();
+        state.camera.zoom = 0.82;
+        let (at, now) = (state.camera.to_screen(centre), Instant::now());
+        let mut send = |event, at| drive(&canvas, &mut state, &Event::Pointer(event), at, now);
+        send(PointerEvent::Moved, at);
+        send(PointerEvent::Pressed(PointerButton::Left), at);
+        let moved = send(PointerEvent::Moved, Point::new(at.x + 20.0, at.y));
+        let knobs: Vec<usize> = set(&moved).iter().map(|(knob, _)| *knob).collect();
+        assert_eq!(knobs, [index + 1], "a drag from dot {index}");
+    }
+    let mut state = CanvasInput {
+        focus: FocusState::at(1, 0, true, FocusMode::Browse),
+        ..CanvasInput::default()
+    };
+    let now = Instant::now();
+    let mut walk = |k| {
+        let press = key(k, Modifiers::NONE, None, false);
+        drive(&canvas, &mut state, &press, Point::ORIGIN, now);
+        state.focus.face_handle().map(|face| face.handle)
+    };
+    let walked = [Key::Enter, Key::Down, Key::Down, Key::Up].map(&mut walk);
+    assert_eq!(walked, [Some(0), Some(1), Some(2), Some(1)]);
+}
+
+/// A state space's handles are in the overlay too, which is drawn over the
+/// live path, with no pointer or focus on them; the reduced zoom has none
+/// (module-faces.md, The shape form, Drawing).
+#[test]
+fn a_state_spaces_handle_is_drawn_over_its_path() {
+    let scene = Scene::new(vec![face_module(vec![handle(1, None)])], Vec::new());
+    let selected = BTreeSet::new();
+    let picture = crate::face::FacePicture::StateSpace(crate::StatePicture {
+        signal: kudelma_style::SignalRole::Modulation,
+        runs: Vec::new(),
+        bars: vec![true],
+        live: Vec::new(),
+        tether: None,
+        moving: false,
+        image: false,
+    });
+    let value = WidgetValue {
+        face: Some(FaceValue {
+            handles: vec![MIDDLE],
+            picture,
+            ..FaceValue::default()
+        }),
+        ..WidgetValue::default()
+    };
+    let mut values = PanelValues::new();
+    values.set(1, 0, value);
+    let canvas = CanvasModel::new(&scene, &selected).values(&values);
+    let bar = |zoom| {
+        let mut state = CanvasInput::default();
+        state.camera.zoom = zoom;
+        let shapes = canvas.overlay(&state, &LinesCache::default()).shapes;
+        let size = DARK.faces.handle.bar;
+        shapes.iter().filter(|shape| shape.rect()[2..] == size).count()
+    };
+    assert_eq!(bar(1.0), 1, "over the path");
+    assert_eq!(bar(0.54), 0, "none at the reduced step");
+}

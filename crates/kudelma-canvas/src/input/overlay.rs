@@ -150,6 +150,12 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::handle_discs(layout, value, self.style));
                 }
             }
+            (crate::face::FacePicture::Rows(picture), Some(values)) => {
+                let live = state.faces.bar((module, widget));
+                if let Some(live) = live.or_else(|| values.bar_live(module, widget)) {
+                    shapes.extend(crate::face::rows::mark(layout, picture, live.step, self.style));
+                }
+            }
             // A fork lights its ways from the lamps' live store.
             (crate::face::FacePicture::Lamps(_) | crate::face::FacePicture::Fork(_), Some(values)) => {
                 if let Some(live) = state
@@ -178,6 +184,12 @@ impl CanvasModel<'_> {
                     shapes.extend(crate::face::contour::marks(layout, live, self.style));
                 }
             }
+            // The live path is drawn over the still picture, so the handles
+            // are drawn again over the path. The Reduced step has neither.
+            (crate::face::FacePicture::StateSpace(_), _) if full => {
+                shapes.extend(crate::face::handle_marks(layout, value, self.style));
+            }
+            (crate::face::FacePicture::StateSpace(_), _) => {}
             (crate::face::FacePicture::Taps(picture), Some(values)) => {
                 if let Some(live) = state
                     .faces
@@ -213,7 +225,6 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Slopes(_)
                 | crate::face::FacePicture::Notes(_)
                 | crate::face::FacePicture::Fan(_)
-                | crate::face::FacePicture::StateSpace(_)
                 | crate::face::FacePicture::Splits(_)
                 | crate::face::FacePicture::Chain(_)
                 | crate::face::FacePicture::ChordKeys(_),
@@ -225,6 +236,7 @@ impl CanvasModel<'_> {
                 | crate::face::FacePicture::Body(_)
                 | crate::face::FacePicture::Contour(_)
                 | crate::face::FacePicture::Bar(_)
+                | crate::face::FacePicture::Rows(_)
                 | crate::face::FacePicture::Lamps(_)
                 | crate::face::FacePicture::Fork(_)
                 | crate::face::FacePicture::Voices(_)
@@ -310,6 +322,15 @@ impl CanvasModel<'_> {
                     overlay
                         .shapes
                         .extend(self.handle_glow(state, (module.id, widget), &layout, value, handle));
+                }
+                // A state space's point now, over its handle in every state.
+                if matches!(value.picture, crate::face::FacePicture::StateSpace(_)) {
+                    let trace = self.traces.and_then(|traces| {
+                        crate::trace::drawn_trace(module.id, widget, traces, &state.faces, self.newest)
+                    });
+                    overlay
+                        .shapes
+                        .extend(crate::face::state_space::point_over(&layout, value, trace, self.style));
                 }
                 if !(has_focus && state.focus.tab_control().is_some() && self.selection.contains(&module.id)) {
                     continue;
@@ -504,9 +525,7 @@ impl CanvasModel<'_> {
         self.playing_marks(state, px, &mut overlay);
         // The level each bar of a bars grid sounds at.
         self.sounding_marks(state, &mut overlay);
-        // Each curve's live position.
         self.snap_marks(state, &mut overlay);
-        self.position_marks(state, &mut overlay);
         // The cell a grid's chord lists edit.
         self.selected_marks(state, px, &mut overlay);
         // The grip under the pointer, where a press would take it, takes
@@ -722,6 +741,7 @@ impl CanvasModel<'_> {
                     p.canvas.part_focus_ring,
                 ));
             }
+            overlay.shapes.extend(self.case_ring(state, (module, widget), rect, px));
             // The focused key: a ring inset inside it, against its fill,
             // and a bar in the focus colour on the tile under it. At the
             // middle zoom step only the widget's ring shows
@@ -777,6 +797,10 @@ impl CanvasModel<'_> {
         {
             overlay.shapes.extend(self.curve_part_mark(module, widget, part, px));
         }
+        self.bend_marks(state, &mut overlay);
+        // Each curve's live position, over the handle and the selected section,
+        // so its ring stays whole.
+        self.position_marks(state, &mut overlay);
         match &state.interaction {
             Interaction::Wiring { from, pulled } => {
                 // A control that would take this output as an assignment is

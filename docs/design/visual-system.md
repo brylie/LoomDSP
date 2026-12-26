@@ -725,7 +725,7 @@ Every module belongs to one of eight families. The module browser lists modules 
 | Time and rhythm | A ring with a hand | Transport, Clock, Clock Divide, Clock to Phase, Counter, Step Select, Chance, Euclidean Rhythm, Gate Shaper, Phase Generator, Phase Mirror, Phase Ratio, Phase Shift, Phase Warp, Phase Wrap and Fold |
 | Notes and pitch | A note | Pitch Constant |
 | Logic and math | A plus and a minus | Add, Subtract, Multiply, Divide, Constant, Convert, Compare, Logic, Memory |
-| Level and routing | Two faders | Amplifier, Clamp, Level Constant, Depth and Offset, Slew, Mixer, Crossfade, Stereo Join, Stereo Split, Selector, 1-Sample Delay, Voice Assigner, Voice Merge, Voice Split, Voice Spread |
+| Level and routing | Two faders | Amplifier, Clamp, Depth and Offset, Slew, Mixer, Crossfade, Stereo Join, Stereo Split, Selector, 1-Sample Delay, Voice Assigner, Voice Merge, Voice Split, Voice Spread |
 | Interface | A plug | Audio In, Audio Out, MIDI Note, MIDI Controller, Level Meter, Scope, Spectrum, XY Scope, Button, Macro, Sub-patch Input, Sub-patch Output |
 
 #### Family icons

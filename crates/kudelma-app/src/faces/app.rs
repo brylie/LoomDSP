@@ -305,6 +305,7 @@ impl crate::App {
             .is_some_and(|face| match face.draws {
                 FaceDraw::PhaseRing { .. }
                 | FaceDraw::Body { .. }
+                | FaceDraw::Rows(_)
                 | FaceDraw::Contour(_)
                 | FaceDraw::Bar(_)
                 | FaceDraw::Lamps(_)
@@ -360,7 +361,15 @@ impl crate::App {
             return words;
         }
         if state_space_at(d, widget).is_some() {
-            return self.trace_live_words(module, widget, node);
+            // Its handles' settings, then where the point is.
+            let face = d.panel.widgets[widget].face_spec();
+            let settings = face.map_or_else(Vec::new, |face| settings(d, face, node));
+            let mut words = Vec::new();
+            if !settings.is_empty() {
+                words.push(format!("{}.", settings.join(", ")));
+            }
+            words.extend(self.trace_live_words(module, widget, node));
+            return words;
         }
         let peak = self.face_trace(module, widget).and_then(|trace| trace.peak);
         spectrum_words(
@@ -532,6 +541,10 @@ impl crate::App {
             }
             FaceDraw::Waveform(_) => {
                 return Some(wave::line(controller, (id, node, widget, face), &self.face_readings()));
+            }
+            FaceDraw::Rows(draw) => {
+                let readings = self.face_readings();
+                return Some(rows::whole_line(controller, (id, node, widget, face), &draw, &readings));
             }
             FaceDraw::Bar(_) => {
                 let live = bar::live(id, widget, face, node, &self.face_readings());

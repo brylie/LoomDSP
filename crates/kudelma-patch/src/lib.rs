@@ -472,7 +472,7 @@ pub enum PatchError {
         /// Its kind.
         kind: String,
     },
-    /// Two Patch inputs or two Patch outputs of one definition share a name.
+    /// Two Sub-patch Inputs or two Sub-patch Outputs of one definition share a name.
     #[error("two {direction} ports are called `{port}`; give one another label")]
     DuplicatePort {
         /// "input" or "output".
@@ -515,11 +515,11 @@ pub enum PatchError {
         /// The module's ID in the definition.
         module: u32,
     },
-    /// A modulation assignment whose source is a Patch input's `out`.
+    /// A modulation assignment whose source is a Sub-patch Input's `out`.
     /// Collapsing never makes one; expose the parameter instead.
-    #[error("module {module} is a Patch input, and an assignment cannot start at a port")]
+    #[error("module {module} is a Sub-patch Input, and an assignment cannot start at a port")]
     AssignmentFromPort {
-        /// The Patch input's ID in the definition.
+        /// The Sub-patch Input's ID in the definition.
         module: u32,
     },
     /// Two instances name one definition. Every instance has its own

@@ -40,13 +40,14 @@ A cellular automaton: plays a row of steps as gates, and each time round grows t
 
 ## Panel
 
-14 by 8 grid units.
+16 by 20 grid units.
 
-- Readout: **Row** (`row`): The newest row, steps 1 to 16: 1 for a live step, step 1 first.
-- Number: **Rule** (`rule`)
-- Select: **Start** (`start`)
-- Number: **Steps** (`steps`)
+- Rule squares: the 8 cases of **Rule** (`rule`), each on or off
+- Rows face
 - Select: **Source** (`source`)
+- Select: **Start** (`start`)
+- Number: **Rule** (`rule`)
+- Number: **Steps** (`steps`)
 - Knob: **Length** (`length`)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -65,7 +66,7 @@ Rule picks how the row grows. Each step of the next row looks at three steps of 
 
 A rule that empties the row starts again from the start row, so the module never falls silent. This is not part of the theory: it keeps a rule like 0 or 8 from leaving a silent tile on stage. Reset goes back to the start row too, so a phrase clock on Reset makes the rows repeat every few bars.
 
-Rule is read when the next row grows, so turning it never changes the row that is playing. Steps acts on the playhead at once: more steps play dead steps past the end of the row. With fewer steps in Clock mode, a playhead already past the new length wraps at the next clock, which grows the next row early; a playhead before it plays on. In Phase mode the phase picks the step out of the new count, and the row still grows only when the phase wraps. The row itself takes the new length when it grows: more steps add cells at the end that start dead before the rule runs, so the rule can make them live, and fewer cut it from the end.
+Rule is read when the next row grows, so turning it never changes the row that is playing. Steps acts on the playhead at once: more steps play empty steps past the end of the row. With fewer steps in Clock mode, a playhead already past the new length wraps at the next clock, which grows the next row early; a playhead before it plays on. In Phase mode the phase picks the step out of the new count, and the row still grows only when the phase wraps. The row itself takes the new length when it grows: more steps add cells at the end that start dead before the rule runs, so the rule can make them live, and fewer cut it from the end.
 
 ## Example patch
 

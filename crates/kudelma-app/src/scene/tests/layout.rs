@@ -585,12 +585,12 @@ fn no_built_in_tile_text_is_cut_or_overlaps() {
             inputs: d
                 .inputs
                 .iter()
-                .map(|spec| port_view(spec, d, &[], kudelma_core::Width::MONO))
+                .map(|spec| port_view(spec.label, spec, d, &[], kudelma_core::Width::MONO))
                 .collect(),
             outputs: d
                 .outputs
                 .iter()
-                .map(|spec| port_view(spec, d, &[], kudelma_core::Width::MONO))
+                .map(|spec| port_view(spec.label, spec, d, &[], kudelma_core::Width::MONO))
                 .collect(),
             panel: panel_for(d, &values),
         };
@@ -880,4 +880,122 @@ fn the_time_signature_reads_as_one_value() {
     assert_eq!((*at, mark.as_str()), (beats, "/"));
     assert!(place.x > left.x + left.width * 0.5 && place.x < right.x + right.width * 0.5);
     assert!(place.y > time.2.y, "under the caption");
+}
+
+/// While a handle that moves two settings is held, both controls show their
+/// values in their captions' places: every value of each shows whole within
+/// its own control's width, so neither covers the other, on every built-in
+/// face in every mode (module-faces.md, A handle is a hit target). A number
+/// box, as the EQ's frequencies are, always shows its value and keeps its name.
+#[test]
+fn both_values_of_a_held_handle_show_whole() {
+    let style = &kudelma_style::DARK;
+    let mut cut = std::collections::BTreeSet::new();
+    let mut shown = std::collections::BTreeSet::new();
+    for d in kudelma_modules::ALL {
+        for values in default_and_every_mode(d) {
+            let tile = tile_of(d, &values);
+            let faces = tile.panel.widgets.iter().filter_map(|widget| widget.face());
+            for handle in faces.flat_map(|face| &face.handles) {
+                let twins: Vec<usize> = handle.axes.iter().map(|axis| axis.twin).collect();
+                let &[first, second] = twins.as_slice() else {
+                    continue;
+                };
+                if first == second {
+                    continue;
+                }
+                kudelma_canvas::for_each_tile_text(&tile, style, |item| {
+                    let kudelma_canvas::TextKind::Caption(index) = item.kind else {
+                        return;
+                    };
+                    if !twins.contains(&index) || !tile.panel.widgets[index].value_replaces_caption() {
+                        return;
+                    }
+                    let param = d
+                        .control_param(&d.panel.widgets[index], &values)
+                        .expect("a twin's parameter");
+                    let spec = d.spec_at(param, &values).expect("its spec");
+                    let cell = tile.widget_bounds(index).expect("a shown control").width;
+                    for step in 0..=200u8 {
+                        let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
+                        let text = crate::param::format(&spec, value);
+                        let active = [(first, text.as_str()), (second, text.as_str())];
+                        let text = item
+                            .caption_replacement(&tile, style, &active, None)
+                            .expect("a value for its caption");
+                        if text.contains('…') || kudelma_canvas::text_width(&text, item.size) > cell {
+                            cut.insert((d.id, spec.name, text.into_owned()));
+                        }
+                    }
+                    shown.insert((d.id, spec.name));
+                });
+            }
+        }
+    }
+    for param in [
+        param!(kudelma_modules::filter::SVF, "cutoff"),
+        param!(kudelma_modules::filter::SVF, "resonance"),
+        param!(kudelma_modules::pattern::ESCAPE_TIME, "x"),
+        param!(kudelma_modules::pattern::ESCAPE_TIME, "y"),
+    ] {
+        assert!(shown.contains(&(param.descriptor().id, param.name())), "{shown:?}");
+    }
+    assert!(cut.is_empty(), "values that do not fit: {cut:?}");
+}
+
+/// The hover text of a handle that moves two settings says both names and
+/// both values on one line. At their longest values the line fits the widest
+/// hover text, on every built-in face in every mode, so it wraps only on a
+/// narrow canvas (module-faces.md, A handle is a hit target).
+#[test]
+fn a_two_setting_handles_hover_line_fits_its_box() {
+    let hover = &kudelma_style::DARK.canvas.hover;
+    let room = hover.max_width - 2.0 * hover.padding;
+    let mut wide = std::collections::BTreeSet::new();
+    let mut measured = std::collections::BTreeSet::new();
+    for d in kudelma_modules::ALL {
+        for values in default_and_every_mode(d) {
+            let tile = tile_of(d, &values);
+            let faces = tile.panel.widgets.iter().filter_map(|widget| widget.face());
+            for handle in faces.flat_map(|face| &face.handles) {
+                let [first, second] = handle.axes.as_slice() else {
+                    continue;
+                };
+                if first.twin == second.twin {
+                    continue;
+                }
+                // Each setting at the value whose name and number are widest.
+                let longest = [first, second].map(|axis| {
+                    let widget = &d.panel.widgets[axis.twin];
+                    let param = d.control_param(widget, &values).expect("a twin's parameter");
+                    let spec = d.spec_at(param, &values).expect("its spec");
+                    let title = tile.panel.widgets[axis.twin].hover_title();
+                    let name = if title.is_empty() { &axis.label } else { title };
+                    (0..=200u8)
+                        .map(|step| {
+                            let value = spec.clamp(spec.denormalize(f32::from(step) / 200.0));
+                            format!("{name} {}", crate::param::format(&spec, value))
+                        })
+                        .max_by(|a, b| {
+                            let width = |text: &str| kudelma_canvas::text_width(text, hover.text);
+                            width(a).total_cmp(&width(b))
+                        })
+                        .expect("a value")
+                });
+                let line = longest.join(", ");
+                if kudelma_canvas::text_width(&line, hover.text) > room {
+                    wide.insert((d.id, line));
+                }
+                measured.insert(d.id);
+            }
+        }
+    }
+    for id in [
+        kudelma_modules::eq::EQ.id,
+        kudelma_modules::filter::formant::FORMANT.id,
+        kudelma_modules::filter::SVF.id,
+    ] {
+        assert!(measured.contains(id), "{measured:?}");
+    }
+    assert!(wide.is_empty(), "lines wider than {room} px: {wide:?}");
 }

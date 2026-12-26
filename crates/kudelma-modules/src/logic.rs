@@ -6,8 +6,8 @@
 
 use kudelma_core::signal::{EdgeDetector, GateReader, trigger};
 use kudelma_core::{
-    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, Module, ModuleDescriptor, ModuleRole, Panel,
-    ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
+    BlockFlag, Channels, DisplayKind, DisplayRange, DisplaySpec, InputLabels, Module, ModuleDescriptor, ModuleRole,
+    Panel, ParamOptions, ParamRange, ParamSpec, PortDefault, PortIo, PortSpec, ProcessContext, SignalType, Widget,
     display_index, param_index,
 };
 use kudelma_core::{
@@ -760,22 +760,22 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     name: "Memory",
     category: "Logic",
     family: kudelma_core::Family::LogicAndMath,
-    description: "Remembers a gate, in set and reset, toggle, or data mode, where it takes A on each rising edge of B, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie.",
+    description: "Remembers a gate, in set and reset, toggle, or data mode, where it takes Data on each rising edge of Clock, as a D flip-flop does. In set and reset or toggle mode, reset wins a tie.",
     inputs: &[
         PortSpec {
             name: "a",
-            label: "A",
+            label: "Set",
             signal: SignalType::Gate,
-            description: "In Set/Reset, a rising edge turns the output on. In Toggle, a rising edge flips it. In Data, this is the level to remember.",
+            description: "In Set/Reset, a rising edge turns the output on. In Toggle, a rising edge flips it. In Data, this is the gate to remember.",
             default: PortDefault::Value(0.0),
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
         },
         PortSpec {
             name: "b",
-            label: "B",
+            label: "Reset",
             signal: SignalType::Gate,
-            description: "A rising edge turns the output off (Set/Reset, Toggle), or is the clock that remembers A (Data).",
+            description: "In Set/Reset and Toggle, a rising edge turns the output off. In Data, it is the clock that remembers the other input.",
             default: PortDefault::Value(0.0),
             range: kudelma_core::PortRange::Signal,
             channels: Channels::Downmix,
@@ -793,7 +793,7 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
     params: &[ParamSpec {
         name: "mode",
         label: "Mode",
-        description: "Set/Reset, Toggle, or Data. Changing it keeps the state.",
+        description: "What the two inputs do, and their labels. Modulation changes what they do, not their labels. A change keeps the stored state.",
         min: 0.0,
         max: 2.0,
         default: 0.0,
@@ -801,7 +801,17 @@ pub static MEMORY: ModuleDescriptor = ModuleDescriptor {
         options: ParamOptions::DEFAULT,
     }
     .integer()
-    .choices(&["Set/Reset", "Toggle", "Data"])],
+    .choices(&["Set/Reset", "Toggle", "Data"])
+    .input_labels(&[
+        InputLabels {
+            input: "a",
+            labels: &["Set", "Toggle", "Data"],
+        },
+        InputLabels {
+            input: "b",
+            labels: &["Reset", "Reset", "Clock"],
+        },
+    ])],
     role: ModuleRole::Dsp(|_| Box::new(Memory::default())),
     panel: Panel::new(
         6,

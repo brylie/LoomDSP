@@ -434,7 +434,6 @@ static TESTED: &[&kudelma_core::ModuleDescriptor] = &[
     &filter::LADDER,
     &phase::WRAP,
     &math::PITCH_CONSTANT,
-    &level::CONSTANT,
     &level::CLAMP,
     &level::SCALE,
     &level::REMAP,

@@ -49,6 +49,7 @@ mod editing;
 mod edits;
 #[cfg(test)]
 mod example_tests;
+mod face_images;
 mod faces;
 mod file_commands;
 mod files;
@@ -60,6 +61,8 @@ mod grid_edits;
 mod help;
 mod history;
 mod holds;
+#[cfg(test)]
+mod input_label_tests;
 mod input_owner;
 mod input_session;
 mod input_watch;
@@ -1564,6 +1567,8 @@ impl App {
                 self.rig.midi.following_clock.as_deref(),
             );
             self.session.mode_key = mode_key;
+            // The other end of a cable names the port as its tile does.
+            self.refresh_patch_map();
             self.refresh_pane();
         }
         let mut shown: scene::ShownValues = self
@@ -1986,6 +1991,8 @@ impl App {
                         dots: scope.dots,
                         rotate: scope.rotate,
                         path: scope.path,
+                        arms: scope.arms,
+                        points: scope.points,
                     };
                     Some((self.session.engine.live.xy_probe(scope.source)?, scope.widget, settings))
                 }),
@@ -2013,6 +2020,7 @@ impl App {
             xy,
             waves,
             time_traces: self.time_trace_wants(),
+            images: self.image_wants(),
             peak_resets: self.peak_resets(),
             full_traces: self.session.seen.full_traces(),
             reduced_motion: self.motion_reduced(),
@@ -2785,7 +2793,7 @@ impl App {
             self.alerts.warn(format!("Cannot add {}: {why}", descriptor.name));
             return;
         }
-        // Inside a sub-patch, a Patch input or output is a port of it.
+        // Inside a sub-patch, a Sub-patch Input or Output is a port of it.
         if self.add_port_tile(&descriptor.kind(), placement) {
             return;
         }
@@ -3339,6 +3347,7 @@ Delete or Backspace removes the selection.\n\
 Drag a knob up or down; Shift for fine steps; double-click resets it.\n\
 Tab and Shift-Tab select modules in reading order. Enter focuses the selected module's first control.\n\
 With a control focused, Tab moves between controls and arrow keys change values. Enter or a digit starts typing a value on a knob, fader, or number. Space or Enter opens a list, and acts on a toggle or button.\n\
+On a curve, Enter goes in to its points. Left and Right choose a point or a line, and Enter grabs it. On a point, C turns it smooth or into a corner, and Delete removes it.\n\
 Escape clears control focus, then the selection. With a module selected and no control focused, arrow keys move it.\n\
 While a patch or a library item is being checked, Escape cancels the check. An open menu, a field, or a selection takes Escape first.\n\
 Right-drag or two-finger scroll to pan. Wheel or Cmd/Ctrl-scroll to zoom.\n\

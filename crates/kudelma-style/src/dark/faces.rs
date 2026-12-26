@@ -3,7 +3,7 @@
 use crate::{
     CurveLines, CutoffLine, FaceBar, FaceBody, FaceChain, FaceContour, FaceCurve, FaceFan, FaceFork, FaceHandle,
     FaceKeys, FaceLamp, FaceLegend, FaceLevels, FaceLine, FaceMinimums, FaceNotes, FaceParts, FacePortMeter, FaceRing,
-    FaceSplits, FaceStack, FaceState, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
+    FaceRows, FaceSplits, FaceStack, FaceState, FaceTaps, FaceTrace, FaceVoices, FaceWell, Faces,
 };
 
 use super::hex;
@@ -78,6 +78,7 @@ pub(crate) const FACES: Faces = Faces {
         level_one: 0.6,
         levels_two: [0.85, 0.2],
         levels_shared: [1.0, 0.58],
+        levels_bands: [0.9, 0.25],
     },
     ring: FaceRing {
         input_width: 5.25,
@@ -119,6 +120,13 @@ pub(crate) const FACES: Faces = Faces {
         heard_dash: [2.0, 2.0],
         tick: 5.25,
         repeat: 10.75,
+    },
+    rows: FaceRows {
+        gap: 3.0,
+        tight_gap: 1.0,
+        radius: 2.0,
+        young: 0.65,
+        old: 0.3,
     },
     body: FaceBody {
         band: hex(0x16404A),
@@ -243,9 +251,21 @@ pub(crate) const FACES: Faces = Faces {
     state: FaceState {
         shape: 0.25,
         shape_width: 1.5,
+        stair_width: 1.5,
         fadest: 0.30,
         oldest_dot: 0.45,
         path_dot: 7.0,
+        arm: 4.5,
+        joint: 8.0,
+        bob: 13.0,
+        edge: 0.6,
+        edge_width: 1.5,
+        lit: 0.4,
+        strip: 1.5,
+        orbit_near: 0.3,
+        inside: hex(0x0E0F12),
+        image_far: 0.05,
+        image_near: 0.95,
     },
     stack: FaceStack {
         faint: 0.45,
@@ -270,6 +290,7 @@ pub(crate) const FACES: Faces = Faces {
         chain: [160.0, 85.25],
         chord_keys: [160.0, 64.0],
         body: [160.0, 85.25],
+        rows: [160.0, 96.0],
         contour: [160.0, 64.0],
         band_plot: 40.0,
         waveform: [165.0, 60.0],

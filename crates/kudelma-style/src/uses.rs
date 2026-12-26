@@ -481,6 +481,7 @@ pub const COLOUR_USES: &[ColourUse] = &[
     // `roles.pitch`, which meets its floor on the grey in
     // `chord_keys_meet_their_floors`.
     colour("faces.keys.chord_white", Use::Decoration, NONE),
+    colour("faces.state.inside", Use::Decoration, NONE),
     // A threshold the time trace dashes is a mark read against the well.
     colour(
         "icons.colour",

@@ -125,6 +125,11 @@ pub struct ParamOptions {
     /// play something other than the input's default. Set with
     /// [`ParamSpec::unplugged`] (ADR-0066).
     pub unplugged: Option<Unplugged>,
+    /// The labels of the module's inputs whose job changes with this
+    /// choice, one entry per input. Set with [`ParamSpec::input_labels`],
+    /// read with [`crate::ModuleDescriptor::input_label`]
+    /// (`docs/design/port-and-parameter-text.md`, A label that follows a mode).
+    pub input_labels: &'static [InputLabels],
     /// The display value of the same module that reads where the thing this
     /// parameter sets is now, in the parameter's own unit. The inspector's
     /// row then has a "Set to now" button, which copies it. Set with
@@ -281,6 +286,16 @@ pub struct BoundsPerChoice {
     pub spans: &'static [(f32, f32)],
 }
 
+/// The label of one input for each choice of a mode parameter, such as
+/// Memory's "Set", "Toggle", and "Data". Its saved name stays the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InputLabels {
+    /// The input's name.
+    pub input: &'static str,
+    /// The label for each choice, from the first.
+    pub labels: &'static [&'static str],
+}
+
 /// What a cable in an input does when a mode picks the input's unplugged
 /// source (ADR-0066).
 const MODE_CABLED: &str = "drives the module in every mode";
@@ -358,6 +373,7 @@ impl ParamOptions {
         default_range: None,
         shown_when: None,
         unplugged: None,
+        input_labels: &[],
         now: None,
         key_step: None,
         percent: false,
@@ -1208,32 +1224,6 @@ impl ParamSpec {
     /// Spec: `docs/design/panels.md`, Choice names.
     pub fn is_off_on(&self) -> bool {
         self.options.integer && self.min == 0.0 && self.max == 1.0 && self.options.choices == ["Off", "On"]
-    }
-
-    /// Shows the parameter's widget only while the choice parameter `param`
-    /// holds one of `choices`, counted from 0 (ADR-0030). The inspector
-    /// still lists it. The registry refuses a `param` that is missing or
-    /// has no choice names, and a choice it does not have.
-    pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
-        self.options.shown_when = Some(ShownWhen::new(param, choices));
-        self
-    }
-
-    /// Shows the parameter's widget under a second condition too: while the
-    /// choice parameter `param` holds one of `choices`, whatever the
-    /// condition of [`ParamSpec::shown_when`] says. It comes after that
-    /// call, and the registry checks it the same way.
-    ///
-    /// # Panics
-    ///
-    /// At compile time, with no [`ParamSpec::shown_when`] before it: a
-    /// widget with no condition always shows.
-    pub const fn or_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
-        let Some(when) = &mut self.options.shown_when else {
-            panic!("`or_when` comes after `shown_when`");
-        };
-        when.or = Some((param, choices));
-        self
     }
 
     /// Says what `input` plays while unplugged under each choice of this

@@ -148,11 +148,11 @@ Patch(
     },
     modules: [
         // The patch's clock: one transport per patch (ADR-0015), 120 BPM.
-        PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((0.0, 1300.0))),
+        PatchModule(id: 1, kind: "core.clock.transport@1", position: Some((0.0, 1400.0))),
         // E minor pentatonic.
         PatchModule(id: 2, kind: "core.pitch.scale@1", params: {"root1": 4.0}, data: {
             "scales": Pattern(lanes: [Steps(on: [2, 4, 7, 9, 11])]),
-        }, position: Some((0.0, 1740.0))),
+        }, position: Some((0.0, 1840.0))),
         // The notes: the logistic map, one step each sixteenth (8 Hz at
         // 120 BPM), near r = 3.7, where it is chaotic but leans on a few values.
         PatchModule(id: 3, kind: "core.pattern.chaos-steps@1", params: {"rate": 8.0, "chaos": 0.75}, position: Some((0.0, 0.0))),
@@ -163,10 +163,10 @@ Patch(
         // its last sixteenth.
         PatchModule(id: 7, kind: "core.mod.curve@1", label: Some("Accent shape"), data: {
             "curve": Curve(points: [(0.0, 1.0, 0.0), (0.2, 0.3, 0.0), (0.5, 0.55, 0.0), (0.7, 0.2, 0.0), (0.75, 0.9, 0.0), (1.0, 0.4, 0.0)]),
-        }, position: Some((0.0, 400.0))),
-        PatchModule(id: 8, kind: "core.route.send@1", label: Some("Send accent"), data: {"name": Text("accent")}, position: Some((500.0, 400.0))),
-        PatchModule(id: 9, kind: "core.gate.euclidean@1", label: Some("Rhythm"), params: {"hits": 9.0, "rotation": 1.0, "length": 0.5}, position: Some((0.0, 720.0))),
-        PatchModule(id: 10, kind: "core.route.send@1", label: Some("Send rhythm"), data: {"name": Text("rhythm")}, position: Some((500.0, 720.0))),
+        }, position: Some((0.0, 500.0))),
+        PatchModule(id: 8, kind: "core.route.send@1", label: Some("Send accent"), data: {"name": Text("accent")}, position: Some((500.0, 500.0))),
+        PatchModule(id: 9, kind: "core.gate.euclidean@1", label: Some("Rhythm"), params: {"hits": 9.0, "rotation": 1.0, "length": 0.5}, position: Some((0.0, 820.0))),
+        PatchModule(id: 10, kind: "core.route.send@1", label: Some("Send rhythm"), data: {"name": Text("rhythm")}, position: Some((500.0, 820.0))),
         // Voice 1, the FM bass: a modulator into a carrier at 1:1, louder and
         // brighter on the accents.
         PatchModule(id: 11, kind: "core.route.receive@1", label: Some("Notes"), data: {"name": Text("notes")}, position: Some((1200.0, 180.0))),
@@ -177,14 +177,14 @@ Patch(
         PatchModule(id: 16, kind: "core.struct.subpatch@1", label: Some("Carrier"), subpatch: Some("fm operator 2"), params: {"level": 0.5, "attack": 0.002, "decay": 0.2, "sustain": 0.5, "release": 0.1}, position: Some((2440.0, 180.0))),
         // Voice 2, far away on the canvas: a saw an octave up, whose filter
         // opens on the same accents. No cable crosses to it.
-        PatchModule(id: 17, kind: "core.route.receive@1", label: Some("Notes"), data: {"name": Text("notes")}, position: Some((1200.0, 1300.0))),
-        PatchModule(id: 18, kind: "core.route.receive@1", label: Some("Accent"), data: {"name": Text("accent")}, position: Some((1200.0, 1740.0))),
-        PatchModule(id: 19, kind: "core.route.receive@1", label: Some("Rhythm"), data: {"name": Text("rhythm")}, position: Some((1200.0, 1920.0))),
-        PatchModule(id: 20, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((1540.0, 1300.0))),
-        PatchModule(id: 21, kind: "core.level.depth-offset@1", label: Some("Cutoff span"), params: {"depth": 0.3}, position: Some((1540.0, 1740.0))),
-        PatchModule(id: 22, kind: "core.filter.multimode@2", params: {"cutoff": 600.0, "resonance": 0.5}, position: Some((1960.0, 1300.0))),
-        PatchModule(id: 23, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.002, "decay": 0.15, "curve": 0.0}, position: Some((1960.0, 1920.0))),
-        PatchModule(id: 24, kind: "core.level.amplifier@1", label: Some("Saw level"), params: {"gain": 0.12}, position: Some((2440.0, 1300.0))),
+        PatchModule(id: 17, kind: "core.route.receive@1", label: Some("Notes"), data: {"name": Text("notes")}, position: Some((1200.0, 1400.0))),
+        PatchModule(id: 18, kind: "core.route.receive@1", label: Some("Accent"), data: {"name": Text("accent")}, position: Some((1200.0, 1840.0))),
+        PatchModule(id: 19, kind: "core.route.receive@1", label: Some("Rhythm"), data: {"name": Text("rhythm")}, position: Some((1200.0, 2020.0))),
+        PatchModule(id: 20, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((1540.0, 1400.0))),
+        PatchModule(id: 21, kind: "core.level.depth-offset@1", label: Some("Cutoff span"), params: {"depth": 0.3}, position: Some((1540.0, 1840.0))),
+        PatchModule(id: 22, kind: "core.filter.multimode@2", params: {"cutoff": 600.0, "resonance": 0.5}, position: Some((1960.0, 1400.0))),
+        PatchModule(id: 23, kind: "core.mod.envelope@1", params: {"mode": "AD", "attack": 0.002, "decay": 0.15, "curve": 0.0}, position: Some((1960.0, 2020.0))),
+        PatchModule(id: 24, kind: "core.level.amplifier@1", label: Some("Saw level"), params: {"gain": 0.12}, position: Some((2440.0, 1400.0))),
         PatchModule(id: 25, kind: "core.mix.mixer@1", params: {"level1": 0.8, "level2": 0.8}, position: Some((2660.0, 720.0))),
         PatchModule(id: 26, kind: "core.fx.delay@2", params: {"time_mode": "Notes", "note": "1/8 dotted", "feedback": 0.3, "mix": 0.2, "spread": 0.8}, position: Some((3000.0, 720.0))),
         PatchModule(id: 27, kind: "core.io.audio-out@1", position: Some((3620.0, 720.0))),

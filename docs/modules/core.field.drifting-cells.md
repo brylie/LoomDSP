@@ -15,8 +15,8 @@ A Voronoi field: a plane divided into cells around seed points that wander. A pr
 
 | Port | Signal | Unconnected | Description |
 |---|---|---|---|
-| **X** (`x`) | modulation | 0 | Moves the probe left and right. The plane runs from -1 to 1 and wraps, so 1 meets -1. |
-| **Y** (`y`) | modulation | 0 | Moves the probe down and up. The plane runs from -1 to 1 and wraps, so 1 meets -1. |
+| **X** (`x`) | modulation | 0 | Added to the X setting: moves the probe left and right. The plane runs from -1 to 1 and wraps, so 1 meets -1. |
+| **Y** (`y`) | modulation | 0 | Added to the Y setting: moves the probe down and up. The plane runs from -1 to 1 and wraps, so 1 meets -1. |
 | **Reset** (`reset`) | gate | transport reset | A rising edge puts every seed point back at its start, so the cells wander the same way again. With no cable, the transport's return to bar 1 resets it. |
 
 ## Outputs
@@ -33,14 +33,19 @@ A Voronoi field: a plane divided into cells around seed points that wander. A pr
 |---|---|---|---|
 | **Seeds** (`seeds`) | 2 to 16, whole numbers | 8 | How many seed points, and so how many cells. Adding one keeps the others where they are. |
 | **Drift** (`drift`) | 0.001 to 10 Hz, logarithmic | 0.05 Hz | How fast the seed points wander: how many new random turns each takes per second. |
+| **X** (`x`) | -1 to 1 | 0 | Where the probe stands, left and right. The X jack adds to it. |
+| **Y** (`y`) | -1 to 1 | 0 | Where the probe stands, down and up. The Y jack adds to it. |
 | **Seed** (`seed`) | 1 to 65535, whole numbers | 1 | Picks where the seed points start and how they wander. The same seed gives the same cells. |
 
 ## Panel
 
-6 by 3 grid units.
+12 by 15 grid units.
 
+- State space face, with handles on **X** (`x`), **Y** (`y`)
 - Knob: **Drift** (`drift`)
 - Number: **Seeds** (`seeds`)
+- Knob: **X** (`x`)
+- Knob: **Y** (`y`)
 - Light: **Cross** (`cross`): Flashes each time the probe crosses into another cell.
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->
@@ -48,7 +53,9 @@ A Voronoi field: a plane divided into cells around seed points that wander. A pr
 
 Picture a map of a few countries whose borders slowly shift. **Cell** says which country the probe stands in, as a step from 0 to 1, so it makes a short set of values to turn into notes. **Edge** says how far the probe is from the nearest border: it falls to 0 just as the probe crosses, so it makes a smooth swell between the steps. **Cross** fires at each border.
 
-With X and Y unpatched the probe stands still in the middle, and the borders drift past it at **Drift**: a slow, uneven rhythm with no clock. Patch an LFO or a Wandering Particle particle into X and Y to walk the probe across the map as well. The map wraps at its edges, so a value past 1 comes back in at -1, and a rising ramp sweeps on for ever.
+The picture is that map. The white dot is the probe, its country is lit, and the white line shows how far the nearest border is. Drag the orange handle, or set **X** and **Y**, to stand the probe elsewhere; a dashed line shows how far the jacks carry it from there.
+
+With X and Y unpatched the probe stands still in the middle, and the borders drift past it at **Drift**: a slow, uneven rhythm with no clock. Patch an LFO or a Wandering Particle into X and Y to walk the probe across the map as well. The map wraps at its edges, so a value past 1 comes back in at -1, and a rising ramp sweeps on for ever.
 
 **Seeds** sets how many countries there are. Each keeps its place when you add one more, so the map changes a little rather than all at once. **Seed**, in the inspector, picks another map; the same seed always gives the same map and the same wander.
 

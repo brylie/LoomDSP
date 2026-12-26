@@ -162,12 +162,12 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
         ],
         Number { symbol: None },
     ),
-    // The three constants hold one plain value each: it is dragged,
+    // The two constants show one plain value at a time: it is dragged,
     // typed, and modulated like a knob (ADR-0094).
     (
         &[
             param!(math::CONSTANT, "value"),
-            param!(level::CONSTANT, "level"),
+            param!(math::CONSTANT, "level"),
             param!(math::PITCH_CONSTANT, "semitones"),
         ],
         Number { symbol: None },

@@ -506,6 +506,19 @@ crate::group! {
         /// The gap of the tile's colour between two keys of the Keys
         /// widget (panel-widgets.md, Keys).
         key_gap: Spacing,
+        /// The side of a rule square (panel-widgets.md, Rule squares).
+        case_square: Size,
+        /// The side of one cell of a case, over its square.
+        case_cell: Size,
+        /// Between two cells of a case.
+        case_cell_gap: Spacing,
+        /// Between a case's cells and its square.
+        case_gap: Spacing,
+        /// Under a square, to the widget's edge.
+        case_foot: Spacing,
+        /// The room at each side of the rule squares, which lines their
+        /// cases up with the rows under them.
+        case_side: Spacing,
         /// A black key's width and height: a 24 px target.
         key_black: [Size; 2],
         /// The corner radius of a key.

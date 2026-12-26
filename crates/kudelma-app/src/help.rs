@@ -11,7 +11,7 @@ const MARKER: &str = "<!-- Hand-written notes go below this line. `kudelma modul
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Entry {
     pub name: &'static str,
-    pub label: &'static str,
+    pub label: String,
     pub description: &'static str,
     pub details: String,
 }
@@ -98,7 +98,7 @@ impl Help {
         let reference = d.reference();
         let port = |p: &kudelma_core::PortRef, input: bool| Entry {
             name: p.name,
-            label: p.label,
+            label: p.label.clone(),
             description: p.description,
             details: if input {
                 format!("{}; reads {} with no cable", p.signal_text(), p.unconnected)
@@ -120,7 +120,7 @@ impl Help {
                 .into_iter()
                 .map(|p| Entry {
                     name: p.name,
-                    label: p.label,
+                    label: p.label.to_string(),
                     description: p.description,
                     details: format!("{}. Default {}.", p.range, p.default),
                 })
@@ -138,7 +138,7 @@ impl Help {
         let requirement = |required| if required { "required" } else { "optional" };
         let port = |p: &RolePort| Entry {
             name: p.name,
-            label: p.label,
+            label: p.label.to_string(),
             description: p.description,
             details: format!("{}, {}", p.signal.name(), requirement(p.required)),
         };
@@ -171,7 +171,7 @@ impl Help {
                         .join(", ");
                     Entry {
                         name: p.name,
-                        label: p.label,
+                        label: p.label.to_string(),
                         description: p.description,
                         details,
                     }

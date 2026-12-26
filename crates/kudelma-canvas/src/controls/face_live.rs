@@ -2,7 +2,8 @@
 //! hands, a body's corner, a contour's voice, a bar's beat, a taps face's
 //! running edge, and a transfer face's input stand now. The overlay draws
 //! them on every frame, so setting one moves no generation, only the
-//! marks' count (module-faces.md, Reduced motion).
+//! marks' count (module-faces.md, Reduced motion). A face's image and its
+//! bands are here too: they are drawn with the controls.
 
 use super::PanelValues;
 
@@ -208,7 +209,7 @@ impl PanelValues {
             FacePicture::Contour(_) | FacePicture::Wave(_) | FacePicture::Sweep(_) => {
                 self.contour_live.get(&key).map(Newest::Contour)
             }
-            FacePicture::Bar(_) => self.bar_live.get(&key).map(Newest::Bar),
+            FacePicture::Bar(_) | FacePicture::Rows(_) => self.bar_live.get(&key).map(Newest::Bar),
             // A fork's two ways light as two lamps do.
             FacePicture::Lamps(_) | FacePicture::Fork(_) => self.lamps_live.get(&key).map(Newest::Lamps),
             FacePicture::Voices(_) => self.voices_live.get(&key).map(Newest::Voices),
@@ -229,5 +230,25 @@ impl PanelValues {
                 return None;
             }
         })
+    }
+
+    /// Sets a face's image. It is drawn with the controls, so they are built
+    /// again, which a new image is rare enough for.
+    pub fn set_face_image(&mut self, module: u32, widget: usize, image: std::sync::Arc<crate::FaceImage>) {
+        self.face_images.insert((module, widget), image);
+        self.generation = super::NEXT_GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.live = self.generation;
+    }
+
+    /// A face's image, if one is worked out.
+    pub fn face_image(&self, module: u32, widget: usize) -> Option<&std::sync::Arc<crate::FaceImage>> {
+        self.face_images.get(&(module, widget))
+    }
+
+    /// The bands of the face at `key`: one for each handle whose first axis
+    /// has one.
+    pub(super) fn face_bands(&self, key: (u32, usize), face: &crate::face::FaceView) -> Vec<[f32; 2]> {
+        let axes = face.handles.iter().filter_map(|handle| handle.axes.first());
+        axes.filter_map(|axis| self.band(key.0, key.1, &axis.param)).collect()
     }
 }

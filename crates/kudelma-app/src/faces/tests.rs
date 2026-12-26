@@ -519,7 +519,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     const { assert!(kudelma_style::DARK.faces.keys.width >= kudelma_style::DARK.faces.lamp.cell) };
     // A part cell fits its part's two rows, as a pair of rows stands.
     const { assert!(kudelma_style::DARK.faces.parts.height <= 2.0 * kudelma_canvas::ROW) };
-    let mut faces = [0; 23];
+    let mut faces = [0; 24];
     for d in kudelma_modules::registry().iter() {
         let Some((index, face)) = d.face() else { continue };
         let widget = &d.panel.widgets[index];
@@ -534,13 +534,13 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         // So does a fork, between its ports' labels (module-faces.md, The
         // fork form).
         if face.kind == kudelma_core::FaceKind::Fork {
-            faces[17] += 1;
+            faces[22] += 1;
             continue;
         }
         // And part cells, beside their parts' rows (module-faces.md, The
         // part cells).
         if face.kind == kudelma_core::FaceKind::Parts {
-            faces[18] += 1;
+            faces[23] += 1;
             continue;
         }
         let values: Vec<f32> = d.params.iter().map(|p| p.default).collect();
@@ -567,7 +567,7 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::Taps if view.readout_rows > 0 => (kudelma_style::DARK.faces.min.taps_readouts, 3),
             kudelma_core::FaceKind::Taps => (kudelma_style::DARK.faces.min.taps, 3),
             kudelma_core::FaceKind::Chain => (kudelma_style::DARK.faces.min.chain, 4),
-            kudelma_core::FaceKind::ChordKeys => (kudelma_style::DARK.faces.min.chord_keys, 16),
+            kudelma_core::FaceKind::ChordKeys => (kudelma_style::DARK.faces.min.chord_keys, 21),
             kudelma_core::FaceKind::Body => (kudelma_style::DARK.faces.min.body, 5),
             kudelma_core::FaceKind::Contour => (kudelma_style::DARK.faces.min.contour, 6),
             kudelma_core::FaceKind::Bar => (kudelma_style::DARK.faces.min.bar, 7),
@@ -581,10 +581,11 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
             kudelma_core::FaceKind::StateSpace => ([kudelma_style::DARK.faces.min.state_space; 2], 13),
             kudelma_core::FaceKind::Voices => (kudelma_style::DARK.faces.min.voices, 14),
             kudelma_core::FaceKind::Fan => (kudelma_style::DARK.faces.min.fan, 15),
-            kudelma_core::FaceKind::Splits => (kudelma_style::DARK.faces.min.splits, 19),
-            kudelma_core::FaceKind::Split => (kudelma_style::DARK.faces.min.taps, 20),
-            kudelma_core::FaceKind::Slopes => (kudelma_style::DARK.faces.min.taps, 21),
-            kudelma_core::FaceKind::Sweep => (kudelma_style::DARK.faces.min.waveform, 22),
+            kudelma_core::FaceKind::Splits => (kudelma_style::DARK.faces.min.splits, 16),
+            kudelma_core::FaceKind::Rows => (kudelma_style::DARK.faces.min.rows, 17),
+            kudelma_core::FaceKind::Split => (kudelma_style::DARK.faces.min.taps, 18),
+            kudelma_core::FaceKind::Slopes => (kudelma_style::DARK.faces.min.taps, 19),
+            kudelma_core::FaceKind::Sweep => (kudelma_style::DARK.faces.min.waveform, 20),
             other => panic!("{}: no minimum for {other:?}", d.id),
         };
         let notes = if kind == 1 { notes } else { 0.0 };
@@ -617,9 +618,9 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
     );
     assert_eq!(faces[9], 5, "Compare, Slew, Sample and Hold, Random, and Multiply");
     assert_eq!(faces[10], 3, "the Dynamics, the Drive, and the Wave Shaper");
-    assert_eq!(faces[20], 1, "the Ring Modulator");
-    assert_eq!(faces[21], 1, "Noise");
-    assert_eq!(faces[22], 1, "the Swept Sine");
+    assert_eq!(faces[18], 1, "the Ring Modulator");
+    assert_eq!(faces[19], 1, "Noise");
+    assert_eq!(faces[20], 1, "the Swept Sine");
     assert_eq!(
         faces[11], 9,
         "Step Select, the Selector, the Distributor, State Machine, Number to Bits, Bits to Number, Notes to Gates, Logic, and Voice Split"
@@ -628,13 +629,17 @@ fn every_built_in_face_is_at_least_its_minimum_size() {
         faces[12], 5,
         "Strum, Note Hold, Note Repeat, Note Variation, and the Arpeggiator"
     );
-    assert_eq!(faces[13], 1, "the Attractor");
+    assert_eq!(
+        faces[13], 5,
+        "Attractor, Chaos Steps, Pendulum, Drifting Cells, and the fractal"
+    );
     assert_eq!(faces[14], 1, "Voice Merge");
     assert_eq!(faces[15], 1, "Voice Spread");
-    assert_eq!(faces[16], 1, "Chord");
-    assert_eq!(faces[17], 1, "Chance");
-    assert_eq!(faces[18], 1, "Chord Parts");
-    assert_eq!(faces[19], 1, "the Chaotic Source");
+    assert_eq!(faces[16], 1, "the Chaotic Source");
+    assert_eq!(faces[17], 1, "Growing Pattern");
+    assert_eq!(faces[21], 1, "Chord");
+    assert_eq!(faces[22], 1, "Chance");
+    assert_eq!(faces[23], 1, "Chord Parts");
     // Both faces are 5 rows, so the Simple Delay's readouts fit under its
     // plot, and the Diffuser, the one signed face, has half the plot in each
     // half. Each panel has its Quality list under the face (delay.md,

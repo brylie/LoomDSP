@@ -381,6 +381,10 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 // C key says where the keys are, and a crossing grid's
                 // headings and cells name its parts (panel-widgets.md).
                 ("", HoverText::default())
+            } else if w.kind == WidgetKind::Cases {
+                // No caption: the number for the same parameter has it. Each
+                // square says its own case.
+                ("", HoverText::default())
             } else if w.is_control() {
                 let param = d.params.iter().find(|p| p.name == w.bind());
                 param.map_or((w.bind(), HoverText::default()), |p| {
@@ -913,9 +917,10 @@ pub(crate) const PORT_PLACE_UNITS: u8 = 7;
 
 /// The values the panel layout depends on: each mode parameter that some
 /// `shown_when` names, by module (ADR-0030), and each that says what an
-/// input plays unplugged, since the port's hover text follows it
-/// (ADR-0066). The app rebuilds the scene when this changes, which is a
-/// mode click, never a knob turn.
+/// input plays unplugged or is called, since the port's texts follow it
+/// (ADR-0066, and port-and-parameter-text.md, A label that follows a
+/// mode). The app rebuilds the scene when this changes, which is a mode
+/// click, never a knob turn.
 pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
     let mut key = Vec::new();
     for (id, node) in controller.graph().nodes() {
@@ -931,7 +936,10 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             // mode's choice is part of the key.
             // The choice that picks the icon on the header (ADR-0110).
             let picks_icon = kudelma_style::icon_param(d.id) == Some(p.name);
-            if picks_icon || p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty())
+            if picks_icon
+                || p.options.shapes_graph
+                || !p.options.input_labels.is_empty()
+                || (p.options.unplugged.is_some() && !p.options.choices.is_empty())
             {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
@@ -1239,6 +1247,7 @@ fn set_contour_live_shape(
         Some(kudelma_canvas::FacePicture::Transfer(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Wave(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Taps(picture)) => &mut picture.live,
+        Some(kudelma_canvas::FacePicture::StateSpace(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Split(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Slopes(picture)) => &mut picture.live,
         Some(kudelma_canvas::FacePicture::Sweep(picture)) => &mut picture.live,
@@ -1379,6 +1388,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     | kudelma_core::FaceDraw::Chain { .. }
                     | kudelma_core::FaceDraw::ChordKeys { .. }
                     | kudelma_core::FaceDraw::Body { .. }
+                    | kudelma_core::FaceDraw::Rows(_)
                     | kudelma_core::FaceDraw::Contour(_)
                     | kudelma_core::FaceDraw::Bar(_)
                     | kudelma_core::FaceDraw::Lamps(_)
@@ -2333,17 +2343,43 @@ pub struct XyOutput {
     /// The most points of a state space face's path; `None` for a scope
     /// (module-faces.md, The shape form).
     pub path: Option<usize>,
+    /// The arms a state space face's body has, which read the two outputs and
+    /// give the path its points; `None` for every other display.
+    pub arms: Option<kudelma_core::StateArms>,
+    /// How many of the module's state points make one live picture; 0 for a
+    /// path.
+    pub points: usize,
 }
 
 /// The path a state space face at `widget` draws: its view's two outputs,
-/// from -1 to 1, over the time its cycles take at the rate the module is
+/// in its frame, over the time its cycles take at the rate the module is
 /// set to. A cable on the phase or the rate can move the point much faster,
 /// and the path then ends at its most points, so it is about as long as at
-/// the set rate. A map keeps a point for each cycle. `None` if the module lacks an output.
+/// the set rate. A map keeps a point for each cycle. `None` if the
+/// module lacks an output.
 fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget: (u32, usize)) -> Option<XyOutput> {
     let d = node.descriptor;
     let view = draw.view_at(&node.params);
+    if let Some(live) = draw.live {
+        return Some(XyOutput {
+            widget,
+            source: crate::live::XySource::State(ModuleId(widget.0)),
+            time: 0.0,
+            range: 1.0,
+            centre: 0.0,
+            dots: false,
+            rotate: false,
+            // The point alone: the module gives the shape under it.
+            path: Some(1),
+            arms: None,
+            points: live.points,
+        });
+    }
     let trail = draw.trail(&node.params);
+    // A body's arms read their own two outputs, and the trace turns them into
+    // the path of its tip (`xy.rs`).
+    let [x, y] = view.arms.map_or([view.x, view.y], |arms| arms.reads);
+    let [low, high] = view.frame;
     let module = ModuleId(widget.0);
     let output = |name: &str| {
         let port = d.outputs.iter().position(|p| p.name == name)?;
@@ -2352,23 +2388,26 @@ fn state_path(node: &kudelma_core::Node, draw: &kudelma_core::StateDraw, widget:
     Some(XyOutput {
         widget,
         source: crate::live::XySource::Ports {
-            x: output(view.x)?,
-            y: output(view.y)?,
+            x: output(x)?,
+            y: output(y)?,
             y_input: None,
         },
         time: d
             .param_index(trail.rate)
             .and_then(|index| node.params.get(index).copied())
             .map_or(kudelma_core::XY_LONGEST_TRAIL, |hz| trail.seconds(hz)),
-        range: 1.0,
-        centre: 0.0,
-        dots: view.dots,
+        range: (high - low) * 0.5,
+        centre: (high + low) * 0.5,
+        // A map's points are steps apart, and a flow's lie on one line.
+        dots: view.path != kudelma_core::StatePath::Line,
         rotate: false,
-        path: Some(if view.dots {
-            usize::from(view.cycles)
-        } else {
-            kudelma_core::STATE_PATH_POINTS
+        path: Some(match view.path {
+            kudelma_core::StatePath::Line => kudelma_core::STATE_PATH_POINTS,
+            kudelma_core::StatePath::Point => 1,
+            kudelma_core::StatePath::Dots | kudelma_core::StatePath::Stairs => usize::from(view.cycles),
         }),
+        arms: view.arms,
+        points: 0,
     })
 }
 
@@ -2450,6 +2489,8 @@ pub fn xy_outputs(controller: &Controller, modules: &[u32]) -> Vec<XyOutput> {
                 dots,
                 rotate: param(param!(display::XY, "rotate"), 0.0) >= 0.5,
                 path: None,
+                arms: None,
+                points: 0,
             });
         }
     }
@@ -2565,7 +2606,7 @@ pub fn build_flat(
 }
 
 /// Builds the scene of one level: its modules as tiles, each nested
-/// sub-patch as a tile with its name and ports, each Patch input and
+/// sub-patch as a tile with its name and ports, each Sub-patch Input and
 /// output of the level as a port tile, and the cables between them as the
 /// level shows them (sub-patches.md, Editor model). A modulation line is
 /// drawn only between two modules of the level.
@@ -2636,7 +2677,13 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     follows_transport: transport_default(spec)
                         .filter(|_| !cabled.contains(&InputRef { module: id, port })),
-                    ..port_view(spec, d, &node.params, input_width(port))
+                    ..port_view(
+                        d.input_label(port, &node.params),
+                        spec,
+                        d,
+                        &node.params,
+                        input_width(port),
+                    )
                 })
                 .collect();
             let mut outputs: Vec<PortView> = d
@@ -2646,6 +2693,7 @@ pub fn build_with_clock(
                 .map(|(port, spec)| PortView {
                     badge: badges.get(&OutputRef { module: id, port }).copied().unwrap_or(0),
                     ..port_view(
+                        spec.label,
                         spec,
                         d,
                         &node.params,
@@ -2824,8 +2872,8 @@ pub fn build_with_clock(
             Tile::Port(direction, name) => {
                 let d = controller.registry().resolve(direction.kind()).ok();
                 let description = match direction {
-                    Direction::Input => "A Patch input: what comes in through this port of the sub-patch.",
-                    Direction::Output => "A Patch output: what goes out through this port of the sub-patch.",
+                    Direction::Input => "A Sub-patch Input: what comes in through this port of the sub-patch.",
+                    Direction::Output => "A Sub-patch Output: what goes out through this port of the sub-patch.",
                 };
                 let (inputs, outputs) = match direction {
                     Direction::Input => (

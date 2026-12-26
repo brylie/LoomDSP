@@ -1,5 +1,5 @@
 //! `core.filter.slope`: the Slope Filter (MT-FILTER-04), a Butterworth
-//! low-pass, high-pass, or all-pass from 6 to 48 dB per octave. Spec:
+//! low-pass or high-pass from 6 to 48 dB per octave. Spec:
 //! `docs/design/filters.md`, Slope Filter, rules 11 to 14.
 
 use super::key_track::{KEY_TRACK, KEY_TRACK_AMOUNT, KeyTrack, PITCH_IN};
@@ -15,10 +15,7 @@ use kudelma_dsp::filter::butterworth::{Butterworth, Coefficients, Dampings, Resp
 use kudelma_rt::Smoothed;
 
 /// The responses, in choice order.
-const RESPONSES: &[&str] = &["Low-pass", "High-pass", "All-pass"];
-
-/// The choice of the all-pass.
-const ALL_PASS: usize = 2;
+const RESPONSES: &[&str] = &["Low-pass", "High-pass"];
 
 /// The slopes, in choice order; each is 6 dB per order.
 const SLOPES: &[&str] = &[
@@ -44,7 +41,7 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
     name: "Slope Filter",
     category: "Filter",
     family: kudelma_core::Family::FiltersAndEffects,
-    description: "A low-pass, high-pass, or all-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
+    description: "A low-pass or high-pass filter with a steepness from 6 to 48 dB per octave and no resonance peak. The cutoff input adds pitch: each +0.1 raises the cutoff one octave.",
     inputs: &[
         PortSpec {
             name: "in",
@@ -79,9 +76,9 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "response",
             label: "Response",
-            description: "What the filter passes: below the cutoff, above it, or everything with the phase turned.",
+            description: "What the filter passes: below the cutoff, or above it.",
             min: 0.0,
-            max: 2.0,
+            max: 1.0,
             default: 0.0,
             unit: "",
             options: ParamOptions::DEFAULT,
@@ -103,7 +100,7 @@ pub static SLOPE: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "cutoff",
             label: "Cutoff",
-            description: "The frequency where the output is 3 dB down, or where the all-pass is half way round.",
+            description: "The frequency where the output is 3 dB down, at every slope.",
             min: 20.0,
             max: 20_000.0,
             default: 1_000.0,
@@ -167,10 +164,10 @@ fn magnitude(params: &[f32], _response: usize, at_hz: f32, sample_rate: f32) -> 
 /// The response for a `response` value.
 #[inline]
 fn response_of(value: f32) -> Response {
-    match value.round() as i32 {
-        1 => Response::High,
-        2 => Response::All,
-        _ => Response::Low,
+    if value.round() >= 1.0 {
+        Response::High
+    } else {
+        Response::Low
     }
 }
 
@@ -186,14 +183,6 @@ fn spoken_line(read: &PanelRead<'_>) -> String {
     let response = RESPONSES[(params[Slope::RESPONSE].round().max(0.0) as usize).min(RESPONSES.len() - 1)];
     let order = order_of(params[Slope::SLOPE]);
     let cutoff = SLOPE.params[Slope::CUTOFF].value_text(params[Slope::CUTOFF]);
-    // An all-pass has no slope to name: it turns the phase by 90 degrees at
-    // the cutoff for each step of its order.
-    if response == RESPONSES[ALL_PASS] {
-        let degrees = 90 * u32::from(order);
-        return format!(
-            "Slope Filter, all-pass. Level unchanged, phase turned {degrees} degrees at the cutoff. Cutoff {cutoff}."
-        );
-    }
     format!(
         "Slope Filter, {}, {} dB per octave. Cutoff {cutoff}.",
         response.to_lowercase(),

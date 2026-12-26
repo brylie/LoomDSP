@@ -316,6 +316,7 @@ pub(crate) fn view_kind(kind: WidgetKind, module: &str, spec: Option<&ParamSpec>
             name: NameSide::Above,
         },
         WidgetKind::Button { .. } => WidgetViewKind::Button,
+        WidgetKind::Cases => WidgetViewKind::Cases,
         WidgetKind::Toggle => WidgetViewKind::Toggle {
             letter: None,
             name: NameSide::Above,

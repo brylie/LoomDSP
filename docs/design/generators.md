@@ -37,8 +37,8 @@ Theory: an elementary cellular automaton (S. Wolfram, "Statistical Mechanics of 
 | Inputs | `phase` (phase, default **bar phase**), `clock` (trigger, default 0), `reset` (trigger, default **transport reset**) |
 | Outputs | `trigger`, `gate`, `grown` (trigger) |
 | Parameters | `source` ("Source"): Phase (default) or Clock. `steps` ("Steps"): whole number 1 to 32, default 16. `rule` ("Rule"): whole number 0 to 255, default 30 (agreed with Brylie, 2026-12-13: rule 30 never settles from one cell). `start` ("Start"): One cell (default) or Random. `length` ("Length"): a share 0.01 to 1, shown as 1% to 100%, default 1. `seed` ("Seed"): in the inspector only. |
-| Displays | `row`: steps 1 to 16 of the newest row as a readout, up to `steps`, in groups of four, 1 for a live cell and 0 for a dead one, step 1 first: "1000 0000 0000 0000" is one live cell on step 1. Steps 17 to 32 are not shown. `step`: the step it is on, counted from 1, and 0 before the first, for the face to come. |
-| Panel | Select lists for `source` and `start`, numbers for `steps` and `rule`, a knob for `length`, and the `row` readout. No face yet: it takes the step grid or the Event lanes face ([#951](https://github.com/brylie/LoomDSP/issues/951)), which shows each step. |
+| Displays | `row`: steps 1 to 16 of the newest row as a readout, up to `steps`, in groups of four, 1 for a live cell and 0 for a dead one, step 1 first: "1000 0000 0000 0000" is one live cell on step 1. Steps 17 to 32 are not shown. `step`: the step it is on, counted from 1, and 0 before the first; the face reads it. |
+| Panel | The rule squares over the rows as they grow, on one face ([rule squares](panel-widgets.md#rule-squares), [the rows form](module-faces.md#the-rows-form)), select lists for `source` and `start`, numbers for `rule` and `steps`, and a knob for `length`. The `row` display value is not on the tile, as the face shows the same row. |
 
 - **Reading the row.** The module steps through the newest row exactly as [Euclidean rhythm](p2-modules.md#euclidean-rhythm-mt-gate-02) steps through its pattern: by `phase` or by `clock`, by `source`, with its rules for the first frame, a jump, a stopped transport, a patched phase cable, and the wait before step 1 in Clock mode. A live cell is a hit. *Why the same rules:* a player who knows one gate sequencer knows the other, and both land on the beat in the same way.
 - **Outputs.** `trigger` is high for one sample on entering a live cell. `gate` rises on entering a live cell and falls after `length` of the step, or on leaving the step, by the Euclidean rhythm's length rule. `grown` is high for one sample on the frame a new row grows.
@@ -162,13 +162,13 @@ A new random note on each clock.
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Clock | `core.clock.clock` | note 1/8 | trigger into Notes `trigger` and Patch output `trigger`; gate into Patch output `gate` |
-| Notes | `core.mod.random` | low 0, high 1, Jump | Patch input `reset` into `reset`; out into Spread `a` |
+| Clock | `core.clock.clock` | note 1/8 | trigger into Notes `trigger` and Sub-patch Output `trigger`; gate into Sub-patch Output `gate` |
+| Notes | `core.mod.random` | low 0, high 1, Jump | Sub-patch Input `reset` into `reset`; out into Spread `a` |
 | Span | `core.pitch.constant` | 24 st | into Spread `b` |
 | Spread | `core.math.multiply` | | into Raise `a` |
 | Lowest | `core.pitch.constant` | 0 st | into Raise `b` |
 | Raise | `core.math.add` | | into Pitch Quantiser `in` |
-| Pitch Quantiser | `core.pitch.quantise` | Continuous, Patch scale | into Patch output `pitch` |
+| Pitch Quantiser | `core.pitch.quantise` | Continuous, Patch scale | into Sub-patch Output `pitch` |
 
 - **Surface, in order:** `note`, `lowest`, `span`, `mode` (Move: Jump or Walk), `walk size` (Walk: the largest move, as a share of the span), `seed`.
 - **Jump** picks any note in the range each time. **Walk** moves at most Walk from the last note, which gives a line that wanders, as a random walk does.
@@ -179,8 +179,8 @@ A loop of notes that slowly changes as it goes round.
 
 | Module | Kind | Values | Wiring |
 |---|---|---|---|
-| Clock | `core.clock.clock` | note 1/8 | trigger into Loop `clock` and Patch output `trigger`; gate into Patch output `gate` |
-| Loop | `core.logic.shift-register` | Values, Loop, length 8, change 10% | Patch input `reset` into `reset`; Out 1 into Spread `a` |
+| Clock | `core.clock.clock` | note 1/8 | trigger into Loop `clock` and Sub-patch Output `trigger`; gate into Sub-patch Output `gate` |
+| Loop | `core.logic.shift-register` | Values, Loop, length 8, change 10% | Sub-patch Input `reset` into `reset`; Out 1 into Spread `a` |
 | Span, Spread, Lowest, Raise, Pitch Quantiser | as in Scale melody | | |
 
 - **Surface, in order:** `note`, `length` (1 to 16 notes), `change` (the chance that the note coming round is replaced), `lowest`, `span`, `seed`.
