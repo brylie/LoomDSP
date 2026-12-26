@@ -915,8 +915,8 @@ fn unnamed(widget: &crate::WidgetView, rect: Rect) -> bool {
     match widget.kind {
         _ if matches!(widget.kind.name_side(), NameSide::InPortRow(_)) => false,
         WidgetViewKind::Shape { .. } | WidgetViewKind::Curve(_) | WidgetViewKind::XyPad { .. } => true,
-        // Its own text says what it is, and its status line what it lacks.
-        WidgetViewKind::Readout { status: true, .. } | WidgetViewKind::Readout { lines: 1.., .. } => true,
+        // Its own lines of text say what it is.
+        WidgetViewKind::Readout { lines: 1.., .. } => true,
         WidgetViewKind::Number { .. }
         | WidgetViewKind::Select { .. }
         | WidgetViewKind::TwoWay { .. }

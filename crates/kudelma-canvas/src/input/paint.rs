@@ -900,6 +900,8 @@ impl CanvasModel<'_> {
                         label_px,
                         if bright(port) {
                             self.style.surfaces.text
+                        } else if self.scene.port(port).is_some_and(|port| port.unused) {
+                            self.style.surfaces.text_dim
                         } else {
                             self.style.canvas.port_label
                         },

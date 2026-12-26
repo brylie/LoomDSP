@@ -53,10 +53,11 @@ pub static SEND: ModuleDescriptor = ModuleDescriptor {
     },
     panel: Panel::new(
         12,
-        2,
+        3,
         &[Widget::readout_text(0, 0, 12, "name", name_readout)
             .with_status(send_status)
-            .high(2)],
+            .captioned("Name")
+            .high(3)],
     )
     .spoken(send_spoken),
     displays: &[],
@@ -92,10 +93,11 @@ pub static RECEIVE: ModuleDescriptor = ModuleDescriptor {
     },
     panel: Panel::new(
         12,
-        2,
+        3,
         &[Widget::readout_text(0, 0, 12, "name", name_readout)
             .with_status(receive_status)
-            .high(2)],
+            .captioned("Name")
+            .high(3)],
     )
     .spoken(receive_spoken),
     displays: &[],

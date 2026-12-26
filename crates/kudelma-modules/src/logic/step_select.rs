@@ -55,41 +55,17 @@ pub static STEP_SELECT: ModuleDescriptor = ModuleDescriptor {
     outputs: &[
         gate_output("gate1", "Gate 1", "High while the phase is on step 1."),
         gate_output("gate2", "Gate 2", "High while the phase is on step 2."),
-        gate_output(
-            "gate3",
-            "Gate 3",
-            "High while the phase is on step 3. In use while Steps is 3 or more; low otherwise.",
-        ),
-        gate_output(
-            "gate4",
-            "Gate 4",
-            "High while the phase is on step 4. In use while Steps is 4 or more; low otherwise.",
-        ),
-        gate_output(
-            "gate5",
-            "Gate 5",
-            "High while the phase is on step 5. In use while Steps is 5 or more; low otherwise.",
-        ),
-        gate_output(
-            "gate6",
-            "Gate 6",
-            "High while the phase is on step 6. In use while Steps is 6 or more; low otherwise.",
-        ),
-        gate_output(
-            "gate7",
-            "Gate 7",
-            "High while the phase is on step 7. In use while Steps is 7 or more; low otherwise.",
-        ),
-        gate_output(
-            "gate8",
-            "Gate 8",
-            "High while the phase is on step 8. In use while Steps is 8 or more; low otherwise.",
-        ),
+        gate_output("gate3", "Gate 3", "High while the phase is on step 3."),
+        gate_output("gate4", "Gate 4", "High while the phase is on step 4."),
+        gate_output("gate5", "Gate 5", "High while the phase is on step 5."),
+        gate_output("gate6", "Gate 6", "High while the phase is on step 6."),
+        gate_output("gate7", "Gate 7", "High while the phase is on step 7."),
+        gate_output("gate8", "Gate 8", "High while the phase is on step 8."),
     ],
     params: &[ParamSpec {
         name: "steps",
         label: "Steps",
-        description: "How many steps the cycle has.",
+        description: "How many steps the cycle has. A gate past this stays low.",
         min: 2.0,
         max: STEPS_MAX as f32,
         default: 4.0,

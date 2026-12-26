@@ -54,12 +54,12 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
     inputs: &[
         signal_input("in1", "In 1", "A signal to pick."),
         signal_input("in2", "In 2", "A signal to pick."),
-        signal_input("in3", "In 3", "A signal to pick. In use while Count is 3 or more."),
-        signal_input("in4", "In 4", "A signal to pick. In use while Count is 4 or more."),
-        signal_input("in5", "In 5", "A signal to pick. In use while Count is 5 or more."),
-        signal_input("in6", "In 6", "A signal to pick. In use while Count is 6 or more."),
-        signal_input("in7", "In 7", "A signal to pick. In use while Count is 7 or more."),
-        signal_input("in8", "In 8", "A signal to pick. In use while Count is 8."),
+        signal_input("in3", "In 3", "A signal to pick."),
+        signal_input("in4", "In 4", "A signal to pick."),
+        signal_input("in5", "In 5", "A signal to pick."),
+        signal_input("in6", "In 6", "A signal to pick."),
+        signal_input("in7", "In 7", "A signal to pick."),
+        signal_input("in8", "In 8", "A signal to pick."),
         // These three downmix, so both sides of a stereo signal make the same
         // picks (ADR-0036).
         PortSpec {
@@ -115,7 +115,7 @@ pub static SELECTOR: ModuleDescriptor = ModuleDescriptor {
         ParamSpec {
             name: "count",
             label: "Count",
-            description: "How many inputs are in use.",
+            description: "How many inputs are in use. An input past this is never picked.",
             min: 2.0,
             max: 8.0,
             default: 4.0,

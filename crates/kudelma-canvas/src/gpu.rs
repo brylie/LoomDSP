@@ -462,6 +462,9 @@ impl Geometry {
                 let patched = patched.contains(&(module.id, output, index));
                 let drawn = if module.unknown {
                     jack(centre, PortShape::Circle, style.surfaces.text_dim, false, style)
+                } else if port.unused && !patched {
+                    // Past its module's count: its own shape, in dim text.
+                    jack(centre, port.shape, style.surfaces.text_dim, false, style)
                 } else {
                     jack(centre, port.shape, style.signal(port.signal), patched, style)
                 };

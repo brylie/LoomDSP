@@ -29,6 +29,7 @@ pub(super) fn port_view(
         shape: signal_shape(spec.signal),
         badge: 0,
         follows_transport: None,
+        unused: false,
     }
 }
 

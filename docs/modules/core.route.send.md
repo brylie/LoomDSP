@@ -27,7 +27,7 @@ None.
 
 ## Panel
 
-12 by 2 grid units.
+12 by 3 grid units.
 
 - Readout: `name`
 
