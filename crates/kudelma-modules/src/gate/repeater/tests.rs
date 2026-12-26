@@ -353,7 +353,7 @@ fn an_unknown_parameter_changes_nothing() {
     assert_eq!(
         (
             module.burst,
-            module.in_notes,
+            module.time_mode,
             module.time,
             module.note,
             module.count,
@@ -361,7 +361,7 @@ fn an_unknown_parameter_changes_nothing() {
         ),
         (
             fresh.burst,
-            fresh.in_notes,
+            fresh.time_mode,
             fresh.time,
             fresh.note,
             fresh.count,
@@ -379,9 +379,101 @@ fn the_repeat_count_saturates() {
         burst: false,
         edge: 0.0,
         due: 0.0,
+        interval: None,
         fired: u32::MAX,
         repeating: true,
     };
     module.fire(&mut run, 10.0, 0.5);
     assert_eq!(run.fired, u32::MAX);
+}
+
+/// The choice Fit of `time_mode`.
+const FIT: f32 = 2.0;
+
+/// In Fit, `count` even repeats fill the time to the next gate, for every
+/// count, at every block size. The first gate, with nothing measured, uses
+/// Time, and no repeat falls on the next gate.
+#[test]
+fn fit_spreads_the_count_over_the_time_between_gates() {
+    const PERIOD: usize = 12_000;
+    let gate = spans(
+        3 * PERIOD,
+        &[(0, 10), (PERIOD, PERIOD + 10), (2 * PERIOD, 2 * PERIOD + 10)],
+    );
+    for count in [1, 2, 3, 4, 7, 64] {
+        let params = [
+            (Repeater::MODE, BURST),
+            (Repeater::TIME_MODE, FIT),
+            (Repeater::TIME, 0.1),
+            (Repeater::COUNT, count as f32),
+        ];
+        // The first run is every 100 frames. The others are on the first
+        // frame at or after each exact share.
+        let first = (0..count).map(|k| k * 100);
+        let fitted = (1..3).flat_map(|n| (0..count).map(move |k| n * PERIOD + (k * PERIOD).div_ceil(count)));
+        let expected: Vec<usize> = first.chain(fitted).collect();
+        for block in [1, 77, 512] {
+            let played = play_simple(&mut repeater(&params), &gate, block);
+            assert_eq!(played.triggers, expected, "count {count}, block {block}");
+        }
+    }
+}
+
+/// In Fit and While high, the fall of the gate stops the run, so only the
+/// repeats inside the gate play.
+#[test]
+fn fit_while_high_stops_at_the_fall() {
+    let gate = spans(200, &[(0, 1), (100, 160)]);
+    let params = [(Repeater::TIME_MODE, FIT), (Repeater::COUNT, 4.0)];
+    let played = play_simple(&mut repeater(&params), &gate, 77);
+    assert_eq!(played.triggers, [0, 100, 125, 150]);
+}
+
+/// A long pause between steady gates changes no spacing after it.
+#[test]
+fn a_pause_does_not_stretch_a_fitted_run() {
+    let gate = spans(61_000, &[(0, 1), (100, 101), (60_100, 60_101), (60_200, 60_201)]);
+    let params = [
+        (Repeater::MODE, BURST),
+        (Repeater::TIME_MODE, FIT),
+        (Repeater::COUNT, 2.0),
+        (Repeater::TIME, 0.02),
+    ];
+    let played = play_simple(&mut repeater(&params), &gate, 512);
+    assert_eq!(played.triggers, [0, 20, 100, 150, 60_100, 60_150, 60_200, 60_250]);
+}
+
+/// Repeats that would last under two frames keep two, one high and one low,
+/// so the next gate cuts the run short.
+#[test]
+fn a_fitted_run_keeps_two_frames_a_repeat() {
+    let gate = spans(30, &[(0, 1), (10, 11), (20, 21)]);
+    let params = [
+        (Repeater::MODE, BURST),
+        (Repeater::TIME_MODE, FIT),
+        (Repeater::COUNT, 64.0),
+        (Repeater::TIME, 0.004),
+    ];
+    let played = play_simple(&mut repeater(&params), &gate, 77);
+    assert_eq!(played.triggers, [0, 4, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28]);
+    assert!(played.ends.is_empty(), "{:?}", played.ends);
+}
+
+/// The measure runs in every time mode, and a reset keeps it, so a switch to
+/// Fit finds it ready.
+#[test]
+fn the_measure_is_ready_before_fit() {
+    let mut module = repeater(&[(Repeater::MODE, BURST), (Repeater::COUNT, 2.0)]);
+    let gate = spans(150, &[(0, 1), (100, 101)]);
+    play(
+        &mut module,
+        &gate,
+        &spans(150, &[(120, 121)]),
+        77,
+        transport(120.0, false),
+    );
+    module.set_param(Repeater::TIME_MODE, FIT);
+    let played = play_simple(&mut module, &spans(150, &[(50, 51)]), 77);
+    // 100 frames from the last gate, so two repeats 50 apart.
+    assert_eq!(played.triggers, [50, 100]);
 }

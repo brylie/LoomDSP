@@ -18,6 +18,7 @@ fn view(steps: u8, larger: bool) -> GridView {
         lanes: vec![GridLaneView {
             label: "Partial".into(),
             form: LaneForm::Values,
+            kind: None,
         }],
         across: steps,
         steps,

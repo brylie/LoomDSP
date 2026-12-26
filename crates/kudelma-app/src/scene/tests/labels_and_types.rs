@@ -150,7 +150,7 @@ fn tiles_show_labels_not_names() {
     // says "Division", and its hover text gives no name, which reads the
     // same (ADR-0076: a key comes from its label).
     let divide = &logic::DIVIDE;
-    let knob = &panel_view(divide).widgets[0];
+    let knob = &panel_view(divide).widgets[1];
     assert_eq!(knob.label, "Division");
     assert_eq!(knob.hover.description, "How many clocks make one firing.");
     assert_eq!(knob.hover.name, None, "`division` reads the same as \"Division\"");
@@ -166,11 +166,11 @@ fn tiles_show_labels_not_names() {
 fn choice_widgets_show_the_parameter_choice_names() {
     let lfo = &lfo::LFO;
     let view = panel_view(lfo);
-    // The face comes first, so the sync list is the second widget.
+    // The face comes first, so the rate mode is the second widget.
     let WidgetViewKind::Select { options, .. } = &view.widgets[1].kind else {
-        panic!("the sync mode is a select list");
+        panic!("the rate mode is a select list");
     };
-    let shape = &lfo.params[param_index!(lfo::LFO, "sync")];
+    let shape = &lfo.params[param_index!(lfo::LFO, "rate_mode")];
     assert_eq!(
         options,
         &shape.options.choices.iter().map(|o| o.to_string()).collect::<Vec<_>>()
@@ -489,4 +489,39 @@ fn a_short_captions_hover_text_starts_with_the_full_name() {
     assert_eq!(&titles[..2], ["Level 1", "Level 2"]);
     assert!(titles.iter().any(|t| t == "Mute 1"), "{titles:?}");
     assert!(titles.iter().all(|t| t.chars().count() > 1), "{titles:?}");
+}
+
+/// An Oscillator's header has the icon of the Shape that is set, a new one
+/// at once, and its hover text and family word stay. Every other header
+/// keeps its family icon (ADR-0110).
+#[test]
+fn the_header_shows_the_set_shape() {
+    let mut parts = kudelma_core::create_engine(kudelma_modules::registry(), kudelma_core::EngineConfig::default());
+    let controller = &mut parts.controller;
+    let oscillator = controller.add_module(&osc::OSCILLATOR).unwrap();
+    let other = controller.add_module(&lfo::LFO).unwrap();
+    let shapes = osc::OSCILLATOR.params[param_index!(osc::OSCILLATOR, "shape")]
+        .options
+        .choices;
+    let mut key = None;
+    for (value, shape) in shapes.iter().enumerate() {
+        controller
+            .set(oscillator, param!(osc::OSCILLATOR, "shape"), value as f32)
+            .unwrap();
+        let scene = build_flat(controller, &BTreeMap::new(), &BTreeMap::new());
+        let tile = scene.module(oscillator.0).unwrap();
+        let icon = kudelma_style::choice_icon(osc::OSCILLATOR.id, shape);
+        assert!(icon.is_some(), "{shape}");
+        assert_eq!(tile.choice_icon, icon, "{shape}");
+        assert_eq!(tile.icon, Some(kudelma_core::Family::Sources.icon()));
+        assert!(
+            tile.hover
+                .description
+                .starts_with(kudelma_core::Family::Sources.label())
+        );
+        assert_eq!(scene.module(other.0).unwrap().choice_icon, None);
+        let now = Some(mode_key(controller));
+        assert_ne!(now, key, "the app builds the tiles again for {shape}");
+        key = now;
+    }
 }

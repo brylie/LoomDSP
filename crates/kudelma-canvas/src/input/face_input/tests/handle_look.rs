@@ -83,7 +83,7 @@ fn a_rings_glow_stays_round_the_dot_it_draws() {
     use crate::face::phase_ring::{RingLive, RingPicture, shift_place};
     let mut module = face_module(vec![handle(1, None)]);
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::PhaseRing(false);
+        face.archetype = crate::face::Archetype::PhaseRing(crate::RingRoom::One);
         face.readout_rows = 0;
     }
     let scene = Scene::new(vec![module], Vec::new());

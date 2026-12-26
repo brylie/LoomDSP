@@ -11,6 +11,7 @@ fn one_lane(label: &str, form: LaneForm, cells: Vec<GridCell>) -> (GridView, Gri
         lanes: vec![GridLaneView {
             label: label.to_owned(),
             form,
+            kind: None,
         }],
         across: 16,
         steps: 16,

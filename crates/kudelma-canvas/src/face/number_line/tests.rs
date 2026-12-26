@@ -338,7 +338,7 @@ fn no_still_mark_meets_a_tick_label() {
     };
     let mut shapes = Vec::new();
     build(&layout, &picture, &[], true, style, &mut shapes);
-    let letters = label_row(point(&layout, &picture, 0, 0.0)) - 0.36 * size;
+    let letters = label_row(&picture, point(&layout, &picture, 0, 0.0)) - 0.36 * size;
     for shape in &shapes {
         let [_, y, width, height] = shape.rect();
         let (sin, cos) = shape.angle().sin_cos();
@@ -673,4 +673,158 @@ fn scales_shared_labels_stay_inside_the_focus_ring() {
     let floor = inner.y + inner.height;
     assert!(bottom(true) <= floor + 1e-4, "{} under {floor}", bottom(true));
     assert!(bottom(false) > floor, "the unshared heights would cross the ring");
+}
+
+/// Wrap and Fold draw different marks at the zone's ends, over the axis for
+/// the high end and under it for the low one, clear of the output's ring,
+/// above the labels, and inside the face; none at the Reduced step.
+#[test]
+fn a_zones_ends_show_what_happens_past_them() {
+    let face = FaceView {
+        bars_below: 0,
+        archetype: Archetype::NumberLine,
+        width: 11,
+        height: 5,
+        handles: Vec::new(),
+        readout_rows: 0,
+        readout_widths: Vec::new(),
+        legend: Vec::new(),
+        measured: false,
+        name: "Phase Wrap and Fold number line".to_string(),
+    };
+    let layout = FaceLayout::new(Rect::new(Point::ORIGIN, Size::new(220.0, 100.0)), &face);
+    let style = &DARK;
+    let colour = kudelma_ui::paint::packed(style.roles.phase_text);
+    let mut drawn = Vec::new();
+    for ends in [ZoneEnds::Jump, ZoneEnds::TurnBack] {
+        let picture = LinePicture {
+            ends: Some(ends),
+            zero: None,
+            ..picture()
+        };
+        let axis = point(&layout, &picture, 0, 0.0);
+        let labels = label_row(&picture, axis) - 0.36 * crate::tile_text::LABEL_SIZE;
+        let mut shapes = Vec::new();
+        build(&layout, &picture, &[], true, style, &mut shapes);
+        let marks: Vec<Point> = shapes
+            .iter()
+            .filter(|shape| shape.fill() == colour)
+            .map(|shape| {
+                let [x, y, width, height] = shape.rect();
+                Point::new(x + width * 0.5, y + height * 0.5)
+            })
+            .collect();
+        let clear = LINE.output_dot * 0.5;
+        assert!(marks.iter().any(|at| at.y < axis.y) && marks.iter().any(|at| at.y > axis.y));
+        for at in &marks {
+            assert!((at.y - axis.y).abs() > clear, "{ends:?}: {at:?} meets the output's dot");
+            assert!(at.y > layout.area.y && at.y < labels, "{ends:?}: {at:?}");
+        }
+        let mut reduced = Vec::new();
+        build(&layout, &picture, &[], false, style, &mut reduced);
+        assert!(reduced.iter().all(|shape| shape.fill() != colour));
+        drawn.push(marks);
+    }
+    assert_ne!(drawn[0], drawn[1], "a jump and a turn back differ by form");
+}
+
+/// With marks at the zone's ends the labels are below them, so a dot hides
+/// none wherever it is: the numbers stand still while the phase moves.
+#[test]
+fn a_zones_labels_stand_still_while_the_dot_moves() {
+    let layout = layout();
+    let picture = LinePicture {
+        ends: Some(ZoneEnds::Jump),
+        ..labelled(["-1", "0", "1"])
+    };
+    for n in 0..=100 {
+        let marks = [dot(n as f32 / 100.0, true), dot(0.5, false)];
+        assert_eq!(shown_texts(&layout, &picture, &marks), ["-1", "0", "1"], "at {n}%");
+    }
+}
+
+/// On a pitch line the input is a hollow dot over the line, with a line down
+/// to the output's dot.
+#[test]
+fn a_raised_dot_drops_to_the_line() {
+    let layout = layout();
+    let live = [
+        LineMark {
+            kind: MarkKind::Drop { from: 0.25 },
+            ..dot(0.5, false)
+        },
+        LineMark {
+            kind: MarkKind::Raised,
+            ..dot(0.25, false)
+        },
+        dot(0.5, true),
+    ];
+    let shapes = marks(&layout, &picture(), &live, true, &DARK);
+    let raised = shapes[1].rect();
+    let line = point(&layout, &picture(), 0, 0.25);
+    assert!((raised[0] + raised[2] * 0.5 - line.x).abs() < 1e-3);
+    assert!((raised[1] + raised[3] * 0.5 - (line.y - RAISED)).abs() < 1e-3);
+    assert!(raised[1] >= layout.area.y, "it stays inside the well");
+    assert_eq!(shapes.len(), 4, "the line, the hollow dot, and the ringed dot");
+}
+
+/// An input past an end is a hollow dot over that end, and its arrow stands
+/// clear of the dot, inside the well.
+#[test]
+fn a_raised_dots_end_arrow_keeps_clear_of_it() {
+    let layout = layout();
+    for (at, end) in [(0.0, End::Low), (1.0, End::High)] {
+        let live = [LineMark {
+            kind: MarkKind::Raised,
+            past: Some(end),
+            ..dot(at, false)
+        }];
+        let shapes = marks(&layout, &picture(), &live, true, &DARK);
+        assert_eq!(shapes.len(), 3, "the hollow dot and the arrow's two arms");
+        let raised = shapes[0].rect();
+        let line = point(&layout, &picture(), 0, at);
+        for arm in &shapes[1..] {
+            // An arm is a turned bar: its middle, and how far it reaches.
+            let [x, y, w, h] = arm.rect();
+            let (middle, reach) = (x + w * 0.5, (LINE.arrow_head + LINE.arrow_width) * 0.5);
+            let clear = (middle - line.x).abs() - reach - raised[2] * 0.5;
+            assert!(clear > 0.0, "{end:?}: {clear}");
+            assert!(middle - reach > layout.well().x && middle + reach < layout.well().x + layout.well().width);
+            assert!(y + h * 0.5 < line.y, "it stands over the line");
+        }
+    }
+}
+
+/// Low and High are plain dots: clearly wider than a tick, and smaller than
+/// the result's own dot, so the result still reads first.
+#[test]
+fn a_small_dot_is_between_a_tick_and_the_result() {
+    let live = [
+        LineMark {
+            kind: MarkKind::Small,
+            ..dot(0.25, false)
+        },
+        dot(0.5, true),
+    ];
+    let shapes = marks(&layout(), &picture(), &live, true, &DARK);
+    let width = |at: usize| shapes[at].rect()[2];
+    assert_eq!(shapes.len(), 3, "the small dot, the ring, and the result's dot");
+    assert!(width(0) >= LINE.tick_width * 4.0, "{}", width(0));
+    assert!(width(0) < width(2), "{} against {}", width(0), width(2));
+}
+
+/// A threshold is drawn clear of the ticks only, so it never reads as one.
+#[test]
+fn a_threshold_keeps_clear_of_the_ticks() {
+    let layout = layout();
+    let shown = |at: f32| {
+        let live = [LineMark {
+            kind: MarkKind::Threshold,
+            ..dot(at, false)
+        }];
+        marks(&layout, &picture(), &live, true, &DARK).len()
+    };
+    assert_eq!(shown(0.25), 1);
+    let near = DARK.faces.line.threshold_gap * 0.5 / layout.plot.width;
+    assert_eq!(shown(0.5 + near), 0);
 }

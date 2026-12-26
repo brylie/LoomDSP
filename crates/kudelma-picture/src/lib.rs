@@ -20,7 +20,7 @@ mod tight;
 mod words;
 
 pub use drawing::{Drawing, DrawnLine, DrawnTile, SITE_WIDTH, Step};
-pub use level::{Level, LevelTile, Link, LinkKind, TileIcon};
+pub use level::{Level, LevelTile, Link, LinkKind, TileIcon, set_choice_icon};
 pub use tight::{Room as TightRoom, Tight};
 pub use words::describe;
 

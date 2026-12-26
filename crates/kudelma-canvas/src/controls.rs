@@ -1663,6 +1663,11 @@ pub(crate) fn two_way_pips(box_rect: Rect, position: f32, style: &Style) -> [Sha
 
 /// [`triangle`], `size[0]` wide at its back and `size[1]` deep.
 pub(crate) fn wedge(centre: Point, pointing: Pointing, size: [f32; 2], style: &Style) -> Vec<Shape> {
+    wedge_in(centre, pointing, size, style.surfaces.text_dim, style)
+}
+
+/// [`wedge`] in `colour`.
+pub(crate) fn wedge_in(centre: Point, pointing: Pointing, size: [f32; 2], colour: Color, style: &Style) -> Vec<Shape> {
     let [base, depth] = size;
     let controls = &style.canvas.controls;
     // Thin strips, a quarter of an arrow's stroke, so the sides read as
@@ -1688,7 +1693,7 @@ pub(crate) fn wedge(centre: Point, pointing: Pointing, size: [f32; 2], style: &S
             Shape::new(
                 Rect::new(Point::new(centre.x + at.x, centre.y + at.y), size),
                 0.0,
-                style.surfaces.text_dim,
+                colour,
                 Color::TRANSPARENT,
                 0.0,
             )

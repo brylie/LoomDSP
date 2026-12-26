@@ -534,6 +534,20 @@ fn a_level_history_needs_an_output_and_a_real_condition() {
     static NOT_A_CHOICE: [Widget; 1] = [Widget::level_history(0, 0, "out").shown_when("cutoff", &[1])];
     static NO_SUCH_CHOICE: [Widget; 1] = [Widget::level_history(0, 0, "out").shown_when("view", &[2])];
     static ON_A_CONTROL: [Widget; 1] = [Widget::knob(0, 0, "cutoff").shown_when("view", &[1])];
+    // A second condition is checked as the first is.
+    const fn either(param: &'static str, choices: &'static [u32]) -> Widget {
+        Widget {
+            shown_when: Some(ShownWhen {
+                param: "view",
+                choices: &[1],
+                or: Some((param, choices)),
+            }),
+            ..Widget::level_history(0, 0, "out")
+        }
+    }
+    static GOOD_OR: [Widget; 1] = [either("view", &[0])];
+    static OR_NO_MODE: [Widget; 1] = [either("nothing", &[1])];
+    static OR_NO_SUCH_CHOICE: [Widget; 1] = [either("view", &[2])];
     let descriptor = |widgets| ModuleDescriptor {
         params: &PARAMS,
         outputs: &OUTPUTS,
@@ -541,7 +555,16 @@ fn a_level_history_needs_an_output_and_a_real_condition() {
         ..NAMED
     };
     assert!(descriptor(&GOOD).check_panel().is_ok());
-    for bad in [&NO_OUTPUT, &NO_MODE, &NOT_A_CHOICE, &NO_SUCH_CHOICE, &ON_A_CONTROL] {
+    assert!(descriptor(&GOOD_OR).check_panel().is_ok());
+    for bad in [
+        &NO_OUTPUT,
+        &NO_MODE,
+        &NOT_A_CHOICE,
+        &NO_SUCH_CHOICE,
+        &ON_A_CONTROL,
+        &OR_NO_MODE,
+        &OR_NO_SUCH_CHOICE,
+    ] {
         assert!(descriptor(bad).check_panel().is_err());
     }
     let shown = descriptor(&GOOD);
@@ -675,13 +698,7 @@ fn widget_builders_set_kind_place_and_names() {
     let captioned = Widget::knob(1, 2, "p").captioned("1");
     assert_eq!(captioned.caption, Some("1"));
     let shown = Widget::scope(1, 2, "out").shown_when("view", &[1]);
-    assert_eq!(
-        shown.shown_when,
-        Some(ShownWhen {
-            param: "view",
-            choices: &[1]
-        })
-    );
+    assert_eq!(shown.shown_when, Some(ShownWhen::new("view", &[1])));
 }
 
 /// A response curve for the face tests: one handle, cutoff along and gain
@@ -702,6 +719,7 @@ static FACE: FaceSpec = FaceSpec {
         range_db: [-48.0, 24.0],
         every_response: false,
         peaks: None,
+        turns: None,
         line: None,
     },
 };
@@ -794,17 +812,6 @@ fn the_registry_refuses_each_bad_face() {
     };
     static NO_PARAM_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_PARAM)];
     refused(&WHOLE, &NO_PARAM_PANEL, 4, "no such parameter");
-    // A handle on a whole number.
-    static WHOLE_FACE: FaceSpec = FaceSpec {
-        handles: &[Handle::both("cutoff", "steps")],
-        ..FACE
-    };
-    static WHOLE_PANEL: [Widget; 3] = [
-        Widget::face(0, 0, 8, 4, &WHOLE_FACE),
-        Widget::knob(0, 4, "cutoff"),
-        Widget::knob(3, 4, "steps"),
-    ];
-    refused(&WHOLE, &WHOLE_PANEL, 7, "not a whole number");
     // A handle on a choice, on a face that places none.
     static PICK: [ParamSpec; 3] = [
         GAIN,
@@ -821,6 +828,14 @@ fn the_registry_refuses_each_bad_face() {
         Widget::select(3, 4, "pick"),
     ];
     refused(&PICK, &PICK_PANEL, 7, "gives each choice a place");
+    // A handle on a button, whose value goes back by itself.
+    static HOLD: [ParamSpec; 3] = [GAIN, CUTOFF, param("hold", 0.0, 1.0, 0.0, "").integer().transient()];
+    static HOLD_FACE: FaceSpec = FaceSpec {
+        handles: &[Handle::both("cutoff", "hold")],
+        ..FACE
+    };
+    static HOLD_PANEL: [Widget; 2] = [Widget::face(0, 0, 8, 4, &HOLD_FACE), Widget::knob(0, 4, "cutoff")];
+    refused(&HOLD, &HOLD_PANEL, 7, "a handle needs a value that stays");
     // One parameter on two axes.
     static TWICE: FaceSpec = FaceSpec {
         handles: &[Handle::both("cutoff", "cutoff")],
@@ -850,6 +865,7 @@ fn the_registry_refuses_each_bad_face() {
             range_db: [-48.0, 24.0],
             every_response: false,
             peaks: None,
+            turns: None,
             line: None,
         },
         ..FACE
@@ -868,6 +884,7 @@ fn the_registry_refuses_each_bad_face() {
             range_db: [-48.0, 24.0],
             every_response: false,
             peaks: None,
+            turns: None,
             line: None,
         },
         ..FACE
@@ -906,60 +923,6 @@ fn the_registry_refuses_each_bad_face() {
         Widget::knob(0, 4, "cutoff"),
     ];
     refused(&WHOLE, &BESIDE, 7, "above or beside the face");
-    // A number line: an input or output it draws that the module lacks,
-    // and a handle with two axes.
-    let line_refused = |widgets: &'static [Widget], expected: &str| {
-        let module = ModuleDescriptor {
-            params: &WHOLE,
-            panel: Panel::new(15, 7, widgets),
-            displays: &[],
-            ..NAMED
-        };
-        let error = module.check_panel().unwrap_err();
-        assert!(error.contains("panel widget `face` (number line)"), "{error}");
-        assert!(error.contains(expected), "expected {expected:?} in {error}");
-    };
-    static NO_INPUT: FaceSpec = FaceSpec {
-        kind: FaceKind::NumberLine,
-        handles: &[],
-        reads: &[],
-        mode: None,
-        draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Remap {
-                input: "nothing",
-                output: "low",
-            },
-        },
-    };
-    static NO_INPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_INPUT)];
-    line_refused(&NO_INPUT_PANEL, "input `nothing`: no such input");
-    static NO_OUTPUT: FaceSpec = FaceSpec {
-        draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Remap {
-                input: "in",
-                output: "nothing",
-            },
-        },
-        ..NO_INPUT
-    };
-    static NO_OUTPUT_PANEL: [Widget; 1] = [Widget::face(0, 0, 8, 4, &NO_OUTPUT)];
-    line_refused(&NO_OUTPUT_PANEL, "output `nothing`: no such output");
-    static ACROSS: FaceSpec = FaceSpec {
-        handles: &[Handle::both("gain", "cutoff")],
-        draws: FaceDraw::NumberLine {
-            form: crate::LineForm::Remap {
-                input: "in",
-                output: "low",
-            },
-        },
-        ..NO_INPUT
-    };
-    static ACROSS_PANEL: [Widget; 3] = [
-        Widget::face(0, 0, 8, 4, &ACROSS),
-        Widget::knob(0, 4, "cutoff"),
-        Widget::knob(3, 4, "gain"),
-    ];
-    line_refused(&ACROSS_PANEL, "a number line's handles have one axis");
     // A mode that is no choice parameter.
     static MODE: FaceSpec = FaceSpec {
         mode: Some("gain"),
@@ -980,6 +943,39 @@ fn the_registry_refuses_each_bad_face() {
     refused(&WHOLE, &EMPTY, 7, "a width and a height");
 }
 
+/// A face's handle on a whole number is taken with its twin, and refused
+/// without one, as any other handle (module-faces.md, A whole number's
+/// handle).
+#[test]
+fn a_faces_handle_on_a_whole_number_needs_its_twin() {
+    static WHOLE: [ParamSpec; 3] = [GAIN, CUTOFF, param("steps", 0.0, 4.0, 0.0, "").integer()];
+    static STEPPED: FaceSpec = FaceSpec {
+        handles: &[Handle::both("cutoff", "steps")],
+        ..FACE
+    };
+    static TWINNED: [Widget; 3] = [
+        Widget::face(0, 0, 8, 4, &STEPPED),
+        Widget::knob(0, 4, "cutoff"),
+        Widget::knob(3, 4, "steps"),
+    ];
+    static ALONE: [Widget; 2] = [Widget::face(0, 0, 8, 4, &STEPPED), Widget::knob(0, 4, "cutoff")];
+    let check = |widgets: &'static [Widget]| {
+        ModuleDescriptor {
+            params: &WHOLE,
+            panel: Panel::new(12, 7, widgets),
+            displays: &[],
+            ..NAMED
+        }
+        .check_panel()
+    };
+    assert_eq!(check(&TWINNED), Ok(()));
+    let error = check(&ALONE).unwrap_err();
+    assert!(
+        error.contains("steps") && error.contains("needs a knob twin"),
+        "{error}"
+    );
+}
+
 /// The registry refuses a phase ring that names an output or a running gate
 /// the module does not have (module-faces.md, Which phase ring is which).
 #[test]
@@ -996,6 +992,7 @@ fn the_registry_refuses_each_bad_phase_ring() {
                     words: "Cycle phase",
                     from_transport: false,
                     running,
+                    follows: None,
                 },
             },
         }
@@ -1555,4 +1552,6 @@ fn a_joined_box_needs_its_partner_beside_it() {
     }
 }
 
+mod line_faces;
+mod shared_axis;
 mod taps_faces;

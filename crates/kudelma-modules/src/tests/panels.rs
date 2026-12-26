@@ -29,11 +29,10 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
     (
         &[
             param!(midi::NOTE_IN, "voices"),
-            param!(note::CHORD, "voices"),
-            param!(note::CHORD, "division"),
-            param!(note::CHORD, "steps"),
-            param!(note::CHORD, "inversion"),
-            param!(note::CHORD, "spread"),
+            param!(note::CHORD_SEQUENCER, "voices"),
+            param!(note::CHORD_SEQUENCER, "division"),
+            param!(note::CHORD_SEQUENCER, "steps"),
+            param!(note::CHORD_SEQUENCER, "inversion"),
             param!(seq::LANES, "division"),
             param!(distort::shaper::SHAPER, "harmonic"),
             param!(voice::ASSIGN, "voices"),
@@ -145,7 +144,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
             param!(level::REMAP, "out_high"),
             param!(level::SLEW, "rise"),
             param!(level::SLEW, "fall"),
-            param!(note::CHORD, "octave"),
+            param!(note::CHORD_SEQUENCER, "octave"),
             param!(osc::OSCILLATOR, "octave"),
             param!(osc::WAVETABLE, "octave"),
             param!(osc::SWEEP, "start"),
@@ -176,6 +175,7 @@ const MOVED: &[(&[ParamKey], WidgetKind)] = &[
     (
         &[
             param!(lfo::LFO, "rate"),
+            param!(lfo::LFO, "time"),
             param!(lfo::LFO, "amount"),
             param!(lfo::LFO, "offset"),
             param!(lfo::LFO, "skew"),
@@ -289,7 +289,7 @@ const LIGHTS: &[(&[&ModuleDescriptor], &[&str])] = &[
     (&[&midi::NOTE_IN, &voice::ASSIGN, &note::ARPEGGIATOR], &["gate"]),
     // Chord's light stays on the panel: it names four states, and a lamp
     // only says on or off.
-    (&[&note::CHORD], &["gate"]),
+    (&[&note::CHORD_SEQUENCER], &["gate"]),
     (&[&io::AUDIO_IN], &["active"]),
     (&[&midi::KEY_STATE], &["held", "any"]),
     (&[&logic::MEMORY], &["state"]),
@@ -563,8 +563,6 @@ fn every_named_choice_is_a_list_or_a_toggle() {
         param!(gate::REPEATER, "note"),
         param!(gate::SHAPER, "delay_note"),
         param!(gate::SHAPER, "note"),
-        param!(note::HOLD, "note"),
-        param!(note::REPEAT, "note"),
     ]
     .map(|key| (key.descriptor().id, key.name()));
     expected.sort_unstable();
@@ -724,6 +722,7 @@ fn each_symbol_is_the_one_its_parameter_names() {
         (env::FUNCTION_GENERATOR.id, "fall", SYMBOL_FALL),
         (env::FUNCTION_GENERATOR.id, "curve", SYMBOL_CURVE),
         (crate::lfo::LFO.id, "rate", SYMBOL_RATE),
+        (crate::lfo::LFO.id, "time", SYMBOL_RATE),
         (crate::lfo::LFO.id, "cycles", SYMBOL_RATE),
         (crate::lfo::LFO.id, "amount", SYMBOL_AMOUNT),
         (crate::lfo::LFO.id, "offset", SYMBOL_OFFSET),

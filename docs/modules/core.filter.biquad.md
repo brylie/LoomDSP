@@ -52,38 +52,21 @@ A general two-pole, two-zero filter set by its five coefficients, for filters yo
 
 ## When to use it
 
-Use the Biquad to build a filter from numbers you computed or found in a book: a recipe from a filter cookbook, a filter you designed with a calculator, or an experiment with poles and zeros. For an everyday low-pass or high-pass, the Multimode Filter or the Slope Filter is easier, because their knobs are a cutoff and a resonance.
+Use the Biquad to build a filter from five numbers that you computed or found in a book. For everyday work the [Multimode Filter](core.filter.multimode.md) or the [Slope Filter](core.filter.slope.md) is easier, because it has a cutoff knob.
 
-The five knobs are the five numbers of one formula:
+The knobs are the five numbers of one formula. `x` is the input and `y` the output, now and one or two samples ago:
 
 ```text
 y[n] = b0 x[n] + b1 x[n-1] + b2 x[n-2] - a1 y[n-1] - a2 y[n-2]
 ```
 
-- **Forward 0** is `b0`: it weighs the input now.
-- **Forward 1** is `b1`: the input one sample ago.
-- **Forward 2** is `b2`: the input two samples ago.
-- **Back 1** is `a1`: the output one sample ago, subtracted.
-- **Back 2** is `a2`: the output two samples ago, subtracted.
+Forward 0 to Forward 2 are `b0` to `b2`, and Back 1 and Back 2 are `a1` and `a2`. The defaults pass the input unchanged.
 
-The back numbers are subtracted, as most books write them, so a recipe's `a1` and `a2` go in as they are once every number is divided by the recipe's `a0`. The defaults pass the input unchanged.
-
-**The numbers do not follow the sample rate.** The same five numbers give a different filter at 44.1 kHz than at 48 kHz: the cutoff moves in proportion to the sample rate. To get a cutoff in hertz, compute the numbers for your sample rate. For a low-pass at frequency `f` and quality `Q`, with `fs` the sample rate, the Audio EQ Cookbook gives:
-
-```text
-w = 2π f / fs    α = sin(w) / (2 Q)    a0 = 1 + α
-Forward 0 = (1 - cos w) / 2 / a0     Back 1 = -2 cos w / a0
-Forward 1 = (1 - cos w) / a0         Back 2 = (1 - α) / a0
-Forward 2 = (1 - cos w) / 2 / a0
-```
-
-**Stability.** Some settings would make the filter grow without limit. The module keeps both poles within a radius of 0.9999 every sample, and the inspector shows Held stable while it does. A held filter still rings or swells, often loudly, for about 10,000 samples, but it never runs away. [Poles, zeros, and the biquad](../learn/poles-and-zeros.md) explains why.
-
-Turning a knob glides over 10 ms. A cable into a coefficient's input is not smoothed, so it can change the filter at audio rate: small moves of Back 1 sweep the poles' frequency.
+**Try this:** play a full sound through it and set Forward 1 to -1. Each output is now the difference between two samples in a row, so the bass almost goes away. Keep the sound quiet, because the highest parts get twice as loud.
 
 ## Example patch
 
-A saw through the cookbook's 1 kHz low-pass at Q 0.707, computed for 48 kHz, and down 6 dB, since a low-pass rounds the saw's edges into peaks above its own.
+A saw through a 1 kHz low-pass, with numbers computed for 48 kHz.
 
 ```ron example
 Patch(
@@ -103,8 +86,16 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **A recipe goes in as it is.** Most books subtract the back numbers, and so does the module. If the recipe has an `a0`, divide every number by it first.
+- **The cutoff moves with the sample rate.** The formula counts samples, not seconds. The numbers of a 1 kHz low-pass at 48 kHz make a 919 Hz one at 44.1 kHz. [The explainer](../learn/poles-and-zeros.md#why-the-numbers-ignore-the-sample-rate) has a recipe to compute them for your own rate.
+- **It can get very loud, but it never runs away.** Some numbers would make the filter grow without end. The module holds them back, and the inspector shows "Held stable". The filter can still ring or swell loudly, so turn the level down before you experiment.
+- **A cable acts at once.** A knob glides over 10 ms, but a cable can change the filter as fast as sound moves.
+
+[Poles, zeros, and the biquad](../learn/poles-and-zeros.md) explains the ideas, and the [design](../design/filters.md#biquad-mt-filter-11) has every rule.
+
 ## See also
 
-- [Poles, zeros, and the biquad](../learn/poles-and-zeros.md)
 - [Multimode Filter](core.filter.multimode.md)
 - [Slope Filter](core.filter.slope.md)

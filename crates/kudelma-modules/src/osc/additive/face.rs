@@ -40,8 +40,12 @@ static WAVE: FaceSpec = FaceSpec {
         // The default drawing peaks near 1.2. A louder one is drawn to fit.
         range: [-1.25, 1.25],
         phase: None,
+        out: None,
         notes: None,
+        // Its words stand in the band over the bars.
+        row: |_| false,
         words: Some(words),
+        place: None,
         said: &[],
         capture: None,
     }),

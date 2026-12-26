@@ -6,7 +6,7 @@ use kudelma_core::{
     EngineConfig, EngineParts, MeterReading, MidiEvent, ModuleDescriptor, ModuleId, OutputKey, OutputSafety, ParamSpec,
     ProbeId, TimeSignature, TransportSettings, create_engine, input, offline, param,
 };
-use kudelma_modules::{ALL, route, sample, voice};
+use kudelma_modules::{ALL, lfo, route, sample, voice};
 use kudelma_patch::Patch;
 use kudelma_test::{Harness, Signal};
 use std::f32::consts::TAU;
@@ -29,8 +29,18 @@ pub fn changed(spec: &ParamSpec) -> f32 {
 /// The Buffer Reader's markers in a walk: `start` 0.25 and `end` 0.75, so
 /// the loop is half the test audio. [`changed`] would put both at 0.25, where
 /// the loop is one sample and the output a constant that tests nothing
-/// (buffer-reader.md, rules 6 and 22). `None` for any other parameter.
+/// (buffer-reader.md, rules 6 and 22). The LFO stays in Hertz: in Time a wave
+/// lasts a minute or more, so a short render is near a constant, and Notes
+/// stands still with the transport. It plays a triangle, since a square is a
+/// constant between its two jumps. `None` for any other parameter.
 pub fn marker_walk_value(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> Option<f32> {
+    if descriptor.id == lfo::LFO.id {
+        return match spec.name {
+            "rate_mode" => Some(0.0),
+            "shape" => Some(1.0),
+            _ => None,
+        };
+    }
     if descriptor.id != sample::READER.id {
         return None;
     }
@@ -42,7 +52,7 @@ pub fn marker_walk_value(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> Opt
 }
 
 /// A value of `spec` away from its default for a walk of `descriptor`:
-/// [`changed`], or the reader's own [`marker_walk_value`].
+/// [`changed`], or the module's own [`marker_walk_value`].
 pub fn walk_value(descriptor: &ModuleDescriptor, spec: &ParamSpec) -> f32 {
     marker_walk_value(descriptor, spec).unwrap_or_else(|| changed(spec))
 }

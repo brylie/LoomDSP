@@ -1,6 +1,7 @@
-//! Chord (MT-NOTE-02): plays a progression of chords from a lane of its own,
-//! as notes on its own voices (`docs/design/p2-modules.md`, Chord;
-//! `docs/learn/chords-and-voicings.md`).
+//! Chord Sequencer (MT-SEQ-07): plays a row of chords from a lane of its own,
+//! as notes on its own voices, and moves each note of a chord to a near note
+//! of the next (`docs/design/p2-modules.md`, Chord Sequencer;
+//! `docs/learn/chords-and-voicings.md`; ADR-0082).
 //!
 //! It is a note source, as Note input and Voice assigner are
 //! (`docs/design/polyphony.md`, rules 18 to 28), so it runs as one instance
@@ -11,7 +12,10 @@
 //!    Quietest steals by this frame's levels.
 //! 2. The step entry, from the shared step reader (`crate::steps`). An entered
 //!    step picks its entry, the last chord or Rest at or before it, and
-//!    resolves it with the scale of this frame (`kudelma_theory::chord`).
+//!    resolves it with the scale of this frame (`kudelma_theory::chord`). With
+//!    voice leading on, the lane is voiced again from its first chord up to
+//!    the entry (`kudelma_theory::chord::lead`), so the voicing depends only
+//!    on the lane, never on what played before.
 //! 3. The events. A `gate` rise strikes the whole entry, and a fall releases
 //!    every held pitch. With no edge, while `gate` is high, an entered step
 //!    sends the difference against the held pitches: note-offs first, then
@@ -36,7 +40,9 @@ use kudelma_core::{
     output_index, param_index,
 };
 use kudelma_dsp::voice::{Allocator, MAX_VOICES, Note, NoteId};
+use kudelma_theory::chord::lead::Leading;
 use kudelma_theory::chord::{self, MAX_NOTES, Pitches, Voicing};
+use rows::Rows;
 
 /// The most steps a chord lane holds.
 const MAX_STEPS: usize = 64;
@@ -83,7 +89,7 @@ const fn whole(
     .integer()
 }
 
-/// Chord's outputs: Voice assigner's pitch, gate, and velocity, and its
+/// The Chord Sequencer's outputs: Voice assigner's pitch, gate, and velocity, and its
 /// pressure and timbre with words of their own, because Chord always sends 0
 /// on both.
 const CHORD_OUTPUTS: [PortSpec; 5] = [
@@ -93,7 +99,7 @@ const CHORD_OUTPUTS: [PortSpec; 5] = [
     assign_port(
         "pressure",
         "Pressure",
-        "Always 0. Chord does not send pressure.",
+        "Always 0. Chord Sequencer does not send pressure.",
         SignalType::Modulation,
         0.0,
         PortRange::Span(0.0, 1.0),
@@ -101,22 +107,22 @@ const CHORD_OUTPUTS: [PortSpec; 5] = [
     assign_port(
         "timbre",
         "Timbre",
-        "Always 0. Chord does not send timbre.",
+        "Always 0. Chord Sequencer does not send timbre.",
         SignalType::Modulation,
         0.0,
         PortRange::Span(0.0, 1.0),
     ),
 ];
 
-/// `core.note.chord` (MT-NOTE-02): plays a progression of chords from its
-/// own lane, as notes on several voices.
-pub static CHORD: ModuleDescriptor = ModuleDescriptor {
-    id: "core.note.chord",
+/// `core.seq.chords` (MT-SEQ-07): plays a row of chords from its own lane,
+/// as notes on several voices, with voice leading.
+pub static CHORD_SEQUENCER: ModuleDescriptor = ModuleDescriptor {
+    id: "core.seq.chords",
     version: 1,
-    name: "Chord",
-    category: "Note",
-    family: kudelma_core::Family::NotesAndPitch,
-    description: "Plays a progression of chords from its own lane, as notes on several voices.",
+    name: "Chord Sequencer",
+    category: "Sequencer",
+    family: kudelma_core::Family::TimeAndRhythm,
+    description: "Plays a row of chords from its own lane, as notes on several voices, and moves each note to a near note of the next chord.",
     inputs: &[
         input(
             "phase",
@@ -209,10 +215,8 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
         .signed(),
         whole(
             "inversion",
-            // Not "Inversion": the step's own list has that name, and this
-            // one turns every step set to Module setting.
-            "Invert all",
-            "How many of the lowest notes move up an octave, for steps set to Module setting.",
+            "Invert",
+            "Moves the lowest notes up an octave, for every chord on Auto. With Voice leading on, only the first chord: the others follow it.",
             0.0,
             3.0,
             0.0,
@@ -220,11 +224,20 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
         whole(
             "spread",
             "Spread",
-            "How far the notes open up over the octaves, for steps set to Module setting.",
+            "How far the notes open up over the octaves, for steps with no spread of their own.",
             0.0,
             3.0,
             0.0,
         ),
+        whole(
+            "voice_leading",
+            "Voice leading",
+            "On: each chord after the first takes the inversion and octave that move its notes least from the chord before it in the lane.",
+            0.0,
+            1.0,
+            1.0,
+        )
+        .choices(&["Off", "On"]),
         ParamSpec {
             description: "With fewer voices than notes, the oldest note is stolen first, often the 7th.",
             ..voices_param(8.0)
@@ -262,7 +275,8 @@ pub static CHORD: ModuleDescriptor = ModuleDescriptor {
             Widget::number(14, 12, "voices").wide(4),
             Widget::number(0, 15, "octave").wide(4),
             Widget::number(4, 15, "inversion").wide(4),
-            Widget::number(8, 15, "spread").wide(4),
+            // Spread is in the inspector (p2-modules.md, Chord Sequencer).
+            Widget::toggle(8, 15, "voice_leading").wide(4),
             Widget::select(12, 15, "mode"),
         ]),
     displays: &[
@@ -326,7 +340,7 @@ const GATE_EMPTY: f32 = -2.0;
 /// transport is stopped.
 const GATE_WAITING: f32 = -1.0;
 
-/// Chord's state, all fixed-size (hard rule 1).
+/// The Chord Sequencer's state, all fixed-size (hard rule 1).
 #[derive(Clone)]
 struct ChordPlayer {
     /// Gives the notes to the voices.
@@ -355,6 +369,8 @@ struct ChordPlayer {
     inversion: u8,
     /// `spread`: the module's spread, for steps with none of their own.
     spread: u8,
+    /// `voice_leading`: true to voice each chord from the one before it.
+    voice_leading: bool,
     /// `mode`: how notes steal voices (polyphony, rule 20).
     mode: usize,
     /// `scale`: true for the module's own scale, false for the patch's.
@@ -363,32 +379,35 @@ struct ChordPlayer {
     root: u8,
     /// The `gate` display's value.
     light: f32,
+    /// The lane's voice-leading rows, kept between step entries.
+    rows: Rows,
 }
 
 impl ChordPlayer {
-    const PHASE_IN: usize = input_index!(CHORD, "phase");
-    const CLOCK_IN: usize = input_index!(CHORD, "clock");
-    const RESET_IN: usize = input_index!(CHORD, "reset");
-    const SELECT_IN: usize = input_index!(CHORD, "select");
-    const GATE_IN: usize = input_index!(CHORD, "gate");
-    const VELOCITY_IN: usize = input_index!(CHORD, "velocity");
-    const LEVEL_IN: usize = input_index!(CHORD, "level");
-    const PITCH_OUT: usize = output_index!(CHORD, "pitch");
-    const GATE_OUT: usize = output_index!(CHORD, "gate");
-    const VELOCITY_OUT: usize = output_index!(CHORD, "velocity");
-    const PRESSURE_OUT: usize = output_index!(CHORD, "pressure");
-    const TIMBRE_OUT: usize = output_index!(CHORD, "timbre");
-    const READ: usize = param_index!(CHORD, "read");
-    const DIVISION: usize = param_index!(CHORD, "division");
-    const STEPS: usize = param_index!(CHORD, "steps");
-    const OCTAVE: usize = param_index!(CHORD, "octave");
-    const INVERSION: usize = param_index!(CHORD, "inversion");
-    const SPREAD: usize = param_index!(CHORD, "spread");
-    const MODE: usize = param_index!(CHORD, "mode");
-    const SCALE: usize = param_index!(CHORD, "scale");
-    const ROOT: usize = param_index!(CHORD, "root");
-    const CHORDS_DATA: usize = data_index!(CHORD, "chords");
-    const SCALE_DATA: usize = data_index!(CHORD, "scale");
+    const PHASE_IN: usize = input_index!(CHORD_SEQUENCER, "phase");
+    const CLOCK_IN: usize = input_index!(CHORD_SEQUENCER, "clock");
+    const RESET_IN: usize = input_index!(CHORD_SEQUENCER, "reset");
+    const SELECT_IN: usize = input_index!(CHORD_SEQUENCER, "select");
+    const GATE_IN: usize = input_index!(CHORD_SEQUENCER, "gate");
+    const VELOCITY_IN: usize = input_index!(CHORD_SEQUENCER, "velocity");
+    const LEVEL_IN: usize = input_index!(CHORD_SEQUENCER, "level");
+    const PITCH_OUT: usize = output_index!(CHORD_SEQUENCER, "pitch");
+    const GATE_OUT: usize = output_index!(CHORD_SEQUENCER, "gate");
+    const VELOCITY_OUT: usize = output_index!(CHORD_SEQUENCER, "velocity");
+    const PRESSURE_OUT: usize = output_index!(CHORD_SEQUENCER, "pressure");
+    const TIMBRE_OUT: usize = output_index!(CHORD_SEQUENCER, "timbre");
+    const READ: usize = param_index!(CHORD_SEQUENCER, "read");
+    const DIVISION: usize = param_index!(CHORD_SEQUENCER, "division");
+    const STEPS: usize = param_index!(CHORD_SEQUENCER, "steps");
+    const OCTAVE: usize = param_index!(CHORD_SEQUENCER, "octave");
+    const INVERSION: usize = param_index!(CHORD_SEQUENCER, "inversion");
+    const SPREAD: usize = param_index!(CHORD_SEQUENCER, "spread");
+    const VOICE_LEADING: usize = param_index!(CHORD_SEQUENCER, "voice_leading");
+    const MODE: usize = param_index!(CHORD_SEQUENCER, "mode");
+    const SCALE: usize = param_index!(CHORD_SEQUENCER, "scale");
+    const ROOT: usize = param_index!(CHORD_SEQUENCER, "root");
+    const CHORDS_DATA: usize = data_index!(CHORD_SEQUENCER, "chords");
+    const SCALE_DATA: usize = data_index!(CHORD_SEQUENCER, "scale");
     /// What a non-finite `select` or `velocity` reads: the port default
     /// (ADR-0043), never a literal.
     const SELECT_DEFAULT: f32 = Self::port_default(Self::SELECT_IN);
@@ -396,20 +415,22 @@ impl ChordPlayer {
 
     /// A Chord before its first frame, with every parameter at its default.
     fn new() -> Self {
-        let at = |index: usize| Self::whole(index, CHORD.params[index].default);
+        let at = |index: usize| Self::whole(index, CHORD_SEQUENCER.params[index].default);
         Self {
             allocator: Allocator::default(),
             reader: StepReader::new(),
             lane: LaneEntry::new(Enter::OnCount),
             gate: GateReader::new(),
+            rows: Rows::new(),
             entry: Pitches::default(),
             held: [None; MAX_NOTES],
-            read: Source::from_value(CHORD.params[Self::READ].default),
+            read: Source::from_value(CHORD_SEQUENCER.params[Self::READ].default),
             division: at(Self::DIVISION) as u32,
             steps: at(Self::STEPS) as u32,
             octave: at(Self::OCTAVE) as i8,
             inversion: at(Self::INVERSION) as u8,
             spread: at(Self::SPREAD) as u8,
+            voice_leading: at(Self::VOICE_LEADING) == 1,
             mode: at(Self::MODE) as usize,
             own: at(Self::SCALE) == 1,
             root: at(Self::ROOT) as u8,
@@ -423,7 +444,7 @@ impl ChordPlayer {
         reason = "every caller is a constant, so a default that is not a fixed value stops the build"
     )]
     const fn port_default(port: usize) -> f32 {
-        match CHORD.inputs[port].default {
+        match CHORD_SEQUENCER.inputs[port].default {
             PortDefault::Value(value) => value,
             _ => panic!("this input has a fixed-value default"),
         }
@@ -432,7 +453,7 @@ impl ChordPlayer {
     /// Parameter `index`'s `value` as a whole number in its range. NaN reads
     /// the parameter's default.
     fn whole(index: usize, value: f32) -> i32 {
-        let spec = &CHORD.params[index];
+        let spec = &CHORD_SEQUENCER.params[index];
         let value = if value.is_nan() { spec.default } else { value };
         value.round().clamp(spec.min, spec.max) as i32
     }
@@ -451,6 +472,95 @@ impl ChordPlayer {
             ..voicing
         };
         chord::resolve(root, shape, voicing, tuning, scale)
+    }
+
+    /// The pitches step `step` plays with voice leading, as
+    /// [`Self::led_from_anchor`] gives them, from the rows kept in `rows`:
+    /// only the steps no entry has voiced yet are voiced (p2-modules.md,
+    /// Chord Sequencer, Voice leading, the cost). Never allocates.
+    fn resolve_led(
+        rows: &mut Rows,
+        pattern: &kudelma_core::Pattern,
+        step: usize,
+        steps: usize,
+        voicing: Voicing,
+        tuning: &Tuning,
+        scale: Scale,
+    ) -> Pitches {
+        let steps = steps.clamp(1, MAX_STEPS);
+        let step = step.min(steps - 1);
+        let Some(own) = Self::own_step(pattern, step, steps) else {
+            return Pitches::default();
+        };
+        let entry = pattern.chord(0, own);
+        let Some(chord) = entry.and_then(ChordEntry::chord) else {
+            // A Rest plays nothing.
+            return Pitches::default();
+        };
+        let (Some(root), Some(shape)) = (chord.root.theory(), chord.shape.theory()) else {
+            // A chord the row passes over plays the chord before it: rare,
+            // so it is voiced from the anchor.
+            return Self::led_from_anchor(pattern, step, steps, voicing, tuning, scale);
+        };
+        let voicing_here = Voicing {
+            spread: chord.octave_spread.unwrap_or(voicing.spread),
+            ..voicing
+        };
+        let mut row = rows.before(pattern, own, voicing, tuning, scale);
+        row.next(root, shape, voicing_here, chord.inversion, tuning, scale)
+    }
+
+    /// The step whose own entry plays at `step`: the step itself, or the last
+    /// entry at or before it, wrapping round the lane.
+    fn own_step(pattern: &kudelma_core::Pattern, step: usize, steps: usize) -> Option<usize> {
+        (0..steps)
+            .map(|back| (step + steps - back) % steps)
+            .find(|&at| pattern.chord(0, at).is_some_and(|entry| !entry.is_unknown()))
+    }
+
+    /// The pitches step `step` plays with voice leading: its entry, voiced
+    /// from the lane's first chord up through every chord before it, in lane
+    /// order (p2-modules.md, Chord Sequencer, Voice leading). Rests, empty
+    /// steps, and chords this build does not know are passed over. Searches
+    /// at most the lane's 64 steps, with no allocation. [`Self::resolve_led`]
+    /// gives the same pitches from the kept rows.
+    fn led_from_anchor(
+        pattern: &kudelma_core::Pattern,
+        step: usize,
+        steps: usize,
+        voicing: Voicing,
+        tuning: &Tuning,
+        scale: Scale,
+    ) -> Pitches {
+        let steps = steps.clamp(1, MAX_STEPS);
+        let step = step.min(steps - 1);
+        let Some(own) = Self::own_step(pattern, step, steps) else {
+            return Pitches::default();
+        };
+        let mut row = Leading::new();
+        let mut pitches = Pitches::default();
+        for at in 0..=own {
+            let Some(chord) = pattern
+                .chord(0, at)
+                .filter(|entry| !entry.is_unknown())
+                .and_then(ChordEntry::chord)
+            else {
+                continue;
+            };
+            let (Some(root), Some(shape)) = (chord.root.theory(), chord.shape.theory()) else {
+                continue;
+            };
+            let voicing = Voicing {
+                spread: chord.octave_spread.unwrap_or(voicing.spread),
+                ..voicing
+            };
+            pitches = row.next(root, shape, voicing, chord.inversion, tuning, scale);
+        }
+        // A Rest plays nothing.
+        if pattern.chord(0, own).is_some_and(|entry| entry.chord().is_none()) {
+            return Pitches::default();
+        }
+        pitches
     }
 
     /// The held pitches, from the highest.
@@ -522,13 +632,24 @@ impl Module for ChordPlayer {
         let own_bits = self.own.then(|| own_bits(io, Self::SCALE_DATA));
         let level_patched = !io.uses_default(Self::LEVEL_IN);
         let cabled = !io.uses_default(Self::PHASE_IN);
-        let [read, division, steps, octave, inversion, spread, mode, root] = [
+        let [
+            read,
+            division,
+            steps,
+            octave,
+            inversion,
+            spread,
+            voice_leading,
+            mode,
+            root,
+        ] = [
             Self::READ,
             Self::DIVISION,
             Self::STEPS,
             Self::OCTAVE,
             Self::INVERSION,
             Self::SPREAD,
+            Self::VOICE_LEADING,
             Self::MODE,
             Self::ROOT,
         ]
@@ -575,12 +696,25 @@ impl Module for ChordPlayer {
                     inversion: at(inversion, Self::INVERSION, i32::from(self.inversion)) as u8,
                     spread: at(spread, Self::SPREAD, i32::from(self.spread)) as u8,
                 };
-                self.entry = Self::resolve(
-                    pattern.chord_entry_at(0, step as usize, steps_now as usize),
-                    voicing,
-                    &tuning,
-                    scale,
-                );
+                let leading = at(voice_leading, Self::VOICE_LEADING, i32::from(self.voice_leading)) == 1;
+                self.entry = if leading {
+                    Self::resolve_led(
+                        &mut self.rows,
+                        pattern,
+                        step as usize,
+                        steps_now as usize,
+                        voicing,
+                        &tuning,
+                        scale,
+                    )
+                } else {
+                    Self::resolve(
+                        pattern.chord_entry_at(0, step as usize, steps_now as usize),
+                        voicing,
+                        &tuning,
+                        scale,
+                    )
+                };
                 changed = true;
             } else if self.lane.step().is_none() && !self.entry.as_slice().is_empty() {
                 // A reset in Clock mode: the lane waits for its next clock,
@@ -633,7 +767,7 @@ impl Module for ChordPlayer {
     }
 
     fn set_param(&mut self, index: usize, value: f32) {
-        let whole = Self::whole(index.min(CHORD.params.len() - 1), value);
+        let whole = Self::whole(index.min(CHORD_SEQUENCER.params.len() - 1), value);
         match index {
             Self::READ => self.read = Source::from_value(value),
             Self::DIVISION => self.division = whole as u32,
@@ -641,6 +775,7 @@ impl Module for ChordPlayer {
             Self::OCTAVE => self.octave = whole as i8,
             Self::INVERSION => self.inversion = whole as u8,
             Self::SPREAD => self.spread = whole as u8,
+            Self::VOICE_LEADING => self.voice_leading = whole == 1,
             Self::MODE => self.mode = whole as usize,
             Self::SCALE => self.own = whole == 1,
             Self::ROOT => self.root = whole as u8,
@@ -656,6 +791,7 @@ impl Module for ChordPlayer {
         self.entry = Pitches::default();
         self.held = [None; MAX_NOTES];
         self.light = 0.0;
+        self.rows = Rows::new();
     }
 
     fn copy_state_from(&mut self, other: &dyn Module) -> bool {
@@ -667,6 +803,8 @@ impl Module for ChordPlayer {
         values[1] = self.light;
     }
 }
+
+mod rows;
 
 #[cfg(test)]
 mod tests;

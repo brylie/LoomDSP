@@ -25,6 +25,7 @@ fn scene_of(steps: u8, larger: bool) -> Scene {
         lanes: vec![GridLaneView {
             label: "Partial".into(),
             form: LaneForm::Values,
+            kind: None,
         }],
         across: steps,
         steps,
@@ -57,6 +58,7 @@ fn scene_of(steps: u8, larger: bool) -> Scene {
         id: TILE,
         title: "Bars".into(),
         hover: HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: vec![],

@@ -60,6 +60,9 @@ crate::group! {
         body: (FaceBody),
         /// A contour face's voice dot (module-faces.md, The contour form).
         contour: (FaceContour),
+        /// A note picture's bars and marks (module-faces.md, The note
+        /// picture).
+        notes: (FaceNotes),
         /// A bar face's beat cells (module-faces.md, The bar form).
         bar: (FaceBar),
         /// A step grid's level bars, which stand on a face's well
@@ -72,6 +75,9 @@ crate::group! {
         /// A time trace's lines, lane, and dashed marks (module-faces.md,
         /// The time trace).
         trace: (FaceTrace),
+        /// A state space face's shape and path (module-faces.md, The shape
+        /// form).
+        state: (FaceState),
         /// Each face kind's smallest size at 100% zoom, under which it shows
         /// its spoken line as text (module-faces.md, A face on a tile).
         min: (FaceMinimums),
@@ -137,9 +143,25 @@ crate::group! {
         focus_width: Stroke,
         /// The line styles that tell a face's responses apart (H2).
         lines: (CurveLines),
+        /// How strongly the fill under the line of a crowded curve's peaks is
+        /// drawn: it alone shows how deep the teeth are, so it is 3:1 on the
+        /// well, and no more, so the line stands 3:1 on it too
+        /// (module-faces.md, A curve with many teeth).
+        fill_alpha: Ratio,
         /// How far in from the plot's right edge a line that runs past it
         /// starts to fade out, so it reads as going on, not as cut off.
         fade: Size,
+        /// How close a curve's turns may come before they are drawn as one
+        /// band, as close stems merge: closer lines would alias into a
+        /// ragged block (module-faces.md, The signal form).
+        turn_gap: Size,
+        /// How strongly that band is filled with the curve's colour.
+        turn_alpha: Ratio,
+        /// How far a transfer face's words stand right of its square plot
+        /// (module-faces.md, rule G8, on a transfer face).
+        words_gap: Size,
+        /// How far apart the lines of those words are, one fact a line.
+        words_line: Size,
     }
 }
 
@@ -206,6 +228,14 @@ crate::group! {
         /// result reads apart from the inputs by form, not colour alone
         /// (WCAG 2.2, SC 1.4.1; #947 fixes, item 3).
         output_dot: Size,
+        /// The side of a small dot beside the result, as Pitch Math's pair:
+        /// smaller than the result's own dot, and wider than a tick.
+        small_dot: Size,
+        /// How far over its line a pitch line's input dot stands: layout.
+        raised: Size,
+        /// How close a pitch line's threshold may come to a tick before it
+        /// is left out: layout.
+        threshold_gap: Size,
         /// An arrow's width: A solid, B dashed (G24).
         arrow_width: Stroke,
         /// An arrow head's arm, and the arrow at an axis's end that says a
@@ -250,8 +280,8 @@ crate::group! {
         inner: Ratio,
         /// A step's mark on Euclidean Rhythm's ring (G21): layout.
         step: Size,
-        /// The width of the lines that join Euclidean Rhythm's hits.
-        shape_width: Stroke,
+        /// The width of the edge round a rest on Euclidean Rhythm's ring.
+        rest_edge: Stroke,
         /// The step it is on, larger (G21): layout.
         step_now: Size,
         /// How much larger the step it is on is than the other steps, at
@@ -260,10 +290,20 @@ crate::group! {
         /// The room left between the step it is on and its neighbours:
         /// layout.
         step_gap: Size,
-        /// The centre of the step it is on, as a share of its side: a hit's
-        /// Gate-yellow centre, a rest's well-coloured one, so the white
-        /// never hides which it is (WCAG 2.2, SC 1.4.1): layout.
-        step_centre: Ratio,
+        /// A dot at a fixed place on a ring: where Phase Ratio's output
+        /// starts again: layout.
+        mark: Size,
+        /// A dot for a phase that moves round a ring, as Coupled Phases'
+        /// four: wider than the ring, so it stands clear of it: layout.
+        phase: Size,
+        /// How far apart the dots of a stack stand, inward from the ring:
+        /// layout.
+        stack: Size,
+        /// The width of the white ring round the dot of a phase that starts
+        /// a cycle.
+        fired_width: Stroke,
+        /// The width of the line between two parts of Phase Split's ring.
+        part_width: Stroke,
     }
 }
 
@@ -368,6 +408,43 @@ crate::group! {
 }
 
 crate::group! {
+    /// A note picture's bars and marks (module-faces.md, The note picture).
+    pub struct FaceNotes {
+        /// The height of a bar at full velocity where nothing crowds it.
+        bar: Size,
+        /// The least height of a bar, whatever its velocity.
+        thin: Size,
+        /// The least width of a bar.
+        short: Size,
+        /// The least room between two bars that sound together.
+        apart: Size,
+        /// The least room between two bars of one pitch, one after the
+        /// other, and how far the mark that a note goes on shows past the
+        /// handle.
+        clear: Size,
+        /// A bar's corner radius.
+        radius: Radius,
+        /// The edge of a note that comes in, which is hollow.
+        hollow: Stroke,
+        /// The stroke through a note that stays silent: how far it reaches
+        /// across and up.
+        silent: [Size; 2],
+        /// The width of the column that says a note's velocity.
+        level: Size,
+        /// How white the two steps before the one that plays are, the newest
+        /// first. The one that plays is `faces.now`.
+        faded: [Ratio; 2],
+        /// The stroke of the mark that a note goes on.
+        stroke: Stroke,
+        /// The mark that a note goes on past the picture: how far it stands
+        /// from the bar, then its width and its height.
+        on: [Size; 3],
+        /// The triangle at the top of the live line: its width.
+        head: Size,
+    }
+}
+
+crate::group! {
     /// A row of level bars on a sunk well: each a dim body under a bright
     /// top edge in `roles.value`, which is the value (panel-widgets.md, Step
     /// grid, The bars layout).
@@ -444,6 +521,9 @@ crate::group! {
         now: Colour,
         /// The white edge where the beat now playing's fill ends.
         edge: Stroke,
+        /// The narrowest a pulse's cell may be for its row to have handles:
+        /// closer pulses could not be told apart under a pointer.
+        handle_cell: Size,
     }
 }
 
@@ -493,6 +573,25 @@ crate::group! {
 }
 
 crate::group! {
+    /// A state space face in its shape form (module-faces.md, The shape
+    /// form): each part is its signal's colour mixed toward the well.
+    pub struct FaceState {
+        /// How much of the colour the still shape keeps: decoration under
+        /// the path, whose lines lie close together, so it stays low.
+        shape: Ratio,
+        /// The still shape's line width.
+        shape_width: Stroke,
+        /// How much of the colour the oldest piece of the path keeps.
+        fadest: Ratio,
+        /// The same for a map's oldest dot, which has no line to lead the eye
+        /// to it.
+        oldest_dot: Ratio,
+        /// The width of a map's dot on the path.
+        path_dot: Size,
+    }
+}
+
+crate::group! {
     /// The smallest size of each face kind, at 100% zoom.
     pub struct FaceMinimums {
         /// A response curve: width and height.
@@ -523,6 +622,8 @@ crate::group! {
         /// picture, 11 grid units across its tile and 4 high: a plot and
         /// a row for its voices' notes.
         waveform: [Size; 2],
+        /// A note picture with its row of words: width and height.
+        notes: [Size; 2],
         /// A bar face: width and height.
         bar: [Size; 2],
         /// A time trace: width and height. The age row must fit, so it is a
@@ -530,5 +631,7 @@ crate::group! {
         time_trace: [Size; 2],
         /// A time trace with a lane under its plot: width and height.
         time_trace_lane: [Size; 2],
+        /// A state space face in its shape form: across and down.
+        state_space: Size,
     }
 }

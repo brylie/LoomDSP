@@ -94,6 +94,7 @@ fn a_lamp_column_has_no_handles() {
     static HANDLES: [Handle; 1] = [Handle {
         along: "gain",
         across: None,
+        instead: None,
         level: false,
     }];
     static FACE: FaceSpec = face(&["picked"], &HANDLES);

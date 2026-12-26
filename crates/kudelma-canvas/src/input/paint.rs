@@ -45,31 +45,6 @@ fn weighted(run: TextRun<'_>, weight: Weight) -> TextRun<'_> {
     }
 }
 
-/// One readout of a face, with the measured widths of its words, in world
-/// units.
-struct Readout<'a> {
-    /// Its name.
-    label: &'a str,
-    /// How wide the name is.
-    label_width: f32,
-    /// Its value.
-    number: &'a str,
-    /// How wide its widest value is, or this one if it is wider.
-    box_width: f32,
-}
-
-/// `text` cut from the end, with "…", to at most `width` logical pixels as
-/// `measure` measures it in `style`.
-fn cut_to_width<'a>(text: &'a str, width: f32, style: TextStyle, measure: &mut dyn TextPainter) -> Cow<'a, str> {
-    let mut fits = |text: &str| measure.measure(text, style, None).width <= width;
-    if fits(text) {
-        return Cow::Borrowed(text);
-    }
-    let ends = text.char_indices().rev().map(|(end, _)| end);
-    let mut cuts = ends.map(|end| format!("{}…", text[..end].trim_end()));
-    Cow::Owned(cuts.find(|cut| fits(cut)).unwrap_or_default())
-}
-
 impl CanvasInput {
     /// Paints everything above the GPU shapes, back to front: tile text,
     /// then the open choice list, the open typed field, and hover text,
@@ -406,6 +381,20 @@ impl CanvasModel<'_> {
                     clip,
                 ));
             }
+            // At the face's bottom, under a snapshot's age row.
+            if face.measured && layout.fits {
+                for (text, anchor) in crate::face::frequency_labels(&layout) {
+                    painter.text(&one_line(
+                        text,
+                        label_px,
+                        plot.width * zoom,
+                        Align::Center,
+                        to_screen(anchor),
+                        self.style.surfaces.text_dim,
+                        clip,
+                    ));
+                }
+            }
             if !layout.fits {
                 // The live words follow the name and the settings, and go
                 // first when room runs short (#947 fixes, item 16).
@@ -443,8 +432,6 @@ impl CanvasModel<'_> {
             // A number line's tick labels under its rulers, and its notes,
             // such as Divide's counts. Every digit is one width, so a count
             // that grows keeps its place (module-faces.md, rule 8).
-            // A ring has no text of its own but "voice 1", beside its
-            // output's hand (One voice).
             match &value.picture {
                 // A chain face's words: the note now's name, the chip, the
                 // corner, and an empty face's two lines (module-faces.md,
@@ -491,6 +478,9 @@ impl CanvasModel<'_> {
                         .faces
                         .ring((module.id, widget))
                         .or_else(|| values.ring_live(module.id, widget));
+                    if let Some(live) = live {
+                        self.paint_ring_words(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
+                    }
                     if module.voices > 1
                         && let Some(live) = live
                         && let Some((anchor, left)) = crate::face::phase_ring::voice_label(&layout, picture, live)
@@ -579,6 +569,17 @@ impl CanvasModel<'_> {
                             clip,
                         ));
                     }
+                    // A transfer face's words beside its plot: the first fact in
+                    // the text colour, the rest dim (module-faces.md, G8).
+                    if let crate::face::FacePicture::Transfer(picture) = &value.picture {
+                        let room = layout.words.map_or(0.0, |column| column.width) * zoom;
+                        let lines = crate::face::transfer::word_lines(&layout, picture);
+                        for (n, (text, at)) in lines.into_iter().enumerate() {
+                            let colour = [self.style.surfaces.text, self.style.surfaces.text_dim][usize::from(n > 0)];
+                            let run = one_line(text, label_px, room, Align::Left, to_screen(at), colour, clip);
+                            painter.text(&run);
+                        }
+                    }
                 }
                 // A contour's dots say "+N" past the most it draws, or,
                 // for a module that publishes voice 1 only, "voice 1", in
@@ -593,6 +594,9 @@ impl CanvasModel<'_> {
                         to_screen,
                         painter,
                     );
+                }
+                crate::face::FacePicture::Notes(picture) => {
+                    self.paint_note_words(picture, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
                 crate::face::FacePicture::Contour(_) => {
                     let words = state
@@ -629,7 +633,9 @@ impl CanvasModel<'_> {
                         .or_else(|| values.lamps_live(module.id, widget));
                     self.paint_key_names(picture, live, &layout, (label_px, zoom, clip), to_screen, painter);
                 }
-                crate::face::FacePicture::Response | crate::face::FacePicture::TimeTrace => {}
+                crate::face::FacePicture::Response
+                | crate::face::FacePicture::TimeTrace
+                | crate::face::FacePicture::StateSpace(_) => {}
             }
             // The legend's names, each after its line sample, in its output's
             // own place (module-faces.md, SVF's responses, H3).
@@ -647,150 +653,13 @@ impl CanvasModel<'_> {
                     clip,
                 ));
             }
-            if let Some(row) = layout.readouts {
-                let picked = state
-                    .focus
-                    .face_handle()
-                    .filter(|_| state.focus.control() == Some((module.id, widget)))
-                    .map(|face| face.handle)
-                    .or(match state.hover {
-                        Some(Hit::Handle {
-                            module: m,
-                            widget: w,
-                            handle,
-                        }) if (m, w) == (module.id, widget) => Some(handle),
-                        _ => None,
-                    });
-                let lines = crate::face::readouts(face, value, picked, layout.readout_rows);
-                let height = crate::face::READOUT_ROW;
-                // Placed by what the painter measures, at the size it draws:
-                // the estimate that sizes the tile is not the font's own
-                // width, so by it a number can sit on its label (G8).
-                let style = plain(label_px, 1.2);
-                let space = painter.measure(" ", style, None).width / zoom;
-                // The row each line starts on: a line too wide for its row
-                // takes the next as well, while the layout has one to spare
-                // (module-faces.md, The taps face, Readouts).
-                let mut at = 0_usize;
-                for (n, axes) in lines.iter().enumerate() {
-                    let y = row.y + (at as f32 + 0.5) * height;
-                    at += 1;
-                    // Each readout is its label, then its number one space
-                    // after it, every digit one width, in a box as wide as
-                    // its widest value, so a number that changes keeps its
-                    // start and the readout after it keeps its place
-                    // (module-faces.md, rule 8).
-                    // A row too narrow first drops what follows each
-                    // value's first comma, as "1/8 dotted, 375 ms" gives
-                    // "1/8 dotted", but keeps the warning that a time is
-                    // held: "1 bar, held at 8.0 s" gives "1 bar, held"
-                    // (module-faces.md, The taps face, The readouts).
-                    let shorts: Vec<String> = axes
-                        .iter()
-                        .map(|&a| {
-                            value
-                                .readouts
-                                .get(a)
-                                .map_or_else(String::new, |(_, number)| short_readout(number))
-                        })
-                        .collect();
-                    let mut pieces_of = |short: bool| -> Vec<Readout<'_>> {
-                        axes.iter()
-                            .zip(&shorts)
-                            .filter_map(|(&a, shortened)| {
-                                let (label, number) = value.readouts.get(a)?;
-                                let number = if short { shortened.as_str() } else { number.as_str() };
-                                let widest = crate::face::axis(face, value, a).map_or(number, |axis| &axis.widest);
-                                let mut width = |text: &str, style| painter.measure(text, style, None).width / zoom;
-                                Some(Readout {
-                                    label,
-                                    label_width: width(label, style),
-                                    number,
-                                    box_width: width(widest, style).max(width(number, style)),
-                                })
-                            })
-                            .collect()
-                    };
-                    let gap = (space * 3.0).max(self.style.chrome.space.section);
-                    let total_of = |pieces: &[Readout<'_>]| {
-                        pieces
-                            .iter()
-                            .map(|piece| piece.label_width + space + piece.box_width)
-                            .sum::<f32>()
-                            + gap * pieces.len().saturating_sub(1) as f32
-                    };
-                    let mut pieces = pieces_of(false);
-                    if total_of(&pieces) > row.width {
-                        pieces = pieces_of(true);
-                    }
-                    let spare = usize::from(layout.readout_rows).saturating_sub(at) > lines.len() - n - 1;
-                    if total_of(&pieces) > row.width && pieces.len() == 1 && spare {
-                        // Wraps between its label and its value: the label
-                        // on this row, the value on the next, each in full.
-                        let piece = &pieces[0];
-                        painter.text(&one_line(
-                            piece.label,
-                            label_px,
-                            row.width * zoom,
-                            Align::Left,
-                            to_screen(Point::new(row.x, y)),
-                            colour,
-                            clip,
-                        ));
-                        painter.text(&one_line(
-                            piece.number,
-                            label_px,
-                            row.width * zoom,
-                            Align::Left,
-                            to_screen(Point::new(row.x, y + height)),
-                            colour,
-                            clip,
-                        ));
-                        at += 1;
-                        continue;
-                    }
-                    if total_of(&pieces) > row.width {
-                        // "…" only as a last resort: a built-in face has
-                        // room for every readout (module-faces.md, G8).
-                        let words: Vec<String> = pieces.iter().map(|p| format!("{} {}", p.label, p.number)).collect();
-                        let words = words.join("   ");
-                        let words = cut_to_width(&words, row.width * zoom, style, painter);
-                        painter.text(&one_line(
-                            &words,
-                            label_px,
-                            row.width * zoom,
-                            Align::Left,
-                            to_screen(Point::new(row.x, y)),
-                            colour,
-                            clip,
-                        ));
-                        continue;
-                    }
-                    let mut x = row.x;
-                    for piece in pieces {
-                        painter.text(&one_line(
-                            piece.label,
-                            label_px,
-                            piece.label_width * zoom,
-                            Align::Left,
-                            to_screen(Point::new(x, y)),
-                            colour,
-                            clip,
-                        ));
-                        x += piece.label_width + space;
-                        painter.text(&one_line(
-                            piece.number,
-                            label_px,
-                            piece.box_width * zoom,
-                            Align::Left,
-                            to_screen(Point::new(x, y)),
-                            colour,
-                            clip,
-                        ));
-                        x += piece.box_width + gap;
-                    }
-                }
-            }
+            self.paint_face_readouts(
+                (state, module, widget),
+                (face, value, &layout),
+                (label_px, zoom, clip),
+                to_screen,
+                painter,
+            );
         }
     }
 
@@ -891,10 +760,12 @@ impl CanvasModel<'_> {
             if !tile.intersects(visible) {
                 continue;
             }
-            let (Some(name), Some(rect)) = (module.icon, tile_text::header_icon(module, self.style)) else {
+            let Some(rect) = tile_text::header_icon(module, self.style) else {
                 continue;
             };
-            let Some((stroke, fill)) = self.style.icon(name) else {
+            // A choice's icon stands for the family's (ADR-0110).
+            let family = || module.icon.and_then(|name| self.style.icon(name));
+            let Some((stroke, fill)) = module.choice_icon.or_else(family) else {
                 continue;
             };
             let at = state.camera.to_screen(rect.position());
@@ -1012,6 +883,11 @@ impl CanvasModel<'_> {
                             },
                             clip,
                         ));
+                        if let Some(icon) = self.shown_choice_icon(module.id, widget) {
+                            let place = tile_text::list_icon(item.anchor, self.style);
+                            let place = Rect::new(to_screen(place.position()), place.size() * zoom);
+                            painter.icon(&self.choice_icon_run(icon, place, self.style.surfaces.text_dim, clip));
+                        }
                         return;
                     }
                     // A readout's status line: a problem in the warning
@@ -1302,7 +1178,7 @@ impl CanvasModel<'_> {
         let Some(rect) = self.select_popup_bounds(state, Rect::new(Point::ORIGIN, bounds.size())) else {
             return;
         };
-        let Some(WidgetViewKind::Select { options, .. }) = self.widget_kind(module, widget) else {
+        let Some(WidgetViewKind::Select { options, icons, .. }) = self.widget_kind(module, widget) else {
             return;
         };
         let at = Point::new(bounds.x + rect.x, bounds.y + rect.y);
@@ -1363,7 +1239,19 @@ impl CanvasModel<'_> {
                 if chosen {
                     painter.text(&words("✓", left, mark));
                 }
-                painter.text(&words(option.as_str(), left + mark, rect.width - 12.0 - mark));
+                let mut start = left + mark;
+                if let Some(&icon) = icons.get(place) {
+                    start += tile_text::list_icon_room(self.style);
+                    let place = tile_text::list_icon(Point::new(start, middle), self.style);
+                    // On the lit row it is as bright as its word.
+                    let colour = if index == popup.highlight {
+                        self.style.surfaces.text
+                    } else {
+                        self.style.surfaces.text_dim
+                    };
+                    painter.icon(&self.choice_icon_run(icon, place, colour, bounds));
+                }
+                painter.text(&words(option.as_str(), start, at.x + rect.width - 5.0 - start));
             }
             // A longer list has a bar at its right edge. Its length and place
             // show how much is out of view (rule 8: a shape, not a colour).
@@ -1662,21 +1550,12 @@ impl CanvasModel<'_> {
     }
 }
 
-/// A readout's short form, for a row too narrow for the whole: what comes
-/// before its first comma, and ", held" when what follows says the time is
-/// held (module-faces.md, The taps face, The readouts).
-fn short_readout(number: &str) -> String {
-    match number.split_once(", ") {
-        Some((head, rest)) if rest.starts_with("held") => format!("{head}, held"),
-        Some((head, _)) => head.to_string(),
-        None => number.to_string(),
-    }
-}
-
 mod badges;
 mod crossing_words;
 mod empty_hint;
 mod face_words;
+mod list_icons;
+mod readouts;
 mod value_forms;
 
 #[cfg(test)]

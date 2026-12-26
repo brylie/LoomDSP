@@ -98,9 +98,9 @@ pub(crate) const REST: Word = Word {
 /// What a degree root is called, before its number.
 const SCALE_STEP: &str = "scale step";
 
-/// The Inversion list's choice that leaves the field out, so the module's
-/// `inversion` number decides.
-pub(crate) const MODULE_SETTING: &str = "module setting";
+/// The Inversion list's choice that leaves the field out: the module's
+/// Invert number decides, or with Voice leading on, the chord before.
+pub(crate) const AUTO: &str = "auto";
 
 /// An inversion of 0: the chord as its shape gives it.
 pub(crate) const ROOT_POSITION: &str = "root position";
@@ -189,12 +189,12 @@ pub(crate) fn spoken_name(name: impl std::fmt::Display) -> String {
     }
 }
 
-/// An inversion's words, the same written and spoken: "module setting" when
-/// the chord leaves it to the knob, "root position" for 0, then as music
+/// An inversion's words, the same written and spoken: "auto" when the
+/// chord leaves it to the module, "root position" for 0, then as music
 /// theory names them, by how many of the lowest notes moved up an octave.
 pub(crate) fn inversion_word(inversion: Option<u8>) -> Cow<'static, str> {
     match inversion {
-        None => MODULE_SETTING.into(),
+        None => AUTO.into(),
         Some(0) => ROOT_POSITION.into(),
         Some(1) => "first inversion".into(),
         Some(2) => "second inversion".into(),
@@ -223,9 +223,9 @@ pub(crate) fn shape_choices() -> impl Iterator<Item = String> {
     SHAPES.iter().map(|(_, word)| capitalised(word.written))
 }
 
-/// The Inversion list's choices, in sentence case: Module setting, Root
-/// position, then each inversion up to one less than `shape`'s notes. A
-/// shape this build does not know offers Module setting and Root position.
+/// The Inversion list's choices, in sentence case: Auto, Root position,
+/// then each inversion up to one less than `shape`'s notes. A shape this
+/// build does not know offers Auto and Root position.
 pub(crate) fn inversion_choices(shape: ChordShape) -> Vec<String> {
     let highest = shape.notes().map_or(0, |notes| notes.saturating_sub(1));
     std::iter::once(None)
@@ -236,7 +236,7 @@ pub(crate) fn inversion_choices(shape: ChordShape) -> Vec<String> {
 
 /// `text` with its first letter in capitals: every word choice in a list is
 /// in sentence case, so the three lists side by side match. A joined cell
-/// line keeps the table's words as they are ("C major, module setting").
+/// line keeps the table's words as they are ("C major, auto").
 pub(crate) fn capitalised(text: &str) -> String {
     let mut chars = text.chars();
     chars
@@ -259,7 +259,7 @@ fn named(chord: &Chord, form: Form) -> Option<String> {
 
 /// A chord's line, as the three lists show it: the root and the shape, then
 /// the inversion, then the spread when the chord sets one above 0. "A minor,
-/// first inversion", "C dominant 7, module setting", "scale step 4, scale
+/// first inversion", "C dominant 7, auto", "scale step 4, scale
 /// triad, root position". A chord this build does not know says "unknown
 /// chord".
 pub(crate) fn chord_words(chord: &Chord, form: Form) -> String {

@@ -61,15 +61,15 @@ Shapes the balance of frequencies with two cuts, two shelves, and a mid band.
 
 ## When to use it
 
-Use EQ to clean up and balance a sound. The signal passes through five sections in order:
+Use the EQ to clean a sound up, or to make room for another one. The sound goes through five sections:
 
-- **Low cut** removes what is below its frequency, such as rumble. It is off until you pick a slope.
-- **Low shelf** raises or lowers everything below its frequency by the same amount.
-- **Mid band** is a bell: a bump or dip centred on its frequency. Mid Q sets how narrow it is. It keeps its shape up to the top of the range, also at 44.1 kHz, where many digital bells grow narrower ([Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md)).
-- **High shelf** raises or lowers everything above its frequency by the same amount.
-- **High cut** removes what is above its frequency, such as hiss. It is off until you pick a slope.
+- **Low cut** removes what is below it, such as rumble.
+- **Low shelf** raises or lowers all the lows.
+- **Mid** makes a bump or a dip around one frequency. Mid Q makes it narrower.
+- **High shelf** raises or lowers all the highs.
+- **High cut** removes what is above it, such as hiss.
 
-With every gain at 0 and both cuts off, the signal passes through untouched, bit for bit. For a second mid band, put a second EQ in the chain.
+**Try this:** set Mid gain to +12 dB, and move Mid freq until the part you do not like is at its worst. Then turn Mid gain down below 0, to take that part out.
 
 ## Example patch
 
@@ -93,8 +93,16 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **The cuts are off until you pick a slope.** So a new EQ changes nothing. With every gain at 0 and both cuts off, the sound passes through exactly.
+- **A shelf has done half its work at its frequency.** The full gain comes a little further out.
+- **There is one mid band.** For a second one, put another EQ after this one.
+- **The curve shows what you hear.** Many digital filters are squeezed near the top of hearing. The mid band here keeps its shape, and the picture is drawn from the real filters.
+
+[Filters near half the sample rate](../learn/filters-near-half-the-sample-rate.md) explains that squeeze, and the [design](../design/dynamics-eq-crossover.md#eq-mt-eq-01) has every rule.
+
 ## See also
 
-- [Multimode Filter](core.filter.multimode.md)
-- [Crossover](core.filter.crossover.md)
-- [Dynamics](core.fx.dynamics.md)
+- [Multimode Filter](core.filter.multimode.md), for a filter to play
+- [Crossover](core.filter.crossover.md), to send the lows and the highs to different places

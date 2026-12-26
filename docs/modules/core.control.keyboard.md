@@ -60,13 +60,19 @@ A piano keyboard on the tile. Pressing keys plays notes on its own voices.
 
 ## When to use it
 
-Use Keyboard to play notes when no MIDI controller is at hand, or to try a voice while you build it. Press a key on the tile to hold its note; drag across the keys to move the note. Shift-click a key, or press Enter on it, to latch it: it keeps sounding after you let go, with a dot on the key, until you press it again, press Backspace or Delete, or press Panic.
+Use the Keyboard to play notes with no MIDI controller at hand, or to try a voice while you build it. Press a key on the tile to hold its note, and drag across the keys to move it.
 
-With the keys focused, Left and Right move between keys, Space plays the focused key while it is held, and Up and Down move the keys by an octave. The keys play at Velocity. Pitch, Gate, and Velocity follow each held note on its own voice, like the outputs of MIDI Note; Voices and Mode are in the inspector.
+**Try this:** Shift-click three keys. They keep sounding after you let go, so you have both hands free to turn knobs. Press a key again to stop it.
+
+With the keyboard of your computer:
+
+- **Left and Right** move between the keys, and **Up and Down** move by an octave.
+- **Space** plays the key while you hold it.
+- **Enter** keeps it sounding. Backspace or Delete lets it go.
 
 ## Example patch
 
-A four-voice saw synth. Press the keys, or latch a chord with Shift-click.
+A saw synth with four voices. Press the keys, or hold a chord with Shift-click.
 
 ```ron example
 Patch(
@@ -89,8 +95,17 @@ Patch(
 )
 ```
 
+## Why it works this way
+
+- **It plays one note at a time until you ask for more.** Turn Voices up in the inspector to play chords.
+- **Every key plays equally hard.** A mouse cannot tell how hard you press, so the Velocity knob sets it for all keys.
+- **Held keys are not saved.** A patch opens in silence, and does not start with a chord that someone left on.
+- **Panic lets every key go,** also the ones you held with Shift-click.
+
+The [design](../design/note-effects.md#keyboard-mt-ui-04) has every rule.
+
 ## See also
 
-- [MIDI Note](core.io.midi-note.md)
+- [MIDI Note](core.io.midi-note.md), for a real keyboard
+- [Envelope](core.mod.envelope.md), to shape each note
 - [Note Monitor](core.display.note-monitor.md)
-- [Envelope](core.mod.envelope.md)
