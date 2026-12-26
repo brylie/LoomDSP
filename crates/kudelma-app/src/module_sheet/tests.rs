@@ -195,7 +195,7 @@ fn each_pose_shows() {
                 "Selected and focused",
             ],
         ),
-        (note::CHORD.id, &["Step grid cell focused"]),
+        (note::CHORD_SEQUENCER.id, &["Step grid cell focused"]),
         (test_modules::SEQUENCE.id, &["Curve hover text", "Curve point focused"]),
     ];
     for &(id, words) in poses {
@@ -242,7 +242,7 @@ fn holds(sheet: &Sheet, cells: &[Held<'_>]) {
 }
 
 /// Every cell of two sheets, written out, so a cell that shows other values,
-/// another zoom, or another vision than its label says fails. The SVF has
+/// another zoom, or another vision than its label says fails. The Multimode Filter has
 /// knobs alone, so it has no widest text cell; Euclid has number boxes.
 #[test]
 fn each_cell_holds_what_its_label_says() {
@@ -300,6 +300,11 @@ fn each_cell_holds_what_its_label_says() {
                 Normal,
                 &[0.0, 16.0, 4.0, 0.0, 0.996_132_8],
             ),
+            ("Face handle focused", 1.0, Normal, plain),
+            ("Pointer on face handle", 1.0, Normal, plain),
+            // The pointer goes 40 px right and 20 px up from the top of the
+            // ring, so the nearest step is the second.
+            ("Face handle dragged", 1.0, Normal, &[0.0, 16.0, 4.0, 1.0, 1.0]),
             ("Phase port focused", 1.0, Normal, plain),
             ("Selected and focused", 1.0, Normal, plain),
             ("Every control at minimum", 1.0, Normal, &[0.0, 1.0, 0.0, 0.0, 0.01]),
@@ -701,7 +706,7 @@ fn a_held_button_is_never_set() {
 #[test]
 fn every_control_is_modulated() {
     let svf = module_view::find(filter::SVF.id, false).unwrap();
-    let patch = modulated(svf).expect("the SVF takes modulation");
+    let patch = modulated(svf).expect("the Multimode Filter takes modulation");
     let targets: BTreeSet<_> = patch.modulation.iter().map(|m| m.target.1.as_str()).collect();
     assert!(
         targets.contains("cutoff") && targets.contains("resonance"),
@@ -716,7 +721,7 @@ fn every_control_is_modulated() {
 fn the_header_says_what_it_is() {
     let svf = sheet(filter::SVF.id, SHORT);
     let lines = svf.header(2.0, None);
-    assert_eq!(lines[0], format!("SVF: {}", svf.module.kind()));
+    assert_eq!(lines[0], format!("Multimode Filter: {}", svf.module.kind()));
     assert_eq!(lines[1], "Scale 2");
     assert!(lines[2].contains("Cutoff 1.0 kHz"), "{lines:?}");
     assert_eq!(svf.header(1.5, Some("abc1234"))[1], "Scale 1.5, commit abc1234");
@@ -852,7 +857,7 @@ fn only_the_sheet_steps_the_clock() {
     assert_eq!(found, ["module_sheet.rs", "ui_test.rs"]);
 }
 
-/// With a GPU, each cell of the SVF's sheet draws: it has many colours or
+/// With a GPU, each cell of the Multimode Filter's sheet draws: it has many colours or
 /// differs from an empty cell, and its tile's own area is not the
 /// background. The whole sheet is a PNG file that opens.
 #[test]
@@ -1026,6 +1031,7 @@ fn each_case_holds_what_it_names() {
         assigned: None,
         focus: None,
         control: None,
+        open: false,
         armed: None,
         hover: None,
         held: None,
@@ -1084,6 +1090,7 @@ fn a_held_input_carries_its_value_past_the_constants_range() {
             assigned: None,
             focus: None,
             control: None,
+            open: false,
             armed: None,
             hover: None,
             held: Some(("in", value)),

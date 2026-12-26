@@ -69,7 +69,7 @@ pub enum FaceKind {
 
 impl FaceKind {
     /// The words a screen reader hears for the kind, after the module's
-    /// name: "SVF response curve" (module-faces.md, rule 2).
+    /// name: "Multimode Filter response curve" (module-faces.md, rule 2).
     pub const fn words(self) -> &'static str {
         match self {
             Self::ResponseCurve => "response curve",
@@ -419,9 +419,13 @@ pub enum RingForm {
         /// The gate output that is low while the phase stands still, so the
         /// line says "Stopped." (Clock to Phase).
         running: Option<&'static str>,
+        /// The phase input whose cable the module follows. While it has
+        /// one, a thin ring outside shows the phase that comes in (Phase
+        /// Generator).
+        follows: Option<&'static str>,
     },
     /// Two rings: the phase input outside, the output phase inside (Phase
-    /// Mirror, Phase Scale, Phase Shift).
+    /// Shift).
     Two {
         /// The phase input.
         input: &'static str,
@@ -441,22 +445,86 @@ pub enum RingForm {
         /// The pattern, from the module's own Euclidean function.
         pattern: StepPattern,
     },
+    /// One ring of the phase input, with a dot at each place where the
+    /// output starts again and the ratio in the middle (Phase Ratio).
+    Ratio {
+        /// The phase input.
+        input: &'static str,
+        /// The output phase.
+        output: &'static str,
+        /// The display value of the input's cycle it is in, counted from 1,
+        /// of the cycles after which the output meets the input again.
+        turn: &'static str,
+    },
+    /// One ring of the phase input in equal parts, with the part that plays
+    /// lit and its number in the middle (Phase Split).
+    Split {
+        /// The phase input.
+        input: &'static str,
+        /// The display value that counts the parts as the module plays
+        /// them, with modulation counted.
+        parts_now: &'static str,
+        /// How many parts there are, and the part a phase is in, counted
+        /// from 0, by the module's own function.
+        part: PartOf,
+    },
+    /// One dot for each of the module's phases, on one ring (Coupled
+    /// Phases).
+    Runners {
+        /// The output phases, in order.
+        outputs: [&'static str; RUNNERS],
+        /// The trigger display of each, lit when it starts a cycle.
+        fired: [&'static str; RUNNERS],
+        /// The display value of how many of them last fired together.
+        together: &'static str,
+    },
 }
+
+/// How many phases [`RingForm::Runners`] draws.
+pub const RUNNERS: usize = 4;
+
+/// The number of parts at a module's parameters, and the part a phase is in,
+/// counted from 0.
+pub type PartOf = fn(&[f32], f32) -> (usize, usize);
 
 impl RingForm {
     /// The phase input it draws, if it has one.
     pub fn input(&self) -> Option<&'static str> {
         match *self {
-            Self::One { .. } => None,
-            Self::Two { input, .. } | Self::Euclid { input, .. } => Some(input),
+            Self::One { follows, .. } => follows,
+            Self::Two { input, .. }
+            | Self::Euclid { input, .. }
+            | Self::Ratio { input, .. }
+            | Self::Split { input, .. } => Some(input),
+            Self::Runners { .. } => None,
         }
     }
 
     /// The output phase it draws, if it draws one.
     pub fn output(&self) -> Option<&'static str> {
         match *self {
-            Self::One { output, .. } | Self::Two { output, .. } => Some(output),
-            Self::Euclid { .. } => None,
+            Self::One { output, .. } | Self::Two { output, .. } | Self::Ratio { output, .. } => Some(output),
+            Self::Euclid { .. } | Self::Split { .. } | Self::Runners { .. } => None,
+        }
+    }
+
+    /// Every output it reads: its phase, or each runner's, and the gate that
+    /// says whether it runs.
+    pub fn outputs(&self) -> Vec<&'static str> {
+        match *self {
+            Self::Runners { outputs, .. } => outputs.to_vec(),
+            _ => self.output().into_iter().chain(self.running()).collect(),
+        }
+    }
+
+    /// The display values it reads, which its face must name.
+    pub fn reads(&self) -> Vec<&'static str> {
+        match *self {
+            Self::One { .. } | Self::Two { .. } => Vec::new(),
+            Self::Euclid { step, .. } => vec![step],
+            Self::Ratio { turn, .. } => vec![turn],
+            Self::Split { parts_now, .. } => vec![parts_now],
+            Self::Runners { fired, together, .. } => fired.into_iter().chain([together]).collect(),
         }
     }
 
@@ -484,7 +552,7 @@ pub enum FaceDraw {
         range_db: [f32; 2],
         /// True to draw every response the mode has, as Crossover draws each
         /// band; false to draw each patched output's, and the first when
-        /// none is patched, as SVF does (module-faces.md, SVF's responses).
+        /// none is patched, as Multimode Filter does (module-faces.md, Multimode Filter's responses).
         every_response: bool,
         /// The places of its narrow peaks, for a curve with peaks narrower
         /// than its even points, as Formant's; `None` for the rest.
@@ -533,7 +601,7 @@ pub enum FaceDraw {
         /// needs a flag of its own, or its picture would not follow a ramp
         /// (module-faces.md, The taps face, Drawing).
         beats: bool,
-        /// True when its stems can hang below the axis, as the All-Pass's
+        /// True when its stems can hang below the axis, as the Diffuser's
         /// do: its axis sits at the plot's middle at every setting, so the
         /// picture does not jump when a level changes sign.
         signed: bool,
@@ -646,9 +714,10 @@ pub struct TransferDraw {
 /// Waveform face).
 #[derive(Debug, Clone, Copy)]
 pub struct WaveformDraw {
-    /// One cycle of the output, by the module's parameters: its value at a
-    /// place from 0 to 1 across the cycle, in time.
-    pub wave: fn(&[f32], f32) -> f32,
+    /// One cycle of the output, by the module's parameters and its data, as
+    /// the LFO's table: its value at a place from 0 to 1 across the cycle,
+    /// in time.
+    pub wave: fn(&[f32], &[crate::SlotData], f32) -> f32,
     /// Where handle `n` stands, by the module's parameters: its place
     /// across the cycle, from 0 to 1, and its height in the output's units.
     pub handle: fn(&[f32], usize) -> [f32; 2],
@@ -665,18 +734,31 @@ pub struct WaveformDraw {
     /// rides; `None` for a face with no dot, as an audio-rate oscillator's,
     /// whose dot would blur.
     pub phase: Option<&'static str>,
+    /// The display value of what goes out now, for a picture of what comes
+    /// out over the phase that comes in: the face's whole line then says
+    /// both, "Input 0.37, output 0.74" (Phase Mirror); `None` for a cycle.
+    pub out: Option<&'static str>,
     /// The voice display of the pitch each voice sounds, in pitch units
     /// (ADR-0007), which the face writes as note names; `None` for none.
     pub notes: Option<&'static str>,
-    /// Its own words at the corner of its picture, as the LFO names the
-    /// table its Wavetable shape reads; `None` for none, and an empty
-    /// string says nothing.
+    /// True, by the module's parameters, while the face has a row of words
+    /// under its picture. Without one the picture takes the row's height
+    /// (module-faces.md, The Waveform face, The row of words).
+    pub row: fn(&[f32]) -> bool,
+    /// Its own words at the right of the row, as the LFO names the table
+    /// its Wavetable shape reads; `None` for none, and an empty string says
+    /// nothing.
     pub words: Option<super::PanelText>,
+    /// Where the cycle is now, in words at the left of the row and in the
+    /// whole line, for a cycle too slow to see move, as the LFO's in
+    /// Time: "1 h 12 min into 3 h". It reads the phase from the displays.
+    /// `None` for none, and an empty string says nothing.
+    pub place: Option<super::PanelText>,
     /// The parameters its spoken line says, in order, while each shows.
     pub said: &'static [&'static str],
-    /// How the face takes the cycle from the engine when the parameters
-    /// cannot say it, as when a cable bends the phase; `None` draws from
-    /// the parameters always.
+    /// How the face takes the cycle from the engine while a cable bends the
+    /// phase, which the parameters cannot say; `None` draws from the
+    /// parameters always.
     pub capture: Option<WaveCapture>,
 }
 
@@ -691,10 +773,6 @@ pub struct WaveCapture {
     pub phase: &'static str,
     /// The output the face draws.
     pub out: &'static str,
-    /// True, by the module's parameters, when the face captures even with
-    /// no cable in `input`, as the LFO's Wavetable shape, whose table the
-    /// face cannot read.
-    pub always: fn(&[f32]) -> bool,
 }
 
 /// What a bar face needs from its module (module-faces.md, The bar form):
@@ -720,6 +798,11 @@ pub enum BarDraw {
         step: &'static str,
         /// The whole-number parameter that says how many steps there are.
         steps: &'static str,
+        /// The whole-number parameter, from 0, of the one step that goes
+        /// through, for a count of pulses that lets one in each group
+        /// through (module-faces.md, Counting pulses). A larger value
+        /// means the last. `None` for a plain count.
+        fires: Option<&'static str>,
     },
 }
 
@@ -822,7 +905,7 @@ pub enum BodyShape {
     },
 }
 
-/// The most notes a chain face draws: as many as a Markov register holds.
+/// The most notes a chain face draws: as many as a Melody Chain register holds.
 pub const CHAIN_NOTES: usize = 32;
 
 /// What a chain face draws, decoded from a module's read-out: plain data,
@@ -889,8 +972,8 @@ impl PartialEq for FaceDraw {
             (Self::PhaseRing { form: a }, Self::PhaseRing { form: b }) => {
                 std::mem::discriminant(a) == std::mem::discriminant(b)
                     && a.input() == b.input()
-                    && a.output() == b.output()
-                    && a.running() == b.running()
+                    && a.outputs() == b.outputs()
+                    && a.reads() == b.reads()
             }
             (Self::NumberLine { form: a }, Self::NumberLine { form: b }) => {
                 std::mem::discriminant(a) == std::mem::discriminant(b)

@@ -43,7 +43,7 @@ fn meters_and_lights_show_labels_and_descriptions() {
     let out = &logic::MEMORY.outputs[0];
     assert_eq!(lamp.hover, HoverText::new("Out", out.description, "out").titled("Out"));
     // A light on the panel keeps its caption and its display's words.
-    let gate = &panel_view(&note::CHORD)
+    let gate = &panel_view(&note::CHORD_SEQUENCER)
         .widgets
         .into_iter()
         .find(|widget| matches!(widget.kind, WidgetViewKind::Light { beside: None, .. }))
@@ -92,11 +92,11 @@ fn lights_and_meters_say_their_value() {
     assert_eq!(display_text(shaper, gate, 0.0, None), "Gate: off");
     let divide = &logic::DIVIDE;
     assert_eq!(
-        display_text(divide, &divide.panel.widgets[2], 0.4, None),
+        display_text(divide, &divide.panel.widgets[3], 0.4, None),
         "Trigger: fired"
     );
     assert_eq!(
-        display_text(divide, &divide.panel.widgets[2], 0.0, None),
+        display_text(divide, &divide.panel.widgets[3], 0.0, None),
         "Trigger: off"
     );
     let meter = &display::METER;
@@ -119,7 +119,7 @@ fn lights_and_meters_say_their_value() {
     // A control has no value line here: its text is the parameter value.
     assert_eq!(display_text(divide, &divide.panel.widgets[0], 0.5, None), "");
     // A light whose value has names says the name (panels.md, Lights).
-    let chord = &note::CHORD;
+    let chord = &note::CHORD_SEQUENCER;
     let gate = chord.panel.widgets.iter().find(|widget| widget.binds("gate")).unwrap();
     let words: Vec<String> = [-2.0, -1.0, 0.0, 1.0]
         .into_iter()
@@ -377,7 +377,7 @@ fn a_meters_number_is_the_one_its_text_says() {
 
     // Nothing else has one.
     let divide = &logic::DIVIDE;
-    assert_eq!(meter_reading(divide, &divide.panel.widgets[2], 0.4, None), None);
+    assert_eq!(meter_reading(divide, &divide.panel.widgets[3], 0.4, None), None);
 }
 
 /// No meter, scope, or face of a built-in module has hover text with an empty

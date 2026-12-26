@@ -437,6 +437,17 @@ impl CanvasModel<'_> {
                     return Some((view.hover_title(), &view.hover, words, module.widget_bounds(widget)?));
                 }
                 let shown = self.values.and_then(|values| values.get(id, widget));
+                // A two-way box says what a click does, as its value line:
+                // "Seconds. Click for Notes." (panel-widgets.md, Two-way box).
+                if let Some((now, other)) = view.kind.two_way_names(shown.map_or(0.0, |shown| shown.position)) {
+                    let words = Cow::from(format!("{now}. Click for {other}."));
+                    return Some((
+                        view.hover_title(),
+                        &view.hover,
+                        Some(words),
+                        module.widget_bounds(widget)?,
+                    ));
+                }
                 let value = shown.filter(|shown| !shown.text.is_empty()).and_then(|shown| {
                     let text = shown.text.as_str();
                     match shown.beyond {

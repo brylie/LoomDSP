@@ -33,10 +33,7 @@ ID `core.role.source` · Version 1
 - [Additive](core.osc.additive.md)
 - [Chaotic Source](core.osc.chaotic.md)
 - [Noise](core.osc.noise.md)
-- [Pulse](core.osc.pulse.md)
-- [Saw](core.osc.saw.md)
-- [Sine](core.osc.sine.md)
-- [Triangle](core.osc.triangle.md)
+- [Oscillator](core.osc.oscillator.md)
 - [Wavetable](core.osc.wavetable.md)
 
 <!-- Hand-written notes go below this line. `kudelma modules --markdown` keeps them. -->

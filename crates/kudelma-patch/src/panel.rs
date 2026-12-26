@@ -208,6 +208,8 @@ pub enum PanelKind {
     Toggle,
     /// A select list.
     Select,
+    /// A box for a choice of exactly two names, which a click changes.
+    TwoWay,
     /// A play button.
     Button,
     /// A light.
@@ -234,6 +236,7 @@ impl PanelKind {
         ("Number", Self::Number),
         ("Toggle", Self::Toggle),
         ("Select", Self::Select),
+        ("TwoWay", Self::TwoWay),
         ("Button", Self::Button),
         ("Light", Self::Light),
         ("Readout", Self::Readout),

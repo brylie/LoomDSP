@@ -208,6 +208,9 @@ fn envelope_loop() {
     // in a looped cycle, and falls for good at 7_200.
     let edges = [(480, 560), (600, 1_380), (1_420, 4_000), (4_100, 7_200)];
     Harness::new(&env::ENVELOPE)
+        // Curve 0, the shape these references were made with; a new
+        // envelope starts at 0.5.
+        .param(param!(env::ENVELOPE, "curve"), 0.0)
         .seconds(0.25)
         .input(
             input!(env::ENVELOPE, "gate"),
@@ -269,7 +272,7 @@ fn curve() {
         .check(reference!("curve"));
 }
 
-/// Reference render for `core.mod.segment-envelope` with its default shape:
+/// Reference render for `core.mod.drawn-envelope` with its default shape:
 /// a gate held past the hold point, released, then a retrigger in the
 /// middle of the release.
 #[test]
@@ -290,7 +293,7 @@ fn segment_envelope() {
         .check(reference!("segment_envelope"));
 }
 
-/// Reference render for `core.mod.segment-envelope` with a drawn loop and
+/// Reference render for `core.mod.drawn-envelope` with a drawn loop and
 /// bent segments: it cycles while the gate is high and releases from the
 /// loop's end.
 #[test]

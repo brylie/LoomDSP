@@ -16,7 +16,7 @@ Many things in a modular patch are phases:
 
 | Thing | Its phase |
 |---|---|
-| An oscillator | Where it is in one wave. A sine module turns the phase into a sine shape. |
+| An oscillator | Where it is in one wave. An Oscillator on Sine turns the phase into a sine shape. |
 | The transport | Where it is in the bar (bar phase) or the beat (beat phase). |
 | A looper or clip | Its read position: which part of the audio or MIDI to play now. |
 | An LFO | Where it is in one slow wave. |
@@ -154,12 +154,12 @@ A swung phase is still a phase: within a pair, it only rises, and each step stil
 
 Two things players often want from an LFO are about where its cycle starts, not about its shape.
 
-**Restarting.** A free LFO runs on its own, so each note meets the wave at a different place. A rising gate on the LFO's `reset` input sets its phase back to 0 on that frame, so every note starts the wave from the same place. This is retrigger, or key sync. An LFO that follows the bar, or a phase on a cable, restarts too. The phase it follows belongs to someone else, so the LFO does not move it: it only remembers where the phase was at the reset, and counts its own cycle from there. The wave starts on the note and still goes at the tempo. When the song returns to bar 1, an LFO that follows the bar is in line with it again. To restart a phase for several modules at once, put the Phase module in its path, and cable the gate to its Reset. In a polyphonic patch each voice has its own LFO and its own gate, so each voice restarts on its own note.
+**Restarting.** An LFO in Hertz runs on its own, so each note meets the wave at a different place. A rising gate on the LFO's `reset` input sets its phase back to Start, 0% unless you change it, on that frame, so every note starts the wave from the same place. This is retrigger, or key sync. An LFO that follows a note length, or a phase on a cable, restarts too. The phase it follows belongs to someone else, so the LFO does not move it: it only remembers where the phase was at the reset, and counts its own cycle from there. The wave starts on the note and still goes at the tempo. When the song returns to bar 1, an LFO that follows a note length is in line with it again. To restart a phase for several modules at once, put the Phase Generator in its path, and cable the gate to its Reset. In a polyphonic patch each voice has its own LFO and its own gate, so each voice restarts on its own note.
 
 **Spreading.** Several copies of one wave, each a fixed part of a cycle ahead of the one before, give a chorus of LFOs: four voices that swell one after another, or a stereo field that turns. A phase makes this a sum. Take one phase, add an offset in cycles, and wrap: the copy reads the same wave, that much ahead. Phase Shift does the adding.
 
 - **A few fixed offsets.** The LFO has outputs a quarter, a half, and three quarters of a cycle ahead of `out`. Two of them, `out` and `out90`, are the sine and cosine that a quadrature pan or a circle on an XY scope needs.
-- **One offset per voice.** Run one LFO free and take its `phase` output. Give each voice its own offset with Voice Spread in Series mode, add it with Phase Shift, and feed the result to a second LFO's `phase` input. For N voices 1/N of a cycle apart, set Voice Spread's amount to (N - 1)/N: Series steps from 0 up to the amount, so the last voice sits one step short of a full cycle, which would be the first voice again. Give Voice Spread the voice gate from MIDI Note. The [LFO Phase Spread](../../patch-library/patches/lfo-phase-spread.ron) example patch is built this way, with 8 voices an eighth of a cycle apart. Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one. It adds its offset to what is on its input. A gate is 0 or 1, and 1 is a whole cycle, which Phase Shift wraps away. So pressing or releasing a key never moves a voice's wave.
+- **One offset per voice.** Run one LFO at its own rate and take its `phase` output. Give each voice its own offset with Voice Spread in Series mode, add it with Phase Shift, and feed the result to a second LFO's `phase` input. For N voices 1/N of a cycle apart, set Voice Spread's amount to (N - 1)/N: Series steps from 0 up to the amount, so the last voice sits one step short of a full cycle, which would be the first voice again. Give Voice Spread the voice gate from MIDI Note. The [LFO Phase Spread](../../patch-library/patches/lfo-phase-spread.ron) example patch is built this way, with 8 voices an eighth of a cycle apart. Voice Spread needs a cable of 8 voices to know there are 8, and the gate is one. It adds its offset to what is on its input. A gate is 0 or 1, and 1 is a whole cycle, which Phase Shift wraps away. So pressing or releasing a key never moves a voice's wave.
 
 *Why the LFO has no spread knob:* the offset is an ordinary signal on a cable. It can come from Voice Spread, a knob, a random value per note, or another LFO, and every one of them works the same way, through Phase Shift.
 
@@ -180,7 +180,7 @@ So Kudelma rounds a count **up**, to the smallest `f32` that is not below the tr
 
 The module that *makes* the motion knows best when its cycle ends. A looper knows when it has played its length; an LFO knows its own cycle. Such modules should have their own end trigger, as the Maths has its EOC output, and they use the same rule inside (`WrapDetector`), so they all agree on where a cycle ends.
 
-The modules that make or change a phase have a Trigger for the same reason. For any other phase, such as one you made yourself or a place in a sound file, patch it into the Phase module and take its Trigger.
+The modules that make or change a phase have a Trigger for the same reason. For any other phase, such as one you made yourself or a place in a sound file, patch it into the Phase Generator and take its Trigger.
 
 Such a trigger answers the phase, not the player. If you turn a phase shift's knob while the phase stands still, the output moves past the start of its cycle, but nothing has gone round. So the module compares where the *input* was and where it is now, both with the same knob setting, and fires only for that.
 
@@ -188,7 +188,7 @@ Such a trigger answers the phase, not the player. If you turn a phase shift's kn
 
 A drum machine, or a pulse from another module, gives a clock as triggers only. A trigger says "now", and nothing about the time between. To play four hits for each trigger, you need to know how long the gap is.
 
-Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Scale, and take the Trigger beside the phase.
+Eurorack clock multipliers answer this by measuring. They time the gap between two triggers and expect the next gap to be the same. **Clock to Phase** does the same, and gives the answer as a phase: 0 on each trigger, then a steady rise that arrives at 1 when the next one should come. From there every phase tool works. Multiply it with Phase Ratio, and take the Trigger beside the phase.
 
 The guess can be wrong, because nobody knows the next gap yet:
 
@@ -208,7 +208,7 @@ The event that marks the end of a cycle is a **trigger**. In Kudelma a trigger o
 |---|---|
 | `kudelma_dsp::phase::Phasor` | The running phase and its step limit, usable outside a patch. |
 | `core.phase.generator` | Makes a phase at a pitch, with a `Phasor`, to share or to bend. With a cable, follows a phase and restarts its own copy. |
-| `core.osc.sine`, `saw`, `pulse`, `triangle` | Run the same phase from their own pitch while their phase input has no cable ([oscillators](../design/oscillators.md)). |
+| `core.osc.oscillator` | Runs the same phase from its own pitch while its phase input has no cable ([oscillators](../design/oscillators.md)). |
 | `kudelma_dsp::oscillator` | Shapes from a phase. A function takes the true step, and a struct works it out from the last phase. |
 | `core.phase.from-clock` (Clock to Phase) | A phase from triggers, by measuring the time between them. |
 | `core.clock.divide` (Clock Divide) | Passes on the first trigger after a reset, then every Nth. |

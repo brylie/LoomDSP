@@ -10,7 +10,7 @@ use kudelma_core::{
     EngineConfig, EngineParts, MidiEvent, ModuleId, OutputSafety, PanicTrigger, ProbeKind, create_engine, data_index,
     input, output, param,
 };
-use kudelma_modules::{env, io, level, math, midi, osc, phase, sample, time};
+use kudelma_modules::{env, io, level, lfo, math, midi, osc, phase, sample, time};
 
 const BLOCKS: [usize; 3] = [1, 77, 512];
 
@@ -44,7 +44,7 @@ fn held_note(mode: OutputSafety) -> (EngineParts, ModuleId) {
     let note = c.add_module(&midi::NOTE_IN).unwrap();
     let adsr = c.add_module(&env::ENVELOPE).unwrap();
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let vca = c.add_module(&math::MUL).unwrap();
     c.connect_ports(
         note,
@@ -60,9 +60,14 @@ fn held_note(mode: OutputSafety) -> (EngineParts, ModuleId) {
         input!(phase::PHASE, "pitch"),
     )
     .unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), vca, input!(math::MUL, "a"))
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), vca, input!(math::MUL, "a"))
         .unwrap();
     c.connect_ports(adsr, output!(env::ENVELOPE, "out"), vca, input!(math::MUL, "b"))
         .unwrap();
@@ -76,10 +81,15 @@ fn tone(mode: OutputSafety) -> EngineParts {
     let mut parts = engine(mode);
     let c = &mut parts.controller;
     let phase = c.add_module(&phase::PHASE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
-    c.connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
-        .unwrap();
-    play(&mut parts, sine, output!(osc::SINE, "out"));
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.connect_ports(
+        phase,
+        output!(phase::PHASE, "phase"),
+        sine,
+        input!(osc::OSCILLATOR, "phase"),
+    )
+    .unwrap();
+    play(&mut parts, sine, output!(osc::OSCILLATOR, "out"));
     parts
 }
 
@@ -171,7 +181,7 @@ fn a_ringing_delay_is_cleared() {
         .unwrap();
     c.connect_ports(delay, output!(time::DELAY, "out"), feedback, input!(level::SCALE, "in"))
         .unwrap();
-    c.set(feedback, param!(level::SCALE, "factor"), 0.9).unwrap();
+    c.set(feedback, param!(level::SCALE, "depth"), 0.9).unwrap();
     c.connect_ports(feedback, output!(level::SCALE, "out"), add, input!(math::ADD, "b"))
         .unwrap();
     c.connect_ports(add, output!(math::ADD, "out"), delay, input!(time::DELAY, "in"))
@@ -190,7 +200,7 @@ fn a_ringing_delay_is_cleared() {
     assert!(after[fade()..].iter().all(|&x| x == 0.0), "the delay is clear");
 }
 
-/// The transport keeps running at a continuous position: a Phase Scale
+/// The transport keeps running at a continuous position: a Phase Ratio
 /// that follows the bar reads the same with and without a panic.
 #[test]
 fn the_transport_keeps_running() {
@@ -274,10 +284,15 @@ fn panic_is_the_same_at_every_block_size() {
             .map(|&block| {
                 let (mut parts, _) = held_note(OutputSafety::LowLatency);
                 let phase = parts.controller.add_module(&phase::PHASE).unwrap();
-                let sine = parts.controller.add_module(&osc::SINE).unwrap();
+                let sine = parts.controller.add_module(&osc::OSCILLATOR).unwrap();
                 parts
                     .controller
-                    .connect_ports(phase, output!(phase::PHASE, "phase"), sine, input!(osc::SINE, "phase"))
+                    .connect_ports(
+                        phase,
+                        output!(phase::PHASE, "phase"),
+                        sine,
+                        input!(osc::OSCILLATOR, "phase"),
+                    )
                     .unwrap();
                 parts.controller.commit().unwrap();
                 render_panic(&mut parts, at + 4 * fade(), block, at)
@@ -410,4 +425,34 @@ fn a_midi_and_a_key_panic_in_one_buffer_fade_once() {
         parts.controller.panic();
     });
     assert_eq!(both, once);
+}
+
+/// An LFO wave goes on through a panic when it plays in Time, and begins
+/// again in Hertz, by the Rate mode it plays in and not the one its list
+/// shows: here a modulation moves the mode by one choice.
+#[test]
+fn an_lfo_goes_through_a_panic_by_the_rate_mode_it_plays_in() {
+    let at = 24_000;
+    // A depth is a share of the list's range, 0 to 2, so 0.5 is one choice.
+    for (set, depth, goes_on) in [(0.0, 0.5, true), (1.0, -0.5, false)] {
+        let mut parts = engine(OutputSafety::Off);
+        let c = &mut parts.controller;
+        let amount = c.add_module(&math::CONSTANT).unwrap();
+        set_wide(c, amount, param!(math::CONSTANT, "value"), 1.0);
+        let wave = c.add_module(&lfo::LFO).unwrap();
+        set_wide(c, wave, param!(lfo::LFO, "rate_mode"), set);
+        set_wide(c, wave, param!(lfo::LFO, "time"), 60.0);
+        c.assign(
+            amount,
+            output!(math::CONSTANT, "out"),
+            wave,
+            param!(lfo::LFO, "rate_mode"),
+            depth,
+        )
+        .unwrap();
+        play(&mut parts, wave, output!(lfo::LFO, "phase"));
+        let out = render_panic(&mut parts, at + 6 * fade(), 128, at);
+        let (before, after) = (out[at - 1], out[out.len() - 1]);
+        assert_eq!(after > before, goes_on, "set to {set}: {before}, then {after}");
+    }
 }

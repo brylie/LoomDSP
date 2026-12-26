@@ -447,7 +447,12 @@ impl Sheet {
             }
         }
         // Without the keys on it, only such a control shows its text.
-        let shown = self.widest_control(|kind| matches!(kind, WidgetKind::Number { .. } | WidgetKind::Select));
+        let shown = self.widest_control(|kind| {
+            matches!(
+                kind,
+                WidgetKind::Number { .. } | WidgetKind::Select | WidgetKind::TwoWay
+            )
+        });
         if let Some((widget, wide)) = shown {
             let name = self.widget_name(widget);
             let label = format!("Every control at its widest text: {name} {}", wide.words);
@@ -820,6 +825,7 @@ impl Sheet {
             }),
             hover_text: pose.hover.is_some() || pose.hover_handle.is_some(),
             open: pose.open,
+            size: bounds.size(),
             ..Still::default()
         };
         (still, bounds)
@@ -951,6 +957,7 @@ impl Sheet {
                 widget: focus.map(|(widget, _)| widget).or(control),
                 handle: focus.and_then(|(widget, handle)| inside(widget).then_some(handle)),
                 hover_handle: hover,
+                open: case.open,
                 ..Pose::default()
             });
             // A case played in a scale is drawn close, as a player meets it.
@@ -1275,6 +1282,7 @@ fn modes(module: &ModuleDescriptor) -> Vec<usize> {
     let of_params = module.params.iter().flat_map(|spec| {
         [
             spec.options.shown_when.map(|when| when.param),
+            spec.options.shown_when.and_then(|when| when.or).map(|(param, _)| param),
             spec.options.count_choices.map(|count| count.param),
             spec.options.shapes_graph.then_some(spec.name),
             match spec.options.db_span {

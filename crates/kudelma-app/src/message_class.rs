@@ -79,7 +79,7 @@ impl Message {
             // a lost device or a pickup mark's check changes no patch, so
             // an app with no device still goes idle (#1097).
             Self::Tick => reading(FrameCause::Tick),
-            Self::LiveFrame => reading(FrameCause::Live),
+            Self::LiveFrame | Self::ChoiceWords => reading(FrameCause::Live),
             Self::Frame(_) => reading(FrameCause::Forced),
             Self::AudioPoll => reading(FrameCause::Audio),
             Self::Autosave | Self::MidiPoll | Self::MidiGhosts => NEWS,

@@ -56,8 +56,8 @@ pub static DISTRIBUTOR: ModuleDescriptor = ModuleDescriptor {
         // These three downmix, so both sides of a stereo signal go to the
         // same output (ADR-0036).
         PortSpec {
-            name: "clock",
-            label: "Clock",
+            name: "trigger",
+            label: "Trigger",
             signal: SignalType::Gate,
             description: "A rising edge moves to the next output, in Step mode, or picks one, in Random mode.",
             default: PortDefault::Value(0.0),
@@ -197,7 +197,7 @@ const _: () = {
     assert!(output_index!(DISTRIBUTOR, "out7") == 6);
     assert!(output_index!(DISTRIBUTOR, "out8") == 7);
     assert!(input_index!(DISTRIBUTOR, "in") == 0);
-    assert!(input_index!(DISTRIBUTOR, "clock") == 1);
+    assert!(input_index!(DISTRIBUTOR, "trigger") == 1);
     assert!(input_index!(DISTRIBUTOR, "select") == 2);
     assert!(input_index!(DISTRIBUTOR, "reset") == 3);
 };
@@ -218,9 +218,9 @@ impl Module for Distributor {
             repeats: io.param(Self::REPEATS),
             seed: io.param(Self::SEED),
         };
-        let ([input, clock, select, reset], mut outputs) = io.split::<4, PLACES>();
+        let ([input, trigger, select, reset], mut outputs) = io.split::<4, PLACES>();
         for i in 0..input.len() {
-            self.picker.frame(&block, i, clock[i], select[i], reset[i]);
+            self.picker.frame(&block, i, trigger[i], select[i], reset[i]);
             let total = self.picker.total;
             let value = input[i];
             for (gain, out) in self.picker.gains.iter().zip(outputs.iter_mut()) {

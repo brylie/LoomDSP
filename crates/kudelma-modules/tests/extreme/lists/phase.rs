@@ -1,7 +1,7 @@
 //! The phase set's entries in the lists of `extreme.rs`.
 
 use super::super::*;
-use kudelma_core::input;
+use kudelma_core::{input, param};
 use kudelma_modules::phase;
 
 /// The phase set's part of [`super::EXCEPTIONS`].
@@ -12,7 +12,7 @@ pub(super) const EXCEPTIONS: &[(kudelma_core::InputKey, &str)] = &[
     (input!(phase::PHASE, "reset"), TRIGGER_MOVES),
 ];
 
-/// Why the Phase module's trigger comes on other frames after a huge value.
+/// Why the Phase Generator's trigger comes on other frames after a huge value.
 /// Its phase output needs no exception: the check compares a phase by its
 /// speed.
 const TRIGGER_MOVES: &str = "A huge pitch or phase moves the module's phase, and a huge reset is a real rising edge, so its cycle starts at another moment than the clean render's, and the trigger fires there.";
@@ -24,6 +24,12 @@ pub(super) const ALL_INPUT_EXCEPTIONS: &[AllInputException] = &[
         inputs: Inputs::Any,
         settings: &[],
         reason: RESTARTS,
+    },
+    AllInputException {
+        module: phase::SPAN.id,
+        inputs: Inputs::DefaultPlaying,
+        settings: &[(param!(phase::SPAN, "mode"), 1.0)],
+        reason: "In Once, a huge Start is a real trigger, so a run really plays, over its 4 bars, 8 s at 120 BPM. The clean render's Start never rises.",
     },
     AllInputException {
         module: phase::PHASE.id,

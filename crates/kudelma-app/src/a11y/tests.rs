@@ -455,7 +455,7 @@ fn the_shaper_s_drive_reads_in_db_everywhere() {
     app.commit();
     let _ = app.send(Message::Inspector(crate::inspector::Message::SelectModule(shaper.0)));
     let crate::inspector::Inspector::Module(rows) = app.inspector_model() else {
-        panic!("the Shaper's rows");
+        panic!("the Wave Shaper's rows");
     };
     let row = rows.params.iter().find(|p| p.label == "Drive").unwrap();
     assert_eq!(row.value, "+9 dB");
@@ -888,7 +888,7 @@ fn gate_shapers_hidden_times_are_not_reached() {
     let stops = |ui: &mut crate::ui_test::Ui| -> Vec<String> {
         let tree = ui.a11y_tree();
         let tile = tree.node_by_id(&tile_id(shaper.0));
-        let names = ["Length", "Delay", "Note length", "Note delay"];
+        let names = ["Length", "Delay", "Note length", "Note delay", "Length percent"];
         let inside: Vec<_> = tile.children();
         inside
             .iter()
@@ -912,6 +912,7 @@ fn gate_shapers_hidden_times_are_not_reached() {
     const SECONDS: f32 = 0.0;
     const NOTES: f32 = 1.0;
     const FROM_INPUT: f32 = 2.0;
+    const PERCENT: f32 = 3.0;
     let focus = |ui: &mut crate::ui_test::Ui, bind: &str| {
         let node = widget_node(ui, shaper.0, index(bind));
         let _ = reader(ui, request(Action::Focus, node, None));
@@ -941,6 +942,9 @@ fn gate_shapers_hidden_times_are_not_reached() {
         Some("Note delay"),
         "the closest to Note length"
     );
+
+    pick(&mut ui, "length_mode", PERCENT);
+    assert_eq!(stops(&mut ui), ["Length percent", "Note delay"]);
 
     pick(&mut ui, "length_mode", SECONDS);
     pick(&mut ui, "delay_mode", SECONDS);
@@ -3928,7 +3932,7 @@ fn the_question_reports_its_highlight_and_takes_a_screen_reader_answer() {
     // Opened as the app opens it, so it takes the focus to its safe
     // answer (row 3b): New with a change not saved.
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     ui.send(Message::File(crate::FileAction::New));
@@ -3967,7 +3971,7 @@ fn the_question_has_focus_over_a_focused_outline_row() {
         "a row has the panel's focus"
     );
     ui.app_mut().edit(|app| {
-        app.session.controller.add_module(&osc::SINE).unwrap();
+        app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
         app.commit();
     });
     ui.send(Message::File(crate::FileAction::New));
@@ -3997,7 +4001,7 @@ fn a_covered_runtime_menu_is_not_reported_and_refuses_a_click() {
                 ui.app_mut().overlays.help = Some(crate::help::Help::shortcuts());
             } else {
                 ui.app_mut().edit(|app| {
-                    app.session.controller.add_module(&osc::SINE).unwrap();
+                    app.session.controller.add_module(&osc::OSCILLATOR).unwrap();
                     app.commit();
                 });
                 ui.send(Message::File(crate::FileAction::New));
@@ -5014,7 +5018,7 @@ fn a_control_bound_to_an_empty_slot_is_disabled_and_says_why() {
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
@@ -5068,6 +5072,7 @@ fn an_inert_control_keeps_the_role_of_its_kind() {
     assert_eq!(role(&WidgetViewKind::Button), Role::Button);
     assert_eq!(
         role(&WidgetViewKind::Select {
+            icons: Vec::new(),
             held: &[],
             name: kudelma_canvas::NameSide::Above,
             options: Vec::new(),
@@ -5137,7 +5142,7 @@ fn canvas_ports_and_tiles_report_the_outline_connections() {
         ui.app()
             .outline_rows()
             .iter()
-            .any(|row| row.name == format!("SVF. {words}"))
+            .any(|row| row.name == format!("Multimode Filter. {words}"))
     );
     let port = node(&tree_update, lowpass);
     assert_eq!(port.controls(), [amplifier, scope]);
@@ -5910,7 +5915,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
         .expect("Tab selects a tile");
     assert_eq!(ring_on(&ui), Some(first), "a tile Tab reached shows the ring");
 
-    // A press on the SVF's header selects it by the pointer: no ring.
+    // A press on the Multimode Filter's header selects it by the pointer: no ring.
     let header = {
         let svf = ui.app().session.scene.module(4).unwrap();
         Point::new(
@@ -5926,7 +5931,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
     assert_eq!(ring_on(&ui), None, "a pointer selection shows no ring");
 
-    // A press on the SVF's first knob gives it the focus by the pointer:
+    // A press on the Multimode Filter's first knob gives it the focus by the pointer:
     // still no ring. Escape then comes back to the tile, a key: the ring.
     let knob = ui
         .app()
@@ -5950,7 +5955,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     assert_eq!(ui.app().session.selection.iter().copied().collect::<Vec<_>>(), vec![4]);
     assert_eq!(ring_on(&ui), Some(4), "Escape back to the tile brings the ring");
 
-    // The outline's row re-selects the SVF with the pointer: the ring goes.
+    // The outline's row re-selects the Multimode Filter with the pointer: the ring goes.
     // The tab opens by a message, which is no input, so the ring holds.
     ui.send(Message::Matrix(crate::matrix::Event::Tab(crate::matrix::Tab::Outline)));
     ui.redraw();
@@ -5958,9 +5963,9 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     let row = ui
         .painted_texts(kudelma_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("SVF"))
+        .find(|(text, _)| text.starts_with("Multimode Filter"))
         .map(|(_, rect)| rect)
-        .expect("the outline lists the SVF");
+        .expect("the outline lists the Multimode Filter");
     ui.move_to(row.center());
     ui.press();
     ui.release();
@@ -5973,7 +5978,7 @@ fn a_key_reached_tile_shows_the_ring_and_a_press_takes_it_away() {
     assert_eq!(ring_on(&ui), None);
 }
 
-/// Selects the SVF with a pointer press on its header, then gives the focus
+/// Selects the Multimode Filter with a pointer press on its header, then gives the focus
 /// to its outline row with another press: the selection and the focus are
 /// both the pointer's, and the focus is outside the canvas.
 fn select_svf_then_press_its_outline_row(ui: &mut crate::ui_test::Ui) {
@@ -5993,9 +5998,9 @@ fn select_svf_then_press_its_outline_row(ui: &mut crate::ui_test::Ui) {
     let row = ui
         .painted_texts(kudelma_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("SVF"))
+        .find(|(text, _)| text.starts_with("Multimode Filter"))
         .map(|(_, rect)| rect)
-        .expect("the outline lists the SVF");
+        .expect("the outline lists the Multimode Filter");
     ui.move_to(row.center());
     ui.press();
     ui.release();
@@ -6129,9 +6134,9 @@ fn a_press_after_escape_from_the_outline_keeps_a_paste_ringless() {
     let row = ui
         .painted_texts(kudelma_ui::Layer::Panels)
         .into_iter()
-        .find(|(text, _)| text.starts_with("SVF"))
+        .find(|(text, _)| text.starts_with("Multimode Filter"))
         .map(|(_, rect)| rect)
-        .expect("the outline lists the SVF");
+        .expect("the outline lists the Multimode Filter");
     ui.move_to(row.center());
     ui.press();
     ui.release();
@@ -6595,10 +6600,15 @@ fn every_built_faces_node_is_in_the_tree_at_every_zoom_step() {
 fn an_unpatched_mixer_strip_is_veiled_and_still_reachable() {
     let mut app = crate::tests::app();
     let c = &mut app.session.controller;
-    let source = c.add_module(&osc::SINE).unwrap();
+    let source = c.add_module(&osc::OSCILLATOR).unwrap();
     let mixer = c.add_module(&mix::MIXER).unwrap();
-    c.connect_ports(source, output!(osc::SINE, "out"), mixer, input!(mix::MIXER, "in1"))
-        .unwrap();
+    c.connect_ports(
+        source,
+        output!(osc::OSCILLATOR, "out"),
+        mixer,
+        input!(mix::MIXER, "in1"),
+    )
+    .unwrap();
     c.set(mixer, param!(mix::MIXER, "solo2"), 1.0).unwrap();
     app.commit();
     let mut ui = crate::ui_test::Ui::with_app(app);

@@ -47,17 +47,18 @@ fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
         kudelma_core::create_engine(kudelma_modules::registry(), EngineConfig::with_sample_rate(SAMPLE_RATE));
     let c = &mut parts.controller;
     let module = c.add_module(descriptor).unwrap();
-    let ramp = c.add_module(&osc::SAW).unwrap();
+    let ramp = c.add_module(&osc::OSCILLATOR).unwrap();
+    c.set(ramp, param!(osc::OSCILLATOR, "shape"), 2.0).unwrap(); // Saw
     let scale = c.add_module(&level::SCALE).unwrap();
-    let sine = c.add_module(&osc::SINE).unwrap();
+    let sine = c.add_module(&osc::OSCILLATOR).unwrap();
     let out = c.add_module(&io::AUDIO_OUT).unwrap();
-    c.set(scale, param!(level::SCALE, "factor"), 0.05).unwrap();
+    c.set(scale, param!(level::SCALE, "depth"), 0.05).unwrap();
     c.set(module, filter.cutoff, cutoff).unwrap();
-    c.connect_ports(ramp, output!(osc::SAW, "out"), scale, input!(level::SCALE, "in"))
+    c.connect_ports(ramp, output!(osc::OSCILLATOR, "out"), scale, input!(level::SCALE, "in"))
         .unwrap();
     c.connect_ports(scale, output!(level::SCALE, "out"), module, filter.cutoff_in)
         .unwrap();
-    c.connect_ports(sine, output!(osc::SINE, "out"), module, filter.input)
+    c.connect_ports(sine, output!(osc::OSCILLATOR, "out"), module, filter.input)
         .unwrap();
     let output = descriptor.output_keys().next().expect("a filter has an output");
     c.connect_ports(module, output, out, input!(io::AUDIO_OUT, "in"))
@@ -66,7 +67,7 @@ fn filter_with_a_ramp(filter: Filter, cutoff: f32) -> (EngineParts, ModuleId) {
     (parts, module)
 }
 
-/// SVF, Ladder, and One-Pole publish `cutoff`: the cutoff the last sample
+/// Multimode Filter, Ladder, and Gentle Filter publish `cutoff`: the cutoff the last sample
 /// used, after the cutoff input. With the cutoff moving under a ramp, the
 /// value is the same bits at block sizes 1, 77, and 512, and lies within the
 /// octave around the knob (module-faces.md, The band; hard rule 2).
@@ -207,12 +208,12 @@ fn a_faces_magnitude_survives_nan_and_zero() {
 
 /// The built modules for each face match the archetype each descriptor
 /// names, as the spec's table of built modules lists them: the response
-/// curve on SVF, One-Pole, Ladder, EQ, Crossover, and Spectrum, and the
-/// number line on Add, Subtract, Divide, Scale, Remap, the three constants,
+/// curve on Multimode Filter, Gentle Filter, Ladder, EQ, Crossover, and Spectrum, and the
+/// number line on Add, Subtract, Divide, Depth and Offset, Remap, the three constants,
 /// Convert, Macro, and Phase Wrap and Fold (G22); and the phase ring on
-/// Phase, Phase Mirror, Reset, Reverse, Scale, Shift, and Trigger, Clock,
-/// Clock to Phase, Phase Split, Span Phase, Transport, and Euclidean Rhythm; and the taps face on the
-/// Delay Line, the All-Pass, the Delay, and the Reverb (The taps face); the
+/// Phase Generator, Phase Mirror, Reset, Reverse, Ratio, Shift, and Trigger, Clock,
+/// Clock to Phase, Phase Split, Phase Span, Transport, and Euclidean Rhythm; and the taps face on the
+/// Simple Delay, the Diffuser, the Delay, and the Reverb (The taps face); the
 /// level form on Dynamics (The level form); the body form on Bars and
 /// Bells, Drum, Plucked String, and Shaker; and the time trace
 /// on Compare, Slew, Random, and Sample and Hold. Spectrum's face draws its
@@ -248,15 +249,17 @@ fn the_built_faces_match_their_archetype() {
         (ui::MACRO.id, NumberLine),
         (phase::WRAP.id, NumberLine),
         (phase::PHASE.id, PhaseRing),
-        (phase::MIRROR.id, PhaseRing),
+        (phase::MIRROR.id, Waveform),
         (phase::SCALE.id, PhaseRing),
         (phase::SHIFT.id, PhaseRing),
         (phase::FROM_CLOCK.id, PhaseRing),
         (phase::SPLIT.id, PhaseRing),
+        (phase::COUPLED.id, PhaseRing),
         (phase::SPAN.id, PhaseRing),
         (clock::CLOCK.id, PhaseRing),
         (transport::TRANSPORT.id, Bar),
         (logic::COUNTER.id, Bar),
+        (logic::DIVIDE.id, Bar),
         (gate::EUCLID.id, PhaseRing),
         (gate::MARKOV.id, Chain),
         (logic::STEP_SELECT.id, Lamps),
@@ -273,10 +276,7 @@ fn the_built_faces_match_their_archetype() {
         (fx::reverb::REVERB.id, Taps),
         (kudelma_modules::dynamics::DYNAMICS.id, Transfer),
         (lfo::LFO.id, Waveform),
-        (osc::SINE.id, Waveform),
-        (osc::SAW.id, Waveform),
-        (osc::TRIANGLE.id, Waveform),
-        (osc::PULSE.id, Waveform),
+        (osc::OSCILLATOR.id, Waveform),
         (logic::COMPARE.id, TimeTrace),
         (level::SLEW.id, TimeTrace),
         (rand::RANDOM.id, TimeTrace),
@@ -498,18 +498,20 @@ fn euclid_publishes_the_step_it_is_on() {
 }
 
 /// Each phase ring has exactly the handles of module-faces.md's table:
-/// Phase Shift's Offset, on one axis, and none on the others.
+/// Phase Shift's Offset, Phase Ratio's Multiply, Phase Split's Parts, and
+/// Euclidean Rhythm's Rotation, each on one axis, and none on the others.
 #[test]
 fn the_phase_rings_have_exactly_their_handles() {
     for (d, handles) in [
         (&phase::PHASE, &[][..]),
-        (&phase::MIRROR, &[]),
-        (&phase::SCALE, &[]),
+        (&phase::SCALE, &[param!(phase::SCALE, "multiply")]),
+        (&phase::SPLIT, &[param!(phase::SPLIT, "parts")]),
+        (&phase::COUPLED, &[]),
         (&phase::SHIFT, &[param!(phase::SHIFT, "offset")]),
         (&phase::FROM_CLOCK, &[]),
         (&clock::CLOCK, &[]),
         (&transport::TRANSPORT, &[]),
-        (&gate::EUCLID, &[]),
+        (&gate::EUCLID, &[param!(gate::EUCLID, "rotation")]),
     ] {
         let id = d.id;
         let (_, face) = d.face().expect("a face");

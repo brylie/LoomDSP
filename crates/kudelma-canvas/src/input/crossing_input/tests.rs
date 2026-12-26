@@ -49,6 +49,7 @@ pub(in crate::input) fn scene() -> Scene {
         id: TILE,
         title: "Matrix".into(),
         hover: HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::ORIGIN,
         inputs: vec![],

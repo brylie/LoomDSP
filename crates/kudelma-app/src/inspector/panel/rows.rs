@@ -100,9 +100,14 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     let name = Element::text(m.name.clone(), style::HEADING_TEXT)
         .colour(looks.text)
         .width(Length::FILL);
-    // The family icon before the name, decorative: the name says the
-    // module, and its description the family (round G, G27).
-    let icon = style::icon_look(m.icon, style::ICON_COLOUR).map(|look| Element::icon(look, style::ICON_HEADER));
+    // The family icon before the name, or the choice_icon of the header,
+    // decorative: the name says the module, and its description the family
+    // (round G, G27; ADR-0110).
+    let look = match m.choice_icon {
+        Some(drawing) => Some(style::drawing_look(drawing, style::ICON_COLOUR)),
+        None => style::icon_look(m.icon, style::ICON_COLOUR),
+    };
+    let icon = look.map(|look| Element::icon(look, style::ICON_HEADER));
     let mut parts = vec![
         Element::row(icon.into_iter().chain([name, help_button(&m.name, looks)]))
             .spacing(style::SPACE_SMALL)
@@ -132,13 +137,19 @@ pub(super) fn module(m: &ModuleRows, shown: Shown) -> Element {
     }
     if !m.params.is_empty() {
         parts.push(section("Parameters", looks));
-        let pins = m
-            .params
-            .iter()
+        let grid_pins = m.grids.iter().map(|g| pin_count(None, g.exposure.as_ref()));
+        let pins = (m.params.iter())
             .map(|p| pin_count(None, p.exposure.as_ref()))
+            .chain(grid_pins)
             .max()
             .unwrap_or(0);
         let shown = Shown { pins, ..shown };
+        // A whole grid's row comes first (sub-patches.md, Without a drag).
+        if !m.grids.is_empty() {
+            let rows = m.grids.iter().map(|row| display_line(row, pins, looks));
+            let rows = col(rows).spacing(style::SPACE_GAP).width(Length::FILL);
+            parts.push(rows.key(super::super::ids::GRIDS));
+        }
         let rows = m
             .params
             .iter()
@@ -488,6 +499,9 @@ pub(super) fn param_row(
             if let Some(reason) = p.field.as_ref().and_then(|field| field.error.as_deref()) {
                 parts.push(warning(reason, looks.danger).key("field_error"));
             }
+            if p.to_now {
+                parts.push(set_to_now(label));
+            }
             if p.mapping.is_some() {
                 parts.push(midi(module, p, label, None, looks));
             }
@@ -523,22 +537,7 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
     for row in rows {
         let keys = row.ui.keys();
         let kind = keys[keys.len() - 2].clone();
-        let drags = row.exposure.is_some();
-        let mut line = vec![label(
-            &row.label,
-            &row.label,
-            row.description.clone(),
-            drags,
-            row.drag_tip,
-            looks,
-        )];
-        line.extend(pins(&row.label, row.own.as_ref(), row.exposure.as_ref(), count, looks));
-        let element = Element::row(line)
-            .spacing(style::SPACE_GAP)
-            .align_y(Align::Center)
-            .width(Length::FILL)
-            .key(last(&row.ui))
-            .access(Access::new(Role::Group, row.label.clone()).description(row.description.clone()));
+        let element = display_line(row, count, looks);
         match groups.iter_mut().find(|(key, _)| *key == kind) {
             Some((_, rows)) => rows.push(element),
             None => groups.push((kind, vec![element])),
@@ -555,6 +554,21 @@ fn displays(rows: &[DisplayRow], looks: Looks) -> Option<Element> {
             .key(super::super::ids::DISPLAYS)
             .access(Access::new(Role::Group, "Displays")),
     )
+}
+
+/// One row of display kind: its label, then its pins, `count` buttons wide,
+/// as a group named by the label.
+fn display_line(row: &DisplayRow, count: usize, looks: Looks) -> Element {
+    let drags = row.exposure.is_some();
+    let description = row.description.clone();
+    let mut line = vec![label(&row.label, &row.label, description, drags, row.drag_tip, looks)];
+    line.extend(pins(&row.label, row.own.as_ref(), row.exposure.as_ref(), count, looks));
+    Element::row(line)
+        .spacing(style::SPACE_GAP)
+        .align_y(Align::Center)
+        .width(Length::FILL)
+        .key(last(&row.ui))
+        .access(Access::new(Role::Group, row.label.clone()).description(row.description.clone()))
 }
 
 /// A row's pin column, keyed `expose`, for the end of its label line: the
@@ -908,6 +922,14 @@ fn range_select(range: &RangeRow, looks: Looks) -> Element {
 
 /// The Range select's first option: the parameter's full range.
 pub(crate) const FULL: &str = "Full";
+
+/// A row's **Set to now** button (`<row>/now`), which copies where the thing
+/// is now into the parameter (p1-modules.md, LFO). The words on it come first
+/// in its name (WCAG 2.2, SC 2.5.3).
+fn set_to_now(label: &str) -> Element {
+    let name = format!("Set to now, {label}");
+    button("now", "Set to now", &name, ButtonRole::Secondary)
+}
 
 /// A row's MIDI part (`<row>/midi`): the mapping line, with Learn in learn
 /// mode, the control it is mapped to otherwise, and Options and × while it

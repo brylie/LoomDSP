@@ -295,30 +295,30 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
     // Beside the outputs, grouped by row: each row's ring, its lane of
     // the grid, its length and its rate, with the line-up readout under
     // the grid (p2-modules.md, Multi-lane sequencer, Panel).
-    panel: Panel::new(40, 17, &[
+    panel: Panel::new(43, 17, &[
             Widget::select(0, 0, "read"),
             Widget::number(7, 0, "division").wide(4),
-            Widget::grid_show(24, 0, "pattern"),
+            Widget::grid_show(27, 0, "pattern"),
             Widget::grid(0, 3, "pattern", &PATTERN_GRID),
 
             // Each row's length and rate stand level with its cells, under
             // one heading per column; each keeps its own name, "Steps 2".
-            Widget::number(31, 4, "steps1").level_with_cells().wide(4).high(2),
-            Widget::select(36, 4, "rate1").level_with_cells().wide(4).high(2),
-            Widget::number(31, 6, "steps2").level_with_cells().wide(4).high(2),
-            Widget::select(36, 6, "rate2").level_with_cells().wide(4).high(2),
-            Widget::number(31, 8, "steps3").level_with_cells().wide(4).high(2),
-            Widget::select(36, 8, "rate3").level_with_cells().wide(4).high(2),
-            Widget::number(31, 10, "steps4").level_with_cells().wide(4).high(2),
-            Widget::select(36, 10, "rate4").level_with_cells().wide(4).high(2),
+            Widget::number(34, 4, "steps1").level_with_cells().wide(4).high(2),
+            Widget::select(39, 4, "rate1").level_with_cells().wide(4).high(2),
+            Widget::number(34, 6, "steps2").level_with_cells().wide(4).high(2),
+            Widget::select(39, 6, "rate2").level_with_cells().wide(4).high(2),
+            Widget::number(34, 8, "steps3").level_with_cells().wide(4).high(2),
+            Widget::select(39, 8, "rate3").level_with_cells().wide(4).high(2),
+            Widget::number(34, 10, "steps4").level_with_cells().wide(4).high(2),
+            Widget::select(39, 10, "rate4").level_with_cells().wide(4).high(2),
             Widget::readout_text(0, 14, 14, "cycle", text::line_up_text).strip().captioned("Rows line up again after"),
-            Widget::knob(36, 14, "length"),
+            Widget::knob(39, 14, "length"),
         ])
-    .labels(&[LabelSpec::new(31, 3, 4, "Steps"), LabelSpec::new(36, 3, 4, "Rate")])
+    .labels(&[LabelSpec::new(34, 3, 4, "Steps"), LabelSpec::new(39, 3, 4, "Rate")])
     .banded(OutputBands {
         symbols: &[PortSymbol::Gate, PortSymbol::Value, PortSymbol::Accent],
         rows: &[5, 7, 9, 11],
-        from: 40,
+        from: 43,
     })
     .spoken(text::place_text),
     displays: &[
@@ -374,10 +374,10 @@ pub static LANES: ModuleDescriptor = ModuleDescriptor {
 /// length says, playing its own step.
 static PATTERN_GRID: GridSpec = GridSpec::new(
     &[
-        GridLane::new("Row 1").length("steps1").playing("step1"),
-        GridLane::new("Row 2").length("steps2").playing("step2"),
-        GridLane::new("Row 3").length("steps3").playing("step3"),
-        GridLane::new("Row 4").length("steps4").playing("step4"),
+        GridLane::new("Row 1").length("steps1").playing("step1").kind("type1"),
+        GridLane::new("Row 2").length("steps2").playing("step2").kind("type2"),
+        GridLane::new("Row 3").length("steps3").playing("step3").kind("type3"),
+        GridLane::new("Row 4").length("steps4").playing("step4").kind("type4"),
     ],
     ACROSS,
 );

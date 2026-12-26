@@ -19,9 +19,11 @@
     reason = "edge: reads names from a descriptor's own panel, face, and data specs (ADR-0080)"
 )]
 
-use kudelma_canvas::{End, FaceValue, HandlePlace, LineMark, LinePicture, MarkKind, RulerView, Tick, number_line};
+use kudelma_canvas::{
+    End, FaceValue, HandlePlace, Lift, LineMark, LinePicture, MarkKind, RulerView, Tick, ZoneEnds, number_line,
+};
 use kudelma_core::{FaceSpec, LineForm, ModuleDescriptor, Node, ParamKey, PortSpec, Ruler, RulerUnit, param};
-use kudelma_modules::{level, math};
+use kudelma_modules::{level, math, phase};
 use kudelma_style::SignalRole;
 
 /// How many times the image of a ruler is halved to find an output value's
@@ -108,8 +110,8 @@ const REMAP_ENDS: [ParamKey; 4] = [
     param!(level::REMAP, "out_high"),
 ];
 
-/// Scale's factor and offset, in the order the face says them.
-const SCALE_SETTINGS: [ParamKey; 2] = [param!(level::SCALE, "factor"), param!(level::SCALE, "offset")];
+/// Depth and Offset's depth and offset, in the order the face says them.
+const SCALE_SETTINGS: [ParamKey; 2] = [param!(level::SCALE, "depth"), param!(level::SCALE, "offset")];
 
 /// The value of parameter `key` of `node`, or 0 if `node` is of another
 /// module type.
@@ -174,7 +176,7 @@ pub(crate) fn rulers(form: &LineForm, node: &Node) -> Vec<Ruler> {
             vec![port_ruler(node, output, value.as_slice())]
         }
         // Both rulers share one scale (G26), widened to the offset's
-        // chosen range; the factor stretches the line, so it does not widen
+        // chosen range; the depth stretches the line, so it does not widen
         // them (module-faces.md, the axis).
         LineForm::Scale { input, .. } => {
             let ruler = port_ruler(node, input, &[param!(level::SCALE, "offset")]);
@@ -392,6 +394,14 @@ pub(crate) fn picture(
         offset,
         rulers: views,
         zone: matches!(form, LineForm::Wrap { .. }).then(|| [place(&first, 0.0).0, place(&first, 1.0).0]),
+        ends: matches!(form, LineForm::Wrap { .. }).then(|| {
+            let mode = param!(phase::WRAP, "mode");
+            if mode.is_of(d) && params[mode.index()] >= 0.5 {
+                ZoneEnds::TurnBack
+            } else {
+                ZoneEnds::Jump
+            }
+        }),
         zero: matches!(form, LineForm::Quotient { .. }).then(|| place(&first, 0.0).0),
         dot_is_handle: matches!(form, LineForm::Constant { .. }),
         shared: matches!(form, LineForm::Scale { .. }),
@@ -409,6 +419,9 @@ pub(crate) fn picture(
             let shown = d.param_index(handle.along).is_some_and(|i| d.is_shown(i, params));
             HandlePlace {
                 shown,
+                // A constant's handle is the output's dot, so nothing can
+                // hide it, and it stays on the line.
+                lifted: (!picture.dot_is_handle).then_some(Lift::Below),
                 ..number_line::handle_place(at, ruler, count, picture.shared)
             }
         })
@@ -586,7 +599,7 @@ pub(crate) fn said_count(count: f32, capped: bool) -> String {
 }
 
 /// The settings a number line says on focus, as sentences: Clamp's limits,
-/// Scale's factor and offset, and Remap's four ends (module-faces.md, the
+/// Depth and Offset's depth and offset, and Remap's four ends (module-faces.md, the
 /// spoken lines).
 pub(crate) fn settings(d: &ModuleDescriptor, form: &LineForm, node: &Node) -> Vec<String> {
     let words = |keys: &[ParamKey]| -> Vec<String> {

@@ -179,6 +179,8 @@ pub(crate) struct PatchSession {
     /// ring the transport drives, every 250 ms otherwise (module-faces.md,
     /// Reduced motion).
     pub(crate) ring_steps: crate::faces::phase_ring::RingSteps,
+    /// When each phase of a ring of runners last started a cycle.
+    pub(crate) runner_fires: crate::faces::phase_ring::RunnerFires,
     /// The traces of the scopes on screen (`docs/design/panels.md`, Drawing
     /// the scope trace).
     pub(crate) traces: kudelma_canvas::ScopeTraces,
@@ -374,6 +376,7 @@ impl PatchSession {
             trace_words: crate::motion::Gate::default(),
             face_tempo: crate::faces::FaceTempo::default(),
             ring_steps: crate::faces::phase_ring::RingSteps::default(),
+            runner_fires: crate::faces::phase_ring::RunnerFires::default(),
             traces: kudelma_canvas::ScopeTraces::new(),
             face_traces: kudelma_canvas::ScopeTraces::new(),
             carrying: BTreeSet::new(),

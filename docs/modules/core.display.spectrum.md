@@ -32,7 +32,7 @@ Shows the frequency content of its input. Passes the input through unchanged.
 
 ## Panel
 
-11 by 5 grid units.
+11 by 6 grid units.
 
 - Face: the spectrum measured at **Out** (`out`), drawn as a response curve
 
@@ -55,7 +55,7 @@ Patch(
     version: 1,
     metadata: Metadata(name: "Spectrum of a Saw"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.saw@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 2, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128}),
         PatchModule(id: 3, kind: "core.display.spectrum@1", params: {"peak_hold": "On"}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),

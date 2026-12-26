@@ -173,10 +173,10 @@ fn the_open_patch_plays_on() {
     ui.app_mut().session.audio.store.limits.files = LIMIT;
     let tape = fake.tape.clone().unwrap();
     let controller = &mut ui.app_mut().session.controller;
-    let sine = controller.add_module(&osc::SINE).unwrap();
+    let sine = controller.add_module(&osc::OSCILLATOR).unwrap();
     let out = controller.add_module(&io::AUDIO_OUT).unwrap();
     controller
-        .connect_ports(sine, output!(osc::SINE, "out"), out, input!(io::AUDIO_OUT, "in"))
+        .connect_ports(sine, output!(osc::OSCILLATOR, "out"), out, input!(io::AUDIO_OUT, "in"))
         .unwrap();
     controller.commit().unwrap();
     let is_silent = |ui: &Ui| {

@@ -36,6 +36,7 @@ pub(crate) const fn gate_output(name: &'static str, label: &'static str, descrip
 
 pub(crate) mod automaton;
 mod hit_length;
+mod interval;
 pub(crate) mod markov;
 mod repeater;
 mod shaper;
@@ -180,7 +181,7 @@ static EUCLID_FACE: kudelma_core::FaceSpec = kudelma_core::FaceSpec {
     reads: &["step"],
     mode: Some("source"),
     ..crate::phase::ring_face(
-        &[],
+        &[kudelma_core::Handle::along("rotation")],
         kudelma_core::RingForm::Euclid {
             input: "phase",
             source: "source",
@@ -217,9 +218,9 @@ struct Euclid {
     /// The gate's share of a step, 0.01 to 1.
     length: f32,
     /// How long the hit playing now holds its gate, and the clock
-    /// measurement (shared with Automaton).
+    /// measurement (shared with Growing Pattern).
     hit: HitLength,
-    /// The steps, from the phase or the clock (shared with Quantise to Clock).
+    /// The steps, from the phase or the clock (shared with Clock Quantise).
     follower: StepFollower,
     /// The gate's level, held for the whole step.
     gate: bool,

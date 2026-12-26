@@ -122,7 +122,7 @@ pub fn auto_layout_levels(
 pub struct Generate {
     /// About how many modules.
     pub modules: usize,
-    /// True to cable one LFO into every SVF's cutoff input and put a
+    /// True to cable one LFO into every Multimode Filter's cutoff input and put a
     /// Spectrum on every third voice's filter, so the faces' bands and
     /// many moving faces move, for the frame budget's measurement
     /// (module-faces.md, rule 5).
@@ -147,7 +147,8 @@ pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Ge
     let mut filters = Vec::new();
     while made + 4 <= n {
         let phase = c.add_module(&phase::PHASE)?;
-        let saw = c.add_module(&osc::SAW)?;
+        let saw = c.add_module(&osc::OSCILLATOR)?;
+        c.set(saw, param!(osc::OSCILLATOR, "shape"), 2.0)?; // Saw
         let svf = c.add_module(&filter::SVF)?;
         let amp = c.add_module(&level::AMP)?;
         c.connect_ports(
@@ -156,8 +157,13 @@ pub fn generate(controller: &mut Controller, Generate { modules: n, moving }: Ge
             phase,
             input!(phase::PHASE, "pitch"),
         )?;
-        c.connect_ports(phase, output!(phase::PHASE, "phase"), saw, input!(osc::SAW, "phase"))?;
-        c.connect_ports(saw, output!(osc::SAW, "out"), svf, input!(filter::SVF, "in"))?;
+        c.connect_ports(
+            phase,
+            output!(phase::PHASE, "phase"),
+            saw,
+            input!(osc::OSCILLATOR, "phase"),
+        )?;
+        c.connect_ports(saw, output!(osc::OSCILLATOR, "out"), svf, input!(filter::SVF, "in"))?;
         c.connect_ports(svf, output!(filter::SVF, "low_pass"), amp, input!(level::AMP, "in"))?;
         filters.push(svf);
         c.connect_ports(note, output!(midi::NOTE_IN, "gate"), amp, input!(level::AMP, "level"))?;

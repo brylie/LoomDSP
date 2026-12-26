@@ -40,7 +40,7 @@ fn the_hierarchy_follows_an_empty_thru_slot_as_the_flattener_does() {
     let (controller, hierarchy) = load(&Patch::from_ron(EMPTY_SLOTS).unwrap());
     let graph = controller.graph();
     let root = ModulePath::root();
-    let sine = module_of(&controller, osc::SINE.id);
+    let sine = module_of(&controller, osc::OSCILLATOR.id);
     let out = module_of(&controller, io::AUDIO_OUT.id);
     assert_eq!(
         hierarchy.source_behind(graph, &root, &(9, "out".into())),
@@ -77,12 +77,12 @@ fn remove_part_fades_a_thru_slot_and_lets_any_other_go_at_once() {
     hierarchy.sync(&mut controller).expect("syncs");
     hierarchy.finish_all_fades(&mut controller);
     hierarchy.sync(&mut controller).expect("syncs");
-    let svf = hierarchy.part_of_slot(filter).expect("the SVF is in");
+    let svf = hierarchy.part_of_slot(filter).expect("the Multimode Filter is in");
 
     let emptied = hierarchy
         .swap_to_empty(&mut controller, &layout, filter)
         .expect("Remove part");
-    assert_eq!(emptied.part_name, "SVF");
+    assert_eq!(emptied.part_name, "Multimode Filter");
     assert!(emptied.gone.is_empty(), "a thru slot fades the part out");
     let state = hierarchy.slot(filter).unwrap();
     assert_eq!(state.part, None);
@@ -146,7 +146,7 @@ fn the_remove_part_text_names_what_went() {
 fn the_hierarchy_follows_a_long_chain_of_empty_thru_slots() {
     const SLOTS: u32 = 2_000;
     let mut modules = String::from(
-        "PatchModule(id: 1, kind: \"core.osc.sine@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
+        "PatchModule(id: 1, kind: \"core.osc.oscillator@1\"), PatchModule(id: 2, kind: \"core.io.audio-out@1\"),",
     );
     let mut cables = String::new();
     let mut from = 1;
@@ -167,7 +167,7 @@ fn the_hierarchy_follows_a_long_chain_of_empty_thru_slots() {
             let (controller, hierarchy) = load(&Patch::from_ron(&text).unwrap());
             let graph = controller.graph();
             let root = ModulePath::root();
-            let sine = module_of(&controller, osc::SINE.id);
+            let sine = module_of(&controller, osc::OSCILLATOR.id);
             let out = module_of(&controller, io::AUDIO_OUT.id);
             assert_eq!(
                 hierarchy.source_behind(graph, &root, &(from, "out".into())),
@@ -184,7 +184,7 @@ fn the_hierarchy_follows_a_long_chain_of_empty_thru_slots() {
 }
 
 /// A sine into a stack of four copies of a Voice that holds a Filter slot
-/// with an SVF, with a spread on the slot's cutoff, into the output.
+/// with a Multimode Filter, with a spread on the slot's cutoff, into the output.
 pub(super) fn stacked_slot(copies: u32) -> String {
     format!(
         r#"Patch(
@@ -210,7 +210,7 @@ pub(super) fn stacked_slot(copies: u32) -> String {
         ),
     }},
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
@@ -246,7 +246,7 @@ fn a_swap_inside_a_stack_fades_every_copy() {
     let svfs: Vec<ModuleId> = std::iter::once(svf0)
         .chain(hierarchy.copies_of(svf0).iter().map(|(id, _)| *id))
         .collect();
-    assert_eq!(svfs.len(), 4, "four copies of the SVF");
+    assert_eq!(svfs.len(), 4, "four copies of the Multimode Filter");
     let spreads: Vec<_> = svfs.iter().map(|id| assignments_onto(&controller, *id)).collect();
     assert!(
         spreads.iter().all(|s| s.len() == 1),
@@ -355,7 +355,7 @@ fn part_cutoff(controller: &Controller, hierarchy: &Hierarchy, slot: ModuleId) -
 
 /// Role values carry through an empty slot: Remove part keeps the Ladder's
 /// cutoff with the slot, the file saves it as the slot's `values`, and the
-/// SVF swapped in after a reload takes it (FR-ENCAP-08; sub-patches.md,
+/// Multimode Filter swapped in after a reload takes it (FR-ENCAP-08; sub-patches.md,
 /// Empty slots).
 #[test]
 fn role_values_carry_through_an_empty_slot_and_a_reload() {
@@ -451,7 +451,7 @@ pub(super) const NESTED_STACKS: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("pad")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
@@ -543,10 +543,15 @@ fn a_cable_edit_during_a_stack_fade_keeps_the_wiring_of_every_copy() {
     };
     assert_eq!(wired(&controller), 4);
     // A second output from the sine, then a sync, as a cable edit makes.
-    let sine = module_of(&controller, osc::SINE.id);
+    let sine = module_of(&controller, osc::OSCILLATOR.id);
     let scope = controller.add_module(&display::SCOPE).unwrap();
     controller
-        .connect_ports(sine, output!(osc::SINE, "out"), scope, input!(display::SCOPE, "in"))
+        .connect_ports(
+            sine,
+            output!(osc::OSCILLATOR, "out"),
+            scope,
+            input!(display::SCOPE, "in"),
+        )
         .unwrap();
     hierarchy.sync(&mut controller).unwrap();
     assert_eq!(wired(&controller), 4, "every copy's fade is still wired");
@@ -579,7 +584,7 @@ const STACKED_MODULATOR: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
@@ -631,7 +636,7 @@ fn a_stacked_modulator_drives_each_copy_through_its_fade() {
 #[test]
 fn two_cables_into_one_slot_input_keep_the_later() {
     let text = r#"Patch(version: 1, modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.osc.noise@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.effect@1"))),

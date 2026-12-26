@@ -47,7 +47,10 @@ fn a_handle_glows_under_the_pointer_and_while_dragged() {
 fn a_lifted_handle_is_taken_at_its_dot_with_no_jump() {
     let scene = Scene::new(vec![face_module(vec![handle(1, Some(2))])], Vec::new());
     let selected = BTreeSet::from([1]);
-    let place = HandlePlace { lifted: true, ..MIDDLE };
+    let place = HandlePlace {
+        lifted: Some(crate::face::Lift::Swing),
+        ..MIDDLE
+    };
     let values = values(&[place]);
     let canvas = CanvasModel::new(&scene, &selected).values(&values);
     let mut state = CanvasInput::default();
@@ -80,7 +83,7 @@ fn a_rings_glow_stays_round_the_dot_it_draws() {
     use crate::face::phase_ring::{RingLive, RingPicture, shift_place};
     let mut module = face_module(vec![handle(1, None)]);
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::PhaseRing(false);
+        face.archetype = crate::face::Archetype::PhaseRing(crate::RingRoom::One);
         face.readout_rows = 0;
     }
     let scene = Scene::new(vec![module], Vec::new());

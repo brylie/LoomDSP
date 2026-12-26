@@ -805,7 +805,7 @@ fn an_untouched_end_is_read_when_the_range_is_taken() {
     assert_eq!(text_of(&ui, Row::High), "");
 }
 
-/// A voice of three copies, with a Scale's factor on its surface.
+/// A voice of three copies, with a Depth and Offset's depth on its surface.
 const GAINS: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Gains"),
@@ -813,11 +813,11 @@ const GAINS: &str = r#"Patch(
         "voice": SubPatch(
             metadata: Metadata(name: "Voice"), mode: Stack, copies: 3,
             modules: [
-                PatchModule(id: 1, kind: "core.level.factor-offset@1"),
+                PatchModule(id: 1, kind: "core.level.depth-offset@1"),
                 PatchModule(id: 2, kind: "core.struct.output@1"),
             ],
             cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
-            exposed: [Exposed(name: "Amount", module: 1, param: "factor")],
+            exposed: [Exposed(name: "Amount", module: 1, param: "depth")],
         ),
     },
     modules: [

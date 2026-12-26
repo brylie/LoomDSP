@@ -1,6 +1,6 @@
-//! Note sources and note effects: Chord, which plays from data of its own
-//! (`docs/design/p2-modules.md`, Chord), and the shared halves every note
-//! source is built from (`docs/design/note-effects.md`).
+//! Note sources and note effects: the Chord Sequencer, which plays from data of
+//! its own (`docs/design/p2-modules.md`, Chord Sequencer), and the shared
+//! halves every note source is built from (`docs/design/note-effects.md`).
 //! Also Note values, which reads the notes held
 //! (`docs/design/modulation-sources.md`).
 
@@ -14,7 +14,7 @@ pub(crate) mod strum;
 mod values;
 pub(crate) mod variation;
 pub use arpeggiator::ARPEGGIATOR;
-pub use chord::CHORD;
+pub use chord::CHORD_SEQUENCER;
 pub use filter::FILTER;
 pub use hold::HOLD;
 pub use repeat::REPEAT;
@@ -29,7 +29,7 @@ pub use variation::VARIATION;
 #[rustfmt::skip]
 pub(crate) static MODULES: &[&kudelma_core::ModuleDescriptor] = &[
     &NOTE_VALUES,
-    &CHORD,
+    &CHORD_SEQUENCER,
     &FILTER,
     &VARIATION,
     &STRUM,

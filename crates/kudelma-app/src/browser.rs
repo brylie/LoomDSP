@@ -260,13 +260,27 @@ pub(crate) fn browser_id() -> UiId {
 /// the library folder, each one key (ui-layer.md, section 4). While the
 /// list is `grouped` under headings, a module is in its family's group,
 /// which a screen reader finds by the heading's name.
-fn row_id(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryItem], grouped: bool) -> UiId {
+///
+/// A UI ID names one element, so a kind that stands in two places of the
+/// list has a second group: `module-mentions` and `builtin-mentions` for
+/// the rows that match only by their description or search words, and
+/// `library-exact` for an item whose whole name is the query. The group
+/// comes from the row and the query alone, so a row keeps its ID, and the
+/// highlight, when the library loads.
+fn row_id(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryItem], query: &str) -> UiId {
     let list = list_id();
     match entry {
-        Entry::Builtin(i) => list.with("builtin").with(builtins[i].stem),
-        Entry::Module(d) if grouped => list.with(family_key(d.family)).with(d.id),
-        Entry::Module(d) => list.with("module").with(d.id),
+        Entry::Builtin(i) if is_named(builtin_score(&builtins[i], query)) => {
+            list.with("builtin").with(builtins[i].stem)
+        }
+        Entry::Builtin(i) => list.with("builtin-mentions").with(builtins[i].stem),
+        Entry::Module(d) if grouped(query) => list.with(family_key(d.family)).with(d.id),
+        Entry::Module(d) if is_named(module_score(d, query)) => list.with("module").with(d.id),
+        Entry::Module(d) => list.with("module-mentions").with(d.id),
         Entry::Role(r) => list.with("role").with(r.id),
+        Entry::Library(i) if is_exact(&library[i], query) => {
+            list.with("library-exact").with(library[i].library.as_str())
+        }
         Entry::Library(i) => list.with("library").with(library[i].library.as_str()),
     }
 }
@@ -576,8 +590,7 @@ impl Browser {
             &self.library,
             &self.model.query,
         );
-        let grouped = grouped(&self.model.query);
-        self.model.rows = rows(&self.results, self.builtins, &self.library, grouped);
+        self.model.rows = rows(&self.results, self.builtins, &self.library, &self.model.query);
         self.model.headings = headings(&self.model.rows);
         self.model.empty = self.results.is_empty().then_some(NO_MATCHES);
         // The menu belongs to a row that may be gone.
@@ -598,7 +611,7 @@ impl Browser {
             &self.model.query,
         );
         let highlight = self.model.highlight.filter(|&at| at < results.len());
-        let rows = rows(&results, self.builtins, &self.library, grouped(&self.model.query));
+        let rows = rows(&results, self.builtins, &self.library, &self.model.query);
         Model {
             query: self.model.query.clone(),
             headings: headings(&rows),
@@ -768,32 +781,70 @@ fn results(
 ) -> Vec<Entry> {
     let modules: Vec<_> = modules.iter().copied().filter(|d| !d.is_held_back()).collect();
     let slots = slot_roles(&modules, roles, library);
-    search_builtins(builtins, query)
+    let found = search_builtins(builtins, query);
+    let (built_in, mentioned_built_in): (Vec<_>, Vec<_>) = found
+        .into_iter()
+        .partition(|&i| is_named(builtin_score(&builtins[i], query)));
+    let (named, mentioned): (Vec<_>, Vec<_>) = search(&modules, query)
+        .into_iter()
+        .partition(|d| is_named(module_score(d, query)));
+    let (exact, others): (Vec<_>, Vec<_>) = search_library(library, query)
+        .into_iter()
+        .partition(|&i| is_exact(&library[i], query));
+    built_in
         .into_iter()
         .map(Entry::Builtin)
-        .chain(search(&modules, query).into_iter().map(Entry::Module))
+        .chain(named.into_iter().map(Entry::Module))
+        .chain(exact.into_iter().map(Entry::Library))
+        .chain(mentioned.into_iter().map(Entry::Module))
         .chain(search_roles(&slots, query).into_iter().map(Entry::Role))
-        .chain(search_library(library, query).into_iter().map(Entry::Library))
+        .chain(others.into_iter().map(Entry::Library))
+        .chain(mentioned_built_in.into_iter().map(Entry::Builtin))
         .collect()
 }
 
-/// The built-in abstractions that match a query, as indices into
-/// [`crate::builtin::ALL`], best first: every word of the query is in the
-/// name, `sub-patch`, or the mark `Built in`, ignoring case, ranked by name
-/// as modules are (module-browser.md, Groups). Indices are into `all`.
+/// The built-in abstractions that match a query, as indices into `all`,
+/// best first (module-browser.md, Groups).
 fn search_builtins(all: &[crate::builtin::Builtin], query: &str) -> Vec<usize> {
-    let query = query.trim().to_lowercase();
-    let words: Vec<&str> = query.split_whitespace().collect();
-    let mut found: Vec<usize> = (0..all.len())
-        .filter(|&i| {
-            let text = format!("{} sub-patch {BUILTIN_MARK}", all[i].name).to_lowercase();
-            words.iter().all(|w| text.contains(w))
-        })
+    let mut found: Vec<(Reverse<u8>, usize)> = all
+        .iter()
+        .enumerate()
+        .filter_map(|(i, b)| Some((Reverse(builtin_score(b, query)?), i)))
         .collect();
-    if !query.is_empty() {
-        found.sort_by_key(|&i| Reverse(rank(all[i].name, &query)));
-    }
-    found
+    found.sort();
+    found.into_iter().map(|(_, i)| i).collect()
+}
+
+/// How well a built-in fits a query ([`score`]). Its fields are its name,
+/// `sub-patch`, and the mark `Built in`.
+fn builtin_score(builtin: &crate::builtin::Builtin, query: &str) -> Option<u8> {
+    let fields = format!("{} sub-patch {BUILTIN_MARK}", builtin.name);
+    score(builtin.name, &fields, builtin.description(), builtin.words, query)
+}
+
+/// How well a module fits a query ([`score`]). Its fields are its name, ID,
+/// category, and family.
+fn module_score(d: &ModuleDescriptor, query: &str) -> Option<u8> {
+    let fields = format!("{} {} {} {}", d.name, d.id, d.category, d.family.label());
+    score(
+        d.name,
+        &fields,
+        d.description,
+        kudelma_modules::search_words(d.id),
+        query,
+    )
+}
+
+/// Whether a [`score`] is a match in the identifying fields alone.
+fn is_named(score: Option<u8>) -> bool {
+    score.is_some_and(|score| score >= NAMED)
+}
+
+/// Whether the query is the item's whole name, ignoring case. Such an item
+/// comes before the modules that match only by a mention, so a player who
+/// types the full name of a patch and presses Enter gets that patch.
+fn is_exact(item: &LibraryItem, query: &str) -> bool {
+    item.name.trim().to_lowercase() == query.trim().to_lowercase()
 }
 
 /// The roles an empty slot can be added for: each of `roles` that a module
@@ -849,20 +900,21 @@ fn search_roles(roles: &[&'static RoleDescriptor], query: &str) -> Vec<&'static 
 }
 
 /// The rows the model shows for `results`, each with its UI ID, made
-/// unique, its text worked out once, and its description. While `grouped`
-/// under headings, each row names its heading, and a row leaves out the
+/// unique, its text worked out once, and its description. While the list is
+/// [`grouped`] under headings, each row names its heading and leaves out the
 /// mark its heading says (module-browser.md, Headings).
 fn rows(
     results: &[Entry],
     builtins: &[crate::builtin::Builtin],
     library: &[LibraryItem],
-    grouped: bool,
+    query: &str,
 ) -> Vec<BrowserRow> {
+    let grouped = grouped(query);
     let mut ids = crate::ui_ids::UniqueIds::default();
     results
         .iter()
         .map(|&entry| {
-            let id = ids.take(row_id(entry, builtins, library, grouped));
+            let id = ids.take(row_id(entry, builtins, library, query));
             let key = id.to_string();
             let mut row = row(entry, id, key, builtins, library);
             if grouped {
@@ -986,34 +1038,12 @@ fn about(entry: Entry, builtins: &[crate::builtin::Builtin], library: &[LibraryI
 
 /// The modules that match a query, best first.
 ///
-/// Match every query word against descriptor text. A result that needs
-/// the description follows all matches in the shorter identifying fields.
+/// Match every query word against the descriptor's text and the module's
+/// hidden search words, ranked by [`score`].
 pub fn search(modules: &[&'static ModuleDescriptor], query: &str) -> Vec<&'static ModuleDescriptor> {
-    let query = query.trim().to_lowercase();
-    let words: Vec<&str> = query.split_whitespace().collect();
     let mut found: Vec<_> = modules
         .iter()
-        .copied()
-        .filter_map(|d| {
-            let score = if words.is_empty() {
-                0
-            } else {
-                let fields = format!("{} {} {} {}", d.name, d.id, d.category, d.family.label()).to_lowercase();
-                if words.iter().all(|word| fields.contains(word)) {
-                    1 + rank(d.name, &query)
-                } else {
-                    let description = d.description.to_lowercase();
-                    if !words
-                        .iter()
-                        .all(|word| fields.contains(word) || description.contains(word))
-                    {
-                        return None;
-                    }
-                    0
-                }
-            };
-            Some((Reverse(score), d))
-        })
+        .filter_map(|&d| Some((Reverse(module_score(d, query)?), d)))
         .collect();
     found.sort_by_key(|(rank, d)| (*rank, d.family, d.name, d.id));
     found.into_iter().map(|(_, d)| d).collect()
@@ -1042,6 +1072,55 @@ pub fn search_library(items: &[LibraryItem], query: &str) -> Vec<usize> {
     found
 }
 
+/// The lowest [`score`] of a match in the identifying fields alone.
+const NAMED: u8 = 4;
+
+/// How well a row fits a query, ignoring case, best first, or None when
+/// a word of the query is nowhere in it (module-browser.md, Searching):
+/// [`NAMED`] or more when the short identifying `fields` hold every word,
+/// by [`rank`]; 3 when a search word says the query as whole words, since
+/// it was chosen for the module and a description may only mention it; 2
+/// when the description says it as whole words; 1 when the fields and the
+/// description hold every word; 0 when that also takes the search words.
+fn score(name: &str, fields: &str, description: &str, search_words: &[&str], query: &str) -> Option<u8> {
+    let query = query.trim().to_lowercase();
+    let query = query.as_str();
+    let holds = |text: &str| query.split_whitespace().all(|word| text.contains(word));
+    let mut text = fields.to_lowercase();
+    if holds(&text) {
+        return Some(NAMED + rank(name, query));
+    }
+    let description = description.to_lowercase();
+    if search_words
+        .iter()
+        .any(|word| whole_words(&word.to_lowercase(), query).is_some())
+    {
+        return Some(3);
+    }
+    if whole_words(&description, query).is_some() {
+        return Some(2);
+    }
+    text.push(' ');
+    text.push_str(&description);
+    if holds(&text) {
+        return Some(1);
+    }
+    for word in search_words {
+        text.push(' ');
+        text.push_str(&word.to_lowercase());
+    }
+    holds(&text).then_some(0)
+}
+
+/// Where `query` stands in `text` as whole words, if it does. Both are
+/// lowercase, and the query is not empty.
+fn whole_words(text: &str, query: &str) -> Option<usize> {
+    let boundary = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
+    text.match_indices(query)
+        .map(|(at, _)| at)
+        .find(|&at| boundary(text[..at].chars().next_back()) && boundary(text[at + query.len()..].chars().next()))
+}
+
 /// How well a name fits the query, best first: 4 if the name begins with
 /// the query as whole words ("phase" in "Phase" or "Phase Mirror"), 3 if
 /// the query is whole words later in the name, 2 if the name only starts
@@ -1052,17 +1131,7 @@ fn rank(name: &str, query: &str) -> u8 {
     if query.is_empty() {
         return 0;
     }
-    let boundary = |c: Option<char>| c.is_none_or(|c| !c.is_alphanumeric());
-    let mut whole = None;
-    for (at, _) in name.match_indices(query) {
-        let before = name[..at].chars().next_back();
-        let after = name[at + query.len()..].chars().next();
-        if boundary(before) && boundary(after) {
-            whole = Some(at);
-            break;
-        }
-    }
-    match whole {
+    match whole_words(&name, query) {
         Some(0) => 4,
         Some(_) => 3,
         None if name.starts_with(query) => 2,

@@ -213,6 +213,7 @@ fn with_select() -> Pane {
     let mut tile = pane.scene.modules()[0].clone();
     let mut select = tile.panel.widgets[0].clone();
     select.kind = WidgetViewKind::Select {
+        icons: Vec::new(),
         held: &[],
         name: crate::NameSide::Above,
         app: None,

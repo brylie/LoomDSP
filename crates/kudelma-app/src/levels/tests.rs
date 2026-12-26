@@ -1,3 +1,5 @@
+mod ports;
+
 use crate::inspector::Inspector;
 use crate::ui_test::Ui;
 use crate::{App, Loaded, Message, Source};
@@ -16,7 +18,7 @@ const NESTED: &str = r#"Patch(
             metadata: Metadata(name: "Voice"),
             modules: [
                 PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
-                PatchModule(id: 2, kind: "core.osc.sine@1", position: Some((200.0, 0.0))),
+                PatchModule(id: 2, kind: "core.osc.oscillator@1", position: Some((200.0, 0.0))),
                 PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out"), position: Some((400.0, 0.0))),
             ],
             cables: [
@@ -38,7 +40,7 @@ const NESTED: &str = r#"Patch(
 )"#;
 
 /// The sine's phase input, which the clocked sub-patch feeds.
-const SINE_PHASE_IN: usize = input_index!(osc::SINE, "phase");
+const SINE_PHASE_IN: usize = input_index!(osc::OSCILLATOR, "phase");
 
 /// The app with [`NESTED`] open, no audio.
 fn nested_app() -> App {
@@ -104,7 +106,7 @@ fn the_top_level_shows_the_sub_patch_as_one_tile() {
         voice.outputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
         ["Out"]
     );
-    assert!(!titles(&app).iter().any(|t| t == "Sine"));
+    assert!(!titles(&app).iter().any(|t| t == "Oscillator"));
     assert_eq!(snapshot.cables.len(), 2, "note to Voice, Voice to the output");
 }
 
@@ -126,7 +128,7 @@ fn opening_a_sub_patch_shows_its_inside_and_the_breadcrumb() {
     assert_eq!(snapshot.level, ["Voice"]);
     let mut shown = titles(ui.app());
     shown.sort();
-    assert_eq!(shown, ["Sine", "out", "pitch"]);
+    assert_eq!(shown, ["Oscillator", "out", "pitch"]);
     assert_eq!(snapshot.cables.len(), 2);
     assert!(ui.text("Voice").is_some(), "the breadcrumb shows the level");
     // No drag was left open by the double-click: a move changes nothing.
@@ -220,33 +222,6 @@ fn undo_of_an_edit_made_inside_moves_the_canvas_inside() {
     assert!(titles(&app).iter().any(|t| t == "LFO"));
 }
 
-/// The inspector shows a sub-patch tile by name with its ports, and a port
-/// tile by its name and direction.
-#[test]
-fn the_inspector_shows_a_sub_patch_and_a_port() {
-    let mut app = nested_app();
-    app.session.selection = [2].into_iter().collect();
-    match app.inspector_model() {
-        Inspector::SubPatch(rows) => {
-            assert_eq!(rows.id, 2);
-            assert_eq!(rows.name, "Voice");
-            assert_eq!(rows.inputs, ["Pitch"]);
-            assert_eq!(rows.outputs, ["Out"]);
-        }
-        other => panic!("{other:?}"),
-    }
-    app.show_level(&voice());
-    let port = app.session.hierarchy.id_at(&voice(), 3).unwrap();
-    app.session.selection = [port.0].into_iter().collect();
-    match app.inspector_model() {
-        Inspector::Port(rows) => {
-            assert_eq!(rows.name, "out");
-            assert_eq!(rows.direction, "Patch output");
-        }
-        other => panic!("{other:?}"),
-    }
-}
-
 /// The patch saves as it was opened after a visit inside: showing a level
 /// is not an edit.
 #[test]
@@ -267,7 +242,7 @@ const FLAT: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.io.midi-note@1", position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "core.io.audio-out@1", position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "core.clock.transport@1", position: Some((0.0, 240.0))),
     ],
@@ -328,7 +303,7 @@ fn ctrl_g_makes_a_sub_patch_and_undo_brings_the_modules_back() {
         tile.outputs.iter().map(|p| p.label.as_str()).collect::<Vec<_>>(),
         ["Out"]
     );
-    assert!(!snapshot.tiles.iter().any(|t| t.title == "Sine"));
+    assert!(!snapshot.tiles.iter().any(|t| t.title == "Oscillator"));
     assert_eq!(snapshot.selection, [tile.id]);
     assert_eq!(snapshot.status, "Made Sub-patch from 2 modules");
     assert_eq!(snapshot.undo.as_deref(), Some("make sub-patch"));
@@ -623,7 +598,7 @@ fn duplicate_inside_a_sub_patch_keeps_the_cable_from_the_port() {
             .count(),
         2
     );
-    assert_eq!(app.ui_snapshot().undo.as_deref(), Some("duplicate Sine"));
+    assert_eq!(app.ui_snapshot().undo.as_deref(), Some("duplicate Oscillator"));
 }
 
 /// The tile menu offers Open and Dissolve on a sub-patch, and Make
@@ -648,7 +623,7 @@ fn duplicate_with_the_transport_selected_pairs_copies_with_their_originals() {
             "voice": SubPatch(
                 metadata: Metadata(name: "Voice"),
                 modules: [
-                    PatchModule(id: 1, kind: "core.osc.sine@1"),
+                    PatchModule(id: 1, kind: "core.osc.oscillator@1"),
                     PatchModule(id: 2, kind: "core.struct.output@1", label: Some("out")),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "in"))],
@@ -692,7 +667,7 @@ fn deleting_everything_keeps_the_transport_and_its_cable_into_a_port() {
                 metadata: Metadata(name: "Clocked"),
                 modules: [
                     PatchModule(id: 1, kind: "core.struct.input@1", label: Some("phase")),
-                    PatchModule(id: 2, kind: "core.osc.sine@1"),
+                    PatchModule(id: 2, kind: "core.osc.oscillator@1"),
                 ],
                 cables: [PatchCable(from: (1, "out"), to: (2, "phase"))],
             ),
@@ -927,7 +902,7 @@ fn surface_and_inner_controls_move_together_and_undo_as_one() {
 }
 
 /// The nested example with the Filter's exposed cutoff range narrowed to
-/// 200 to 2000 Hz, inside the SVF's own 20 to 20000 Hz.
+/// 200 to 2000 Hz, inside the Multimode Filter's own 20 to 20000 Hz.
 fn narrowed_nested() -> App {
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../patch-library/patches");
     let text = std::fs::read_to_string(root.join("nested-subtractive.ron")).unwrap();
@@ -1476,8 +1451,8 @@ fn the_range_note_names_the_span_midi_sweeps() {
             subpatches: {
                 "amp": SubPatch(
                     metadata: Metadata(name: "Amp"),
-                    modules: [PatchModule(id: 1, kind: "core.level.factor-offset@1")],
-                    exposed: [Exposed(name: "gain", module: 1, param: "factor", range: Some((-1.0, 1.0)))],
+                    modules: [PatchModule(id: 1, kind: "core.level.depth-offset@1")],
+                    exposed: [Exposed(name: "gain", module: 1, param: "depth", range: Some((-1.0, 1.0)))],
                 ),
             },
             modules: [PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("amp"))],
@@ -1490,7 +1465,7 @@ fn the_range_note_names_the_span_midi_sweeps() {
         .nodes()
         .find(|(_, n)| n.descriptor.id == level::SCALE.id)
         .unwrap();
-    let gain = param!(level::SCALE, "factor").index();
+    let gain = param!(level::SCALE, "depth").index();
     let spec = node.descriptor.params[gain];
     let control = kudelma_core::MidiControl {
         channel: 0,
@@ -1934,7 +1909,7 @@ fn the_scale_module_is_one_per_patch_and_lives_at_the_top_level() {
     assert_eq!(app.ui_snapshot().status, super::NO_SCALE_INSIDE);
     assert_eq!(scales(&app), 0);
 
-    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.osc.sine@1"), PatchModule(id: 2, kind: "core.pitch.scale@1")], cables: [PatchCable(from: (2, "root"), to: (1, "pitch"))])"#;
+    let text = r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.osc.oscillator@1"), PatchModule(id: 2, kind: "core.pitch.scale@1")], cables: [PatchCable(from: (2, "root"), to: (1, "pitch"))])"#;
     let before = app.session.controller.graph().nodes().count();
     app.paste(Point::ORIGIN, kudelma_ui::ClipboardText::Text(text.to_string()));
     assert_eq!(
@@ -1945,7 +1920,7 @@ fn the_scale_module_is_one_per_patch_and_lives_at_the_top_level() {
     assert_eq!(scales(&app), 0);
     assert_eq!(
         app.ui_snapshot().status,
-        "Pasted Sine. The Scale and Tuning module was left out: a patch has one, at the top level."
+        "Pasted Oscillator. The Scale and Tuning module was left out: a patch has one, at the top level."
     );
 
     app.show_level(&ModulePath::root());

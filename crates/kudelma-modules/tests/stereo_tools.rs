@@ -133,7 +133,7 @@ fn running_filter_keeps_its_state_when_stereo_arrives() {
     }
 }
 
-/// Each side of a stereo SVF matches a separate mono SVF on that signal.
+/// Each side of a stereo Multimode Filter matches a separate mono Multimode Filter on that signal.
 #[test]
 fn stereo_svf_matches_two_mono_filters() {
     for block in [1, 77, 512] {

@@ -16,14 +16,14 @@ A module author wants to know three things before opening a pull request: the mo
 
 ```rust
 use kudelma_core::input;
-use kudelma_modules::osc::SINE;
+use kudelma_modules::osc::OSCILLATOR;
 use kudelma_test::{Harness, Signal, reference};
 
 #[test]
 fn sine() {
-    Harness::new(&SINE)
+    Harness::new(&OSCILLATOR)
         .seconds(0.05)
-        .input(input!(SINE, "phase"), Signal::phase(440.0))
+        .input(input!(OSCILLATOR, "phase"), Signal::phase(440.0))
         .check(reference!("sine"));
 }
 ```
@@ -86,6 +86,7 @@ A source's `voices` parameter determines its output capacity. A scheduled change
 in that count ends the current block at the change's frame. The next call gets
 the new capacity, as a new schedule does in the engine. Render storage uses the
 largest count in the script; removed voices are silent after the change.
+A `Channels::FixedVoices(n)` output always renders `n` voices.
 `Render::voice_output(output!(D, "name"), voice, side)` reads one zero-based voice and side.
 `Render::output` still reads voice 1's left side. The reset, state-copy, and
 block-size checks include the extra channels too.
@@ -227,7 +228,7 @@ The check for one input cannot see a bug that needs two huge inputs together. Tw
 The checks over every module in `ALL` must reach the state they claim to test. These rules exist because a timing gap passes silently.
 
 - **The bad frames cover a rising edge.** `check_non_finite_recovery` puts bad values on frames 998 to 1005. `Signal::non_finite_busy` is a 50 Hz wave that rises above the gate threshold of 0.2 ([ADR-0068](../adr/0068-gate-inputs-switch-with-hysteresis.md)) at frame 1002, so a module that stores an input on a trigger on another input sees the bad value. Its next rise is at frame 1962, and the check requires finite output from frame 1486, so the module must recover before that edge overwrites the bad state. A test in `kudelma-test` checks this timing. Do not change the frequency without moving the frames.
-- **Playing runs use port defaults.** Most modules follow the transport through a port default (`BarPhase`, `BeatPhase`, or `Playing`), and a connected input replaces the default. So a playing run on busy inputs does not reach those modules, and `non_finite.rs` and `copy_state.rs` also run on port defaults. Other modules read the transport directly, through `ctx.transport()`: the Transport, Clock, Quantise (clock), Function Generator, Delay (effect), Euclidean Rhythm, Automaton, Repeater, Gate Shaper, Arpeggiator, Chord, Hold, Repeat, and the phase modules Scale, Shift, Warp, Mirror, Split, and Span.
+- **Playing runs use port defaults.** Most modules follow the transport through a port default (`BarPhase`, `BeatPhase`, or `Playing`), and a connected input replaces the default. So a playing run on busy inputs does not reach those modules, and `non_finite.rs` and `copy_state.rs` also run on port defaults. Other modules read the transport directly, through `ctx.transport()`: the Transport, Clock, Quantise (clock), Function Generator, Delay (effect), Euclidean Rhythm, Growing Pattern, Repeater, Gate Shaper, Arpeggiator, Chord, Hold, Repeat, and the phase modules Scale, Shift, Warp, Mirror, Split, and Span.
 - **Playing runs.** A module that never calls `ctx.transport()` and has no input with a transport port default renders the same on a stopped and a playing transport at the same tempo. So the playing sweeps of `extreme.rs`, `non_finite.rs` (its two playing runs and the bar wrap run), and `reset.rs` run only the modules that follow the transport: the Transport, every module in the list of direct readers (`tests/common/transport_readers.rs`), and every module with an input whose port default is `BarPhase`, `BeatPhase`, `Playing`, or `TransportReset`. The stopped sweeps run every module. A guard test scans `crates/kudelma-modules/src` and fails when a file that calls `ctx.transport()` is missing from the list, when a module it declares is missing, or when a listed file no longer reads the transport. *Why:* the playing runs of the other modules repeat their stopped runs bit for bit. The guard keeps a new module that reads the transport in its playing runs.
 - **A bar short enough to wrap.** The playing runs use 260 BPM in 1/4, so a bar is one beat, and the bar wraps at frame 11,077. *Why 260:* a beat at this tempo is 11,076.9 frames, not a whole number, so the frame after a wrap has a phase above 0, and a lost wrap detector shows. And every check over all modules on a playing transport renders past the wrap, frame by frame in one of its runs, so a short bar keeps those checks fast. *Why 1/4:* at 4/4 the first bar wrap is at frame 44,308, far past these renders.
 - **Copies on the wrap.** The playing copy run copies at frame 2,500 and on the wrap for every module, and on the frame after the wrap for the modules that follow the transport (Playing runs, above). A wrap detector looks back only one frame, so a copy in the middle of a cycle passes even if it loses the detector. For any other module, the copy after the wrap repeats the copy on it, one frame later on the same render.
@@ -256,7 +257,7 @@ Modules that smooth parameters, or follow tempo and play state, must sound the s
 - **Blocks split at a change.** A change applies at the start of the frame it names, and the harness ends a block there. So it lands on the same frame at block sizes 1, 77, and 512. *Why:* otherwise the check would compare different renders and test the harness instead of the module.
 - **What a transport change does.** A scheduled transport change takes effect on its frame, and the position stays where it is. A tempo or running change is not a jump. A time signature change is a jump for one call ([clock](clock.md), rule 10). Setting the same value again changes nothing. A scheduled reset (`.transport_reset_at`) returns the position to 0 and is a jump that is a reset. An unconnected input that follows the transport follows the same timeline.
 - **Not with `check_reset` or `check_copy_state`.** They fail with a clear message on a harness with scheduled changes. A reset or a new copy cannot correctly replay a schedule that has already run. Add it when a module needs it.
-- `crates/kudelma-modules/tests/live_changes.rs` moves each parameter of every built-in DSP module, in turn, to a value away from its default at a frame no block size lands on, and checks all block sizes. It also has focused tests for Clock, an LFO in sync mode, and Transport on tempo, running, and time signature changes.
+- `crates/kudelma-modules/tests/live_changes.rs` moves each parameter of every built-in DSP module, in turn, to a value away from its default at a frame no block size lands on, and checks all block sizes. It also has focused tests for Clock, an LFO in Notes, and Transport on tempo, running, and time signature changes.
 
 ## Reset returns a module to its start
 

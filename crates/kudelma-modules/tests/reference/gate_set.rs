@@ -80,7 +80,26 @@ fn repeater_burst() {
     harness.check(reference!("repeater_burst"));
 }
 
-/// Reference render for `core.seq.automaton`, driven by a phase: rule 30 on
+/// Reference render for `core.gate.repeater` in Fit: 5 even repeats in each
+/// gap of a gate that goes from every 3,000 frames to every 2,000.
+#[test]
+fn repeater_fit() {
+    let harness = Harness::new(&gate::REPEATER)
+        .seconds(0.6)
+        .sample_rate(16_000.0)
+        .param(param!(gate::REPEATER, "mode"), 1.0)
+        .param(param!(gate::REPEATER, "time_mode"), 2.0)
+        .param(param!(gate::REPEATER, "count"), 5.0)
+        .input(
+            input!(gate::REPEATER, "gate"),
+            Signal::from_fn(|frame| trigger(frame % if frame < 6_000 { 3_000 } else { 2_000 } < 10)),
+        );
+    harness.check_reset();
+    assert!(harness.check_copy_state(4_000));
+    harness.check(reference!("repeater_fit"));
+}
+
+/// Reference render for `core.seq.growing-pattern`, driven by a phase: rule 30 on
 /// 8 steps, half-length gates, over six rows, so each new row lands on the
 /// same sample at every block size.
 #[test]
@@ -96,7 +115,7 @@ fn automaton_phase() {
     harness.check(reference!("automaton_phase"));
 }
 
-/// Reference render for `core.seq.automaton` in Clock mode from a random
+/// Reference render for `core.seq.growing-pattern` in Clock mode from a random
 /// start row: rule 110 on 12 steps, a clock every 240 frames, and a reset in
 /// the fourth row.
 #[test]
@@ -121,11 +140,11 @@ fn automaton_clock_random() {
     harness.check(reference!("automaton_clock_random"));
 }
 
-/// The line the Markov reference learns, in semitones: one note every 500
+/// The line the Melody Chain reference learns, in semitones: one note every 500
 /// frames.
 const MARKOV_LINE: [i32; 8] = [0, 2, 4, 7, 4, 2, 0, 5];
 
-/// Reference render for `core.seq.markov`, learning while it plays: a line
+/// Reference render for `core.seq.melody-chain`, learning while it plays: a line
 /// of eight notes on `pitch` and `played`, and 8 steps on a 20 Hz phase,
 /// so each pick lands on the same sample at every block size.
 #[test]

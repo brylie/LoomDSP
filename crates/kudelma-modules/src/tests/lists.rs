@@ -51,6 +51,7 @@ const INSPECTOR_ONLY_PARTS: &[&[ParamKey]] = &[
     field::INSPECTOR_ONLY,
     fx::INSPECTOR_ONLY,
     gate::INSPECTOR_ONLY,
+    lfo::INSPECTOR_ONLY,
     logic::INSPECTOR_ONLY,
     midi::INSPECTOR_ONLY,
     note::INSPECTOR_ONLY,
@@ -175,6 +176,7 @@ const KEYS_NOT_FROM_LABELS_PARTS: &[&[AnyKey]] = &[
     // keep-sorted start
     clock::KEYS_NOT_FROM_LABELS,
     display::KEYS_NOT_FROM_LABELS,
+    filter::KEYS_NOT_FROM_LABELS,
     fx::KEYS_NOT_FROM_LABELS,
     logic::KEYS_NOT_FROM_LABELS,
     note::KEYS_NOT_FROM_LABELS,

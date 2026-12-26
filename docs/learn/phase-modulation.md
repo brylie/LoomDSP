@@ -5,7 +5,7 @@ When the modulator is a sine, phase modulation and linear frequency modulation w
 - **Kind:** explainer.
 - **Used by:** [oscillators specification](../design/oscillators.md#phase-modulation), [ADR-0071](../adr/0071-phase-modulation-in-cycles-after-the-phase-is-chosen.md), the example patch `patch-library/patches/phase-mod.ron`.
 - **Related:** [Phase and cycles](phase-and-cycles.md), [Why feedback FM turns to noise](feedback-fm.md), [Pitch at 0.1 per octave](pitch.md).
-- **Code:** `PM_PORT` and `shift` in [`own_phase.rs`](../../crates/kudelma-modules/src/own_phase.rs), and the oscillators `core.osc.sine`, `saw`, `pulse`, and `triangle` in [`osc.rs`](../../crates/kudelma-modules/src/osc.rs).
+- **Code:** `PM_PORT` and `shift` in [`own_phase.rs`](../../crates/kudelma-modules/src/own_phase.rs), and `core.osc.oscillator` in [`basic.rs`](../../crates/kudelma-modules/src/osc/basic.rs).
 
 ## Three ways to wobble an oscillator
 
@@ -53,7 +53,7 @@ The modulator, `I·sin βt`, sits inside the sine, added to the carrier's phase.
 
 In Kudelma, `phase_mod` is in cycles, like every phase: 1 is one whole cycle. A sine modulator of peak A moves the read position up to A cycles each way.
 
-The **modulation index** β is the same swing in radians, the unit of Chowning's formula: β = 2π·A. A full-scale sine, from -1 to 1, gives β = 2π ≈ 6.3, which is very deep. There is no depth knob on the oscillator, so scale the modulator first with Scale, or with an Amplifier that an envelope drives.
+The **modulation index** β is the same swing in radians, the unit of Chowning's formula: β = 2π·A. A full-scale sine, from -1 to 1, gives β = 2π ≈ 6.3, which is very deep. There is no depth knob on the oscillator, so scale the modulator first with Depth and Offset, or with an Amplifier that an envelope drives.
 
 | `phase_mod` peak | Index (radians) | What you hear, on a sine with a sine modulator at an audio rate |
 |---|---|---|
@@ -100,17 +100,17 @@ One case can click once. A Phase output wraps from 1 back to 0, which is no jump
 
 ## Two patches
 
-**A ratio-locked pair** (`patch-library/patches/phase-mod.ron`). One Phase runs at the note's pitch. It drives the carrier Sine's `phase` directly, and the modulator Sine's `phase` through Phase Scale ×2, so the modulator runs at exactly twice the carrier. The modulator goes through a Scale, labelled "PM depth", into the carrier's `phase_mod`. Turn PM depth up for a brighter tone: 0.1 is mellow and reed-like, 0.3 bright, 1 harsh.
+**A ratio-locked pair** (`patch-library/patches/phase-mod.ron`). One Phase runs at the note's pitch. It drives the carrier Sine's `phase` directly, and the modulator Sine's `phase` through Phase Ratio ×2, so the modulator runs at exactly twice the carrier. The modulator goes through a Depth and Offset, labelled "PM depth", into the carrier's `phase_mod`. Turn PM depth up for a brighter tone: 0.1 is mellow and reed-like, 0.3 bright, 1 harsh.
 
-*Why Phase Scale:* two oscillators tuned an octave apart are only close to 2:1, because a pitch of 0.1 cannot be held exactly in an `f32`. They drift apart very slowly. Phase Scale is exact. This is also why `phase_mod` adds to a phase cable, not only to the oscillator's own phase.
+*Why Phase Ratio:* two oscillators tuned an octave apart are only close to 2:1, because a pitch of 0.1 cannot be held exactly in an `f32`. They drift apart very slowly. Phase Ratio is exact. This is also why `phase_mod` adds to a phase cable, not only to the oscillator's own phase.
 
-**Feedback.** Patch a Sine's output through a Scale into its own `phase_mod`. The compiler puts a one-sample delay in the loop ([feedback loops](feedback-loops.md)). The tone grows brighter as the depth rises, and rough at high depth, but it stays far tamer than feedback through `pitch` ([feedback FM](feedback-fm.md)).
+**Feedback.** Patch a Sine's output through a Depth and Offset into its own `phase_mod`. The compiler puts a one-sample delay in the loop ([feedback loops](feedback-loops.md)). The tone grows brighter as the depth rises, and rough at high depth, but it stays far tamer than feedback through `pitch` ([feedback FM](feedback-fm.md)).
 
 ## In Kudelma
 
 | Piece | What it does |
 |---|---|
-| `phase_mod` on `core.osc.sine`, `saw`, `pulse`, `triangle` | Adds to the phase the wave reads, in cycles, after the own phase or a phase cable is chosen. |
+| `phase_mod` on `core.osc.oscillator` | Adds to the phase the wave reads, in cycles, after the own phase or a phase cable is chosen. |
 | `own_phase::shift` | The sum: `wrap(wrap(phase) + knob + wrap(phase_mod))`. A phase that is not finite gives 0, and a `phase_mod` that is not finite adds 0. |
 | `core.phase.shift` (Phase Shift) | The same sum as a module of its own, for any phase. |
 | `own_phase::PM_PORT` | The input's description, shared by the four oscillators. |

@@ -84,7 +84,7 @@ The nylon guitar's strings and the harp's are from published measurements. No me
 
 ## Example patch
 
-A nylon guitar plays a Markov melody, and a slow LFO moves the plucking hand from the bridge to the middle of the string.
+A nylon guitar plays a Melody Chain melody, and a slow LFO moves the plucking hand from the bridge to the middle of the string.
 
 ```ron example
 Patch(
@@ -92,7 +92,7 @@ Patch(
     metadata: Metadata(name: "Moving Hand"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.seq.markov@1"),
+        PatchModule(id: 2, kind: "core.seq.melody-chain@1"),
         PatchModule(id: 3, kind: "core.mod.lfo@1", params: {"rate": 0.1}),
         PatchModule(id: 4, kind: "core.acoustic.plucked-string@1"),
         PatchModule(id: 5, kind: "core.io.audio-out@1"),
@@ -112,5 +112,5 @@ Patch(
 
 - [Plucked strings](../learn/plucked-strings.md): how a loop becomes a string, and why its body can come first.
 - [Bars and Bells](core.acoustic.bars-and-bells.md)
-- [Modal Resonator](core.osc.modal.md)
+- [Resonant Body](core.acoustic.resonant-body.md)
 - [LFO](core.mod.lfo.md)

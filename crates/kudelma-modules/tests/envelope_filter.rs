@@ -60,7 +60,7 @@ fn filtered(semitones: f32, gain: f32, pedal: Option<f32>, params: &[(&str, f32)
     }
     patch.modules.extend([
         module(PITCH, math::PITCH_CONSTANT.kind(), "semitones", semitones),
-        PatchModule::new(SINE, osc::SINE.kind()),
+        PatchModule::new(SINE, osc::OSCILLATOR.kind()),
         module(LEVEL, level::AMP.kind(), "gain", gain),
     ]);
     patch.cables = vec![

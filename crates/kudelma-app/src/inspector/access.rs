@@ -211,6 +211,10 @@ fn module(m: &ModuleRows) -> Item {
             Some(AppMessage::ResetCounts(m.id)),
         ));
     }
+    if !m.grids.is_empty() {
+        let grids = m.grids.iter().map(display_item).collect();
+        parts.push(Item::group(ids::part(&panel, ids::GRIDS), grids));
+    }
     for row in &m.params {
         parts.push(param_row(m.id, row, None));
     }
@@ -453,6 +457,12 @@ fn param_row(module: u32, p: &ParamRow, own: Option<&ExposureRow>) -> Item {
                     ..Item::new(ids::part(ui, "range"))
                 });
             }
+            if p.to_now {
+                parts.push(Item::button(
+                    ids::part(ui, "now"),
+                    Some(AppMessage::Inspector(Message::SetToNow { module, index })),
+                ));
+            }
             mapping(module, index, p, ui, &mut parts);
             modulation(assignments, ui, &mut parts);
         }
@@ -518,18 +528,18 @@ fn expose(exposure: &ExposureRow, id: &UiId) -> Item {
 
 /// The **Displays** rows: each a group with its Expose buttons.
 fn displays(parent: &UiId, rows: &[DisplayRow]) -> Option<Item> {
-    let items = rows
-        .iter()
-        .map(|row| {
-            let own = row.own.iter().map(|e| (e, true));
-            let buttons = own
-                .chain(row.exposure.iter().map(|e| (e, false)))
-                .map(|(exposure, own)| expose(exposure, &ids::expose(&row.ui, own)))
-                .collect();
-            Item::group(row.ui.clone(), buttons)
-        })
-        .collect::<Vec<_>>();
+    let items = rows.iter().map(display_item).collect::<Vec<_>>();
     (!items.is_empty()).then(|| Item::group(ids::part(parent, ids::DISPLAYS), items))
+}
+
+/// One row of display kind: a group with its Expose buttons.
+fn display_item(row: &DisplayRow) -> Item {
+    let own = row.own.iter().map(|e| (e, true));
+    let buttons = own
+        .chain(row.exposure.iter().map(|e| (e, false)))
+        .map(|(exposure, own)| expose(exposure, &ids::expose(&row.ui, own)))
+        .collect();
+    Item::group(row.ui.clone(), buttons)
 }
 
 /// A row's MIDI mapping: the control it is mapped to, its Options and ×

@@ -300,7 +300,7 @@ impl DataSlotSpec {
     /// Shows the slot only while parameter `param` is one of `choices`
     /// (ADR-0030).
     pub const fn shown_when(mut self, param: &'static str, choices: &'static [u32]) -> Self {
-        self.shown_when = Some(crate::ShownWhen { param, choices });
+        self.shown_when = Some(crate::ShownWhen::new(param, choices));
         self
     }
 

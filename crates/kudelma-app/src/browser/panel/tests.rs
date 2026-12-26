@@ -34,9 +34,14 @@ fn with_library() -> Ui {
     ui
 }
 
-/// The UI ID of the library row for `path`.
+/// The UI ID of the library row for `path`, whose name holds the query.
 fn library_row(path: &str) -> UiId {
     list_id().with("library").with(path)
+}
+
+/// The UI ID of the library row for `path`, whose whole name is the query.
+fn exact_row(path: &str) -> UiId {
+    list_id().with("library-exact").with(path)
 }
 
 /// The browser's model.
@@ -190,7 +195,7 @@ fn the_highlighted_row_scrolls_into_view() {
 #[test]
 fn a_right_press_opens_a_library_rows_menu() {
     let mut ui = with_library();
-    let row = library_row("Drone.ron");
+    let row = exact_row("Drone.ron");
     let at = centre(&mut ui, &row);
     ui.move_to(at);
     click(&mut ui, kudelma_ui_core::PointerButton::Right);
@@ -260,7 +265,7 @@ fn typing_closes_the_menu_and_reaches_the_field() {
 fn the_menu_is_under_its_row_and_hover_keeps_the_focus() {
     let mut ui = with_library();
     tap(&mut ui, Key::ContextMenu);
-    let row = library_row("Drone.ron");
+    let row = exact_row("Drone.ron");
     let under = bounds(&mut ui, &row);
     let menu = bounds(&mut ui, &menu_id(&row));
     assert_eq!((menu.x, menu.y), (under.x, under.y + under.height));
@@ -283,7 +288,7 @@ fn a_screen_reader_finds_the_dialog_the_field_and_the_list_box() {
     let field = tree.node_by_id(&search_id());
     assert_eq!(field.role(), accesskit::Role::TextInput);
     assert!(field.is_focused());
-    let row = library_row("Drone.ron");
+    let row = exact_row("Drone.ron");
     assert_eq!(field.active_descendant(), Some(&row));
     let list = tree.node_by_id(&list_id());
     assert_eq!(list.role(), accesskit::Role::ListBox);
@@ -300,7 +305,7 @@ fn a_screen_reader_finds_the_dialog_the_field_and_the_list_box() {
 #[test]
 fn show_context_menu_opens_the_menu_on_its_item() {
     let mut ui = with_library();
-    let row = library_row("Drone.ron");
+    let row = exact_row("Drone.ron");
     ui.a11y_action(&row, accesskit::Action::ShowContextMenu);
     assert_eq!((model(&ui).menu, model(&ui).menu_highlight), (Some(0), Some(0)));
     let tree = ui.a11y_tree();
@@ -457,17 +462,17 @@ fn each_row_shows_its_family_icon_and_word() {
         assert_eq!(icon.colour, crate::style::ICON_COLOUR);
         assert_eq!(icon.rect.width, crate::style::ICON_ROW);
     }
-    // The SVF's row: the icon before the name, the word after it.
+    // The Multimode Filter's row: the icon before the name, the word after it.
     ui.typewrite("svf");
     let _ = ui.redraw();
     let svf = model(&ui)
         .rows
         .iter()
-        .find(|row| row.name == "SVF")
-        .expect("the SVF row")
+        .find(|row| row.name == "Multimode Filter")
+        .expect("the Multimode Filter row")
         .id
         .clone();
-    let row = ui.runtime().shown_bounds(&svf).expect("the SVF row shows");
+    let row = ui.runtime().shown_bounds(&svf).expect("the Multimode Filter row shows");
     let icon = ui
         .painted(kudelma_ui::Layer::Overlays)
         .into_iter()
@@ -475,12 +480,12 @@ fn each_row_shows_its_family_icon_and_word() {
             kudelma_ui::paint::testing::Painted::Icon(run) if row.contains(run.rect.center()) => Some(run),
             _ => None,
         })
-        .expect("the SVF row's icon");
-    let name = ui.text("SVF").expect("the name");
+        .expect("the Multimode Filter row's icon");
+    let name = ui.text("Multimode Filter").expect("the name");
     assert!(icon.rect.x + icon.rect.width <= name.x, "before the name");
     let tree = ui.a11y_tree();
     let node = tree.node_by_id(&svf);
-    assert_eq!(node.name(), Some("SVF, Filters and effects"));
+    assert_eq!(node.name(), Some("Multimode Filter, Filters and effects"));
     assert!(node.children().is_empty(), "the icon adds no node");
 }
 
@@ -516,10 +521,13 @@ fn headings_are_named_groups_holding_their_rows() {
             Some(super::super::access::label(&rows[heading.row]).as_str())
         );
     }
-    // The SVF in its family's group is named without the family word.
-    let svf = rows.iter().find(|row| row.name == "SVF").expect("the SVF row");
+    // The Multimode Filter in its family's group is named without the family word.
+    let svf = rows
+        .iter()
+        .find(|row| row.name == "Multimode Filter")
+        .expect("the Multimode Filter row");
     assert_eq!(svf.group, Some("Filters and effects"));
-    assert_eq!(tree.node_by_id(&svf.id).name(), Some("SVF"));
+    assert_eq!(tree.node_by_id(&svf.id).name(), Some("Multimode Filter"));
     // While searching there are no groups, and the name keeps the word.
     ui.typewrite("svf");
     let _ = ui.redraw();
@@ -534,11 +542,14 @@ fn headings_are_named_groups_holding_their_rows() {
     let svf = model(&ui)
         .rows
         .iter()
-        .find(|row| row.name == "SVF")
-        .expect("the SVF row")
+        .find(|row| row.name == "Multimode Filter")
+        .expect("the Multimode Filter row")
         .id
         .clone();
-    assert_eq!(tree.node_by_id(&svf).name(), Some("SVF, Filters and effects"));
+    assert_eq!(
+        tree.node_by_id(&svf).name(),
+        Some("Multimode Filter, Filters and effects")
+    );
 }
 
 /// A heading is a line of its own above its first row, in the small quiet

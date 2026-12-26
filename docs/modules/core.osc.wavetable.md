@@ -2,7 +2,7 @@
 
 <!-- Generated from the module's descriptor by `kudelma modules --markdown`. Edit the descriptor, not this part. -->
 
-Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase in front of it restarts it.
+Plays a wavetable from its list at the pitch, clean on high notes, with Position picking the cycle. A Phase cable drives it, Phase mod moves where it reads, and a Phase Generator in front of it restarts it.
 
 | | |
 |---|---|
@@ -66,7 +66,7 @@ Patch(
         PatchModule(id: 1, kind: "core.osc.wavetable@1", params: {"octave": -1, "position": 0.5}, data: {
             "table": Buffer(builtin: "harmonics"),
         }),
-        PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"sync": "Synced", "cycles": 2, "shape": "Triangle"}),
+        PatchModule(id: 2, kind: "core.mod.lfo@1", params: {"rate_mode": "Notes", "cycles": 2, "shape": "Triangle"}),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
     ],
     cables: [

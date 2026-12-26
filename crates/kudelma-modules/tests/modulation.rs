@@ -933,12 +933,16 @@ fn depth_zero_added_during_a_glide_continues_the_glide() {
                 phase,
                 output!(phase::PHASE, "phase"),
                 rig.sink,
-                input!(osc::PULSE, "phase"),
+                input!(osc::OSCILLATOR, "phase"),
             )
             .unwrap();
+        rig.parts
+            .controller
+            .set(rig.sink, param!(osc::OSCILLATOR, "shape"), 3.0) // Pulse
+            .unwrap();
     };
-    let turn = Turn::new(param!(osc::PULSE, "width"), 0.2, 0.8);
-    let run = |assign| glide_with_depth_zero(&turn, output!(osc::PULSE, "out"), phase, assign);
+    let turn = Turn::new(param!(osc::OSCILLATOR, "width"), 0.2, 0.8);
+    let run = |assign| glide_with_depth_zero(&turn, output!(osc::OSCILLATOR, "out"), phase, assign);
     assert_close(&run(true), &run(false), 1e-4);
 }
 
@@ -1482,7 +1486,7 @@ fn a_full_queue_leaves_the_assignment_unchanged() {
     assert_eq!(*parts.controller.graph().assignment(id).unwrap(), before);
 }
 
-/// Phase Scale reads a modulated `multiply` per frame: a depth of 1 on a
+/// Phase Ratio reads a modulated `multiply` per frame: a depth of 1 on a
 /// source of 1 takes `multiply` from its base of 1 to its top of 16.
 #[test]
 fn phase_scale_follows_a_modulated_multiply() {
@@ -1542,7 +1546,7 @@ fn lfo_follows_a_modulated_cycles() {
         param!(test_modules::LINEAR, "level"),
         1.0,
     );
-    let lfo = module(&mut parts.controller, &lfo::LFO, param!(lfo::LFO, "sync"), 1.0);
+    let lfo = module(&mut parts.controller, &lfo::LFO, param!(lfo::LFO, "rate_mode"), 2.0);
     parts
         .controller
         .connect_ports(

@@ -16,7 +16,7 @@ use kudelma_core::{
     Controller, DisplayKind, Graph, InputRef, ModuleDescriptor, ModuleId, Node, OutputRef, PanelSpan, ParamKey,
     ParamSpec, PortDefault, PortSpec, SignalType, WidgetKind, closed_lines, param,
 };
-use kudelma_modules::display;
+use kudelma_modules::{display, structure};
 use kudelma_patch::subpatch::{INPUT_OUT, OUTPUT_IN};
 use kudelma_patch::{Direction, End, Hierarchy, ItemRef, ModulePath, Tile};
 use kudelma_style::SignalRole;
@@ -321,6 +321,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                     w,
                     spec,
                     kudelma_core::ScaleTables::DEFAULT.tuning.count(),
+                    values,
                 ))),
                 WidgetKind::Crossings { spec } => WidgetViewKind::Crossings(Box::new(crate::crossings::view(d, spec))),
                 WidgetKind::Curve { spec } => {
@@ -338,7 +339,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 WidgetKind::Keys { .. } => WidgetViewKind::Keys,
                 kind if w.is_control() => {
                     let spec = d.param_index(w.bind()).and_then(|index| d.control_spec(index, values));
-                    crate::surface::view_kind(kind, spec.as_ref())
+                    crate::surface::view_kind(kind, d.id, spec.as_ref())
                 }
                 // Light, and any kind this app does not draw yet.
                 _ => WidgetViewKind::Light {
@@ -459,7 +460,8 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             let marked = matches!(w.kind, WidgetKind::Number { symbol: Some(_) }) || w.letter.is_some();
             // A short caption, such as "1" under a mixer strip, keeps the
             // full name as the hover text's title.
-            let short = w.caption.is_some_and(|caption| caption != label);
+            let caption = w.caption.or_else(|| d.mode_caption(w, values));
+            let short = caption.is_some_and(|caption| caption != label);
             let hover = if marked || short { hover.titled(label) } else { hover };
             WidgetView {
                 kind,
@@ -475,7 +477,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
                 {
                     String::new()
                 } else {
-                    w.caption.unwrap_or(label).to_string()
+                    caption.unwrap_or(label).to_string()
                 },
                 hover,
                 hidden: false,
@@ -506,6 +508,7 @@ fn panel_view(d: &ModuleDescriptor, values: &[f32]) -> PanelView {
             x: label.x,
             y: label.y,
             width: label.width,
+            centred: false,
             text: label.text.to_string(),
             before: d
                 .panel
@@ -583,12 +586,13 @@ fn snap_to_the_bar(signature: kudelma_core::TimeSignature, d: &ModuleDescriptor,
     }
 }
 
-/// Lays out the keys grids on the panel of `d` for a tuning of `steps` steps
+/// Lays out the keys grids on the panel of `d`, whose parameters are at
+/// `values`, for a tuning of `steps` steps
 /// (panel-widgets.md, Step grid, Layouts, Keys).
-fn lay_out_notes(steps: usize, d: &ModuleDescriptor, panel: &mut PanelView) {
+fn lay_out_notes(steps: usize, d: &ModuleDescriptor, values: &[f32], panel: &mut PanelView) {
     for (w, view) in d.panel.widgets.iter().zip(&mut panel.widgets) {
         if let (kudelma_core::WidgetKind::Grid { spec }, WidgetViewKind::Grid(grid)) = (&w.kind, &mut view.kind) {
-            **grid = crate::data_widgets::grid_view(d, w, spec, steps);
+            **grid = crate::data_widgets::grid_view(d, w, spec, steps, values);
         }
     }
 }
@@ -807,6 +811,49 @@ fn layout_row(widgets: &[WidgetView], widget: &WidgetView) -> u8 {
     if beside_knobs { widget.y - 1 } else { widget.y }
 }
 
+/// Where port `id` is among the ports of its direction on the sub-patch
+/// `level` is inside: "Input 2 of 3", in the order the sub-patch's tile
+/// shows them. A port at the top level is no sub-patch's
+/// (sub-patches.md, Ports).
+fn port_place(hierarchy: &Hierarchy, level: &ModulePath, id: ModuleId, direction: Direction) -> String {
+    let ports = hierarchy.level_ports(level, direction);
+    match ports.iter().position(|(port, _)| *port == id) {
+        Some(place) if !level.is_root() => {
+            let side = match direction {
+                Direction::Input => "Input",
+                Direction::Output => "Output",
+            };
+            format!("{side} {} of {}", place + 1, ports.len())
+        }
+        _ => NO_PORT_PLACE.to_string(),
+    }
+}
+
+/// The panel of a port's tile: one row that says `place`, in the middle.
+fn port_place_panel(place: &str) -> PanelView {
+    PanelView {
+        width: PORT_PLACE_UNITS,
+        height: 1,
+        labels: vec![kudelma_canvas::LabelView {
+            x: 0,
+            y: 0,
+            width: PORT_PLACE_UNITS,
+            centred: true,
+            text: place.to_string(),
+            before: 0,
+            frames_before: 0,
+            frame: None,
+        }],
+        ..PanelView::default()
+    }
+}
+
+/// What a port at the top level says.
+const NO_PORT_PLACE: &str = "Not in a sub-patch";
+
+/// The width of a port tile's words, in grid units: "Not in a sub-patch".
+pub(crate) const PORT_PLACE_UNITS: u8 = 7;
+
 /// The values the panel layout depends on: each mode parameter that some
 /// `shown_when` names, by module (ADR-0030), and each that says what an
 /// input plays unplugged, since the port's hover text follows it
@@ -825,20 +872,37 @@ pub fn mode_key(controller: &Controller) -> Vec<(u32, usize, i64)> {
             // A parameter with no choices that sets an input's source
             // says the same words at every value (ADR-0078), so only a
             // mode's choice is part of the key.
-            if p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty()) {
+            // The choice that picks the icon on the header (ADR-0110).
+            let picks_icon = kudelma_style::icon_param(d.id) == Some(p.name);
+            if picks_icon || p.options.shapes_graph || (p.options.unplugged.is_some() && !p.options.choices.is_empty())
+            {
                 key.push((id.0, index, node.params[index].round() as i64));
             }
-            if let Some(when) = p.options.shown_when
-                && let Some(mode) = d.param_index(when.param)
-            {
+            for (mode, _) in p.options.shown_when.into_iter().flat_map(|when| when.conditions()) {
+                let Some(mode) = d.param_index(mode) else {
+                    continue;
+                };
                 let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
                 key.push((id.0, mode, value.round() as i64));
             }
         }
         for w in d.panel.widgets {
-            if let Some(when) = w.shown_when
-                && let Some(mode) = d.param_index(when.param)
+            // A button's caption says its mode.
+            if let WidgetKind::Button { mode, .. } = w.kind
+                && let Some(mode) = d.param_index(mode)
             {
+                key.push((id.0, mode, node.params[mode].round() as i64));
+            }
+            // A grid's column says what each lane is for.
+            if let WidgetKind::Grid { spec } = w.kind {
+                for kind in spec.lanes.iter().filter_map(|lane| d.param_index(lane.kind?)) {
+                    key.push((id.0, kind, node.params[kind].round() as i64));
+                }
+            }
+            for (mode, _) in w.shown_when.into_iter().flat_map(|when| when.conditions()) {
+                let Some(mode) = d.param_index(mode) else {
+                    continue;
+                };
                 let value = node.params.get(mode).copied().unwrap_or(d.params[mode].default);
                 key.push((id.0, mode, value.round() as i64));
             }
@@ -1226,14 +1290,14 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
         let d = node.descriptor;
         for w in d.panel.widgets {
             let (own, inputs) = match w.face_spec().map(|face| face.draws) {
-                Some(kudelma_core::FaceDraw::NumberLine { form }) => ([Some(form.output()), None], form.inputs()),
+                Some(kudelma_core::FaceDraw::NumberLine { form }) => (vec![form.output()], form.inputs()),
                 Some(kudelma_core::FaceDraw::PhaseRing { form }) => {
                     // Euclidean Rhythm in Clock mode reads no phase input
                     // unless a cable drives it (ADR-0066).
                     let cabled = crate::faces::phase_ring::phase_cabled(graph, id, &form);
                     let reads = !crate::faces::phase_ring::clocked(&form, node, cabled);
                     let inputs = form.input().filter(|_| reads).into_iter().collect();
-                    ([form.output(), form.running()], inputs)
+                    (form.outputs(), inputs)
                 }
                 Some(
                     kudelma_core::FaceDraw::ResponseCurve { .. }
@@ -1253,7 +1317,7 @@ pub fn line_outputs(controller: &Controller, visible: &[u32]) -> Vec<OutputRef> 
                     continue;
                 }
             };
-            for name in own.into_iter().flatten() {
+            for name in own {
                 if let Some(port) = d.outputs.iter().position(|p| p.name == name) {
                     outputs.push(OutputRef { module: id, port });
                 }
@@ -2446,6 +2510,7 @@ pub fn build_with_clock(
                 },
                 // A module missing from this build has no family to show.
                 icon: node.unknown.is_none().then(|| d.family.icon()),
+                choice_icon: kudelma_picture::set_choice_icon(node),
                 // The header's hover text: the family word first, since the
                 // header's icon is decorative and stands for it, and the
                 // type ID as the name.
@@ -2465,10 +2530,15 @@ pub fn build_with_clock(
                         ..PanelView::default()
                     }
                 } else {
-                    let mut panel = panel_for(d, &node.params);
+                    // A port here is a plain module, which no sub-patch has.
+                    let mut panel = if [structure::INPUT.id, structure::OUTPUT.id].contains(&d.id) {
+                        port_place_panel(NO_PORT_PLACE)
+                    } else {
+                        panel_for(d, &node.params)
+                    };
                     show_cabled_signal(graph, id, d, &mut panel);
                     snap_to_the_bar(signature, d, &mut panel);
-                    lay_out_notes(tuning_steps, d, &mut panel);
+                    lay_out_notes(tuning_steps, d, &node.params, &mut panel);
                     for (w, view) in d.panel.widgets.iter().zip(panel.widgets.iter_mut()) {
                         if clock_source.is_some()
                             && d.role.is_transport()
@@ -2557,6 +2627,7 @@ pub fn build_with_clock(
                         name: Some(kudelma_patch::SUBPATCH_KIND.to_string()),
                         ..HoverText::default()
                     },
+                    choice_icon: None,
                     icon: Some(SUB_PATCH_ICON),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
@@ -2620,6 +2691,7 @@ pub fn build_with_clock(
                         name: Some(direction.kind().to_string()),
                         ..HoverText::default()
                     },
+                    choice_icon: None,
                     icon: Some(d.map_or(kudelma_core::Family::Interface, |d| d.family).icon()),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
@@ -2627,15 +2699,7 @@ pub fn build_with_clock(
                     voices: 1,
                     inputs,
                     outputs,
-                    panel: d.map_or_else(
-                        || PanelView {
-                            width: 10,
-                            height: 2,
-                            widgets: Vec::new(),
-                            ..PanelView::default()
-                        },
-                        |d| panel_for(d, &[]),
-                    ),
+                    panel: port_place_panel(&port_place(hierarchy, level, id, direction)),
                 }
             }
             Tile::Slot(_) => {
@@ -2671,7 +2735,7 @@ pub fn build_with_clock(
                         let mut panel = panel_for(node.descriptor, &node.params);
                         show_cabled_signal(graph, part, node.descriptor, &mut panel);
                         snap_to_the_bar(signature, node.descriptor, &mut panel);
-                        lay_out_notes(tuning_steps, node.descriptor, &mut panel);
+                        lay_out_notes(tuning_steps, node.descriptor, &node.params, &mut panel);
                         crate::surface::mark_exposed(graph, hierarchy, part, node.descriptor, &mut panel);
                         panel
                     }
@@ -2720,6 +2784,7 @@ pub fn build_with_clock(
                     // A filled slot shows its part's family; an empty one
                     // has none to show.
                     icon: part_node.map(|node| node.descriptor.family.icon()),
+                    choice_icon: part_node.and_then(kudelma_picture::set_choice_icon),
                     position: place(id),
                     size: sizes.get(&id.0).copied(),
                     unknown: false,
@@ -2887,6 +2952,7 @@ pub(crate) fn panel_scene(controller: &Controller, hierarchy: &Hierarchy, tile: 
         id: tile.0,
         title,
         hover: HoverText::default(),
+        choice_icon: None,
         icon: None,
         position: Point::ORIGIN,
         size: None,

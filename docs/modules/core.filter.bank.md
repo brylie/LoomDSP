@@ -93,4 +93,4 @@ Patch(
 
 - [Scale and Tuning](core.pitch.scale.md)
 - [Comb Filter](core.filter.comb.md)
-- [SVF](core.filter.multimode.md)
+- [Multimode Filter](core.filter.multimode.md)

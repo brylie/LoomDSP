@@ -92,7 +92,7 @@ site/scripts/patch-picture.sh patch-library/patches/drifting-bed.ron docs/images
 
 ## Desktop downloads
 
-Pages reads [GitHub Releases](https://github.com/brylie/Kudelma/releases) after the release workflow finishes uploading files. Astro builds the [download section](../docs/design/releases.md#downloads-on-the-website) from that snapshot. There is no request from a visitor's browser. The build works offline without a snapshot and links to the releases page.
+Pages reads [GitHub Releases](https://github.com/brylie/Kudelma/releases) after the release workflow finishes uploading files. Astro builds the [download section](../docs/design/releases.md#downloads-on-the-website) from that snapshot. There is no request from a visitor's browser. The section always names macOS, Linux and Windows. The build works offline without a snapshot and links to the releases page. A snapshot that holds an empty list (`[]`) shows the page as it is before the first release.
 
 To preview the download buttons from `site/` after preparing the library and images, run:
 

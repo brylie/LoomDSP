@@ -59,14 +59,14 @@ Spreads the notes of a chord in time, from low to high or high to low.
 
 Put it between a chord source and a synth to play each chord like a hand across strings: the notes start one after another instead of all at once. It reads every voice of the bundle, so it sits after Chord, MIDI Note, or a sequencer, before the synth's voices.
 
-- **A chord is the keys that go down on one sample.** Chord and sequencers send a chord that way. A chord played by hand is already spread, so each of its notes starts on its own.
+- **A chord is the keys that go down on one sample.** The Chord Sequencer and other sequencers send a chord that way. A chord played by hand is already spread, so each of its notes starts on its own.
 - **Time** is the gap between two notes of a strum. A few tens of milliseconds sound like a guitar; a tenth of a second or more is a slow arpeggio.
 - **Direction** picks low to high, high to low, the two in turn, or a new random order for each chord. **Seed** picks the random orders, and **Reset** starts them again.
 - Each note still ends when its key does. A key let go before its turn never plays.
 
 ## Example patch
 
-Four chords from Chord, strummed down and up in turn, on a plucked saw.
+Four chords from a Chord Sequencer, strummed down and up in turn, on a plucked saw.
 
 ```ron example
 Patch(
@@ -74,7 +74,7 @@ Patch(
     metadata: Metadata(name: "Strummed chords"),
     modules: [
         PatchModule(id: 1, kind: "core.clock.transport@1"),
-        PatchModule(id: 2, kind: "core.note.chord@1", params: {"steps": 8, "division": 2}, data: {
+        PatchModule(id: 2, kind: "core.seq.chords@1", params: {"steps": 8, "division": 2}, data: {
             "chords": Pattern(lanes: [Chords(chords: {
                 0: Chord(root: Name("C"), shape: "major"),
                 2: Chord(root: Name("A"), shape: "minor"),
@@ -83,7 +83,7 @@ Patch(
             })]),
         }),
         PatchModule(id: 3, kind: "core.note.strum@1", params: {"time": 0.04, "direction": "Alternate"}),
-        PatchModule(id: 4, kind: "core.osc.saw@1"),
+        PatchModule(id: 4, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"attack": 0.002, "decay": 0.5, "sustain": 0.2, "release": 0.4}),
         PatchModule(id: 6, kind: "core.level.amplifier@1", params: {"gain": 0.2}),
         PatchModule(id: 7, kind: "core.voice.merge@1"),
@@ -106,5 +106,5 @@ Patch(
 ## See also
 
 - [Note effects spec](../design/note-effects.md#strum-mt-note-03)
-- [Chord](core.note.chord.md)
+- [Chord Sequencer](core.seq.chords.md)
 - [Voices and polyphony](../learn/voices-and-polyphony.md)

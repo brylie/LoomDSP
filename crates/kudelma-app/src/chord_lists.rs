@@ -24,11 +24,11 @@ use kudelma_core::{
 use kudelma_modules::{note, pitch};
 
 /// The Chord module's Patch or Own scale setting.
-const CHORD_SCALE: ParamKey = param!(note::CHORD, "scale");
+const CHORD_SCALE: ParamKey = param!(note::CHORD_SEQUENCER, "scale");
 /// The Chord module's own root note.
-const CHORD_ROOT: ParamKey = param!(note::CHORD, "root");
+const CHORD_ROOT: ParamKey = param!(note::CHORD_SEQUENCER, "root");
 /// The Chord module's own scale.
-const CHORD_OWN_SCALE: DataKey = data!(note::CHORD, "scale");
+const CHORD_OWN_SCALE: DataKey = data!(note::CHORD_SEQUENCER, "scale");
 
 /// The value of `key` on `node`, when `node` is of the key's module.
 fn param_on(node: &Node, key: ParamKey) -> Option<f32> {
@@ -120,6 +120,7 @@ pub(crate) struct ListState {
 pub(crate) fn list_view(field: ChordField) -> kudelma_canvas::WidgetViewKind {
     let state = list_state(field, &Pattern::empty(), 0, 0, 1, 12);
     kudelma_canvas::WidgetViewKind::Select {
+        icons: Vec::new(),
         held: &[],
         name: kudelma_canvas::NameSide::Above,
         options: state.choices,
@@ -140,7 +141,7 @@ pub(crate) fn list_words(field: ChordField) -> (&'static str, kudelma_canvas::Ho
         }
         ChordField::Shape => "The shape of the chord in the grid's selected step.",
         ChordField::Inversion => {
-            "How many of the lowest notes of the chord in the grid's selected step move up an octave. Module setting leaves it to the Inversion number."
+            "How many of the lowest notes of the chord in the grid's selected step move up an octave. Auto leaves it to the module: its Invert number, or with Voice leading on, the chord before."
         }
     };
     (field.label(), kudelma_canvas::HoverText::new(field.label(), how, ""))
@@ -279,7 +280,7 @@ fn shape_list(pattern: &Pattern, chord: Option<Chord>) -> ListState {
     }
 }
 
-/// The Inversion list: Module setting, then each inversion the shape has.
+/// The Inversion list: Auto, then each inversion the shape has.
 /// One the shape does not reach, as a shape this build does not know may
 /// hold, gets a choice of its own at the end.
 fn inversion_list(chord: Option<Chord>) -> ListState {

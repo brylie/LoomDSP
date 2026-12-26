@@ -148,8 +148,15 @@ impl Cells {
 /// The canvas view of the step grid `widget`, `spec`, on `d`'s panel: each
 /// lane's name and what it holds, the steps across, and whether it scrolls.
 /// `tuning_steps` is how many steps the patch's tuning has, which lays out a
-/// keys grid.
-pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec, tuning_steps: usize) -> GridView {
+/// keys grid, and `values` are the module's parameters, which can say what a
+/// lane is for.
+pub(crate) fn grid_view(
+    d: &ModuleDescriptor,
+    widget: &Widget,
+    spec: &GridSpec,
+    tuning_steps: usize,
+    values: &[f32],
+) -> GridView {
     let kinds = lane_kinds(d, widget);
     let cells = Cells::of(d, widget, spec, tuning_steps);
     let notes = spec.layout == kudelma_core::GridLayout::Keys;
@@ -158,9 +165,15 @@ pub(crate) fn grid_view(d: &ModuleDescriptor, widget: &Widget, spec: &GridSpec, 
             .lanes(spec)
             .iter()
             .zip(kinds)
-            .map(|(lane, kind)| GridLaneView {
-                label: lane.label.to_string(),
-                form: form(*kind),
+            .map(|(lane, holds)| {
+                let kind = lane.kind.and_then(|param| d.choice_name(param, values));
+                GridLaneView {
+                    // "Row 2, Pitch": the hover text and a screen reader
+                    // say what the lane is for as well.
+                    label: kind.map_or_else(|| lane.label.to_string(), |kind| format!("{}, {kind}", lane.label)),
+                    form: form(*holds),
+                    kind: kind.map(str::to_string),
+                }
             })
             .collect(),
         across: cells.across,

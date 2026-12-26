@@ -44,6 +44,8 @@ pub(super) struct Case {
     pub(super) focus: Option<&'static str>,
     /// The panel control with the keys, named by its parameter.
     pub(super) control: Option<&'static str>,
+    /// True to open the list of the control with the keys, as after Enter.
+    pub(super) open: bool,
     /// The parameter armed for MIDI learn, with learn mode on.
     pub(super) armed: Option<&'static str>,
     /// The face handle under the pointer, named the same way, with its
@@ -74,6 +76,7 @@ impl Case {
             assigned: None,
             focus: None,
             control: None,
+            open: false,
             armed: None,
             hover: None,
             held: None,
@@ -144,6 +147,14 @@ impl Case {
         self
     }
 
+    /// The case with the keys on the select list of `param`, and its list
+    /// open.
+    const fn opened(mut self, param: &'static str) -> Self {
+        self.control = Some(param);
+        self.open = true;
+        self
+    }
+
     /// The case with learn mode on and `param` armed.
     const fn armed(mut self, param: &'static str) -> Self {
         self.armed = Some(param);
@@ -155,8 +166,8 @@ use Set::{Choice, Number};
 use kudelma_canvas::READABLE_ZOOM;
 use kudelma_core::ModuleDescriptor;
 use kudelma_modules::{
-    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, lfo, mix, note, rand, route, seq, time,
-    transport,
+    acoustic, clock, display, distort, dynamics, env, eq, filter, fx, gate, level, lfo, logic, mix, note, osc, phase,
+    rand, route, seq, time, transport,
 };
 
 /// The Delay's cases: the taps face's combinations (module-faces.md, The
@@ -194,7 +205,7 @@ const DELAY: &[Case] = &[
         &[("mode", Choice("Shimmer")), ("feedback", Number(0.5))],
     )
     .focused("feedback"),
-    Case::of("Spread 100%", &[("spread", Number(1.0))]),
+    Case::of("Ping-pong Off", &[("spread", Number(0.0))]),
     Case::of("60 BPM", &[]).at(60.0),
     Case::of("180 BPM", &[]).at(180.0),
     Case::of(
@@ -207,14 +218,14 @@ const DELAY: &[Case] = &[
     ),
 ];
 
-/// The Delay Line's cases: the ends of its time and the middle.
+/// The Simple Delay's cases: the ends of its time and the middle.
 const DELAY_LINE: &[Case] = &[
     Case::of("Time 1.0 ms", &[("time", Number(0.001))]),
     Case::of("Time 200 ms", &[("time", Number(0.2))]),
     Case::of("Time 2.0 s", &[("time", Number(2.0))]),
 ];
 
-/// The All-Pass's cases: its feedback near both ends, at half each way, and
+/// The Diffuser's cases: its feedback near both ends, at half each way, and
 /// at 0, so a look review sees each stem read at a half-height axis, its
 /// small tail stems, and its first stem, `-feedback`, against the axis; and
 /// both ends of the feedback.
@@ -235,11 +246,74 @@ const FORMANT: &[Case] = &[Case::of(
     &[("peaks", Number(3.0)), ("depth", Number(0.0))],
 )];
 
-/// The LFO's cases: the knob row in Synced mode, where Cycles takes Rate's
-/// place, and Amount and Offset at their main use, upside down, flat, and
+/// Phase Ratio's cases: a ratio with one turn, with two, and one whose
+/// factors are shared.
+const PHASE_SCALE: &[Case] = &[
+    Case::of("Times 1", &[("multiply", Number(1.0)), ("divide", Number(1.0))]).driven(),
+    Case::of("3 over 2", &[("multiply", Number(3.0)), ("divide", Number(2.0))]).driven(),
+    Case::of("3 over 1", &[("multiply", Number(3.0)), ("divide", Number(1.0))]).driven(),
+    Case::of("4 over 2", &[("multiply", Number(4.0)), ("divide", Number(2.0))]).driven(),
+    Case::of("16 over 15", &[("multiply", Number(16.0)), ("divide", Number(15.0))]).driven(),
+    Case::of("15 over 16", &[("multiply", Number(15.0)), ("divide", Number(16.0))]).driven(),
+];
+
+/// Phase Generator's cases: its own ring alone, and inside the ring of the
+/// phase a cable brings.
+const PHASE: &[Case] = &[Case::of("No cable", &[]), Case::of("A cable in Phase", &[]).driven()];
+
+/// Phase Split's cases: few parts and the most.
+const PHASE_SPLIT: &[Case] = &[
+    Case::of("4 parts", &[("parts", Number(4.0))]).driven(),
+    Case::of("8 parts", &[("parts", Number(8.0))]).driven(),
+];
+
+/// Phase Mirror's cases: a Turn at each end and between.
+const PHASE_MIRROR: &[Case] = &[
+    Case::of("Turn 0%: a falling line", &[("turn", Number(0.0))]).driven(),
+    Case::of("Turn 70%", &[("turn", Number(0.7))]).driven(),
+    Case::of("Turn 100%: a rising line", &[("turn", Number(1.0))]).driven(),
+];
+
+/// Coupled Phases' cases: phases with no pull, and four pulled into step.
+/// Reset is held low, so nothing puts them back at their starts.
+const COUPLED: &[Case] = &[
+    Case::of(
+        "Four dots on one spot",
+        &[("rate", Number(20.0)), ("pull", Number(0.5)), ("spread", Number(0.0))],
+    )
+    .holding("reset", 0.0),
+    Case::of("No pull: apart", &[("pull", Number(0.0)), ("spread", Number(1.0))]).holding("reset", 0.0),
+    Case::of(
+        "Pull 50%, 20 Hz: fire together",
+        &[("rate", Number(20.0)), ("pull", Number(0.5)), ("spread", Number(0.02))],
+    )
+    .holding("reset", 0.0),
+];
+
+/// The LFO's cases: Notes, where Cycles takes Rate's place and the note
+/// length shows, Time at its longest texts, and Amount and Offset at their main use, upside down, flat, and
 /// pushed past 1, where the preview draws the part past 1 at its edge.
 const LFO: &[Case] = &[
-    Case::of("Synced", &[("sync", Choice("Synced"))]),
+    Case::of("Hertz, Sine", &[]),
+    Case::of(
+        "Time, Wavetable: a row of words",
+        &[
+            ("rate_mode", Choice("Time")),
+            ("time", Number(86_340.0)),
+            ("shape", Choice("Wavetable")),
+            ("position", Number(0.5)),
+        ],
+    ),
+    Case::of("Notes", &[("rate_mode", Choice("Notes"))]),
+    Case::of(
+        "Notes, 4 bars triplet",
+        &[("rate_mode", Choice("Notes")), ("note", Choice("4 bars triplet"))],
+    ),
+    Case::of("Time", &[("rate_mode", Choice("Time"))]),
+    Case::of(
+        "Time, 23 h 59 min",
+        &[("rate_mode", Choice("Time")), ("time", Number(86_340.0))],
+    ),
     Case::of("0 to 1", &[("amount", Number(0.5)), ("offset", Number(0.5))]),
     Case::of(
         "Upside down, 0 to 1",
@@ -250,6 +324,26 @@ const LFO: &[Case] = &[
     // The 4-unit boxes keep their units (designer, 2026-12-21).
     Case::of("Rate 0.95 Hz focused", &[("rate", Number(0.95))]).control("rate"),
     Case::of("Skew +100% focused", &[("skew", Number(1.0))]).control("skew"),
+];
+
+/// The Oscillator's cases: Pulse with Width moved, and at its end; and the
+/// icons of its shapes (ADR-0110), in the open list, beside its longest word
+/// at the default zoom, and with an LFO on Shape, where they stay at the set
+/// one. The sheet draws each shape by itself. Width hides on all but Pulse.
+const OSCILLATOR: &[Case] = &[
+    Case::of(
+        "Pulse, Width 25%",
+        &[("shape", Choice("Pulse")), ("width", Number(0.25))],
+    ),
+    Case::of(
+        "Pulse, Width focused",
+        &[("shape", Choice("Pulse")), ("width", Number(0.99))],
+    )
+    .control("width"),
+    Case::of("Shape list open, on Saw", &[("shape", Choice("Saw"))]).opened("shape"),
+    Case::of("Triangle at the default zoom, 82%", &[("shape", Choice("Triangle"))])
+        .zoomed(kudelma_canvas::DEFAULT_ZOOM),
+    Case::of("Saw, with an LFO on Shape", &[("shape", Choice("Saw"))]).assigned("shape"),
 ];
 
 /// The Number's cases: its longest texts, at 100% and at the lowest zoom
@@ -381,7 +475,8 @@ const CHANCE: &[Case] = &[
 ];
 
 /// The modules with cases of their own, and their cases.
-const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
+const OWN: [(&ModuleDescriptor, &[Case]); 37] = [
+    (&level::SCALE, SCALE),
     (&route::MUTE, MUTE),
     (&env::ENVELOPE, ENVELOPE),
     (&clock::CLOCK, NOTE_LENGTH),
@@ -396,6 +491,8 @@ const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&acoustic::SHAKER, SHAKER),
     (&acoustic::PLUCKED_STRING, PLUCKED_STRING),
     (&gate::MARKOV, MARKOV),
+    (&logic::COUNTER, COUNTER),
+    (&logic::DIVIDE, DIVIDE),
     (&eq::EQ, EQ),
     (&fx::delay::DELAY, DELAY),
     (&time::DELAY, DELAY_LINE),
@@ -403,6 +500,12 @@ const OWN: [(&ModuleDescriptor, &[Case]); 28] = [
     (&display::NUMBER, NUMBER),
     (&filter::formant::FORMANT, FORMANT),
     (&lfo::LFO, LFO),
+    (&osc::OSCILLATOR, OSCILLATOR),
+    (&phase::PHASE, PHASE),
+    (&phase::SCALE, PHASE_SCALE),
+    (&phase::SPLIT, PHASE_SPLIT),
+    (&phase::MIRROR, PHASE_MIRROR),
+    (&phase::COUPLED, COUPLED),
     (&route::SEND, SEND),
     (&route::RECEIVE, RECEIVE),
     (&seq::LANES, LANES),
@@ -524,7 +627,14 @@ const PLUCKED_STRING: &[Case] = &[
     Case::of("Plucked: the body alone", &[("body", Number(1.0))]).driven(),
 ];
 
-/// Markov as a player meets it: in a seven-note scale, not the module
+/// Counter with one cell in its second row, so the handle at the row's end
+/// is lifted off the cells above it (module-faces.md, Counting steps).
+const COUNTER: &[Case] = &[Case::of("17 steps: a second row", &[("steps", Number(17.0))]).driven()];
+
+/// Clock Divide at its most cells, with the lifted handle at the last one.
+const DIVIDE: &[Case] = &[Case::of("Divide 64", &[("division", Number(64.0))]).driven()];
+
+/// Melody Chain as a player meets it: in a seven-note scale, not the module
 /// view's twelve notes, so its face shows the register a melody uses.
 const MARKOV: &[Case] = &[Case::of("Played in C major", &[]).in_major()];
 
@@ -618,6 +728,23 @@ const HOLD: &[Case] = &[
 const DRIVE: &[Case] = &[Case::of("Tone armed for MIDI learn and focused", &[])
     .armed("tone")
     .control("tone")];
+
+/// Scale's cases: its handle near 0 and at both ends, then with an
+/// output past the end, whose arrow keeps clear of the handle, and off it
+/// (module-faces.md, The number line's handles).
+const SCALE: &[Case] = &[
+    Case::of("Offset 0.1", &[("offset", Number(0.1))]),
+    Case::of("Offset \u{2212}1", &[("offset", Number(-1.0))]),
+    Case::of("Offset 1", &[("offset", Number(1.0))]),
+    Case::of(
+        "Offset 1, input 0.5: the output is past the end",
+        &[("offset", Number(1.0))],
+    )
+    .holding("in", 0.5),
+    Case::of("Offset 0.3, input 0.5", &[("offset", Number(0.3))]).holding("in", 0.5),
+    Case::of("Depth 0.1, input \u{2212}0.9", &[("depth", Number(0.1))]).holding("in", -0.9),
+    Case::of("Depth 0.1, input 0.9", &[("depth", Number(0.1))]).holding("in", 0.9),
+];
 
 /// Mute's cases: a cable in the gate decides, against the button's own value
 /// both times, so the picture shows that the button shows what sounds.

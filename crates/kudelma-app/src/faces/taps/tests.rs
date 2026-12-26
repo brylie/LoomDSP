@@ -1,5 +1,5 @@
 //! Tests for the taps face in the app: its picture, readouts, words, and
-//! band, on the Delay Line.
+//! band, on the Simple Delay.
 
 use super::*;
 use crate::faces::tests::{TEMPO, one};
@@ -19,23 +19,23 @@ fn the_end_labels_are_fixed_strings() {
 /// A module's words become a face's sentences, each with its full stop.
 #[test]
 fn a_modules_words_become_sentences() {
-    assert_eq!(sentences("Delay Line. 200 ms."), ["Delay Line.", "200 ms."]);
+    assert_eq!(sentences("Simple Delay. 200 ms."), ["Simple Delay.", "200 ms."]);
     assert_eq!(
-        sentences("All-Pass. 10.0 ms, feedback 50%, a plain delay."),
-        ["All-Pass.", "10.0 ms, feedback 50%, a plain delay."]
+        sentences("Diffuser. 10.0 ms, feedback 50%, a plain delay."),
+        ["Diffuser.", "10.0 ms, feedback 50%, a plain delay."]
     );
     assert_eq!(sentences(""), [""]);
 }
 
-/// The Delay Line's face: one stem at its time on 0.1 ms to 2 s, its
+/// The Simple Delay's face: one stem at its time on 0.1 ms to 2 s, its
 /// decades inside, the Time handle at the knob, the "Time 200 ms" readout,
-/// and "Delay Line. 200 ms." (module-faces.md, The taps face, by module).
+/// and "Simple Delay. 200 ms." (module-faces.md, The taps face, by module).
 #[test]
 fn the_delay_lines_face_shows_its_time() {
     let (controller, id) = one(&time::DELAY);
     let node = controller.graph().node(id).unwrap();
     let d = node.descriptor;
-    let (_, face) = d.face().expect("the Delay Line has a face");
+    let (_, face) = d.face().expect("the Simple Delay has a face");
     let value = crate::faces::value(d, face, node, 48_000.0, TEMPO, &|_| false);
     let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
         panic!("a taps picture")
@@ -53,17 +53,17 @@ fn the_delay_lines_face_shows_its_time() {
     assert_eq!(value.handles.len(), 1);
     assert!((value.handles[0].x - at).abs() < 1e-6 && value.handles[0].y == 1.0);
     assert_eq!(value.readouts, [("Time".to_string(), "200 ms".to_string())]);
-    assert_eq!(value.line, "Delay Line. 200 ms.");
+    assert_eq!(value.line, "Simple Delay. 200 ms.");
     let view = crate::faces::view(d, face, 9, 5, &node.params);
     assert_eq!(
         view.archetype,
         kudelma_canvas::Archetype::Taps { signed: false, band: 0 }
     );
-    assert_eq!(view.name, "Delay Line taps");
+    assert_eq!(view.name, "Simple Delay taps");
     assert_eq!(view.readout_rows, 1);
 }
 
-/// The All-Pass's face: a signed picture on 0.1 ms to 200 ms, `-gain` at
+/// The Diffuser's face: a signed picture on 0.1 ms to 200 ms, `-gain` at
 /// the axis start, then its echoes, the first holding the Time handle at
 /// its height `1 - gain²`; a readout for Time alone, since Gain has no
 /// handle; and its words (module-faces.md, The taps face, by module).
@@ -72,7 +72,7 @@ fn the_all_pass_face_shows_its_impulse_response() {
     let (controller, id) = one(&time::ALLPASS);
     let node = controller.graph().node(id).unwrap();
     let d = node.descriptor;
-    let (_, face) = d.face().expect("the All-Pass has a face");
+    let (_, face) = d.face().expect("the Diffuser has a face");
     let value = crate::faces::value(d, face, node, 48_000.0, TEMPO, &|_| false);
     let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
         panic!("a taps picture")
@@ -91,17 +91,17 @@ fn the_all_pass_face_shows_its_impulse_response() {
     assert_eq!(value.readouts, [("Time".to_string(), "10.0 ms".to_string())]);
     assert_eq!(
         value.line,
-        "All-Pass. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
+        "Diffuser. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
     );
     let view = crate::faces::view(d, face, 9, 5, &node.params);
     assert_eq!(
         view.archetype,
         kudelma_canvas::Archetype::Taps { signed: true, band: 0 }
     );
-    assert_eq!(view.name, "All-Pass taps");
+    assert_eq!(view.name, "Diffuser taps");
 }
 
-/// The Delay Line's band runs from T, its time, to `time_now`, on its time
+/// The Simple Delay's band runs from T, its time, to `time_now`, on its time
 /// axis, only while a cable moves the time; its sentence says the times in
 /// the one format with the unit once (module-faces.md, The band shows
 /// modulation).
@@ -140,8 +140,8 @@ fn the_delay_lines_band_runs_from_its_time_to_time_now() {
     );
 }
 
-/// The Delay Line's spoken line, and its band in the running app: none
-/// with the time still, and with a cable that adds 140 ms, "Delay Line.
+/// The Simple Delay's spoken line, and its band in the running app: none
+/// with the time still, and with a cable that adds 140 ms, "Simple Delay.
 /// 200 ms. Time input moves the time 200 to 340 ms." and a band from 200
 /// to 340 ms, read from its `time_now` (module-faces.md, The taps face, by
 /// module).
@@ -158,7 +158,7 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
     let _ = app.send(Message::Canvas(CanvasEvent::VisibleDisplays(vec![line.0])));
     app.process(4_800);
     let _ = app.send(Message::Lights(app.watched_lights().expect("the face's read").read()));
-    assert_eq!(app.face_line(line.0, 0).as_deref(), Some("Delay Line. 200 ms."));
+    assert_eq!(app.face_line(line.0, 0).as_deref(), Some("Simple Delay. 200 ms."));
     assert_eq!(app.session.values.band(line.0, 0, "time"), None, "nothing moves it");
 
     app.session
@@ -170,7 +170,7 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
     let _ = app.send(Message::Lights(app.watched_lights().expect("the face's read").read()));
     assert_eq!(
         app.face_line(line.0, 0).as_deref(),
-        Some("Delay Line. 200 ms. Time input moves the time 200 to 340 ms.")
+        Some("Simple Delay. 200 ms. Time input moves the time 200 to 340 ms.")
     );
     let [from, to] = app
         .session
@@ -190,6 +190,10 @@ fn the_delay_lines_line_and_band_follow_a_cable_on_time() {
 #[test]
 fn the_delays_face_shows_its_repeats_and_readouts() {
     let (mut controller, id) = one(&fx::delay::DELAY);
+    // Seconds with Ping-pong Off, the settings this test was written for. A
+    // new Delay starts in Notes with Ping-pong Full.
+    controller.set(id, param!(fx::delay::DELAY, "time_mode"), 0.0).unwrap();
+    controller.set(id, param!(fx::delay::DELAY, "spread"), 0.0).unwrap();
     let face_value = |controller: &kudelma_core::Controller| {
         let node = controller.graph().node(id).unwrap();
         let (_, face) = node.descriptor.face().expect("the Delay has a face");
@@ -755,7 +759,7 @@ fn the_focus_moves_between_time_and_note_with_the_time_mode() {
 
 /// The Delay's beat ticks: the powers of two of the beat from 1/16 to a
 /// whole note, and 1 bar, each at its own place on the axis, a 4/4 bar on
-/// the whole note once; the Delay Line and the All-Pass have none
+/// the whole note once; the Simple Delay and the Diffuser have none
 /// (module-faces.md, The taps face, Beat ticks).
 #[test]
 fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
@@ -796,7 +800,7 @@ fn the_delays_beat_ticks_fall_on_the_beat_and_a_bar() {
 }
 
 /// The Delay's cache key holds the tempo and the quarter notes in a bar;
-/// the Delay Line's does not, since it has no tempo (module-faces.md, The
+/// the Simple Delay's does not, since it has no tempo (module-faces.md, The
 /// taps face, Drawing).
 #[test]
 fn the_delays_key_holds_the_tempo_and_the_bar() {
@@ -988,6 +992,8 @@ fn the_face_tempo_waits_its_cap_from_the_last_move() {
 #[test]
 fn diffuse_with_four_taps_holds_the_time_and_says_where() {
     let (mut controller, id) = one(&fx::delay::DELAY);
+    // The time is in seconds here; a new Delay starts in Notes.
+    controller.set(id, param!(fx::delay::DELAY, "time_mode"), 0.0).unwrap();
     controller.set(id, param!(fx::delay::DELAY, "mode"), 2.0).unwrap();
     controller.set(id, param!(fx::delay::DELAY, "taps"), 4.0).unwrap();
     controller.set(id, param!(fx::delay::DELAY, "time"), 0.01).unwrap();
@@ -1060,7 +1066,8 @@ fn taps_shown(controller: &kudelma_core::Controller, id: kudelma_core::ModuleId)
 fn a_feedback_mark_past_8_s_sits_at_the_end_with_an_arrow() {
     for mode in [0.0, 5.0] {
         let (mut controller, id) = one(&fx::delay::DELAY);
-        for (name, value) in [("mode", mode), ("taps", 1.0), ("time", 6.0)] {
+        // The time is in seconds here; a new Delay starts in Notes.
+        for (name, value) in [("mode", mode), ("time_mode", 0.0), ("taps", 1.0), ("time", 6.0)] {
             controller.set_param_named(id, name, value).unwrap();
         }
         let node = controller.graph().node(id).unwrap();
@@ -1100,9 +1107,9 @@ fn delay_with_lfo_on(param: &str, rate: f32, reduced: bool) -> (crate::App, kude
     app.clock = crate::clock::Clock::stepped(std::time::Instant::now());
     let c = &mut app.session.controller;
     let delay = c.add_module(&fx::delay::DELAY).unwrap();
-    if param == "note" {
-        c.set(delay, param!(fx::delay::DELAY, "time_mode"), 1.0).unwrap();
-    }
+    // Notes for the note, Seconds for the time: a new Delay starts in Notes.
+    let time_mode = if param == "note" { 1.0 } else { 0.0 };
+    c.set(delay, param!(fx::delay::DELAY, "time_mode"), time_mode).unwrap();
     if rate > 0.0 {
         let lfo = c.add_module(&lfo::LFO).unwrap();
         c.set(lfo, param!(lfo::LFO, "rate"), rate).unwrap();

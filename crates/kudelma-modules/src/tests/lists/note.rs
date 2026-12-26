@@ -5,20 +5,23 @@ use crate::note;
 use kudelma_core::{ParamKey, output, param};
 /// The note set's part of [`super::INSPECTOR_ONLY`].
 pub(super) const INSPECTOR_ONLY: &[ParamKey] = &[
-    // Chord's scale setting and root are in the inspector (p2-modules.md,
-    // Chord, Panel).
-    param!(note::CHORD, "scale"),
-    param!(note::CHORD, "root"),
+    // The Chord Sequencer's scale setting, root and spread are in the
+    // inspector (p2-modules.md, Chord Sequencer, Panel).
+    param!(note::CHORD_SEQUENCER, "scale"),
+    param!(note::CHORD_SEQUENCER, "root"),
+    param!(note::CHORD_SEQUENCER, "spread"),
     param!(note::VARIATION, "scale"),
     param!(note::REPEAT, "scale"),
 ];
 
 /// The note set's part of [`super::NON_KNOB`].
 pub(super) const NON_KNOB: &[ParamKey] = &[
-    param!(note::CHORD, "read"),
-    // Chord's step reader, shared, so it keeps Chord's key.
+    param!(note::CHORD_SEQUENCER, "read"),
+    // The Chord Sequencer's step reader, shared, so it keeps its key.
     param!(note::ARPEGGIATOR, "read"),
-    param!(note::CHORD, "mode"),
+    param!(note::CHORD_SEQUENCER, "mode"),
+    // A switch (p2-modules.md, Chord Sequencer, Panel).
+    param!(note::CHORD_SEQUENCER, "voice_leading"),
     param!(note::STRUM, "direction"),
     param!(note::STRUM, "mode"),
     param!(note::HOLD, "length_mode"),
@@ -38,12 +41,12 @@ pub(super) const TIMES_FROM_0: &[ParamKey] = &[param!(note::STRUM, "time"), para
 /// The note set's part of [`super::KEYS_NOT_FROM_LABELS`].
 pub(super) const KEYS_NOT_FROM_LABELS: &[AnyKey] = &[
     // Left as they are by the audit's ruling (ADR-0076, Q9).
-    AnyKey::Param(param!(note::CHORD, "read")),
-    // Labelled "Invert all" so it is not read as the step's own Inversion
-    // list; the key stays, as patch files hold it.
-    AnyKey::Param(param!(note::CHORD, "inversion")),
-    // Chord's step reader, shared, so it keeps Chord's key.
+    AnyKey::Param(param!(note::CHORD_SEQUENCER, "read")),
+    // The Chord Sequencer's step reader, shared, so it keeps its key.
     AnyKey::Param(param!(note::ARPEGGIATOR, "read")),
+    // Labelled "Invert", not "Inversion", so it does not share a name with
+    // the step's own Inversion list; the key stays, as patch files hold it.
+    AnyKey::Param(param!(note::CHORD_SEQUENCER, "inversion")),
     // A sharp note name: the label writes `#`, which a key cannot hold.
     AnyKey::Output(output!(note::NOTE_VALUES, "c_sharp")),
     AnyKey::Output(output!(note::NOTE_VALUES, "d_sharp")),

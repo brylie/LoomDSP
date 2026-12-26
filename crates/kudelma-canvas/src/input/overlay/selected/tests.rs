@@ -22,6 +22,7 @@ fn the_mark_rings_the_cell_inside_its_edge_on_a_band_of_tile() {
         lanes: vec![GridLaneView {
             label: "Chord".into(),
             form: LaneForm::Chords,
+            kind: None,
         }],
         across: 8,
         steps: 8,

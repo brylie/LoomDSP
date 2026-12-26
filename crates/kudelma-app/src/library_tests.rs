@@ -22,7 +22,7 @@ const VOICE_FILE: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "core.level.amplifier@1", params: {"gain": 0.5}, position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "core.struct.output@1", label: Some("out"), position: Some((800.0, 0.0))),
     ],
@@ -44,7 +44,7 @@ const ARP_FILE: &str = r#"Patch(
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("pitch"), position: Some((0.0, 0.0))),
         PatchModule(id: 2, kind: "core.phase.generator@1", position: Some((200.0, 0.0))),
-        PatchModule(id: 3, kind: "core.osc.sine@1", position: Some((400.0, 0.0))),
+        PatchModule(id: 3, kind: "core.osc.oscillator@1", position: Some((400.0, 0.0))),
         PatchModule(id: 4, kind: "core.struct.output@1", label: Some("out"), position: Some((600.0, 0.0))),
         PatchModule(id: 5, kind: "core.clock.transport@1", position: Some((0.0, 200.0))),
         PatchModule(id: 6, kind: "core.pitch.scale@1", position: Some((0.0, 300.0))),
@@ -781,8 +781,8 @@ fn save_to_library_inside_a_sub_patch_writes_a_file_that_opens_on_its_own() {
     assert_eq!(app.session.document.info().name, "Voice");
     let mut titles: Vec<String> = app.ui_snapshot().tiles.iter().map(|t| t.title.clone()).collect();
     titles.sort();
-    assert!(titles.iter().any(|t| t == "Patch Input"), "{titles:?}");
-    assert!(titles.iter().any(|t| t == "Patch Output"), "{titles:?}");
+    assert!(titles.iter().any(|t| t == "Sub-patch Input"), "{titles:?}");
+    assert!(titles.iter().any(|t| t == "Sub-patch Output"), "{titles:?}");
     assert_eq!(
         app.current_patch().exposed.len(),
         1,
@@ -951,7 +951,7 @@ fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
         version: 1,
         metadata: Metadata(name: "Host"),
         modules: [
-            PatchModule(id: 1, kind: "core.osc.sine@1", position: Some((0.0, 0.0))),
+            PatchModule(id: 1, kind: "core.osc.oscillator@1", position: Some((0.0, 0.0))),
             PatchModule(id: 2, kind: "core.pitch.scale@1", position: Some((200.0, 0.0))),
             PatchModule(id: 3, kind: "core.clock.transport@1", position: Some((0.0, 300.0))),
         ],
@@ -970,12 +970,12 @@ fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
     app.session.selection = [1, 2, 3].into_iter().collect();
     let text = app.copy().expect("the sine copies");
     app.answer_write(kudelma_ui::ClipboardWritten::Accepted);
-    assert_eq!(app.ui_snapshot().status, "Copied Sine");
+    assert_eq!(app.ui_snapshot().status, "Copied Oscillator");
     let copied = Patch::from_ron(&text).unwrap();
     assert_eq!(copied.modules.len(), 1);
-    assert_eq!(copied.modules[0].kind, osc::SINE.kind());
+    assert_eq!(copied.modules[0].kind, osc::OSCILLATOR.kind());
     app.duplicate();
-    assert_eq!(app.ui_snapshot().status, "Duplicated Sine");
+    assert_eq!(app.ui_snapshot().status, "Duplicated Oscillator");
     assert_eq!(
         app.session.controller.graph().nodes().count(),
         4,
@@ -984,7 +984,7 @@ fn a_scale_module_stays_out_of_copies_and_stays_put_on_cut() {
     app.session.selection = [1, 2, 3].into_iter().collect();
     app.cut();
     app.answer_write(kudelma_ui::ClipboardWritten::Accepted);
-    assert_eq!(app.ui_snapshot().status, "Cut Sine");
+    assert_eq!(app.ui_snapshot().status, "Cut Oscillator");
     assert!(app.session.controller.graph().node(ModuleId(1)).is_none());
     assert!(
         app.session.controller.graph().node(ModuleId(2)).is_some(),
@@ -1224,7 +1224,7 @@ const COMB_FILE: &str = r#"Patch(
     metadata: Metadata(name: "Comb"),
     modules: [
         PatchModule(id: 1, kind: "core.struct.input@1", label: Some("in")),
-        PatchModule(id: 2, kind: "core.filter.one-pole@1", params: {"cutoff": 500.0}),
+        PatchModule(id: 2, kind: "core.filter.gentle@1", params: {"cutoff": 500.0}),
         PatchModule(id: 3, kind: "core.struct.output@1", label: Some("out")),
     ],
     cables: [
@@ -1235,7 +1235,7 @@ const COMB_FILE: &str = r#"Patch(
     roles: ["core.role.filter@1"],
 )"#;
 
-/// Noise into a top-level Filter slot holding an SVF.
+/// Noise into a top-level Filter slot holding a Multimode Filter.
 const SLOT_HOST: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Host"),
@@ -1278,7 +1278,7 @@ fn a_library_item_that_declares_the_role_can_fill_a_slot() {
         .expect("the comb's cutoff");
     let node = app.session.controller.graph().node(target.module).unwrap();
     let index = param!(filter::ONEPOLE, "cutoff").index();
-    assert_eq!(node.params[index], 300.0, "the SVF's cutoff came across");
+    assert_eq!(node.params[index], 300.0, "the Multimode Filter's cutoff came across");
     let saved = app.current_patch();
     assert_eq!(saved.subpatches.len(), 1);
     assert_eq!(saved.subpatches.values().next().unwrap().roles, ["core.role.filter@1"]);

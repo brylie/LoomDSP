@@ -27,7 +27,9 @@ enum Axis {
 /// A drag on a handle whose twin is a choice: it snaps to the choice
 /// whose true place is nearest the pointer along the axis, and a tie goes
 /// to the lower index. The pointer's place is not stopped at the axis's
-/// ends (module-faces.md, A choice as a handle's twin). It keeps only which
+/// ends (module-faces.md, A choice as a handle's twin). A whole number's
+/// handle snaps the same way, to the nearest of its stops, wherever they
+/// stand on the face (A whole number's handle). It keeps only which
 /// handle it holds: each move reads the face's places and the camera as
 /// they are then, so a tempo change or a pan during the drag counts.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -396,12 +398,13 @@ impl CanvasModel<'_> {
         } else {
             [axis(along), axis(across)]
         };
-        // A handle on a choice the face places snaps from where the pointer
-        // is along the axis.
-        let choice = self
-            .face_parts(module, widget)
-            .and_then(|(_, _, value)| value.choices.get(handle).filter(|places| !places.is_empty()))
-            .map(|_| ChoiceDrag { widget, handle });
+        // A handle on a choice the face places, or on a whole number with
+        // stops, snaps from where the pointer is.
+        let snaps = self.face_parts(module, widget).is_some_and(|(_, _, value)| {
+            value.choices.get(handle).is_some_and(|places| !places.is_empty())
+                || value.stops.get(handle).is_some_and(|stops| !stops.is_empty())
+        });
+        let choice = snaps.then_some(ChoiceDrag { widget, handle });
         self.begin(
             state,
             Interaction::Handle {
@@ -417,12 +420,20 @@ impl CanvasModel<'_> {
         );
     }
 
-    /// The choice nearest the pointer at `world` on the drag's face, from
-    /// the places the face gives now and its plot now.
-    fn nearest_choice(&self, module: u32, drag: ChoiceDrag, world: Point) -> Option<usize> {
+    /// The twin's position for the choice or the stop nearest the pointer
+    /// at `world` on the drag's face, from the places the face gives now
+    /// and its plot now: a choice's index, or a stop's position.
+    fn nearest_position(&self, module: u32, drag: ChoiceDrag, world: Point) -> Option<f32> {
         let (_, layout, value) = self.face_parts(module, drag.widget)?;
+        if let Some(stops) = value.stops.get(drag.handle).filter(|stops| !stops.is_empty()) {
+            let away: Vec<f32> = stops
+                .iter()
+                .map(|stop| layout.handle_centre(stop.place).distance(world))
+                .collect();
+            return nearest(&away, 0.0).map(|index| stops[index].position);
+        }
         let places = value.choices.get(drag.handle)?;
-        nearest(places, (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON))
+        nearest(places, (world.x - layout.plot.x) / layout.plot.width.max(f32::EPSILON)).map(|index| index as f32)
     }
 
     /// Moves the face handle held by the pointer, now at `screen`, by how
@@ -472,10 +483,13 @@ impl CanvasModel<'_> {
             if !self.handle_shown(module, drag.widget, drag.handle) {
                 return;
             }
-            if let Some(index) = self.nearest_choice(module, *drag, pointer)
-                && index as f32 != self.part_position(module, *twin, *part).round()
+            // Two whole numbers of the widest range stand further apart than
+            // this, so it only takes up the rounding of a position.
+            const SAME: f32 = 1e-4;
+            if let Some(next) = self.nearest_position(module, *drag, pointer)
+                && (next - self.part_position(module, *twin, *part)).abs() > SAME
             {
-                *position = index as f32;
+                *position = next;
                 self.set_part(out, module, *twin, *part, *position);
             }
             return;

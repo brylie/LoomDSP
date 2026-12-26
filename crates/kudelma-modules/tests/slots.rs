@@ -14,8 +14,8 @@ use kudelma_modules::{env, filter, io, level, osc, structure, test_modules};
 use kudelma_patch::{FlatIds, Hierarchy, Layout, Patch};
 use std::sync::Arc;
 
-/// Noise into a Filter slot holding an SVF, into the output, at the top
-/// level. The slot's cutoff is low, so the SVF and the Ladder sound
+/// Noise into a Filter slot holding a Multimode Filter, into the output, at the top
+/// level. The slot's cutoff is low, so the Multimode Filter and the Ladder sound
 /// clearly different.
 const NOISE_SLOT: &str = r#"Patch(
     version: 1,
@@ -154,7 +154,7 @@ fn render_plain(block: usize) -> Vec<f32> {
 
 /// The first frame after the swap is the leaving part alone, the output
 /// never goes silent or infinite through the fade, and after the fade the
-/// output is the new part's: it differs from the SVF's render (sub-patches.md,
+/// output is the new part's: it differs from the Multimode Filter's render (sub-patches.md,
 /// How a swap crossfades, point 2).
 #[test]
 fn a_swap_starts_on_the_leaving_part_and_ends_on_the_new_one() {
@@ -168,7 +168,11 @@ fn a_swap_starts_on_the_leaving_part_and_ends_on_the_new_one() {
     assert!(swapped.iter().all(|v| v.is_finite()));
     let after = &swapped[SWAP_AT + FADE..];
     assert!(after.iter().any(|v| v.abs() > 1e-4), "the ladder plays");
-    assert_ne!(after, &plain[SWAP_AT + FADE..], "the ladder is not the SVF");
+    assert_ne!(
+        after,
+        &plain[SWAP_AT + FADE..],
+        "the ladder is not the Multimode Filter"
+    );
     let finished = finished.expect("the fade finished during the render");
     assert!(finished > SWAP_AT + FADE && finished < FRAMES, "{finished}");
 }
@@ -196,10 +200,10 @@ fn a_swap_renders_the_same_at_every_block_size() {
     assert_eq!(at_1, at_512);
 }
 
-/// The fade's gains follow the quarter circle. The leaving SVF plays as it
+/// The fade's gains follow the quarter circle. The leaving Multimode Filter plays as it
 /// would have, so its sample is the plain render's; solving the fade law
 /// for the ladder's sample at the middle of the fade gives a sensible
-/// value, the first fade frame is the SVF alone, and the frame after the
+/// value, the first fade frame is the Multimode Filter alone, and the frame after the
 /// fade is the ladder alone.
 #[test]
 fn the_fade_mixes_the_two_parts_equal_power() {
@@ -225,7 +229,7 @@ const LFO_SLOT: &str = r#"Patch(
     metadata: Metadata(name: "LFO slot"),
     modules: [
         PatchModule(id: 1, kind: "core.phase.generator@1"),
-        PatchModule(id: 2, kind: "core.osc.sine@1"),
+        PatchModule(id: 2, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.level.amplifier@1", params: {"gain": 0.5}),
         PatchModule(id: 4, kind: "core.io.audio-out@1"),
         PatchModule(id: 5, kind: "core.clock.transport@1"),
@@ -732,7 +736,7 @@ const SINE_EMPTY: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Sine empty"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
         PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.filter@1"))),
@@ -749,7 +753,7 @@ const SINE_PLAIN: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Sine"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
     ],
@@ -759,7 +763,7 @@ const SINE_PLAIN: &str = r#"Patch(
 )
 "#;
 
-/// Renders [`SINE_EMPTY`] at `block`, swapping its slot to an SVF at
+/// Renders [`SINE_EMPTY`] at `block`, swapping its slot to a Multimode Filter at
 /// `SWAP_AT`, and, when `remove_at` is given, removing the part again
 /// there, after the first fade has finished.
 fn render_thru(block: usize, remove_at: Option<usize>) -> Vec<f32> {
@@ -787,7 +791,7 @@ fn render_thru(block: usize, remove_at: Option<usize>) -> Vec<f32> {
             let mut hierarchy = hierarchy.borrow_mut();
             hierarchy
                 .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &filter::SVF.kind())
-                .expect("the SVF fills Filter");
+                .expect("the Multimode Filter fills Filter");
             hierarchy.sync(&mut parts.controller).expect("syncs");
             parts.controller.commit().expect("commits");
         },
@@ -820,7 +824,7 @@ fn an_empty_filter_or_shaper_slot_passes_its_input_through() {
     }
 }
 
-/// A swap into an empty Filter slot fades the SVF in from the thru signal,
+/// A swap into an empty Filter slot fades the Multimode Filter in from the thru signal,
 /// and Remove part fades it back out: neither steps more than the sine
 /// itself does, by a margin a hard switch from a reset filter would break.
 /// The swap-in renders the same at block sizes 1, 77, and 512; the removal
@@ -846,7 +850,7 @@ fn swaps_into_and_out_of_an_empty_thru_slot_fade() {
 }
 
 /// A sine into a stack of four copies of a Voice whose Filter slot holds an
-/// SVF, with a spread on the slot's cutoff.
+/// Multimode Filter, with a spread on the slot's cutoff.
 const STACKED_SLOT: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Stacked slot"),
@@ -870,7 +874,7 @@ const STACKED_SLOT: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
@@ -1022,14 +1026,14 @@ fn render_stacked_edit(text: &str, block: usize, edit: SlotEdit) -> Vec<f32> {
     left
 }
 
-/// Remove part inside a stack of four crossfades every copy from its SVF
+/// Remove part inside a stack of four crossfades every copy from its Multimode Filter
 /// to its own thru signal over 10 ms, all on the same frame (ADR-0046).
 /// Over the fade the output is the exact blend `A·(1 − n/N) + B·n/N` of a
 /// render with no edit (`A`) and one with the slot empty from the start
 /// (`B`), within 1e-6; the copies filter differently (the cutoff is
 /// spread), so a copy whose fade fed another copy's input would not
 /// match. After the fade the thru plays alone. The same at block sizes 1,
-/// 77, and 512, and no SVF is left (sub-patches.md, Empty-slot swaps
+/// 77, and 512, and no Multimode Filter is left (sub-patches.md, Empty-slot swaps
 /// inside a stack).
 #[test]
 fn remove_part_inside_a_stack_crossfades_every_copy() {
@@ -1075,7 +1079,7 @@ fn remove_part_inside_a_stack_crossfades_every_copy() {
 }
 
 /// A swap into an empty Filter slot inside a stack of four crossfades every
-/// copy from its own thru signal to its new SVF over 10 ms, with no cable
+/// copy from its own thru signal to its new Multimode Filter over 10 ms, with no cable
 /// fade on top. The new parts start from reset, so there is no plain
 /// render to compare with: the step across the swap is bounded by the
 /// signal's own and the Linear fade's change per frame, where a switch to
@@ -1088,7 +1092,7 @@ fn a_swap_into_an_empty_slot_inside_a_stack_crossfades_every_copy() {
         let layout = |_: u32| Layout::default();
         hierarchy
             .swap_to_module(controller, &layout, slot, &filter::SVF.kind())
-            .expect("the SVF fills Filter");
+            .expect("the Multimode Filter fills Filter");
     };
     let renders: Vec<Vec<f32>> = [1, 77, 512]
         .iter()
@@ -1111,7 +1115,7 @@ const ENVELOPE_INTO_LEVEL: &str = r#"Patch(
     version: 1,
     metadata: Metadata(name: "Envelope into level"),
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 2, kind: "core.level.amplifier@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
@@ -1194,7 +1198,7 @@ fn an_empty_sound_source_slot_is_silent() {
     assert!(left.iter().all(|v| *v == 0.0));
 }
 
-/// A sine through a Filter slot holding an SVF into a Voice stacked four
+/// A sine through a Filter slot holding a Multimode Filter into a Voice stacked four
 /// times, which plays its input at a quarter gain. The cutoff is far below
 /// the sine, so the filtered and the dry signal differ, and a copy that
 /// switched between them at once would step.
@@ -1218,7 +1222,7 @@ const THRU_INTO_STACK: &str = r#"Patch(
         ),
     },
     modules: [
-        PatchModule(id: 1, kind: "core.osc.sine@1"),
+        PatchModule(id: 1, kind: "core.osc.oscillator@1"),
         PatchModule(id: 3, kind: "core.filter.multimode@2", params: {"resonance": 0.0479128, "cutoff": 20.0}),
         PatchModule(id: 5, kind: "core.struct.subpatch@1", subpatch: Some("voice")),
         PatchModule(id: 6, kind: "core.io.audio-out@1"),
@@ -1380,7 +1384,7 @@ const PM_SLOT: &str = r#"Patch(
     metadata: Metadata(name: "Phase mod slot"),
     modules: [
         PatchModule(id: 1, kind: "core.math.constant@1", params: {"value": 0.25}),
-        PatchModule(id: 2, kind: "core.osc.saw@1"),
+        PatchModule(id: 2, kind: "core.osc.additive@1"),
         PatchModule(id: 3, kind: "core.io.audio-out@1"),
         PatchModule(id: 4, kind: "core.clock.transport@1"),
         PatchModule(id: 9, kind: "core.struct.slot@1", slot: Some(Slot(role: "core.role.source@1", part: Some(2)))),
@@ -1392,11 +1396,11 @@ const PM_SLOT: &str = r#"Patch(
 )
 "#;
 
-/// Swapping a Sound source slot from a Saw to a Sine keeps its `phase_mod` cable:
-/// once the fade is done, the Constant feeds the Sine's `phase_mod`, because
+/// Swapping a Sound source slot from an Additive to an Oscillator keeps its `phase_mod` cable:
+/// once the fade is done, the Constant feeds the Oscillator's `phase_mod`, because
 /// `phase_mod` is part of the role (oscillators.md, Phase modulation).
 #[test]
-fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
+fn a_swap_from_additive_to_oscillator_keeps_the_pm_cable() {
     let (mut parts, mut hierarchy) = load(PM_SLOT);
     let layout = |_: u32| Layout::default();
     let constant = ModuleId(1);
@@ -1410,12 +1414,12 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
         })
     };
     assert!(
-        feeds_pm(&parts, osc::SAW.id),
-        "the Saw's phase_mod is fed before the swap"
+        feeds_pm(&parts, osc::ADDITIVE.id),
+        "the Additive's phase_mod is fed before the swap"
     );
     hierarchy
-        .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &osc::SINE.kind())
-        .expect("the Sine fills Sound source");
+        .swap_to_module(&mut parts.controller, &layout, ModuleId(9), &osc::OSCILLATOR.kind())
+        .expect("the Oscillator fills Sound source");
     hierarchy.sync(&mut parts.controller).expect("syncs");
     parts.controller.commit().expect("commits");
     let mut left = vec![0.0; FRAMES];
@@ -1425,8 +1429,8 @@ fn a_swap_from_saw_to_sine_keeps_the_pm_cable() {
     hierarchy.sync(&mut parts.controller).expect("syncs");
     parts.controller.commit().expect("commits");
     assert!(
-        feeds_pm(&parts, osc::SINE.id),
-        "the Sine's phase_mod is fed after the swap"
+        feeds_pm(&parts, osc::OSCILLATOR.id),
+        "the Oscillator's phase_mod is fed after the swap"
     );
-    assert!(!feeds_pm(&parts, osc::SAW.id), "the Saw is gone");
+    assert!(!feeds_pm(&parts, osc::ADDITIVE.id), "the Additive is gone");
 }

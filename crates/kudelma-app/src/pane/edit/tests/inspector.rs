@@ -277,7 +277,7 @@ fn typing_inside(text: &str) -> Ui {
     let mut ui = open(&source.replacen(panel, labelled, 1));
     ui.send(Message::Canvas(CanvasEvent::Select(vec![2])));
     ui.send(Message::Canvas(CanvasEvent::Delete(vec![2])));
-    assert_eq!(next(&ui).0.as_deref(), Some("delete SVF"));
+    assert_eq!(next(&ui).0.as_deref(), Some("delete Multimode Filter"));
     crate::pane::tests::go_inside(&mut ui, 1);
     turn_on(&mut ui);
     tab_to(&mut ui, "Voice one, label");
@@ -309,12 +309,15 @@ fn undo_takes_a_typed_text_first() {
         assert!(said(&ui).contains(&"Voice one, label".to_string()));
         assert_eq!(
             next(&ui),
-            (Some("delete SVF".to_string()), Some("edit label".to_string()))
+            (
+                Some("delete Multimode Filter".to_string()),
+                Some("edit label".to_string())
+            )
         );
         assert_eq!(ui.app().session.level, inside);
         assert!(ui.app().panel_edited(), "Edit stays on");
         press(&mut ui, "Undo");
-        assert_eq!(next(&ui), (None, Some("delete SVF".to_string())));
+        assert_eq!(next(&ui), (None, Some("delete Multimode Filter".to_string())));
         assert!(ui.app().session.level.is_root());
         press(&mut ui, "Redo");
         press(&mut ui, "Redo");
@@ -344,7 +347,11 @@ fn undo_with_nothing_new_typed() {
     assert_eq!(ui.app().undo_hint().as_deref(), Ok("Undo: edit label"));
     let _ = ui.click_at(&crate::toolbar::toolbar_id().with("undo"));
     let _ = ui.redraw();
-    assert_eq!(next(&ui).0.as_deref(), Some("delete SVF"), "nothing else is undone");
+    assert_eq!(
+        next(&ui).0.as_deref(),
+        Some("delete Multimode Filter"),
+        "nothing else is undone"
+    );
     assert_eq!(status(&ui), "A label needs text. Kept \"Voice one\".");
     let mut ui = typing_inside("Voice one");
     assert!(ui.app().undo_hint().is_ok_and(|hint| hint != "Undo: edit label"));
@@ -361,7 +368,7 @@ fn undo_by_keys_in_the_field_is_the_fields() {
     shortcut(&mut ui, 'z');
     let typed = rows(&ui).1.expect("the field").1;
     assert_ne!(typed, "Reverb");
-    assert_eq!(next(&ui).0.as_deref(), Some("delete SVF"));
+    assert_eq!(next(&ui).0.as_deref(), Some("delete Multimode Filter"));
 }
 
 /// A label whose text is refused as Edit ends, or as the level changes, says
