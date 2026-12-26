@@ -37,7 +37,7 @@ None.
 
 ## Panel
 
-12 by 0 grid units.
+15 by 0 grid units.
 
 - Part cells face
 

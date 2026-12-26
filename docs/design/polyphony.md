@@ -519,7 +519,7 @@ How it is tested (technical design, 2026-11-15, [#676](https://github.com/brylie
 - **The outputs are declared from the top part down,** as the tile draws them, so Tab and a screen reader follow the picture. The bass is at the bottom, where it is in pitch.
 - **State:** the four last pitches, handed over on a schedule swap. `reset` returns them to 0.
 
-**The face** is the part cells, a form of the Voice lanes archetype ([module faces](module-faces.md#the-part-cells)): beside each part's two outputs, a cell filled in pitch orange with the note's name while the part holds a note, and the sunk slot while it does not. It reads the module's read-out: the notes held in all, and for each part whether it holds a note, its pitch, and its count of notes. The tile is 12 units wide.
+**The face** is the part cells, a form of the Voice lanes archetype ([module faces](module-faces.md#the-part-cells)): beside each part's two outputs, a cell filled in pitch orange with the note's name while the part holds a note, and the sunk slot while it does not. It reads the module's read-out: the notes held in all, and for each part whether it holds a note, its pitch, and its count of notes. The tile is 15 units wide, so every output's full label fits beside its cell.
 
 ## Chords
 

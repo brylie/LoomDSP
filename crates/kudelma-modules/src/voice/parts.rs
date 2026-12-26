@@ -118,7 +118,7 @@ pub static PARTS: ModuleDescriptor = ModuleDescriptor {
     ],
     params: &[],
     role: ModuleRole::Dsp(|_| Box::new(Parts::new())),
-    panel: Panel::new(12, 0, &[Widget::face(0, 0, 0, 0, &PARTS_FACE)]),
+    panel: Panel::new(15, 0, &[Widget::face(0, 0, 0, 0, &PARTS_FACE)]),
     displays: &[],
     data: &[],
     roles: &[],
