@@ -340,6 +340,20 @@ crate::group! {
     pub struct FaceTaps {
         /// A stem's width.
         stem_width: Stroke,
+        /// The dot on a solid stem's top, across.
+        stem_head: Size,
+        /// The most a copy whose time drifts stands from its even place:
+        /// layout, in world units.
+        adrift: Size,
+        /// The widest a smeared copy's bar grows: layout, in world units.
+        smear: Size,
+        /// A thin stem's width, in a reverb's crowd of early reflections.
+        crowd_width: Stroke,
+        /// The band a delay sweeps through, inside its outline: decoration,
+        /// so it needs no contrast.
+        sweep: Colour,
+        /// The band's outline, in the dim token, which carries its ends.
+        sweep_edge: Stroke,
         /// The least room between a decade tick's label and every other
         /// label on the axis: layout.
         label_room: Size,

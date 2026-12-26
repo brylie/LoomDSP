@@ -212,11 +212,19 @@ impl ModuleDescriptor {
             follows_tempo,
             beats,
             edge,
+            sweep,
             ..
         } = face.draws
         else {
             return Ok(());
         };
+        if let Some(copy) = sweep
+            .iter()
+            .flat_map(|sweep| sweep.copies)
+            .find(|copy| !face.reads.contains(copy))
+        {
+            return Err(format!("a taps face draws a copy from `{copy}`, so it must read it"));
+        }
         if !(axis[0].is_finite() && axis[1].is_finite() && 0.0 < axis[0] && axis[0] < axis[1]) {
             return Err(format!("time axis {axis:?}: needs two positive ends, low then high"));
         }
@@ -241,9 +249,10 @@ impl ModuleDescriptor {
                     handle.along
                 ));
             }
-            if !(handle.level || in_seconds || choice) {
+            let swept = sweep.is_some_and(|sweep| sweep.depth == handle.along);
+            if !(handle.level || in_seconds || choice || swept) {
                 return Err(format!(
-                    "handle on `{}`: a taps face's handle runs along a time in seconds, a placed choice, or a level",
+                    "handle on `{}`: a taps face's handle runs along a time in seconds, a placed choice, a sweep's depth, or a level",
                     handle.along
                 ));
             }

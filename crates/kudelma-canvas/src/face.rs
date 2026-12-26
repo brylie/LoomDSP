@@ -751,7 +751,9 @@ pub fn fit_line(parts: &[String], width: f32, height: f32, size: f32) -> Vec<Str
 /// EQ's five, shows only the picked or hovered handle's, and nothing at
 /// rest. A taps face counts only the handles it shows: the Delay's Time
 /// and Note never show together, so its two show at rest
-/// (module-faces.md, The taps face, Readouts).
+/// (module-faces.md, The taps face, Readouts). One with its axis in the
+/// middle, the Diffuser's, has room for one row: the picked handle's, and
+/// at rest its first's.
 /// `rows` is how many rows the layout gives them.
 pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows: u8) -> Vec<Vec<usize>> {
     let shown = |h: &usize| value.handles.get(*h).is_some_and(|place| place.shown);
@@ -760,7 +762,12 @@ pub fn readouts(face: &FaceView, value: &FaceValue, picked: Option<usize>, rows:
     } else {
         face.handles.len() > 2
     };
-    let handles: Vec<usize> = if many {
+    let handles: Vec<usize> = if matches!(face.archetype, Archetype::Taps { signed: true, .. }) {
+        picked
+            .or_else(|| (0..face.handles.len()).find(shown))
+            .into_iter()
+            .collect()
+    } else if many {
         picked.into_iter().collect()
     } else {
         (0..face.handles.len()).collect()

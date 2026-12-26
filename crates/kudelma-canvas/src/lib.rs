@@ -104,7 +104,7 @@ pub use face::split::SplitPicture;
 pub use face::splits::SplitsPicture;
 pub use face::state_space::{PathForm, ShapeLook, ShapeRun, StatePicture};
 pub use face::sweep::SweepPicture;
-pub use face::taps::{Decade, EchoPicture, EchoStem, EchoTail, TapsLive};
+pub use face::taps::{Decade, EchoKind, EchoNames, EchoPicture, EchoStem, EchoSweep, EchoTail, MAX_COPIES, TapsLive};
 pub use face::transfer::{TransferLive, TransferPicture};
 pub use face::voices::{MAX_VOICE_CELLS, VoiceMark, VoiceState, VoicesLive, VoicesPicture};
 pub use face::wave::{WaveMark, WavePicture, stack, stack::StackPicture};

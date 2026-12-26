@@ -65,6 +65,8 @@ static TAPS: FaceSpec = FaceSpec {
         choice_place: Some(by_index),
         band: 0,
         edge: None,
+        direct: None,
+        sweep: None,
     },
 };
 
@@ -127,6 +129,8 @@ fn the_registry_refuses_each_bad_taps_face() {
                 choice_place: Some(by_index),
                 band: 0,
                 edge: None,
+                direct: None,
+                sweep: None,
             },
             ..TAPS
         }));
@@ -145,6 +149,8 @@ fn the_registry_refuses_each_bad_taps_face() {
             choice_place: Some(by_index),
             band: 0,
             edge: None,
+            direct: None,
+            sweep: None,
         },
         ..TAPS
     };
@@ -174,7 +180,11 @@ fn the_registry_refuses_each_bad_taps_face() {
         handles: &[Handle::along("feedback")],
         ..TAPS
     };
-    refused(&PERCENT, &TIME_NOW, "a time in seconds, a placed choice, or a level");
+    refused(
+        &PERCENT,
+        &TIME_NOW,
+        "a time in seconds, a placed choice, a sweep's depth, or a level",
+    );
     // A choice handle with nothing to place it.
     static UNPLACED: FaceSpec = FaceSpec {
         draws: FaceDraw::Taps {
@@ -188,6 +198,8 @@ fn the_registry_refuses_each_bad_taps_face() {
             choice_place: None,
             band: 0,
             edge: None,
+            direct: None,
+            sweep: None,
         },
         ..TAPS
     };

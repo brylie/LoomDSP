@@ -84,12 +84,22 @@ fn the_all_pass_face_shows_its_impulse_response() {
     assert_eq!(picture.stems.len(), 11, "the stem at 0 and 10 echoes");
     assert_eq!((picture.stems[0].at, picture.stems[0].level), (0.0, -0.5));
     let holding: Vec<bool> = picture.stems.iter().map(|stem| stem.holds_handle).collect();
-    assert_eq!(holding.iter().filter(|h| **h).count(), 1);
+    assert_eq!(holding.iter().filter(|h| **h).count(), 2);
+    assert!(holding[0], "the direct sound holds the Feedback handle");
     assert!(holding[1], "the first echo holds the Time handle");
+    assert_eq!((value.handles[1].x, value.handles[1].y), (0.0, -0.5));
+    assert_eq!(value.falls, [false, true], "Feedback goes down as it rises");
     assert_eq!(picture.first_echo, 1, "the first stem after the one at 0");
     assert!((value.handles[0].x - picture.stems[1].at).abs() < 1e-6);
     assert_eq!(value.handles[0].y, 0.75);
-    assert_eq!(value.readouts, [("Time".to_string(), "10.0 ms".to_string())]);
+    assert_eq!(
+        value.readouts,
+        [
+            ("Time".to_string(), "10.0 ms".to_string()),
+            ("Feedback".to_string(), "+50%".to_string())
+        ]
+    );
+    assert_eq!(picture.past, [None, None], "a level handle at 0 has no arrow");
     assert_eq!(
         value.line,
         "Diffuser. 10.0 ms, feedback 50%, 10 echoes above minus 60 dB."
@@ -210,7 +220,14 @@ fn the_delays_face_shows_its_repeats_and_readouts() {
     assert_eq!(picture.ends, ["1 ms", "8 s"]);
     let decades: Vec<&str> = picture.decades.iter().map(|d| d.label.as_str()).collect();
     assert_eq!(decades, ["10 ms", "100 ms", "1 s"]);
-    assert!(picture.stems[0].holds_handle, "Time sits on the first stem");
+    assert_eq!(
+        (picture.stems[0].at, picture.stems[0].level),
+        (0.0, 1.0),
+        "the dry sound"
+    );
+    assert_eq!(picture.direct, Some("Dry"));
+    assert!(picture.stems[1].holds_handle, "Time sits on the first repeat");
+    assert_eq!(picture.bars, [false, false, true], "Feedback only moves up and down");
     assert_eq!(picture.hollow, None);
     let shown: Vec<bool> = value.handles.iter().map(|h| h.shown).collect();
     assert_eq!(shown, [true, false, true], "Time and Feedback in Seconds");
@@ -1370,3 +1387,88 @@ fn the_reverbs_modulated_tail_is_drawn_dashed() {
 }
 
 mod tempo;
+
+/// The Modulated Delay's face with `mode`, at rest.
+fn modulated(mode: f32) -> FaceValue {
+    let (mut controller, id) = one(&fx::modulated_delay::MODULATED_DELAY);
+    let index = param_index!(fx::modulated_delay::MODULATED_DELAY, "mode");
+    controller.set_param(id, index, mode).unwrap();
+    let node = controller.graph().node(id).unwrap();
+    let (_, face) = node.descriptor.face().expect("the Modulated Delay has a face");
+    crate::faces::value(node.descriptor, face, node, 48_000.0, TEMPO, &|_| false)
+}
+
+/// The Modulated Delay's face: the dry sound, the rest stem with the Delay
+/// handle, and the Depth handle on the band's far end, clear of it.
+#[test]
+fn the_modulated_delays_face_shows_its_sweep() {
+    let value = modulated(0.0);
+    let kudelma_canvas::FacePicture::Taps(picture) = &value.picture else {
+        panic!("a taps picture")
+    };
+    assert_eq!(picture.ends, ["0.5 ms", "80 ms"]);
+    assert_eq!(picture.direct, Some("Dry"));
+    assert_eq!(picture.stems.len(), 2);
+    let band = picture.sweep.expect("a band").band;
+    assert!(band[0] < picture.stems[1].at && picture.stems[1].at < band[1]);
+    assert_eq!(value.handles[0].x, picture.stems[1].at);
+    assert_eq!(value.handles[1].x, band[1]);
+    assert_eq!(value.handles[1].y, 0.5);
+    let kudelma_canvas::FacePicture::Taps(vibrato) = modulated(4.0).picture else {
+        panic!("a taps picture")
+    };
+    assert_eq!(vibrato.stems.len(), 1, "Vibrato has no dry sound");
+}
+
+/// Each copy's place comes from its own reading, and with reduced motion
+/// there is none.
+#[test]
+fn the_copies_stand_still_with_reduced_motion() {
+    let d = &fx::modulated_delay::MODULATED_DELAY;
+    let (widget, face) = d.face().unwrap();
+    let id = kudelma_core::ModuleId(7);
+    let mut readings = crate::faces::FaceReadings::default();
+    let first = face.reads.iter().position(|read| *read == "copy1").unwrap();
+    readings.reads.insert((id.0, widget, first), 0.4);
+    let moving = live(id, widget, face, &readings);
+    assert_eq!(moving.copies, [0.4, 0.0, 0.0, 0.0, 0.0, 0.0]);
+    readings.reduced = true;
+    assert!(!live(id, widget, face, &readings).shows());
+}
+
+/// The app hands the face the copies its light thread read: a sweep is one
+/// of the pictures that move from display values.
+#[test]
+fn the_apps_readings_hold_the_sweeps_copies() {
+    let mut app = crate::tests::app_with_text(
+        r#"Patch(version: 1, modules: [PatchModule(id: 1, kind: "core.fx.modulated-delay@1")])"#,
+    );
+    let (widget, face) = fx::modulated_delay::MODULATED_DELAY.face().unwrap();
+    let copy = face.reads.iter().position(|read| *read == "copy1").unwrap();
+    app.session.lights.insert((1, widget, copy), 0.4);
+    let live = live(kudelma_core::ModuleId(1), widget, face, &app.face_readings());
+    assert_eq!(live.copies[0], 0.4);
+}
+
+/// The Reverb's hover text names every part, since a name shows in the
+/// picture only where it fits; the Delay's face has no such text.
+#[test]
+fn the_reverbs_hover_text_names_its_parts() {
+    let (_, face) = fx::reverb::REVERB.face().unwrap();
+    let text = hover(face).expect("a face with a tail says its parts").to_lowercase();
+    for name in [NAMES.gap, NAMES.early, NAMES.tail, NAMES.damping] {
+        assert!(text.contains(&name.to_lowercase()), "{name}");
+    }
+    let (_, delay) = DELAY.face().unwrap();
+    assert_eq!(hover(delay), None);
+}
+
+/// The Diffuser's axis is in the middle, so its readouts take one row on
+/// its own panel (module-faces.md, The taps face, Readouts).
+#[test]
+fn the_diffusers_readouts_take_one_row() {
+    let d = &time::ALLPASS;
+    let (_, face) = d.face().unwrap();
+    let layout = crate::faces::own_layout(d, face, &d.default_params()).expect("its panel has the face");
+    assert_eq!(layout.readout_rows, 1);
+}

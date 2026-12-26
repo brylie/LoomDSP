@@ -6,7 +6,7 @@
 
 use super::text::spoken_line;
 use super::{MOST_PREDELAY, Reverb, SHAPES, TAP_SEEDS};
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, Tail, TapsPicture, Tempo};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, StemKind, Tail, TapsPicture, Tempo};
 use kudelma_dsp::reverb::{Taps, tap_level};
 
 /// The time axis's ends in seconds: from 1 ms, under the shortest pre-delay
@@ -60,6 +60,7 @@ pub(super) fn reverb_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictu
                 time: (f64::from(predelay) + after) as f32,
                 level: db_height(super::EARLY_LEVEL * tap_level(after)),
                 faded: false,
+                kind: StemKind::Echo,
             });
         }
     }
@@ -111,6 +112,8 @@ pub(super) static REVERB_FACE: FaceSpec = FaceSpec {
         signed: false,
         choice_place: None,
         band: 0,
+        direct: None,
+        sweep: None,
         edge: Some(EDGE),
     },
 };

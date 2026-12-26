@@ -455,6 +455,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
     colour("faces.now", Use::Mark, &[("surfaces.face_well", Floor::Mark)]),
     colour("faces.line.axis", Use::Decoration, NONE),
     colour("faces.ring.track", Use::Decoration, NONE),
+    // A sweep's outline, in the dim token, carries its ends.
+    colour("faces.taps.sweep", Use::Decoration, NONE),
     colour("faces.chain.web", Use::Decoration, NONE),
     colour("faces.body.band", Use::Decoration, NONE),
     colour("faces.body.glow", Use::Decoration, NONE),

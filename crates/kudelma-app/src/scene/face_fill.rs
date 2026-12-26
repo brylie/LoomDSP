@@ -59,6 +59,9 @@ pub(super) fn fill_face(
     // Its description: the settings, what moves each frequency, and the
     // closing sentence (module-faces.md, rule 2).
     let mut description: Vec<String> = face_value.parts.iter().skip(1).cloned().collect();
+    if let kudelma_core::FaceDraw::Taps { sweep: Some(sweep), .. } = face.draws {
+        description.push(super::panel_text(controller, (id, node), sweep.words, None));
+    }
     let mut bands = Vec::new();
     for handle in face.placed_handles() {
         let Some(along) = d.param_index(handle.along) else {
@@ -1061,8 +1064,8 @@ pub(super) fn dashed_curve(
     set_contour_live_shape(values, hierarchy, (id, index), live, as_live);
 }
 
-/// Hands a taps face with a running edge, as the Reverb's, its edge's place
-/// now, a live value the overlay draws, on its tile and on the slot that
+/// Hands a taps face with a running edge, as the Reverb's, or a sweep, as
+/// the Modulated Delay's, the place of its edge or its copies now, a live value the overlay draws, on its tile and on the slot that
 /// holds it (reverb.md, The running edge). Other faces are left alone.
 pub(super) fn set_running_edge(
     values: &mut PanelValues,
@@ -1070,9 +1073,12 @@ pub(super) fn set_running_edge(
     (id, _, index, face): (ModuleId, &Node, usize, &kudelma_core::FaceSpec),
     readings: &crate::faces::FaceReadings,
 ) {
-    let kudelma_core::FaceDraw::Taps { edge: Some(_), .. } = face.draws else {
+    let kudelma_core::FaceDraw::Taps { edge, sweep, .. } = face.draws else {
         return;
     };
+    if edge.is_none() && sweep.is_none() {
+        return;
+    }
     let live = crate::faces::taps::live(id, index, face, readings);
     let slot = hierarchy.slot_of_part(id);
     for tile in slot.map(|s| s.0).into_iter().chain([id.0]) {

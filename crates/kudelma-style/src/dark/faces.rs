@@ -99,6 +99,12 @@ pub(crate) const FACES: Faces = Faces {
     },
     taps: FaceTaps {
         stem_width: 2.75,
+        stem_head: 6.0,
+        adrift: 6.0,
+        smear: 12.0,
+        crowd_width: 1.5,
+        sweep: hex(0x2C2F37),
+        sweep_edge: 1.5,
         label_room: 16.0,
         stem_gap: 4.0,
         beat_gap: 5.25,

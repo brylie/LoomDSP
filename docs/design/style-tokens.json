@@ -8564,6 +8564,71 @@
           }
         }
       },
+      "stem_head": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The dot on a solid stem's top, across.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "adrift": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$description": "The most a copy whose time drifts stands from its even place: layout, in world units.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "smear": {
+        "$type": "dimension",
+        "$value": { "value": 12, "unit": "px" },
+        "$description": "The widest a smeared copy's bar grows: layout, in world units.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "size"
+          }
+        }
+      },
+      "crowd_width": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "A thin stem's width, in a reverb's crowd of early reflections.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
+      "sweep": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.1725, 0.1843, 0.2157], "alpha": 1.0000, "hex": "#2c2f37" },
+        "$description": "The band a delay sweeps through, inside its outline: decoration, so it needs no contrast.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "colour",
+            "use": "decoration",
+            "checked_on": [],
+            "nearest_role": { "role": "roles.light_off", "delta_e": 32.8, "vision": "deuteranopia" }
+          }
+        }
+      },
+      "sweep_edge": {
+        "$type": "dimension",
+        "$value": { "value": 1.5, "unit": "px" },
+        "$description": "The band's outline, in the dim token, which carries its ends.",
+        "$extensions": {
+          "org.kudelma": {
+            "kind": "stroke",
+            "floor": { "name": "mark width", "at_least": 1.5 }
+          }
+        }
+      },
       "label_room": {
         "$type": "dimension",
         "$value": { "value": 16, "unit": "px" },

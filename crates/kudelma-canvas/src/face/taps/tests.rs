@@ -48,6 +48,7 @@ fn delay_line() -> EchoPicture {
             at,
             level: 1.0,
             faded: false,
+            kind: EchoKind::Plain,
             holds_handle: true,
         }],
         ..EchoPicture::default()
@@ -175,8 +176,8 @@ fn the_stem_stands_on_the_axis_at_its_level() {
     };
     let style = &DARK;
     let (shapes, lines, over) = drawn(&layout, &picture, &[place], &[], true);
-    // Axis, four ticks, and one stem; the handle over them.
-    assert_eq!(shapes.len(), 1 + 4 + 1);
+    // Axis, four ticks, and one stem with its dot; the handle over them.
+    assert_eq!(shapes.len(), 1 + 4 + 2);
     assert_eq!(over.len(), 2, "the handle and its gap");
     assert!(lines.is_empty(), "one stem merges with nothing");
     let audio = kudelma_ui::paint::packed(style.signal(SignalRole::Audio));
@@ -194,7 +195,7 @@ fn the_stem_stands_on_the_axis_at_its_level() {
             .all(|s| s.fill() != white && s.border() != white)
     );
     let (reduced, _, reduced_over) = drawn(&layout, &picture, &[place], &[], false);
-    assert_eq!(reduced.len(), 2, "the axis and the first stem");
+    assert_eq!(reduced.len(), 3, "the axis, the first stem, and its dot");
     assert!(reduced_over.is_empty());
 }
 
@@ -235,12 +236,14 @@ fn all_pass() -> EchoPicture {
         at: 0.0,
         level: -0.5,
         faded: false,
+        kind: EchoKind::Plain,
         holds_handle: false,
     }];
     stems.extend((1..=10).map(|k| EchoStem {
         at: crate::face::log_position(0.01 * k as f32, axis),
         level: 0.75 * 0.5f32.powi(k - 1),
         faded: false,
+        kind: EchoKind::Plain,
         holds_handle: k == 1,
     }));
     EchoPicture {
@@ -275,7 +278,7 @@ fn a_reduced_all_pass_keeps_its_stem_at_0_and_its_first_echo() {
     assert!((left + width * 0.5 - start).abs() < 0.01, "at the axis start");
     assert!((top - axis).abs() < 0.01, "hanging from the axis");
     let solid: Vec<_> = shapes.iter().filter(|s| s.fill() == audio).collect();
-    assert_eq!(solid.len(), 1, "the first echo, and no later one");
+    assert_eq!(solid.len(), 2, "the first echo and its dot, and no later one");
     let [left, top, width, height] = solid[0].rect();
     let at = layout.at(crate::face::log_position(0.01, [0.0001, 0.2]), 0.0).x;
     assert!((left + width * 0.5 - at).abs() < 0.01, "at T, 10 ms");
@@ -365,6 +368,7 @@ fn close_stems_merge_into_a_falling_line_with_a_cap() {
             at: i as f32 / 999.0,
             level: 0.5,
             faded: false,
+            kind: EchoKind::Plain,
             holds_handle: false,
         })
         .collect();
@@ -388,6 +392,7 @@ fn a_signed_faces_axis_stays_put_and_minus_one_reaches_the_bottom() {
                     at: 0.0,
                     level: -gain,
                     faded: false,
+                    kind: EchoKind::Plain,
                     holds_handle: false,
                 }],
                 ..all_pass()
@@ -405,6 +410,7 @@ fn a_signed_faces_axis_stays_put_and_minus_one_reaches_the_bottom() {
             at: 0.5,
             level: -1.0,
             faded: false,
+            kind: EchoKind::Plain,
             holds_handle: false,
         }],
         ..all_pass()
@@ -514,7 +520,7 @@ fn beat_ticks_hang_below_the_axis_at_least_their_gap_apart() {
     };
     assert_eq!(rising(&shapes), rising(&no_beats), "no beat tick rises above the axis");
     let (reduced, _, _) = drawn(&layout, &picture, &[], &[], false);
-    assert_eq!(reduced.len(), 2, "the axis and the first stem, no beat ticks");
+    assert_eq!(reduced.len(), 3, "the axis, the first stem, and its dot, no beat ticks");
     let (none, _, _) = drawn(&layout, &delay_line(), &[], &[], true);
     assert_eq!(
         shapes.len(),
@@ -534,12 +540,14 @@ fn an_alternating_all_pass_merges_into_a_line_above_its_axis() {
         at: 0.0,
         level: -gain,
         faded: false,
+        kind: EchoKind::Plain,
         holds_handle: false,
     }];
     stems.extend((1..=20).map(|k| EchoStem {
         at: crate::face::log_position(0.01 * k as f32, axis_ends),
         level: (1.0 - gain * gain) * gain.powi(k - 1),
         faded: false,
+        kind: EchoKind::Plain,
         holds_handle: k == 1,
     }));
     let picture = EchoPicture { stems, ..all_pass() };
@@ -639,7 +647,10 @@ fn the_edge_is_one_dot_on_the_tail_while_it_runs() {
 fn with_reduced_motion_the_tails_start_glows_still() {
     let layout = FaceLayout::new(delay_line_rect(), &view());
     let picture = with_tail();
-    let glow = TapsLive { edge: None, glow: true };
+    let glow = TapsLive {
+        glow: true,
+        ..TapsLive::default()
+    };
     assert!(glow.shows());
     assert!(!TapsLive::default().shows(), "at rest");
     let shapes = marks(&layout, &picture, &glow, &DARK);
@@ -723,4 +734,312 @@ fn a_face_in_db_labels_its_floor() {
         },
     );
     assert!(labels(&layout, &under).iter().all(|(text, _, _)| !text.contains("dB")));
+}
+
+/// A shape's box.
+fn box_of(shape: &Shape) -> Rect {
+    let [x, y, width, height] = shape.rect();
+    Rect::new(Point::new(x, y), Size::new(width, height))
+}
+
+/// Two stems of `kind` at a quarter and three quarters of the axis, after
+/// the dry sound, named.
+fn copies(kind: EchoKind) -> EchoPicture {
+    let stem = |at: f32, level: f32, kind: EchoKind| EchoStem {
+        at,
+        level,
+        faded: true,
+        kind,
+        holds_handle: false,
+    };
+    EchoPicture {
+        stems: vec![
+            stem(0.0, 1.0, EchoKind::Plain),
+            stem(0.4, 0.5, kind),
+            stem(0.8, 0.25, kind),
+        ],
+        direct: Some("Dry"),
+        first_echo: 1,
+        ..delay_line()
+    }
+}
+
+/// The shapes of `picture` whose middle is within 10 px of `at` and above
+/// the axis: its stem, then its dot if it has one.
+fn stem_at(layout: &FaceLayout, picture: &EchoPicture, at: f32) -> Vec<Shape> {
+    let (shapes, ..) = drawn(layout, picture, &[], &[], true);
+    let x = layout.at(at, 0.0).x;
+    let near = |shape: &Shape| (box_of(shape).x + box_of(shape).width * 0.5 - x).abs() < 10.0;
+    let above = |shape: &Shape| box_of(shape).y + box_of(shape).height * 0.5 < axis_y(layout) - 1.0;
+    shapes.into_iter().filter(|s| near(s) && above(s)).collect()
+}
+
+/// Each kind of copy has its own shape: a dot on a plain stem, a smaller
+/// one on a dulled stem, a wide bar with none for a smeared one, and a stem
+/// off its even place, with a tick there, for one adrift.
+#[test]
+fn each_kind_of_copy_has_its_own_shape() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let middle = |shape: &Shape| box_of(shape).x + box_of(shape).width * 0.5;
+    let x = layout.at(0.4, 0.0).x;
+
+    let plain = stem_at(&layout, &copies(EchoKind::Plain), 0.4);
+    assert_eq!(plain.len(), 2, "a line and its dot");
+    assert_eq!(box_of(&plain[1]).width, TAPS.stem_head);
+    assert!(
+        (box_of(&plain[1]).y + TAPS.stem_head * 0.5 - box_of(&plain[0]).y).abs() < 1e-3,
+        "on its top"
+    );
+
+    let dulled = stem_at(&layout, &copies(EchoKind::Dulled(0.5)), 0.4);
+    assert_eq!(box_of(&dulled[1]).width, TAPS.stem_head * 0.5);
+
+    let smeared = stem_at(&layout, &copies(EchoKind::Smeared(1.0)), 0.4);
+    assert_eq!(smeared.len(), 1, "a bar has no dot");
+    assert!((box_of(&smeared[0]).width - TAPS.smear).abs() < 1e-3);
+
+    let picture = copies(EchoKind::Adrift(-1.0));
+    let early = stem_at(&layout, &picture, 0.4);
+    assert!((middle(&early[0]) - (x - TAPS.adrift)).abs() < 1e-3);
+    let (shapes, ..) = drawn(&layout, &picture, &[], &[], true);
+    let tick = shapes
+        .iter()
+        .any(|s| box_of(s).y == axis_y(&layout) && (middle(s) - x).abs() < 1e-3);
+    assert!(tick, "its even place keeps a tick below the axis");
+}
+
+/// A copy that merged into the falling line keeps no tick at its even
+/// place: a crowd of ticks would be a grey bar under the axis.
+#[test]
+fn a_merged_copy_adrift_has_no_tick() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let mut picture = copies(EchoKind::Adrift(1.0));
+    let ticks = |picture: &EchoPicture| {
+        let middle = |shape: &Shape| box_of(shape).x + box_of(shape).width * 0.5;
+        let places: Vec<f32> = picture.stems[1..].iter().map(|s| layout.at(s.at, 0.0).x).collect();
+        let (shapes, ..) = drawn(&layout, picture, &[], &[], true);
+        shapes
+            .iter()
+            .filter(|s| box_of(s).y == axis_y(&layout) && places.iter().any(|x| (middle(s) - x).abs() < 1e-3))
+            .count()
+    };
+    assert_eq!(ticks(&picture), 2);
+    picture.stems[2].at = picture.stems[1].at + TAPS.stem_gap * 0.5 / layout.plot.width;
+    assert_eq!(ticks(&picture), 0);
+}
+
+/// The dry sound is named beside its stem, and not where another stem
+/// comes under the name.
+#[test]
+fn the_dry_sounds_name_gives_way_to_a_stem() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let mut picture = copies(EchoKind::Plain);
+    let named = |picture: &EchoPicture| labels(&layout, picture).iter().any(|(text, ..)| *text == "Dry");
+    assert!(named(&picture));
+    picture.stems[1].at = 0.05;
+    assert!(!named(&picture));
+}
+
+/// A sweep draws its band behind the stems, and a white stem for each copy
+/// there is now, none at rest.
+#[test]
+fn a_sweep_draws_its_band_and_each_copy_now() {
+    let layout = FaceLayout::new(delay_line_rect(), &view());
+    let picture = EchoPicture {
+        sweep: Some(EchoSweep {
+            band: [0.3, 0.6],
+            level: 0.5,
+        }),
+        ..copies(EchoKind::Plain)
+    };
+    let (shapes, ..) = drawn(&layout, &picture, &[], &[], true);
+    let band = box_of(&shapes[0]);
+    assert!((band.x - layout.at(0.3, 0.0).x).abs() < 1e-3);
+    assert!((band.x + band.width - layout.at(0.6, 0.0).x).abs() < 1e-3);
+
+    let mut live = TapsLive::default();
+    assert!(!live.shows());
+    assert!(marks(&layout, &picture, &live, &DARK).is_empty());
+    live.copies[..2].copy_from_slice(&[0.35, 0.55]);
+    assert!(live.shows());
+    let drawn = marks(&layout, &picture, &live, &DARK);
+    assert_eq!(drawn.len(), 4, "a line and a dot for each of two copies");
+    assert!(
+        (box_of(&drawn[0]).y - layout.at(0.35, 0.5).y).abs() < 1e-3,
+        "at a copy's level"
+    );
+}
+
+/// On a signed face the level handle on the direct sound is a short bar on
+/// its stem's side of the axis, also at a feedback of 0.
+#[test]
+fn the_direct_sounds_handle_is_a_bar_below_the_axis() {
+    let layout = FaceLayout::new(delay_line_rect(), &view_of(true));
+    let picture = EchoPicture {
+        bars: vec![true],
+        ..all_pass()
+    };
+    let axis = axis_y(&layout);
+    for level in [-0.0, -0.5, -0.95] {
+        let place = HandlePlace {
+            x: 0.0,
+            y: level,
+            shown: true,
+            lifted: None,
+        };
+        assert!(handle_centre(&layout, place).y > axis, "level {level}");
+        let shape = handle_shape(&layout, &picture, 0, place, &DARK).rect;
+        assert_eq!([shape.width, shape.height], DARK.faces.handle.bar);
+    }
+}
+
+/// A Reverb's picture on a wide face: a gap, five reflections of which the
+/// middle three stand close, and a tail grey for its last half.
+fn reverb() -> (FaceLayout, EchoPicture) {
+    let layout = FaceLayout::new(
+        Rect::new(Point::new(0.0, 0.0), Size::new(400.0, 140.0)),
+        &FaceView {
+            width: 20,
+            height: 7,
+            ..view()
+        },
+    );
+    let step = |px: f32| px / layout.plot.width;
+    let stem = |at: f32, level: f32| EchoStem {
+        at,
+        level,
+        ..EchoStem::default()
+    };
+    let picture = EchoPicture {
+        stems: vec![
+            stem(0.35, 0.8),
+            stem(0.42, 0.7),
+            stem(0.42 + step(1.0), 0.75),
+            stem(0.42 + step(4.0), 0.6),
+            stem(0.5, 0.6),
+        ],
+        tail: Some(EchoTail {
+            points: vec![[0.3, 1.0], [0.6, 0.9], [0.8, 0.5], [0.95, 0.0]],
+            bright: 0.5,
+        }),
+        names: Some(&EchoNames {
+            gap: "Pre-delay",
+            early: "Early reflections",
+            tail: "Tail",
+            damping: "Damping",
+        }),
+        ..EchoPicture::default()
+    };
+    (layout, picture)
+}
+
+/// A reverb's crowd stays thin stems with no dash: of two that would touch
+/// only the louder is drawn (reverb.md, A crowd of reflections stays stems).
+#[test]
+fn a_reverbs_crowd_stays_thin_stems() {
+    let (layout, picture) = reverb();
+    let drawn_alone = drawn_stems(&layout, &picture.stems);
+    assert_eq!(drawn_alone, [true, false, false, false, true]);
+    assert_eq!(
+        crowd(&layout, &picture.stems, &drawn_alone),
+        [2, 3],
+        "the louder of two"
+    );
+    let (shapes, lines, _) = drawn(&layout, &picture, &[], &[], true);
+    let thin = shapes
+        .iter()
+        .filter(|s| box_of(s).width == TAPS.crowd_width && box_of(s).height > LINE.tick)
+        .count();
+    assert_eq!(thin, 2);
+    let pieces = picture.tail.as_ref().unwrap().points.len() - 1;
+    assert_eq!(lines.len(), pieces, "the tail alone, and no falling line");
+}
+
+/// A name shows where it fits and gives way where a mark comes under it:
+/// the tail's line lies under "Early reflections" here, a short gap has no
+/// room for "Pre-delay", and with no damping nothing is grey to name.
+#[test]
+fn a_reverbs_names_show_only_where_they_fit() {
+    let (layout, mut picture) = reverb();
+    let names = |picture: &EchoPicture| -> Vec<&str> {
+        part_names(&layout, picture)
+            .into_iter()
+            .map(|(name, ..)| name)
+            .collect()
+    };
+    assert_eq!(names(&picture), ["Pre-delay", "Tail", "Damping"]);
+    let tail = picture.tail.as_mut().unwrap();
+    tail.points[0][0] = 0.05;
+    tail.bright = 1.0;
+    assert_eq!(names(&picture), ["Tail"]);
+    assert!(
+        damping_line(&layout, &picture, &DARK).is_none(),
+        "no line without its word"
+    );
+}
+
+/// A face with its axis in the middle has one row of readouts: the picked
+/// handle's, and its first's at rest. One with its axis at the foot shows
+/// both (module-faces.md, The taps face, Readouts).
+#[test]
+fn a_face_with_its_axis_in_the_middle_shows_one_readout() {
+    let handle = |label: &str| crate::HandleView {
+        axes: vec![crate::AxisView {
+            label: label.to_string(),
+            param: label.to_lowercase(),
+            twin: 0,
+            second: false,
+            widest: "\u{2212}95%".to_string(),
+        }],
+        upright: false,
+        alternate: None,
+    };
+    let place = HandlePlace {
+        x: 0.5,
+        y: 0.5,
+        shown: true,
+        lifted: None,
+    };
+    let value = crate::FaceValue {
+        handles: vec![place; 2],
+        readouts: vec![
+            ("Time".to_string(), "10.0 ms".to_string()),
+            ("Feedback".to_string(), "+50%".to_string()),
+        ],
+        ..crate::FaceValue::default()
+    };
+    let shown = |signed: bool, picked: Option<usize>| {
+        let view = FaceView {
+            handles: vec![handle("Time"), handle("Feedback")],
+            ..view_of(signed)
+        };
+        crate::face::readouts(&view, &value, picked, 1)
+    };
+    assert_eq!(shown(true, None), [[0]], "Time at rest");
+    assert_eq!(shown(true, Some(1)), [[1]], "Feedback while it is picked");
+    assert_eq!(shown(false, Some(1)), [[0, 1]]);
+}
+
+/// A tail that runs past the axis has an arrow at its handle, and
+/// "Damping" and its line stop before the arrow.
+#[test]
+fn damping_stops_before_the_arrow_past_the_end() {
+    let (layout, mut picture) = reverb();
+    let tail = picture.tail.as_mut().unwrap();
+    tail.points = vec![[0.3, 1.0], [0.99, 0.9], [1.0, 0.0]];
+    picture.past = vec![Some(End::High)];
+    let place = HandlePlace {
+        x: 1.0,
+        y: 0.0,
+        shown: true,
+        lifted: None,
+    };
+    let arrow = handle_mark(&layout, &picture, 0, place, &DARK)
+        .iter()
+        .map(|shape| box_of(shape).x)
+        .fold(f32::MAX, f32::min);
+    let word = damping_place(&layout, &picture).expect("there is room for the word");
+    assert!(word.x <= arrow, "{} meets the arrow at {arrow}", word.x);
+    let line = box_of(&damping_line(&layout, &picture, &DARK).expect("its line"));
+    assert!(line.x + line.width <= arrow);
 }

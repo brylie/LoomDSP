@@ -44,8 +44,9 @@ A short delay whose time sweeps, mixed with the dry sound: chorus, ensemble, fla
 
 ## Panel
 
-24 by 6 grid units.
+24 by 11 grid units.
 
+- Taps face, with handles on **Delay** (`delay`), **Depth** (`depth`)
 - Select: **Mode** (`mode`)
 - Select: **Rate mode** (`rate_mode`)
 - Select: **Note length** (`note`)

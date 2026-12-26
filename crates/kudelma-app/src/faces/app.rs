@@ -293,8 +293,8 @@ impl crate::App {
     }
 
     /// True for a phase ring, a body, a contour, a bar, a transfer face, a
-    /// waveform, or a taps face with a running edge at `widget` of module `id`: the
-    /// faces whose moving parts come from display values.
+    /// waveform, or a taps face with a running edge or a sweep at `widget` of
+    /// module `id`: the faces whose moving parts come from display values.
     fn reads_displays(&self, id: u32, widget: usize) -> bool {
         self.session
             .controller
@@ -312,7 +312,7 @@ impl crate::App {
                 | FaceDraw::Fork(_)
                 | FaceDraw::Transfer(_)
                 | FaceDraw::Waveform(_) => true,
-                FaceDraw::Taps { edge, .. } => edge.is_some(),
+                FaceDraw::Taps { edge, sweep, .. } => edge.is_some() || sweep.is_some(),
                 FaceDraw::NumberLine { .. }
                 | FaceDraw::ResponseCurve { .. }
                 | FaceDraw::Measured { .. }

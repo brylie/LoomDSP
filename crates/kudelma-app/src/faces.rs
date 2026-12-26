@@ -83,6 +83,7 @@ pub(crate) fn hover_how(d: &ModuleDescriptor, face: &FaceSpec) -> String {
         } => RESET_COUNTS_HOW.to_string(),
         FaceDraw::Slopes(draw) => slopes::hover_how(d, draw),
         FaceDraw::Waveform(draw) => draw.note.unwrap_or("").to_string(),
+        FaceDraw::Taps { .. } => taps::hover(face).unwrap_or("").to_string(),
         _ => String::new(),
     }
 }
@@ -368,8 +369,8 @@ pub(crate) fn widest_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<Stri
 /// keep ", held" (module-faces.md, The taps face, Readouts). Of the
 /// handles that take each other's place, as the Delay's Time and Note,
 /// only the widest counts, since they never show together; with more than
-/// two shown at once, only the widest handle's, as [`widest_readouts`]
-/// counts.
+/// two shown at once, or with its axis in the middle, only the widest
+/// handle's, since the row shows one at a time.
 fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
     let alternates = taps::alternates(d, face);
     let line = |handle: &kudelma_core::Handle| -> Option<String> {
@@ -409,7 +410,8 @@ fn taps_readouts(d: &ModuleDescriptor, face: &FaceSpec) -> Vec<String> {
             }
         })
         .collect();
-    if lines.len() > 2 {
+    let signed = matches!(face.draws, FaceDraw::Taps { signed: true, .. });
+    if lines.len() > 2 || signed {
         lines
             .into_iter()
             .max_by(|a, b| width(a).total_cmp(&width(b)))

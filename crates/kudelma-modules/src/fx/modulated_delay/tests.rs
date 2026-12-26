@@ -231,3 +231,35 @@ fn mode_values_are_held() {
     assert_eq!(copy_count(f32::NAN), 3);
     assert_eq!(copy_count(9.0), MOST_COPIES);
 }
+
+/// The display values after `frames` of silence in blocks of `block`.
+fn shown(changes: &[(usize, f32)], frames: usize, block: usize) -> [f32; 7] {
+    let mut module = module(changes);
+    let _ = render_in_blocks(&mut module, &vec![0.0; frames], block);
+    let mut values = [f32::NAN; 7];
+    module.displays(&mut values);
+    values
+}
+
+/// The display values say Delay and where each left copy reads: a quarter
+/// of a cycle in, a sine's copy is at Delay times one plus Depth, a copy the
+/// mode does not make is 0, and the block size changes nothing.
+#[test]
+fn the_displays_say_where_each_copy_reads() {
+    let set = [
+        (ModulatedDelay::RATE, 1.0),
+        (ModulatedDelay::DELAY, 0.02),
+        (ModulatedDelay::DEPTH, 0.5),
+    ];
+    let quarter = RATE as usize / 4;
+    let values = shown(&set, quarter, 480);
+    assert!((values[0] - 0.02).abs() < 1e-6);
+    assert!((values[1] - face::place(0.03)).abs() < 1e-3, "{values:?}");
+    assert_eq!(values[2..], [0.0; 5], "Chorus has one copy a side");
+    assert_eq!(values, shown(&set, quarter, 1));
+
+    let four = [(ModulatedDelay::MODE, 1.0), (ModulatedDelay::COPIES, 4.0)];
+    let values = shown(&four, quarter, 480);
+    assert!(values[1..5].iter().all(|at| *at > 0.0), "{values:?}");
+    assert_eq!(values[5..], [0.0; 2]);
+}

@@ -39,10 +39,10 @@ pub use face::{
     PitchLineInput, ROW_STEPS, RUNNERS, ResponseAxis, ResponseContext, ResponseLevels, ResponsePeaks, ResponseTurns,
     RingForm, RowsDraw, RowsState, Ruler, RulerUnit, STATE_PATH_POINTS, STATE_PATH_STEP, SignalForm, Slope, SlopesDraw,
     SplitDots, SplitDraw, SplitsDraw, StandAt, StateArms, StateDraw, StateHandle, StateImage, StateLive, StateLook,
-    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView, Stem, StepPattern, SweepDraw,
-    TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsTime, Tempo, TraceDraw, TraceFrom, TraceLine, TraceLook,
-    TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells, VoiceFan, VoicesDraw,
-    WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
+    StateNow, StatePath, StatePlace, StateRule, StateRun, StateShape, StateView, Stem, StemKind, StepPattern,
+    SweepDraw, TRACE_SECONDS, Tail, TapsPicture, TapsStems, TapsSweep, TapsTime, Tempo, TraceDraw, TraceFrom,
+    TraceLine, TraceLook, TraceMark, TraceMarks, TraceRange, TransferDraw, TransferForm, VoiceCell, VoiceCells,
+    VoiceFan, VoicesDraw, WaveCapture, WaveCycle, WaveStack, WaveformDraw, no_marks,
 };
 pub use format::{
     CHORD_NAMES, SHARP_NAMES, decibel_text, minus_signs, near_note_text, note_text, note_text_in, number_text,

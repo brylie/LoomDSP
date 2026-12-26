@@ -4,9 +4,9 @@
 
 use super::text::spoken_line;
 use super::time::{Settings, taps_time};
-use super::{Delay, KNOB_MOST_SECONDS, NOTE_NAMES, REVERSE, SHIMMER};
+use super::{ANALOG, DIFFUSE, Delay, KNOB_MOST_SECONDS, NOTE_NAMES, REVERSE, SHIMMER, TAPE};
 use crate::clock::rate_seconds;
-use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, TapsPicture, Tempo};
+use kudelma_core::{FaceDraw, FaceKind, FaceSpec, Handle, PanelRead, Stem, StemKind, TapsPicture, Tempo};
 
 /// The smallest echo a face draws: -60 dB (module-faces.md, Close stems
 /// merge).
@@ -28,7 +28,32 @@ const ONE_STEM: &[u32] = &[REVERSE, SHIMMER];
 /// hollow mark in [`ONE_STEM`]'s modes.
 const FEEDBACK_HANDLE: usize = 2;
 
-/// The Delay's picture: with N taps, stem k of repeat r at
+/// How far each repeat in Tape stands from its even place at full Wobble,
+/// early below 0, as a share of the most the face draws. The tape's drift
+/// has no pattern, so these take turns with no even beat of their own.
+const ADRIFT: [f32; 4] = [0.8, -1.0, 0.6, -0.7];
+
+/// How much of its dot each pass of Analog leaves on a repeat, and the
+/// least a repeat keeps.
+const DULLED: [f32; 2] = [0.75, 0.4];
+
+/// What a stem of repeat `repeat`, from 0, looks like in `settings`' mode,
+/// so the modes read apart by shape alone: Tape's stand early or late by
+/// Wobble, Diffuse's widen by Diffusion on each pass, and Analog's lose some
+/// of their dot (delay-effect.md, The Taps face).
+fn kind(params: &[f32], mode: u32, repeat: usize) -> StemKind {
+    match mode {
+        TAPE => StemKind::Adrift(ADRIFT[repeat % ADRIFT.len()] * params[Delay::WOBBLE].clamp(0.0, 1.0)),
+        DIFFUSE => {
+            let passes = (repeat + 1) as f32 / 4.0;
+            StemKind::Smeared((params[Delay::DIFFUSION].clamp(0.0, 1.0) * passes).min(1.0))
+        }
+        ANALOG => StemKind::Dulled(DULLED[0].powi(repeat as i32).max(DULLED[1])),
+        _ => StemKind::Echo,
+    }
+}
+
+/// The Delay's picture: the dry sound at 0, and with N taps, stem k of repeat r at
 /// `r × T + k × T / N`, at `feedback^r × (N - k + 1) / N`, the first
 /// repeat solid and the later ones faded, for every stem above -60 dB up
 /// to the axis's end. The first repeat is always drawn, so a note past the
@@ -43,7 +68,12 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
     let taps = settings.taps();
     let feedback = super::feedback_read(params);
     let one_stem = ONE_STEM.contains(&settings.mode);
-    let mut stems = Vec::new();
+    let mut stems = vec![Stem {
+        time: 0.0,
+        level: 1.0,
+        faded: true,
+        kind: StemKind::Dry,
+    }];
     let mut level = 1.0;
     // A repeat's first tap is its loudest, at `level`: once it is under
     // the floor, so is every later stem. A later tap under the floor ends
@@ -65,6 +95,7 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
                 time: at as f32,
                 level: size as f32,
                 faded: repeat > 0,
+                kind: kind(params, settings.mode, repeat),
             });
         }
         level *= feedback;
@@ -78,9 +109,9 @@ pub(super) fn delay_stems(params: &[f32], tempo: Tempo, rate: f64) -> TapsPictur
     };
     // Time and Note sit on the last stem of the first repeat, at T, while
     // they show and T is not held; Feedback on the first of the second
-    // repeat, unless it is the hollow mark.
-    let at_t = (!held).then_some(taps - 1);
-    let on_second = (hollow.is_none() && stems.len() > taps).then_some(taps);
+    // repeat, unless it is the hollow mark. The dry sound is stem 0.
+    let at_t = (!held).then_some(taps);
+    let on_second = (hollow.is_none() && stems.len() > taps + 1).then_some(taps + 1);
     let (time_stem, note_stem) = if settings.in_notes { (None, at_t) } else { (at_t, None) };
     TapsPicture {
         time,
@@ -160,6 +191,8 @@ pub(super) static DELAY_FACE: FaceSpec = FaceSpec {
         signed: false,
         choice_place: Some(note_place),
         band: 0,
+        direct: Some("Dry"),
+        sweep: None,
         edge: None,
     },
 };

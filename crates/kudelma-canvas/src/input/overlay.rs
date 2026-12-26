@@ -231,6 +231,11 @@ impl CanvasModel<'_> {
                     .or_else(|| values.taps_live(module, widget))
                 {
                     shapes.extend(crate::face::taps::marks(layout, picture, live, self.style));
+                    // A sweep's copies pass over the Depth handle, so the
+                    // handles are drawn again over the copies.
+                    if full && picture.sweep.is_some() {
+                        shapes.extend(crate::face::handle_discs(layout, value, self.style));
+                    }
                 }
             }
             (crate::face::FacePicture::Transfer(_), Some(values)) => {

@@ -377,6 +377,7 @@ fn the_built_faces_match_their_archetype() {
         (time::DELAY.id, Taps),
         (time::ALLPASS.id, Taps),
         (fx::delay::DELAY.id, Taps),
+        (fx::modulated_delay::MODULATED_DELAY.id, Taps),
         (fx::reverb::REVERB.id, Taps),
         (kudelma_modules::dynamics::DYNAMICS.id, Transfer),
         (kudelma_modules::distort::drive::DRIVE.id, Transfer),

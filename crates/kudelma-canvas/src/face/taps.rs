@@ -62,6 +62,57 @@ pub struct EchoPicture {
     /// modulated: its points, as [`EchoTail::points`], drawn dashed over
     /// the solid tail. Empty draws none (reverb.md, The taps face).
     pub live: Vec<[f32; 2]>,
+    /// The name of the sound at time 0, beside its stem; `None` on a face
+    /// that draws none.
+    pub direct: Option<&'static str>,
+    /// The band a delay sweeps through; `None` on a face whose delay stands
+    /// still.
+    pub sweep: Option<EchoSweep>,
+    /// The names of a reverb's parts; `None` on a face with no tail.
+    pub names: Option<&'static EchoNames>,
+    /// For each handle, in the face's order, true for one that only moves
+    /// up and down, drawn as a short bar.
+    pub bars: Vec<bool>,
+}
+
+/// The band a delay sweeps through, placed on the axis (module-faces.md, A
+/// sweep on the taps face).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct EchoSweep {
+    /// Its ends, from 0 at the axis start to 1 at its end.
+    pub band: [f32; 2],
+    /// The level of each copy, which its white stem now stands at.
+    pub level: f32,
+}
+
+/// What a reverb's parts are called (reverb.md, The names).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct EchoNames {
+    /// The gap before the first sound comes back.
+    pub gap: &'static str,
+    /// The stems.
+    pub early: &'static str,
+    /// The falling line.
+    pub tail: &'static str,
+    /// The falling line's grey end.
+    pub damping: &'static str,
+}
+
+/// What a stem is, told by its shape (module-faces.md, The taps face, The
+/// stems).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub enum EchoKind {
+    /// A clean copy, and the sound at time 0: a line with a dot on top.
+    #[default]
+    Plain,
+    /// A copy off its even place by this share, from -1 to 1, of the most
+    /// the face draws, with a tick below the axis at the even place.
+    Adrift(f32),
+    /// A smeared copy: a bar, from a stem's width at 0 to the widest at 1.
+    Smeared(f32),
+    /// A copy that lost its high sounds: its dot is this share of a plain
+    /// one's.
+    Dulled(f32),
 }
 
 /// A tail on a taps face: its line from full level to -60 dB, and how far
@@ -90,12 +141,20 @@ pub struct TapsLive {
     /// in, when the tail's first tenth is white, on and off at most every
     /// 250 ms as a light holds (reverb.md, The running edge).
     pub glow: bool,
+    /// Where each copy of a sweep is now, from 0 at the axis start to 1 at
+    /// its end; 0 for none. All 0 with reduced motion, when the band stands
+    /// for the sweep.
+    pub copies: [f32; MAX_COPIES],
 }
+
+/// The most copies a sweep draws, the Modulated Delay's in Ensemble:
+/// behaviour, not style.
+pub const MAX_COPIES: usize = 6;
 
 impl TapsLive {
     /// True while anything is drawn: at rest the face asks for no frames.
     pub fn shows(&self) -> bool {
-        self.edge.is_some() || self.glow
+        self.edge.is_some() || self.glow || self.copies.iter().any(|at| *at > 0.0)
     }
 }
 
@@ -226,9 +285,25 @@ fn at_length(points: &[Point], lengths: &[f32], px: f32) -> Option<Point> {
     Some(Point::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t))
 }
 
-/// The live mark: a white dot where the edge runs on the tail, ringed in
-/// the well's colour so it reads over the line, as a contour's voice dot.
+/// The live marks: a white stem for each copy of a sweep where it is now;
+/// and a white dot where the edge runs on the tail, ringed in the well's
+/// colour so it reads over the line, as a contour's voice dot.
 pub(crate) fn marks(layout: &FaceLayout, picture: &EchoPicture, live: &TapsLive, style: &Style) -> Vec<Shape> {
+    if let Some(sweep) = picture.sweep {
+        let axis = axis_y(layout);
+        return live
+            .copies
+            .iter()
+            .filter(|at| **at > 0.0)
+            .flat_map(|at| {
+                let top = layout.at(*at, height(layout, sweep.level));
+                [
+                    upright(top.x, axis, top.y, TAPS.stem_width, style.faces.now),
+                    stem_head(layout, top, 1.0, style.faces.now),
+                ]
+            })
+            .collect();
+    }
     let Some(tail) = &picture.tail else {
         return Vec::new();
     };
@@ -295,6 +370,8 @@ pub struct EchoStem {
     pub level: f32,
     /// True for a later repeat, drawn in `text_dim`.
     pub faded: bool,
+    /// What it is, which its shape says.
+    pub kind: EchoKind,
     /// True when a handle sits on it: it never merges into the falling
     /// line.
     pub holds_handle: bool,
@@ -336,14 +413,20 @@ fn height(layout: &FaceLayout, level: f32) -> f32 {
 }
 
 /// A handle's centre on a taps face: at its place on the axes, kept one
-/// handle radius inside the plot's part above the axis, so it stays clear
+/// handle radius inside the plot's part on its side of the axis, so it stays clear
 /// of the axis and its ticks and of the plot's top edge. The stems keep
 /// their true heights (module-faces.md, Every handle stays inside the
 /// plot).
 pub fn handle_centre(layout: &FaceLayout, place: HandlePlace) -> Point {
     let at = layout.at(place.x, height(layout, place.y));
     let radius = super::HANDLE_SIZE * 0.5;
-    let (top, bottom) = (layout.plot.y + radius, axis_y(layout) - radius);
+    // On a signed face a handle on a negative stem stays below the axis, as
+    // its stem does. A level of -0 is a level going down from none.
+    let (top, bottom) = if signed(layout) && place.y.is_sign_negative() {
+        (axis_y(layout) + radius, plot_bottom(layout) - radius)
+    } else {
+        (layout.plot.y + radius, axis_y(layout) - radius)
+    };
     Point::new(
         at.x,
         if top <= bottom {
@@ -384,6 +467,49 @@ fn upright(x: f32, from: f32, to: f32, width: f32, colour: Color) -> Shape {
     )
 }
 
+/// The dot on a stem's top at `top`, `share` of a plain one's size, kept
+/// inside the plot.
+fn stem_head(layout: &FaceLayout, top: Point, share: f32, colour: Color) -> Shape {
+    let size = TAPS.stem_head * share;
+    let y = top.y.max(layout.plot.y + size * 0.5);
+    let dot = Outline::centred(Point::new(top.x, y), [size; 2], size * 0.5);
+    Shape::new(dot.rect, dot.radius, colour, Color::TRANSPARENT, 0.0)
+}
+
+/// How far a stem at index `i` may reach to a side, in world units: a third
+/// of the way to its nearest neighbour, so an early or late copy never
+/// passes the next one and two smeared ones never touch.
+fn reach(xs: &[f32], i: usize) -> f32 {
+    let before = i.checked_sub(1).map(|j| xs[i] - xs[j]);
+    let after = xs.get(i + 1).map(|next| next - xs[i]);
+    before.into_iter().chain(after).fold(f32::INFINITY, f32::min) / 3.0
+}
+
+/// One solid stem from the axis to `top`, as its kind draws it, with at most
+/// `reach` to each side.
+fn solid_stem(layout: &FaceLayout, stem: &EchoStem, top: Point, reach: f32, colour: Color, shapes: &mut Vec<Shape>) {
+    let axis = axis_y(layout);
+    let (offset, width, dot) = match stem.kind {
+        EchoKind::Plain => (0.0, TAPS.stem_width, 1.0),
+        EchoKind::Adrift(share) => {
+            let most = TAPS.adrift.min(reach);
+            (share.clamp(-1.0, 1.0) * most, TAPS.stem_width, 1.0)
+        }
+        EchoKind::Smeared(share) => {
+            let wide = TAPS.stem_width + (TAPS.smear - TAPS.stem_width) * share.clamp(0.0, 1.0);
+            // A bar is its own mark: a dot would hide how wide it is.
+            let dot = if share > 0.0 { 0.0 } else { 1.0 };
+            (0.0, wide.min(reach * 2.0).max(TAPS.stem_width), dot)
+        }
+        EchoKind::Dulled(share) => (0.0, TAPS.stem_width, share.clamp(0.0, 1.0)),
+    };
+    let x = top.x + offset;
+    shapes.push(upright(x, axis, top.y, width, colour));
+    if dot > 0.0 {
+        shapes.push(stem_head(layout, Point::new(x, top.y), dot, colour));
+    }
+}
+
 /// Which stems are drawn: each holding a handle, and each other whose
 /// neighbours on both sides are at least [`FaceTaps::stem_gap`] away, up
 /// to [`MAX_STEMS`]. The rest merge into the falling line. The gaps are in
@@ -422,6 +548,16 @@ pub(crate) fn build(
     let axis = axis_y(layout);
     let shapes = &mut *out.shapes;
     if full {
+        if let Some(sweep) = picture.sweep {
+            let [from, to] = sweep.band.map(|at| layout.at(at, 0.0).x);
+            shapes.push(Shape::new(
+                Rect::new(Point::new(from, plot.y), Size::new(to - from, axis - plot.y)),
+                0.0,
+                style.faces.taps.sweep,
+                style.surfaces.text_dim,
+                TAPS.sweep_edge,
+            ));
+        }
         super::band_shapes(layout, bands, style, shapes);
     }
     shapes.push(Shape::new(
@@ -470,8 +606,18 @@ pub(crate) fn build(
             .map(|i| i == 0 || i == picture.first_echo)
             .collect()
     };
-    for (stem, _) in picture.stems.iter().zip(&drawn).filter(|(_, drawn)| **drawn) {
+    let xs: Vec<f32> = picture.stems.iter().map(|stem| layout.at(stem.at, 0.0).x).collect();
+    for (i, stem) in picture.stems.iter().enumerate().filter(|(i, _)| drawn[*i]) {
         let top = layout.at(stem.at, height(layout, stem.level));
+        // A copy off its even place keeps a tick there, below the axis with
+        // the other time marks; a merged one has no place to be off.
+        if let EchoKind::Adrift(share) = stem.kind
+            && full
+            && share != 0.0
+        {
+            let colour = style.surfaces.text_dim;
+            shapes.push(upright(top.x, axis, axis + LINE.tick, LINE.tick_width, colour));
+        }
         if stem.level < 0.0 && signed(layout) {
             let width = TAPS.hollow_width;
             shapes.push(Shape::new(
@@ -482,11 +628,21 @@ pub(crate) fn build(
                 TAPS.hollow_edge,
             ));
         } else {
-            shapes.push(upright(top.x, axis, top.y, TAPS.stem_width, colour(stem)));
+            solid_stem(layout, stem, top, reach(&xs, i), colour(stem), shapes);
         }
     }
-    if full {
+    // A delay's crowd is many repeats of one sound, so it merges into one
+    // falling line. A reverb's is separate echoes, and stays thin stems.
+    if full && picture.tail.is_none() {
         falling_line(layout, picture, &drawn, style, out);
+    } else if full {
+        for i in crowd(layout, &picture.stems, &drawn) {
+            let stem = &picture.stems[i];
+            let top = layout.at(stem.at, height(layout, stem.level));
+            out.shapes
+                .push(upright(top.x, axis, top.y, TAPS.crowd_width, colour(stem)));
+        }
+        out.shapes.extend(damping_line(layout, picture, style));
     }
     // The tail is the main mark, so it shows at the Reduced step too.
     if let Some(tail) = &picture.tail {
@@ -524,7 +680,25 @@ pub(crate) fn build(
     }
 }
 
-/// Handle `index`'s mark at `place`: the orange disc, or the hollow mark's
+/// Handle `index`'s shape at `place`: a short bar for one that only moves
+/// up and down, else a dot. The hollow mark is a ring, so it is round.
+pub(crate) fn handle_shape(
+    layout: &FaceLayout,
+    picture: &EchoPicture,
+    index: usize,
+    place: HandlePlace,
+    style: &Style,
+) -> Outline {
+    let bar = picture.bars.get(index).copied().unwrap_or(false) && picture.hollow != Some(index);
+    if bar {
+        let radius = style.canvas.controls.handle_radius;
+        Outline::centred(layout.handle_centre(place), style.faces.handle.bar, radius)
+    } else {
+        Outline::dot(layout.handle_rect(place))
+    }
+}
+
+/// Handle `index`'s mark at `place`: the orange disc or bar, or the hollow mark's
 /// ring with an empty centre; and the end arrow when its value lies past
 /// the axis, on the handle's inner side, pointing out, so it stays inside
 /// the plot. The overlay draws the hovered or focused handle's again, on
@@ -538,7 +712,7 @@ pub(crate) fn handle_mark(
 ) -> Vec<Shape> {
     let centre = layout.handle_centre(place);
     let side = super::HANDLE_SIZE;
-    let dot = Outline::dot(layout.handle_rect(place));
+    let dot = handle_shape(layout, picture, index, place, style);
     let mut shapes: Vec<Shape> = super::handle::tie(layout, place, style).into_iter().collect();
     if picture.hollow == Some(index) {
         shapes.push(dot.gap(style.surfaces.face_well, style));
@@ -561,6 +735,164 @@ pub(crate) fn handle_mark(
         head(tip, direction, style.roles.value, &mut shapes);
     }
     shapes
+}
+
+/// The stems of a reverb's crowd that are drawn, thin and with no dot:
+/// each not already `drawn`, but where two would touch, only the louder.
+fn crowd(layout: &FaceLayout, stems: &[EchoStem], drawn: &[bool]) -> Vec<usize> {
+    let mut kept: Vec<usize> = Vec::new();
+    for i in (0..stems.len()).filter(|&i| !drawn[i]) {
+        let x = |i: usize| layout.at(stems[i].at, 0.0).x;
+        match kept.last().copied() {
+            Some(last) if x(i) - x(last) <= TAPS.crowd_width => {
+                if stems[i].level.abs() > stems[last].level.abs() {
+                    kept.pop();
+                    kept.push(i);
+                }
+            }
+            _ => kept.push(i),
+        }
+    }
+    kept
+}
+
+/// The drawn tail at `x`: its y there, or `None` before its start or past
+/// its end.
+fn tail_y(points: &[Point], x: f32) -> Option<f32> {
+    let pair = points.windows(2).find(|pair| pair[0].x <= x && x <= pair[1].x)?;
+    let share = (x - pair[0].x) / (pair[1].x - pair[0].x).max(f32::EPSILON);
+    Some(pair[0].y + (pair[1].y - pair[0].y) * share)
+}
+
+/// The x where the tail turns grey and the x of its end; `None` with no
+/// damping, when nothing is grey.
+fn grey_end(layout: &FaceLayout, tail: &EchoTail) -> Option<[f32; 2]> {
+    if tail.bright >= 1.0 {
+        return None;
+    }
+    let (points, lengths) = tail_path(layout, tail);
+    let total = lengths.last().copied()?;
+    let start = at_length(&points, &lengths, total * tail.bright.max(0.0))?;
+    Some([start.x, points.last()?.x])
+}
+
+/// The room a name keeps from every mark round it.
+const NAME_ROOM: f32 = LINE.tick * 0.5;
+
+/// The x that the grey end's word and line stay left of: clear of the
+/// handle at the tail's end, `end`, and of its arrow when the tail runs
+/// past the axis.
+fn grey_limit(picture: &EchoPicture, end: f32) -> f32 {
+    let arrow = if picture.past.contains(&Some(End::High)) {
+        LINE.arrow_width * 1.5 + LINE.arrow_head
+    } else {
+        0.0
+    };
+    end - super::HANDLE_SIZE * 0.5 - arrow - NAME_ROOM
+}
+
+/// Where the word "Damping" stands, as its right end and its middle: under
+/// the grey end of the tail, as far right as the falling line leaves room,
+/// and clear of the last early reflection. `None` where it does not fit.
+fn damping_place(layout: &FaceLayout, picture: &EchoPicture) -> Option<Point> {
+    let tail = picture.tail.as_ref()?;
+    let [grey, end] = grey_end(layout, tail)?;
+    let size = crate::tile_text::LABEL_SIZE;
+    let high = size * super::LINE_HEIGHT;
+    let middle = axis_y(layout) - LINE.tick - high * 0.5;
+    let (points, _) = tail_path(layout, tail);
+    // The word's top right corner is under the line there, by its room.
+    let clear = |x: f32| tail_y(&points, x).is_some_and(|y| y + NAME_ROOM <= middle - high * 0.5);
+    let far = if picture.past.contains(&Some(End::High)) {
+        grey_limit(picture, end)
+    } else {
+        end
+    };
+    let right = (grey as i32..=far as i32).rev().map(|x| x as f32).find(|&x| clear(x))?;
+    let left = right - crate::scene::text_width(picture.names?.damping, size) - NAME_ROOM;
+    let stems = picture.stems.iter().map(|stem| layout.at(stem.at, 0.0).x);
+    let start = points.first()?.x;
+    stems
+        .chain([start])
+        .all(|x| x + TAPS.stem_head * 0.5 <= left)
+        .then_some(Point::new(right, middle))
+}
+
+/// The thin line under the grey end of the tail, over the axis, which the
+/// word "Damping" stands on. Drawn only with its word.
+fn damping_line(layout: &FaceLayout, picture: &EchoPicture, style: &Style) -> Option<Shape> {
+    damping_place(layout, picture)?;
+    let [grey, end] = grey_end(layout, picture.tail.as_ref()?)?;
+    let end = grey_limit(picture, end);
+    (end > grey).then(|| {
+        Shape::new(
+            Rect::new(
+                Point::new(grey, axis_y(layout) - LINE.tick),
+                Size::new(end - grey, LINE.tick_width),
+            ),
+            0.0,
+            style.surfaces.text_dim,
+            Color::TRANSPARENT,
+            0.0,
+        )
+    })
+}
+
+/// The names of a reverb's parts that fit, each clear of every stem, the
+/// tail, and the handle at its start: at the plot's top, over the part.
+/// The rest are in the face's hover text (reverb.md, The names).
+fn part_names(layout: &FaceLayout, picture: &EchoPicture) -> Vec<(&'static str, Point, Side)> {
+    let (Some(names), Some(tail)) = (picture.names, &picture.tail) else {
+        return Vec::new();
+    };
+    let (points, _) = tail_path(layout, tail);
+    let (Some(start), Some(end)) = (points.first(), points.last()) else {
+        return Vec::new();
+    };
+    let size = crate::tile_text::LABEL_SIZE;
+    let half = size * super::LINE_HEIGHT * 0.5;
+    let middle = layout.plot.y + half;
+    let width = |name: &str| crate::scene::text_width(name, size);
+    let radius = super::HANDLE_SIZE * 0.5;
+    let mut labels = Vec::new();
+    // The gap runs from the axis start to the tail's first point.
+    let gap = layout.plot.x + LINE.tick;
+    if gap + width(names.gap) + NAME_ROOM <= start.x - radius {
+        labels.push((names.gap, Point::new(gap, middle), Side::Start));
+    }
+    let bottom = middle + half + NAME_ROOM;
+    // The tops of the stems that stand under a name from `from` to `to`.
+    let clear = |from: f32, to: f32| {
+        let stems = picture.stems.iter().all(|stem| {
+            let top = layout.at(stem.at, height(layout, stem.level));
+            top.x + TAPS.stem_head * 0.5 <= from
+                || top.x - TAPS.stem_head * 0.5 >= to
+                || top.y - TAPS.stem_head * 0.5 >= bottom
+        });
+        // The line falls, so its place at the name's left is its highest.
+        let line = from >= start.x && tail_y(&points, from).is_none_or(|y| y >= bottom);
+        stems && line && to <= layout.plot.x + layout.plot.width
+    };
+    let mut over = |name: &'static str, from: f32| {
+        let to = from + width(name) + NAME_ROOM;
+        if clear(from, to) {
+            labels.push((name, Point::new(from, middle), Side::Start));
+        }
+    };
+    if let Some(first) = picture.stems.first() {
+        over(names.early, layout.at(first.at, 0.0).x + radius + NAME_ROOM);
+    }
+    // The tail's own name starts where the line has fallen under it.
+    if let Some(from) = (start.x as i32..=end.x as i32)
+        .map(|x| x as f32)
+        .find(|&x| tail_y(&points, x).is_some_and(|y| y >= bottom))
+    {
+        over(names.tail, from);
+    }
+    if let Some(place) = damping_place(layout, picture) {
+        labels.push((names.damping, place, Side::End));
+    }
+    labels
 }
 
 /// Each run of merged stems as one dashed line through their tops at
@@ -648,6 +980,8 @@ pub fn labels<'a>(layout: &FaceLayout, picture: &'a EchoPicture) -> Vec<(&'a str
             labels.push((floor.as_str(), Point::new(from, above), Side::Start));
         }
     }
+    labels.extend(direct_label(layout, picture));
+    labels.extend(part_names(layout, picture));
     for decade in &picture.decades {
         let x = layout.at(decade.at, 0.0).x;
         let half = width(&decade.label) * 0.5;
@@ -661,6 +995,38 @@ pub fn labels<'a>(layout: &FaceLayout, picture: &'a EchoPicture) -> Vec<(&'a str
         }
     }
     labels
+}
+
+/// The name of the sound at time 0, to the right of its stem's tip, on its
+/// side of the axis. Left out where another stem, or a sweep's band, comes
+/// under it, so nothing cuts its words; and with no stem at 0.
+fn direct_label<'a>(layout: &FaceLayout, picture: &'a EchoPicture) -> Option<(&'a str, Point, Side)> {
+    let name = picture.direct?;
+    let (stem, others) = picture.stems.split_first().filter(|(stem, _)| stem.at <= 0.0)?;
+    let size = crate::tile_text::LABEL_SIZE;
+    let from = layout.at(0.0, 0.0).x + super::HANDLE_SIZE * 0.5 + LINE.tick;
+    let end = from + crate::scene::text_width(name, size) + LINE.tick;
+    let below = stem.level < 0.0;
+    let first = others
+        .iter()
+        .filter(|other| (other.level < 0.0) == below)
+        .map(|other| other.at);
+    let band = picture.sweep.map(|sweep| sweep.band[0]);
+    if first
+        .chain(band)
+        .any(|at| layout.at(at, 0.0).x - TAPS.stem_head * 0.5 < end)
+    {
+        return None;
+    }
+    let half = size * super::LINE_HEIGHT * 0.5;
+    let tip = layout.at(0.0, height(layout, stem.level)).y;
+    let (top, bottom) = if below {
+        (axis_y(layout) + LINE.tick + half, plot_bottom(layout) - half)
+    } else {
+        (layout.plot.y + half, axis_y(layout) - half)
+    };
+    let y = tip.min(bottom).max(top);
+    Some((name, Point::new(from, y), Side::Start))
 }
 
 #[cfg(test)]

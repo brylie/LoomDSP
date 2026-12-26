@@ -1986,7 +1986,7 @@ fn a_taps_face_with_two_shown_handles_shows_its_readouts_at_rest() {
     }
     module.panel.width = 24;
     if let WidgetViewKind::Face(face) = &mut module.panel.widgets[0].kind {
-        face.archetype = crate::face::Archetype::Taps { signed: true, band: 0 };
+        face.archetype = crate::face::Archetype::Taps { signed: false, band: 0 };
         face.width = 24;
     }
     let layout = match &module.panel.widgets[0].kind {
