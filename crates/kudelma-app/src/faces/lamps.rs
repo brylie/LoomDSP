@@ -81,6 +81,7 @@ pub(crate) fn value(
     let Some(draw) = draw_of(face) else {
         return FaceValue::default();
     };
+    let keys = draw.cells == LampCells::Keys;
     let picture = LampPicture {
         rows: rows(d, &draw),
         cells: in_use(d, &draw, &node.params),

@@ -387,7 +387,7 @@ fn voice_splits_lamps_say_which_output_carries_what() {
     }
     let node = app.session.controller.graph().node(id).unwrap();
     let face = SPLIT.face().unwrap().1;
-    assert_eq!(value(&SPLIT, face, node).line, "Voice Split lamp column.");
+    assert_eq!(value(&SPLIT, face, node, &|_| true).line, "Voice Split lamp column.");
 }
 
 /// The numbers follow the cable's voices and an assignment on First, from the
