@@ -32,6 +32,7 @@
 
 use crate::delay::{DelayLine, Interpolation, LAGRANGE6_LOWEST};
 use crate::echo::bend;
+use core::f64::consts::PI;
 
 /// The largest loop gain in Peaks, so the loop always decays.
 pub const MAX_FEEDBACK: f32 = 0.99;
@@ -218,6 +219,54 @@ pub fn magnitude_db(form: Form, frequency_hz: f32, amount: f32, damping: f32, at
         Form::Notches => c * f64::hypot(1.0 + g * tr, g * ti),
     };
     super::to_db(magnitude as f32)
+}
+
+/// Where the comb's magnitude turns, in Hz, low to high, up to `highest_hz`,
+/// also past half the sample rate, where a picture asks how wide its last
+/// tooth is: each peak and each floor between two peaks, by
+/// turns, for the same arguments as [`Settings::new`]. They are where the
+/// whole delay, the line's and the damping filter's, is a whole number of
+/// half cycles. Without damping they are exact; with it, the damping's own
+/// slope moves a wide peak or floor by a little.
+#[inline]
+pub fn turns(
+    form: Form,
+    frequency_hz: f32,
+    amount: f32,
+    damping: f32,
+    sample_rate: f32,
+    highest_hz: f32,
+) -> impl Iterator<Item = f32> {
+    let s = Settings::new(form, frequency_hz, amount, damping, sample_rate);
+    let pole = f64::from(s.pole);
+    let to_hz = f64::from(sample_rate) / core::f64::consts::TAU;
+    // The phase the delayed path turns by at `omega`. It only rises, because
+    // the line is longer than the damping filter's phase ever falls by.
+    let turned = move |omega: f64| omega * s.line_samples + damper_delay(pole, omega) * omega;
+    let mut from = 0.0;
+    (1_u32..)
+        .map(move |half_cycles| {
+            let target = f64::from(half_cycles) * PI;
+            // The damping filter turns by less than a quarter cycle, so the
+            // place lies in this span, which halves to a millionth of it.
+            let (mut low, mut high) = (from, target / s.line_samples);
+            if pole == 0.0 {
+                low = high;
+            }
+            while high - low > 1e-6 * high {
+                let middle = 0.5 * (low + high);
+                if turned(middle) < target {
+                    low = middle;
+                } else {
+                    high = middle;
+                }
+            }
+            from = high;
+            // Rounded before it is compared, so a turn at the highest
+            // frequency itself is kept.
+            (high * to_hz) as f32
+        })
+        .take_while(move |&hz| hz <= highest_hz)
 }
 
 #[cfg(test)]

@@ -1546,7 +1546,7 @@ fn lfo_follows_a_modulated_cycles() {
         param!(test_modules::LINEAR, "level"),
         1.0,
     );
-    let lfo = module(&mut parts.controller, &lfo::LFO, param!(lfo::LFO, "sync"), 1.0);
+    let lfo = module(&mut parts.controller, &lfo::LFO, param!(lfo::LFO, "rate_mode"), 2.0);
     parts
         .controller
         .connect_ports(

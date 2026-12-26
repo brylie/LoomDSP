@@ -48,9 +48,9 @@ Three built-ins, one job each. Each is a sub-patch shipped with the app and inse
 All three share these:
 
 - **Ports:** input `in`; output `out`.
-- **The LFO** (`core.mod.lfo`) runs free at its rate, or in Synced mode follows the bar, `cycles` waves to a bar. Its shape is a choice: sine, triangle, ramp up, ramp down, or square.
-- **Surface, in order:** `rate`, `sync`, `cycles`, `shape`, then the amount: `depth` for the two tremolos and `width` for Auto-pan.
-- **Panel** (designed, 21 by 9 units, the same for all three): Sync, Cycles, and Shape in the first row, with Cycles beside the Sync choice it follows; knobs Rate and Depth (or Width) under them, centred. In Free mode Cycles is dimmed, and in Synced mode Rate is, as on every designed panel: still editable, with hover text that says why ([panels](panels.md)).
+- **The LFO** (`core.mod.lfo`) runs at its rate, over a time, or a note length at the tempo, `cycles` waves to each. Its shape is a choice: sine, triangle, ramp up, ramp down, or square.
+- **Surface, in order:** `rate`, `rate_mode`, `time`, `note`, `cycles`, `shape`, then the amount: `depth` for the two tremolos and `width` for Auto-pan.
+- **Panel** (designed, the same for all three): Rate mode, Note length, and Shape in the first row; under them how fast, as Rate, Time, and Cycles, then Depth (or Width). The controls the Rate mode does not use are dimmed, as on every designed panel: still editable, with hover text that says why ([panels](panels.md)).
 
 ### Tremolo
 

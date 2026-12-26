@@ -23,7 +23,7 @@
 //! assert!((out[512] - 1.0).abs() < 1e-6);
 //! ```
 
-use super::levels::{ALL_SAMPLES, HIGHEST, LENGTHS, LEVELS, SHORTEST};
+use super::levels::{ALL_SAMPLES, FRAME, HIGHEST, LENGTHS, LEVELS, SHORTEST};
 use std::f64::consts::{PI, TAU};
 
 /// A built-in table.
@@ -115,6 +115,12 @@ fn weights(table: Builtin, j: usize, h: usize) -> (f64, f64) {
     }
 }
 
+/// The factor that brings the peak of `samples` to 1, or 1 for silence.
+fn peak_scale(samples: &[f64]) -> f64 {
+    let peak = samples.iter().fold(0.0f64, |peak, &v| peak.max(v.abs()));
+    if peak > 0.0 { 1.0 / peak } else { 1.0 }
+}
+
 /// Builds the frames of the built-in tables, with their levels. Memory is
 /// allocated in [`BuiltinBuilder::new`] only, and each frame is built on its
 /// own, so a caller can stop between two frames.
@@ -160,6 +166,43 @@ impl BuiltinBuilder {
     pub fn build(&mut self, table: Builtin, j: usize, out: &mut [f32]) {
         debug_assert!(j < table.frames(), "a frame of the table");
         debug_assert_eq!(out.len(), ALL_SAMPLES, "room for one frame's levels");
+        let count = self.find_terms(table, j);
+        // Level 0 first: its peak sets the scale of every level.
+        let mut scale = 1.0;
+        let mut start = 0;
+        for (index, level) in LEVELS.iter().enumerate() {
+            self.sum(level.length, level.top.min(HIGHEST), count);
+            let samples = &self.level[..level.length];
+            if index == 0 {
+                scale = peak_scale(samples);
+            }
+            let end = (start + level.length).min(out.len());
+            for (sample, &value) in out[start.min(end)..end].iter_mut().zip(samples) {
+                *sample = (value * scale) as f32;
+            }
+            start = end;
+        }
+    }
+
+    /// Writes frame `j` of `table` at level 0 only, its whole shape, into
+    /// `out`, which holds [`FRAME`]: the same samples [`Self::build`] puts
+    /// first, for a picture of the frame, which needs no other level.
+    #[inline]
+    pub fn build_shape(&mut self, table: Builtin, j: usize, out: &mut [f32]) {
+        debug_assert!(j < table.frames(), "a frame of the table");
+        debug_assert_eq!(out.len(), FRAME, "room for one frame");
+        let count = self.find_terms(table, j);
+        self.sum(FRAME, HIGHEST, count);
+        let samples = &self.level[..FRAME];
+        let scale = peak_scale(samples);
+        for (sample, &value) in out.iter_mut().zip(samples) {
+            *sample = (value * scale) as f32;
+        }
+    }
+
+    /// Puts the harmonics of frame `j` of `table` that are not 0 in
+    /// `terms`, and says how many there are.
+    fn find_terms(&mut self, table: Builtin, j: usize) -> usize {
         let mut count = 0;
         for h in 1..=HIGHEST {
             let (sine, cosine) = weights(table, j, h);
@@ -168,24 +211,7 @@ impl BuiltinBuilder {
                 count += 1;
             }
         }
-        // Level 0 first: its peak sets the scale of every level.
-        let mut scale = 1.0;
-        let mut start = 0;
-        for (index, level) in LEVELS.iter().enumerate() {
-            self.sum(level.length, level.top.min(HIGHEST), count);
-            let samples = &self.level[..level.length];
-            if index == 0 {
-                let peak = samples.iter().fold(0.0f64, |peak, &v| peak.max(v.abs()));
-                if peak > 0.0 {
-                    scale = 1.0 / peak;
-                }
-            }
-            let end = (start + level.length).min(out.len());
-            for (sample, &value) in out[start.min(end)..end].iter_mut().zip(samples) {
-                *sample = (value * scale) as f32;
-            }
-            start = end;
-        }
+        count
     }
 
     /// Fills the first `length` values of `level` with the sum of the first

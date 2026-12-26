@@ -126,6 +126,55 @@ static COUNTED: ModuleDescriptor = ModuleDescriptor {
 const COUNTED_MODE: usize = param_index!(COUNTED, "mode");
 const COUNTED_UNISON: usize = param_index!(COUNTED, "unison");
 
+/// A control with two conditions, as Repeater's Count: `count` shows in
+/// Burst, whatever the time mode, and in Fit, whatever the mode.
+static EITHER: ModuleDescriptor = ModuleDescriptor {
+    id: "test.either",
+    name: "Either",
+    params: &[
+        param("mode", 0.0, 1.0, 0.0, "").integer().choices(&["Held", "Burst"]),
+        param("time_mode", 0.0, 1.0, 0.0, "").integer().choices(&["Set", "Fit"]),
+        param("count", 1.0, 8.0, 4.0, "")
+            .integer()
+            .shown_when("mode", &[1])
+            .or_when("time_mode", &[1]),
+    ],
+    panel: Panel::new(12, 4, &[Widget::number(0, 0, "count")]),
+    ..COUNTED
+};
+/// As [`EITHER`], with a second condition on a choice that is not there.
+static BAD_EITHER: ModuleDescriptor = ModuleDescriptor {
+    params: &[
+        param("mode", 0.0, 1.0, 0.0, "").integer().choices(&["Held", "Burst"]),
+        param("time_mode", 0.0, 1.0, 0.0, "").integer().choices(&["Set", "Fit"]),
+        param("count", 1.0, 8.0, 4.0, "")
+            .integer()
+            .shown_when("mode", &[1])
+            .or_when("time_mode", &[2]),
+    ],
+    ..EITHER
+};
+
+/// With two conditions, either one shows the control and its widget.
+#[test]
+fn either_condition_shows_a_control() {
+    let count = param_index!(EITHER, "count");
+    let widget = &EITHER.panel.widgets[0];
+    for (mode, time_mode, shown) in [(0.0, 0.0, false), (1.0, 0.0, true), (0.0, 1.0, true), (1.0, 1.0, true)] {
+        let values = [mode, time_mode, 4.0];
+        assert_eq!(EITHER.is_shown(count, &values), shown, "{values:?}");
+        assert_eq!(EITHER.is_widget_shown(widget, &values), shown, "{values:?}");
+    }
+}
+
+/// The registry checks the second condition as it checks the first.
+#[test]
+fn a_second_condition_must_name_choices_that_exist() {
+    EITHER.check_panel().unwrap();
+    let error = BAD_EITHER.check_panel().unwrap_err();
+    assert!(error.contains("`count`: shown when `time_mode`"), "{error}");
+}
+
 /// The effective value of a count-filtered choice is the stored one when the
 /// count offers it, else the first choice offered there.
 #[test]

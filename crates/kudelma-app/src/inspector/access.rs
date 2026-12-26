@@ -457,6 +457,12 @@ fn param_row(module: u32, p: &ParamRow, own: Option<&ExposureRow>) -> Item {
                     ..Item::new(ids::part(ui, "range"))
                 });
             }
+            if p.to_now {
+                parts.push(Item::button(
+                    ids::part(ui, "now"),
+                    Some(AppMessage::Inspector(Message::SetToNow { module, index })),
+                ));
+            }
             mapping(module, index, p, ui, &mut parts);
             modulation(assignments, ui, &mut parts);
         }

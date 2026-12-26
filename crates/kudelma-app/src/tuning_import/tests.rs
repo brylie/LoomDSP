@@ -489,12 +489,16 @@ fn a_clear_counts_a_chord_s_scale_again() {
     let chord = app
         .session
         .controller
-        .add_module(&kudelma_modules::note::CHORD)
+        .add_module(&kudelma_modules::note::CHORD_SEQUENCER)
         .unwrap();
     app.commit();
     // The Chord's own scale, which has every note in.
-    app.set_param(chord.0, param_index!(kudelma_modules::note::CHORD, "scale"), 1.0);
-    let root = (kudelma_modules::note::CHORD.panel.widgets.iter())
+    app.set_param(
+        chord.0,
+        param_index!(kudelma_modules::note::CHORD_SEQUENCER, "scale"),
+        1.0,
+    );
+    let root = (kudelma_modules::note::CHORD_SEQUENCER.panel.widgets.iter())
         .position(|w| matches!(w.picks_chord(), Some((_, kudelma_core::ChordField::Root))))
         .expect("a Root list");
     let offered = |app: &App| {

@@ -14,6 +14,7 @@ fn grid(lanes: usize, across: u8, drawn: usize, steps: usize) -> (GridView, Grid
             .map(|lane| GridLaneView {
                 label: format!("Lane {lane}"),
                 form: LaneForm::Gates,
+                kind: None,
             })
             .collect(),
         across,

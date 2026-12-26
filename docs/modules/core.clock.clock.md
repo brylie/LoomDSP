@@ -47,7 +47,7 @@ None.
 
 Use Clock when something should happen at a musical rate: a beat for an envelope, a step for a sequencer, a gate for a hi-hat. It needs no cables in. It reads the patch transport, so it follows the tempo and stays in line with bar 1.
 
-- **Phase** is the cycle itself. Patch it into a phase-driven module, such as an LFO in synced mode, to move it in time.
+- **Phase** is the cycle itself. Patch it into a phase-driven module, such as an LFO, to move it in time.
 - **Trigger** fires one sample at the start of each cycle. A cycle that starts on bar 1 fires too.
 - **Gate** is high for the first part of each cycle. A width of 50 % gives an even on and off; a short width gives a short pulse.
 

@@ -25,7 +25,7 @@ Patch(
                 Steps(on: [0, 3, 5, 7, 10]),
             ]),
         }, position: Some((-800.0, -480.0))),
-        PatchModule(id: 3, kind: "core.mod.random@1", params: {"high": 0.15, "low": 0.0, "mode": "Walk", "walk_size": 0.4}, position: Some((-360.0, 120.0))),
+        PatchModule(id: 3, kind: "core.mod.random@1", params: {"high": 0.15, "low": 0.0, "mode": "Walk", "walk_size": 0.4}, position: Some((-360.0, 180.0))),
         PatchModule(id: 4, kind: "core.pitch.quantise@1", position: Some((-340.0, -100.0))),
         PatchModule(id: 5, kind: "core.mod.envelope@1", params: {"attack": 0.002, "curve": 0.45, "decay": 0.18, "mode": "AD"}, position: Some((80.0, -480.0))),
         PatchModule(id: 6, kind: "core.osc.oscillator@1", label: Some("Saw"), params: {"shape": "Saw"}, position: Some((80.0, -100.0))),

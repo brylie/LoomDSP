@@ -251,6 +251,8 @@ pub const COLOUR_USES: &[ColourUse] = &[
         &[
             ("surfaces.tile", Floor::Text),
             ("surfaces.face_well", Floor::Text),
+            // The edge of a count's step now (module-faces.md, Counting steps).
+            ("surfaces.slot", Floor::Mark),
             // A still snapshot's age, inside a display's frame.
             ("surfaces.canvas", Floor::Text),
             ("surfaces.control_body", Floor::Mark),
